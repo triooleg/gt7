@@ -28,13 +28,13 @@ async function run(engine){
    if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-'+hash+'.png')});
   }
   await p.addInitScript(()=>{
-   window.sockets=[];
+   window.sockets=[];window.logs=[];
    window.WebSocket=class {
     constructor(){this.readyState=1;sockets.push(this);setTimeout(()=>this.onopen(),0)}
     close(){this.readyState=3;this.onclose()}
-    send(){}
+    send(x){if(x.startsWith('{'))logs.push(JSON.parse(x))}
    };
-   window.confirm=()=>true;
+   window.confirm=()=>{throw Error('Unexpected confirmation')};
   });
   let paired=false;
   await p.route('http://localhost/**',async route=>{
@@ -60,31 +60,39 @@ async function run(engine){
    push();window.pump=setInterval(push,50)
   });
   const audio=await p.evaluate(()=>!!(window.AudioContext||window.webkitAudioContext));
-  await p.click('#quickCoach');
-  await p.waitForSelector('#quickIntro');
-  assert(await p.evaluate(()=>!enabled&&!trainer&&panel.classList.contains('quick')));
-  await p.click('#dismissPanel');
+  assert.equal(await p.locator('#calibration,#tapGas,#tapBrake').count(),0);
   if(audio){
-   for(const finish of [false,true]){
-    await p.click('#quickCoach');
-    await p.click('#coachStart');
-    await p.waitForFunction(()=>!!trial);
-    assert(await p.evaluate(()=>enabled&&sockets.length===1&&!node));
-    if(!finish){
-     await p.click('#dismissPanel');
-     assert(await p.evaluate(()=>!trial&&!loading&&!trainer));
-     continue;
+   await p.click('#quickCoach');
+   await p.waitForFunction(()=>!!trainer&&!loading);
+   assert(await p.evaluate(()=>enabled&&!panel.open&&sockets.length===1&&!node&&ctx.state==='running'));
+   await p.waitForSelector('#quickCoach[aria-pressed=true]');
+   assert(await p.evaluate(()=>raceView.q('cue').textContent!=='Заезд без тренера'));
+   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-quick.png')});
+   await p.evaluate(async()=>{await ctx.suspend()});
+   await p.waitForFunction(()=>ctx.state==='running'&&!!trainer);
+   await p.evaluate(()=>{
+    clearInterval(pump);
+    const f=sample.f;
+    guide.path[0][3]=3.50;
+    for(let i=0;i<8;i++){
+     const now=performance.now();
+     offsets=[{at:now,rtt:2,offset:0}];
+     Object.assign(f,{seq:i+1,t:3+i*.05,pos:[0,0,0],mono:(now-15)/1000});
+     push();
     }
-    if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-quick.png')});
-    await p.evaluate(()=>{
-     for(let i=0;i<6;i++){trial.start=ctx.currentTime-.45;tap(trial.key)}
-    });
-    assert(await p.evaluate(()=>!!trainer&&!panel.open&&enabled&&sockets.length===1));
-    await p.waitForSelector('#quickCoach[aria-pressed=true]');
-    await p.click('#quickCoach');
-    assert(await p.evaluate(()=>!trainer&&enabled&&!panel.open));
-    await p.click('#raceVoice');
-   }
+   });
+   assert(await p.evaluate(()=>trainer.locked&&logs.some(e=>e.key==='brake'&&e.lead_ms===480&&e.phase==='start')));
+   await p.evaluate(()=>{
+    delete sample.f.pos;delete sample.f.mono;
+    window.pump=setInterval(push,50);
+    sample.f.car=99;push()
+   });
+   assert(await p.evaluate(()=>!!trainer&&!trainer.locked&&coachStatus==='Другая машина'));
+   await p.evaluate(()=>{sample.f.car=3659;push()});
+   await p.click('#quickCoach');
+   assert(await p.evaluate(()=>!trainer&&enabled&&!panel.open));
+   await p.click('#raceVoice');
+   assert(await p.evaluate(()=>logs.some(e=>e.phase==='ready')&&logs.some(e=>e.phase==='off')));
    // Wait for the first corner, then let a pedal command interrupt the lap report.
    await p.click('#raceVoice');
    await p.evaluate(()=>{
@@ -114,7 +122,10 @@ async function run(engine){
    await p.evaluate(()=>{lapReport.expires=performance.now()-1500});
    await p.waitForFunction(()=>lapReport?.playing&&!!node&&priority===2);
    await p.click('#raceVoice');
-   assert(await p.evaluate(()=>!lapReport&&!node));
+   await p.waitForFunction(()=>outbox.length===0);
+   assert(await p.evaluate(()=>!lapReport&&!node&&
+    logs.some(e=>e.id==='pedal'&&e.phase==='end')&&
+    logs.some(e=>e.id==='result'&&e.phase==='resume')));
    await p.getByRole('button',{name:'Включить голос',exact:true}).click();
    await p.waitForFunction(()=>!!node);
   }else console.log(engine.name(),'Web Audio unavailable, layout only');
@@ -140,19 +151,14 @@ async function run(engine){
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-coach.png')});
   if(audio){
    await p.click('#coachStart');
-   await p.waitForFunction(()=>!!trial);
-   // Synthetic taps at known offsets, without waiting for each random pre-roll.
-   await p.evaluate(()=>{
-    for(let i=0;i<6;i++){trial.start=ctx.currentTime-.45;tap(trial.key)}
-    window.activeCoach=trainer;
-    window.calibrated=measured;
-   });
+   await p.waitForFunction(()=>!!trainer);
+   await p.evaluate(()=>{window.activeCoach=trainer});
    await p.click('#backToRace');
    await p.locator('#toggle').click();
-   assert(await p.evaluate(()=>!!trainer&&trainer===activeCoach&&measured===calibrated&&sockets.length===1));
+   assert(await p.evaluate(()=>!!trainer&&trainer===activeCoach&&sockets.length===1));
    await p.waitForSelector('#audioPage');
    await p.selectOption('#engineerVoice','dmitri');
-   assert(await p.evaluate(()=>!trainer&&!trial&&Object.keys(clips).length===0));
+   await p.waitForFunction(()=>!!trainer&&!loading&&trainer!==activeCoach&&!!clips.brake);
    await p.click('#listenVoice');
    await p.waitForFunction(()=>!!node);
    assert(await p.evaluate(()=>document.getElementById('speaker').textContent.includes('ДМИТРИЙ')));
@@ -222,6 +228,29 @@ async function run(engine){
   await p.keyboard.press('Escape');
   await p.waitForSelector('#raceSettings',{state:'hidden'});
   assert(await p.evaluate(()=>!raceView.host.hidden&&document.getElementById('live').contains(selector)));
+  if(audio){
+   await p.click('#quickCoach');
+   await p.waitForFunction(()=>!!trainer);
+   await p.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    document.onvisibilitychange();
+    Object.defineProperty(document,'hidden',{configurable:true,value:false});
+    document.onvisibilitychange();
+   });
+   await p.waitForFunction(()=>ws.readyState===1&&!!trainer&&ctx.state==='running'&&enabled);
+   await p.evaluate(async()=>{
+    window.resumeFn=ctx.resume.bind(ctx);
+    ctx.resume=()=>Promise.reject(Error('blocked'));
+    await ctx.suspend();
+   });
+   await p.waitForSelector('#restoreSound');
+   await p.evaluate(()=>{ctx.resume=resumeFn});
+   await p.click('#restoreSound');
+   await p.waitForFunction(()=>!blocked&&!!trainer&&ctx.state==='running');
+   await p.click('#raceVoice');
+   await p.evaluate(()=>navigator.mediaDevices?.dispatchEvent(new Event('devicechange')));
+   assert(await p.evaluate(()=>!enabled&&!trainer));
+  }
   await p.route('http://localhost/api/v1/guide',route=>route.fulfill({status:404,body:'missing'}));
   await p.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw Error('disabled')}}));
   await p.reload();await p.locator('#toggle').waitFor();

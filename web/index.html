@@ -8,8 +8,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<script defer src="/install.js?v=1.4.0"></script><meta name="app-version" content="1.4.0"><title>Homecat 80 · Инженер</title>
-<link rel="stylesheet" href="/style.css?v=1.4.0">
+<script defer src="/install.js?v=1.5.0"></script><meta name="app-version" content="1.5.0"><title>Homecat 80 · Инженер</title>
+<link rel="stylesheet" href="/style.css?v=1.5.0">
 <header><strong><svg viewBox="0 0 44 36" width="36" fill="none" stroke="currentColor" stroke-width="3"><path d="M3 4L14 10Q22 7 30 10L41 4L39 23Q22 43 5 23Z M10 17L18 20M34 17L26 20M20 25H24"/></svg> HOME<span>CAT 80</span></strong><div id="link">Подключение…</div></header>
 <main id="pair" hidden>
 <small>ЛОКАЛЬНАЯ СЕТЬ　/　PS5</small><h1>Гоночный инженер</h1>
@@ -26,20 +26,15 @@
 </section>
 <section id="bars"><div>Тормоз <span id="br"></span><meter id="brake" max="100"></meter></div><div>Газ <span id="ga"></span><meter id="gas" max="100"></meter></div><div>Топливо <span id="fu"></span><meter id="fuel" max="100"></meter></div></section>
 <div id="candidate" hidden><button id="choose">Взять последний полный круг за эталон</button><label><input type="checkbox" id="litres">Расход включён, топливо в литрах</label><label><input type="checkbox" id="allowLine">Линия эталона проверена, сравнивать траекторию</label></div><section id="training" hidden>
-<div id="quickIntro"><strong id="quickProfile"></strong>
-<p>Проверьте машину, трассу, направление и условия. До старта пройдите шесть проб в тех же наушниках или на том же динамике. Голос включится автоматически.</p></div>
 <button id="coachStart">Тренер</button> <span id="trainingState"></span>
-<div id="calibration" hidden>
-<p>Нажимайте нужную кнопку, как только распознаете команду. Держите оба пальца наготове.</p>
-<button id="tapBrake">Тормоз</button> <button id="tapGas">Газ</button>
-</div>
+<p>Опережение команд до поправок · тормоз 480 мс, газ 550 мс.</p>
 <details><summary>Поправка на реакцию за рулём</summary>
 <p>Если опаздываете, сдвиньте вправо. Плюс означает раньше. Меняйте до старта.</p>
 <label>Тормоз <input id="trimBrake" type="range" min="-200" max="350" step="25" value="0"><output id="msBrake"></output></label>
 <label>Газ <input id="trimGas" type="range" min="-200" max="350" step="25" value="0"><output id="msGas"></output></label></details>
 <details><summary id="profileName">Мои ориентиры</summary><p id="targets"></p><p>Точки педалей взяты с круга <span id="profileTime"></span>. Вход определён по изменению направления. На другом автомобиле, покрытии или направлении выключите тренер.</p></details></section>
 <footer id="info"></footer>
-<details id="config"><summary>Звук и диагностика · v1.4.0</summary>
+<details id="config"><summary>Звук и диагностика · v1.5.0</summary>
 <div class="voices"><label for="engineerVoice">Голос инженера</label>
 <select id="engineerVoice"><option value="denis">Денис</option></select>
 <button type="button" id="listenVoice">Прослушать</button></div>
@@ -48,7 +43,7 @@
 <label>Темп <input type="range" id="rate" min=".8" max="1.4" step=".05" value="1"><output id="rateLabel"></output></label>
 <label><input id="important" type="checkbox"> Только важное</label>
 <p>Держите вкладку открытой, а экран включённым. Проверьте громкость мультимедиа и подключённые наушники.</p>
-<a id="directTest" href="/api/v1/audio/test" target="_blank">Открыть проверочную запись отдельно</a><p id="diag"></p></details>
+<a id="directTest" href="/api/v1/audio/test" target="_blank">Открыть проверочную запись отдельно</a><p id="diag"></p><section id="voiceJournal"><b>Журнал голоса</b><p>Последние 80 событий на этом устройстве. Запуск означает передачу в аудиосистему.</p><ol id="voiceLog"></ol></section></details>
 </main>
 <dialog id="historyDialog"><button id="close">Закрыть</button><h2>История заездов</h2><div id="replay" hidden><h3>Повтор · без голоса</h3><canvas id="plot" width="560" height="120" style="width:100%"></canvas><p id="sample"></p><input id="cursor" type="range" min="0" style="width:100%"><button id="pause">Старт / пауза</button> <select id="pace"><option value=".5">0,5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div><div id="list"></div></dialog>
 <dialog id="raceSettings" aria-labelledby="settingsTitle">
@@ -84,5 +79,5 @@
 <button type="button" id="installBtn" aria-expanded="false" aria-controls="installHelp">На экран «Домой»</button>
 <p id="installHelp" hidden></p>
 </aside>
-<script src="/coach.js?v=1.4.0"></script><script src="/race.js?v=1.4.0"></script><script src="/app.js?v=1.4.0"></script></html>
+<script src="/coach.js?v=1.5.0"></script><script src="/race.js?v=1.5.0"></script><script src="/app.js?v=1.5.0"></script></html>
 

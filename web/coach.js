@@ -95,20 +95,21 @@ class TrackGuide {
         const wait=eta(m.t)-advance,tag=f.lap+':'+z.n+':'+m.key;
         if(wait>.09||this.sent.has(tag))continue;
         this.sent.add(tag);
-        if(wait<-.08)continue;
+        const skip=reason=>this.onSkip?.({key:m.key,id:tag,lap:f.lap,zone:z.n,target:m.t,lead:advance},reason,f,age);
+        if(wait<-.08){skip('late');continue}
         let key=m.key;
-        if(m===br&&f.brake>=10)continue;
+        if(m===br&&f.brake>=10){skip('brake');continue}
         if(m===release){
-          if(f.brake<10||length(rk)+.05>gap||(release.t-br.t)*ratio<length(br.key)+.05)continue;
+          if(f.brake<10||length(rk)+.05>gap||(release.t-br.t)*ratio<length(br.key)+.05){skip('short');continue}
           key=rk;
         }
-        if((m===gas||m===full)&&f.speed>g.path[this.index][5]+15)continue;
+        if((m===gas||m===full)&&f.speed>g.path[this.index][5]+15){skip('speed');continue}
         if(m===gas){
           const room=(full.t-gas.t)*ratio;
-          if(f.gas>25||room<length('quick')+.05)continue;
+          if(f.gas>25||room<length('quick')+.05){skip(f.gas>25?'gas':'short');continue}
           if(room<length(key)+.05)key='quick';
         }
-        if(m===full&&(f.gas>=95||f.brake>(z.n===6?40:10)))continue;
+        if(m===full&&(f.gas>=95||f.brake>(z.n===6?40:10))){skip(f.gas>=95?'gas':'busy');continue}
         return {key,id:tag,lap:f.lap,zone:z.n,target:m.t,lead:advance,wait:Math.max(0,wait),priority:4};
       }
     }

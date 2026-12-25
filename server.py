@@ -1,5 +1,7 @@
 import asyncio, collections, contextlib, csv, io, ipaddress, json, logging, os, secrets, socket, time
+from hashlib import blake2s
 from pathlib import Path
+import re
 from aiohttp import web, WSMsgType
 from adapter import Decoder
 from engineer import Engineer
@@ -17,6 +19,59 @@ ps5 = env.get("GT7_PS5_IP")
 origin = f"http://{bind}:{port}"
 source = env.get("SOURCE", "live")
 stale = float(env.get("STALE_MS", "750")) / 1000
+
+VOICE_PHASES = frozenset("queued start end skip cancel error resume ready off".split())
+VOICE_FIELDS = {
+    "kind": frozenset("coach lap engineer test system".split()),
+    "reason": frozenset((
+        "stale late busy off hidden history important duplicate quiet expired superseded "
+        "pause disconnect device suspended blocked network decode missing timeout car "
+        "finish profile loading brake gas speed short sync locked lost start rate change "
+        "muted test disabled session error complete retry"
+    ).split()),
+    "key": frozenset(
+        "test brake soft release short quick gas full gain loss same lift".split()
+    ) | {f"in{i}" for i in range(1, 7)}
+      | {f"{p}{i}" for p in ("win", "lost") for i in range(1, 10)},
+}
+VOICE_LIMITS = dict(
+    lap=65535, zone=255, seq=2**32 - 1, age_ms=3600000, wait_ms=60000, lead_ms=60000,
+    offset_ms=3600000, target_ms=86400000, elapsed_ms=86400000,
+)
+
+
+def parse_voice_log(raw):
+    """Decode the fixed diagnostic schema. No browser-supplied free text."""
+    if len(raw.encode("utf-8")) > 1024:
+        return None
+    try:
+        msg = json.loads(raw)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(msg, dict) or msg.get("type") != "voice-log":
+        return None
+    if not isinstance(msg.get("id"), str) or not re.fullmatch(r"[A-Za-z0-9:_.-]{1,96}", msg["id"]):
+        return None
+    if not isinstance(msg.get("phase"), str) or msg["phase"] not in VOICE_PHASES:
+        return None
+    if msg.keys() - {"type", "id", "phase"} - VOICE_FIELDS.keys() - VOICE_LIMITS.keys():
+        return None
+    values = {"phase": msg["phase"]}
+    for key, choices in VOICE_FIELDS.items():
+        value = msg.get(key)
+        if value is None or value == "":
+            continue
+        if not isinstance(value, str) or value not in choices:
+            return None
+        values[key] = value
+    for key, limit in VOICE_LIMITS.items():
+        value = msg.get(key)
+        if value is None:
+            continue
+        if type(value) not in (int, float) or not 0 <= value <= limit:
+            return None
+        values[key] = round(value)
+    return msg["id"], values
 
 
 class Race(asyncio.DatagramProtocol):
@@ -41,6 +96,10 @@ class Race(asyncio.DatagramProtocol):
         self.lap_pending = None
         self.generation = 0
         self.event = None
+        self.voice_log = collections.deque(maxlen=80)
+        self.voice_origins = collections.OrderedDict()
+        self.log_key = secrets.token_bytes(16)
+        self.log_budget = collections.deque()
         self.profile = (
             json.loads((data / "profile.json").read_text())
             if (data / "profile.json").exists()
@@ -57,6 +116,10 @@ class Race(asyncio.DatagramProtocol):
 
     def emit(self, e):
         self.event = e
+        if e.get("id"):
+            self.voice_origins[e["id"]] = e.get("sid")
+            if len(self.voice_origins) > 128:
+                self.voice_origins.popitem(last=False)
         self.save("event", e)
         if not self.clients:
             return
@@ -215,6 +278,8 @@ class Race(asyncio.DatagramProtocol):
         self.db = Store(
             data / "homecat.sqlite", minimum=float(env.get("MIN_FREE_GIB", "2"))
         )
+        if source == "live":
+            await asyncio.to_thread(self.restore_voice_log)
         self.task = asyncio.create_task(self.tick())
         if source == "demo":
             from demo import simulate
@@ -250,6 +315,43 @@ class Race(asyncio.DatagramProtocol):
                 self.engine.finish("idle")
             await asyncio.sleep(0.5)
 
+    def restore_voice_log(self):
+        rows = self.db.rows(
+            "SELECT data FROM events WHERE id GLOB 'voice-*' ORDER BY rowid DESC LIMIT 80"
+        )
+        self.voice_log.extend(json.loads(row["data"]) for row in rows)
+
+    def record_voice_log(self, raw, voice, recent):
+        now = clock()
+        while recent and recent[0] <= now - 1:
+            recent.popleft()
+        while self.log_budget and self.log_budget[0] <= now - 60:
+            self.log_budget.popleft()
+        if len(recent) >= 20 or len(self.log_budget) >= 600:
+            self.stats["voice-log-limited"] += 1
+            return
+        recent.append(now)
+        parsed = parse_voice_log(raw)
+        if not parsed:
+            self.stats["voice-log-invalid"] += 1
+            return
+        client_id, fields = parsed
+        sid = self.engine.sid
+        # Only publish a source id if this process actually emitted it.
+        origin_id = client_id.removeprefix(voice + "-")
+        if origin_id in self.voice_origins:
+            fields["source_id"] = origin_id
+            sid = self.voice_origins[origin_id]
+        event = dict(
+            type="voice-log", id="voice-" + secrets.token_hex(16), sid=sid, voice=voice,
+            cue_id=blake2s(client_id.encode(), key=self.log_key, digest_size=12).hexdigest(),
+            at_ms=time.time_ns() // 1000000, mono=now, **fields,
+        )
+        self.log_budget.append(now)
+        self.stats["voice-log"] += 1
+        self.voice_log.appendleft(event)
+        self.save("event", event)
+
     async def ws(self, r):
         ws = web.WebSocketResponse(heartbeat=12, max_msg_size=2048)
         await ws.prepare(r)
@@ -277,11 +379,15 @@ class Race(asyncio.DatagramProtocol):
                 await asyncio.sleep(0.05)
 
         last_report = 0
+        recent = collections.deque()
         task = asyncio.create_task(sender())
         task.add_done_callback(lambda _: asyncio.create_task(ws.close()))
         try:
             async for msg in ws:
                 if msg.type != WSMsgType.TEXT:
+                    continue
+                if msg.data.lstrip().startswith("{"):
+                    self.record_voice_log(msg.data, q.voice, recent)
                     continue
                 if msg.data.startswith("voice:") and msg.data[6:] in self.voices:
                     q.voice = msg.data[6:]
@@ -551,6 +657,9 @@ def make_app():
             )
         )
 
+    async def voice_log(r):
+        return web.json_response(list(race.voice_log), headers={"Cache-Control": "no-store"})
+
     async def audio(r):
         key = r.match_info["key"]
         name = r.query.get("voice", "denis")
@@ -608,6 +717,7 @@ def make_app():
             web.get("/healthz", health),
             web.post("/api/v1/pair", pair),
             web.get("/api/v1/status", status),
+            web.get("/api/v1/voice-log", voice_log),
             web.get("/api/v1/live", race.ws),
             web.get("/api/v1/audio/{key}", audio),
             web.get("/api/v1/sessions", race.history),

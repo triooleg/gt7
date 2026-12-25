@@ -1,6 +1,9 @@
 import unittest, tempfile, math, sqlite3, time
+import collections, ipaddress, json
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
+from aiohttp.test_utils import TestClient, TestServer
 from adapter import Decoder
 from demo import sample
 from engineer import Engineer, features, advice, fuel_plan, spoken_time
@@ -274,6 +277,97 @@ class Tests(unittest.TestCase):
 
 if False:
     unittest.main()
+
+
+class VoiceLogTests(unittest.IsolatedAsyncioTestCase):
+    def test_validation_and_rate(self):
+        msg = dict(type="voice-log", id="lap-1", phase="queued")
+        for bad in (
+            dict(id="a" * 97), dict(id=None), dict(id="a b"), dict(phase=[]),
+            dict(seq=2**32), dict(age_ms=True), dict(target_ms=-2), dict(wait_ms=float("nan")),
+            dict(kind="unknown"), dict(key="private"), dict(reason={"a": 1}),
+            dict(text="private"), dict(voice="irina"), dict(type="other"),
+        ):
+            self.assertIsNone(server.parse_voice_log(json.dumps({**msg, **bad})))
+        for raw in ("{", "null", "[]", json.dumps(msg) + " " * 1025):
+            self.assertIsNone(server.parse_voice_log(raw))
+        race = server.Race()
+        recent = collections.deque()
+        race.save = lambda *a: None
+        with patch.object(server, "clock", return_value=0):
+            for _ in range(21):
+                race.record_voice_log(json.dumps(msg), "denis", recent)
+        self.assertEqual(len(race.voice_log), 20)
+        self.assertEqual(race.stats["voice-log-limited"], 1)
+        with patch.object(server, "clock", return_value=1):
+            race.record_voice_log(json.dumps(msg), "denis", recent)
+        self.assertEqual(len(race.voice_log), 21)
+
+    async def test_authenticated_ws_without_frames_and_restore(self):
+        with tempfile.TemporaryDirectory() as d, patch.multiple(
+            server, source="live", data=Path(d), net=ipaddress.ip_network("127.0.0.0/8"),
+        ):
+            (Path(d) / "sessions.json").write_text(json.dumps({"fixture": time.time() + 60}))
+            app = server.make_app()
+            race = app.cleanup_ctx[0].__self__
+            app.cleanup_ctx.clear()  # Test HTTP and WS without a UDP receiver or a Piper process.
+            race.db = Store(Path(d) / "voice.sqlite", minimum=0)
+            race.voices["irina"] = server.Speech("irina")
+            path = "/api/v1/voice-log"
+            auth = {"Cookie": "hc=fixture"}
+            try:
+                race.emit(dict(id="lap1", sid="finished", kind="lap_result"))
+                async with TestClient(TestServer(app)) as c:
+                    u = str(c.make_url("/")).rstrip("/")
+                    with patch.object(server, "origin", u):
+                        self.assertEqual((await c.get(path)).status, 401)
+                        res = await c.get(path, headers={**auth, "Origin": "http://other"})
+                        self.assertEqual(res.status, 403)
+                        async with c.ws_connect("/api/v1/live", origin=u, headers=auth) as ws:
+                            await ws.send_str("voice:irina")
+                            await ws.send_str("played")
+                            await ws.send_str("{invalid")
+                            await ws.send_json(dict(type="voice-log", id="irina-lap1", phase="end", kind="lap"))
+                            for phase in ("start", "cancel"):
+                                await ws.send_json(dict(
+                                    type="voice-log", id="never-store-this-id", phase=phase,
+                                    kind="coach", key="brake", reason="busy", age_ms=12.3,
+                                    seq=0, zone=1, lead_ms=None,
+                                ))
+                            await ws.send_str("ping:1")
+                            for _ in range(12):
+                                if (await ws.receive_json(timeout=2))["type"] == "pong":
+                                    break
+                            else:
+                                self.fail("no pong after voice log")
+                        resp = await c.get(path, headers=auth)
+                        self.assertEqual(resp.headers["Cache-Control"], "no-store")
+                        rows = await resp.json()
+                        self.assertEqual([r["phase"] for r in rows], ["cancel", "start", "end"])
+                        self.assertTrue(all(r["voice"] == "irina" and r["at_ms"] > 0 for r in rows))
+                        self.assertEqual(rows[0]["cue_id"], rows[1]["cue_id"])
+                        self.assertNotEqual(rows[0]["id"], rows[1]["id"])
+                        self.assertNotIn("never-store-this-id", json.dumps(rows))
+                        self.assertIsNone(rows[0]["sid"])
+                        self.assertEqual(rows[0]["age_ms"], 12)
+                        self.assertNotIn("lead_ms", rows[0])
+                        self.assertEqual(rows[2]["source_id"], "lap1")
+                        self.assertEqual(rows[2]["sid"], "finished")
+                        self.assertEqual(race.stats["played"], 1)
+                        self.assertEqual(race.stats["voice-log-invalid"], 1)
+                for i in range(81):
+                    race.record_voice_log(json.dumps(dict(
+                        type="voice-log", id="test", phase="ready", seq=i,
+                    )), "denis", collections.deque())
+            finally:
+                race.db.close()
+            self.assertEqual(race.db.lost, 0)
+            restarted = server.Race()
+            restarted.db = race.db
+            restarted.restore_voice_log()
+            self.assertEqual(len(restarted.voice_log), 80)
+            self.assertEqual(restarted.voice_log, race.voice_log)
+            self.assertEqual(restarted.voice_log[0]["seq"], 80)
 
 
 class VoiceTests(unittest.IsolatedAsyncioTestCase):

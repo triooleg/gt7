@@ -121,13 +121,14 @@ dialog h2{font-size:1.1em}
 header #quickCoach{flex:none;min-height:2.35em;padding:0 .8em;background:var(--green);color:#111809;font-weight:800;white-space:nowrap;border-radius:.8em}
 header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);border:1px solid #679942}
 #quickCoach:not([hidden])+#name{font-size:1em;color:#c6d3de}
+#restoreSound{color:#ffcf87;font-size:.91em;font-weight:bold}#restoreSound:not([hidden])+#name{display:none}
 #raceVoice{color:#ffd285}
 #raceVoice[aria-pressed=true]{color:var(--green)}
 #tools button{width:100%;margin:.5em 0}
 </style>
 <main>
 <header><div class="row logo"><svg viewBox="0 0 44 36" fill="none" stroke-width="3"><path d="M3 4L14 10Q22 7 30 10L41 4L39 23Q22 43 5 23Z M10 17L18 20M34 17L26 20M20 25H24"/></svg><div>HOMECAT <em>80</em></div></div>
-<div class="title"><button id="quickCoach" hidden aria-pressed="false" aria-label="Включить тренера">▶ Тренер</button><b id="name"></b></div><span class="chip" id="link"></span><div class="row"><small>Круг</small><b id="lap" style="font-size:1.3em"></b></div>
+<div class="title"><button id="quickCoach" hidden aria-pressed="false" aria-label="Включить тренера">▶ Тренер</button><button id="restoreSound" hidden>Вернуть звук</button><b id="name"></b></div><span class="chip" id="link"></span><div class="row"><small>Круг</small><b id="lap" style="font-size:1.3em"></b></div>
 <button id="toggle" aria-label="Пауза"></button>
 <button id="raceVoice" hidden aria-label="Включить голос" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3Z"/><path id="waves" d="M17 9L23 15M23 9L17 15"/></svg></button>
 <button id="full" aria-label="Полный экран"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
@@ -227,7 +228,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  const icon=(label,d)=>{q('toggle').setAttribute('aria-label',label);q('toggle').innerHTML='<svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>'};
  if(!demo){
  icon('Настройки гонки','M14 5L7 12 14 19M7 12H22');q('toggle').onclick=()=>{host.hidden=true;clear()};
- q('tools').innerHTML='<p>Кнопка динамика включает голос. Стрелка открывает настройки голоса и тренера. В разделе «Заезд» доступны колёса, история и обычная панель.</p>';
+ q('tools').innerHTML='<p>«Тренер» сразу включает голос и подсказки SUGO для Prius. Кнопка динамика включает голос инженера. Стрелка открывает настройки голоса и тренера. В разделе «Заезд» доступны колёса, история и обычная панель.</p>';
  q('quickCoach').hidden=false;
  q('raceVoice').hidden=false;
  if(document.fullscreenEnabled){
@@ -283,8 +284,9 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  put('link',demo?(m.paused?'ДЕМО':'ДЕМО'):m.source==='demo'?'ДЕМО':ok?(m.hz??'—')+' Гц':({unconfirmed:'Ожидание',stale:'Задержка'})[m.state]||status);
  q('link').style.color=!demo&&ok&&m.source==='live'?'#bdff43':'#ffd285';
  const coachOn=q('quickCoach').ariaPressed==='true';
- put('name',pt&&trackTitle(profile)?(coachOn?'':'Тренер · ')+trackTitle(profile):
-  coachOn?(ok?'Поиск позиции':'Жду заезд'):'Гоночный инженер');
+ const coachMessage=q('quickCoach').dataset.status||(coachOn&&!pt&&ok&&!f.lid?'Жду заезд':'');
+ put('name',coachMessage||(pt&&trackTitle(profile)?(coachOn?'':'Тренер · ')+trackTitle(profile):
+  coachOn?(ok?'Поиск позиции':'Жду заезд'):'Гоночный инженер'));
  put('lap',f.finished?'Финиш':f.lap>0?f.lap+(f.total?' / '+f.total:''):'—');
  put('now',fmt(f.t*1000));put('last',fmt(f.last));put('refLabel',pt?'Эталон':'Лучший');put('ref',fmt(pt?profile.times?.[0]?.[1]:f.best));
  put('km',num(f.speed)?Math.round(f.speed):'—');put('gear',f.gear??'—');put('rev',f.rpm??'—');
@@ -334,7 +336,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  const urgent=active?.priority===4,accent=urgent&&/тормоз|тормози/i.test(active.text)?'#ff766b':'#bdff43';
  q('cue').style.color=urgent?accent:'#f6f9fb';q('arrow').style.color=q('zone').style.color=accent;
  put('zone',!ok?'Состояние':z?'Зона '+z.n+' / '+profile.zones.length+' · '+z.side:'Гоночный инженер');
- let line=!ok?status:f.finished?'Финиш':!fresh?'Синхронизация':active?.text||m.err||(z?z.side+' поворот':pt?'Прямая':coach?'Поиск позиции':m.reference?'Сравнение с эталоном':'Заезд без тренера');
+ let line=!ok?status:f.finished?'Финиш':!fresh?'Синхронизация':active?.text||m.err||(z?z.side+' поворот':pt?'Прямая':coachOn?(coachMessage||'Поиск позиции'):m.reference?'Сравнение с эталоном':'Заезд без тренера');
  if(!active&&fresh&&deficit&&!mark)line='Не хватает '+Math.ceil(m.plan.add)+' л';
  put('cue',line);q('cue').title=line;q('cue').style.setProperty('--size',line.length>23?'1.02em':line.length>17?'1.34em':'1.8em');q('cue').style.fontSize=line.length>24?'1.15em':line.length>17?'1.55em':'2em';
  put('mark',mark?words||'До отметки':'Запас');put('distance',mark?'≈ '+Math.round(gap):ok&&num(f.fuel)&&f.capacity>0?Math.round(f.fuel*100/f.capacity):'—');put('unit',mark?'м':num(f.fuel)&&f.capacity>0?'%':'');
