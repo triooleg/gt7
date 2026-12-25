@@ -55,3 +55,12 @@
 #raceSettings #backToRace{background:var(--lime);color:#11160c}
 #raceSettings #panelVoice[aria-pressed=true]{color:var(--lime);background:#26361f}
 @media(max-height:480px){.panelHead{padding:4px 14px}.panelHead small{display:none}.panelHead h2{font-size:17px}.panelFoot{padding:5px 14px}#raceSettings{max-height:96dvh}}
+
+#quickIntro,.quick .panelTabs,.quick .panelFoot,.quick #training details,.quick.busy #quickIntro,.quick.busy #coachStart{display:none}
+.quick #quickIntro{display:block}
+#raceSettings.quick #coachStart{background:var(--lime);color:#11160c;font-weight:bold}
+#raceSettings.quick #trainingState{margin:12px 0;color:var(--lime);font-weight:bold}
+.quick #calibration{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.quick #calibration[hidden]{display:none}
+.quick #calibration p{grid-column:1/-1}
+.quick #calibration button{width:100%;font-size:20px}

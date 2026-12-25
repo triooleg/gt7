@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from adapter import Decoder
 from demo import sample
-from engineer import Engineer, features, advice, fuel_plan
+from engineer import Engineer, features, advice, fuel_plan, spoken_time
 from strategy import target_speed, line_tip, crossing, pit_window, tyre_tip
 from storage import Store
 import server
@@ -51,6 +51,86 @@ class WheelTests(unittest.TestCase):
         self.assertIsNone(f.get("tyreWearPct"))
         self.assertIsNone(f.get("position"))
         self.assertIsNone(f.get("fieldSize"))
+
+
+class LapResultTests(unittest.TestCase):
+    def setUp(self):
+        self.events = []
+        self.writes = []
+        self.e = Engineer(self.events.append, lambda k, v: self.writes.append((k, v)))
+
+    @property
+    def results(self):
+        return [e for e in self.events if e.get("kind") == "lap_result"]
+
+    def frames(self, start, stop, last, **fields):
+        for i in range(start, stop, 6):
+            self.e.feed(dict(sample(i), last=last, **fields), 100 + i / 60)
+
+    def test_time_and_extrema_are_session_local(self):
+        self.assertEqual(spoken_time(107376), "минута 47, 376")
+        self.assertEqual(spoken_time(61005), "минута 1, ноль ноль 5")
+        for index, last in enumerate([0, 20000, 30000, 29800, 30200, 30100]):
+            self.frames(1800 * index, 1800 * (index + 1), last)
+        self.assertEqual([e["lap"] for e in self.results], [1, 2, 3, 4, 5])
+        self.assertEqual([e["best_ms"] for e in self.results], [None, 30000, 29800, 29800, 29800])
+        self.assertEqual([e["result"] for e in self.results], [None, None, "best", "worst", None])
+        self.assertIn("Это твой лучший круг", self.results[2]["text"])
+        self.assertIn("Это твой худший круг", self.results[3]["text"])
+        self.assertIn("Лучший — 29, 800", self.results[4]["text"])
+        self.assertTrue(all(e["priority"] < 4 for e in self.results))
+        old_sid = self.e.sid
+        self.e.feed(sample(0), 300)
+        self.assertIsNone(self.e.best_ms)
+        self.assertIsNone(self.e.worst_ms)
+        self.assertNotEqual(old_sid, self.e.sid)
+
+    def test_full_opening_lap_compared_with_second(self):
+        self.frames(0, 1800, 0)
+        self.frames(1800, 3600, 30100)
+        self.frames(3600, 3630, 29950)
+        self.assertEqual([r["best_ms"] for r in self.results], [30100, 29950])
+        self.assertEqual(self.results[-1]["result"], "best")
+
+    def test_equal_then_delayed_time_only_once(self):
+        self.frames(0, 1800, 0)
+        self.frames(1800, 5400, 30000)
+        self.assertEqual([e["result"] for e in self.results], [None, None])
+        self.frames(5400, 5460, 30000)
+        self.assertEqual(len(self.results), 2)
+        self.frames(5460, 5700, 29876)
+        self.assertEqual(len(self.results), 3)
+        self.assertEqual(self.results[-1]["result"], "best")
+        self.assertEqual(self.e.times[-1], 29.876)
+        self.assertEqual([v[0] for k, v in self.writes if k == "confirm"], [29876])
+
+    def test_pause_skip_missing_and_stale_do_not_set_records(self):
+        self.frames(0, 1800, None)
+        self.frames(1800, 3600, 31000)
+        self.frames(3600, 3612, 30000)
+        self.frames(3612, 3630, 30000, state="pause")
+        self.frames(3630, 5400, 30000)
+        self.frames(5400, 7200, 28000)
+        self.assertFalse(self.results[-1]["comparable"])
+        self.assertEqual(self.e.best_ms, 30000)
+        self.frames(7200, 9000, None)
+        self.frames(10800, 10860, 29000)
+        self.assertEqual([e["lap"] for e in self.results], [1, 2, 3])
+
+    def test_finish_immediate_and_late(self):
+        for late in (True, False):
+            with self.subTest(late=late):
+                self.events.clear()
+                self.frames(0, 1800, 0, total=2)
+                self.frames(1800, 3600, 31000, total=2)
+                self.frames(3600, 3630, 31000 if late else 30000, total=2)
+                self.frames(3630, 3900, 30000, total=0)
+                self.assertEqual(len(self.results), 2)
+                self.assertTrue(self.results[-1]["finished"])
+                self.assertEqual(self.results[-1]["last_ms"], 30000)
+                self.assertEqual(self.results[-1]["sid"], self.results[0]["sid"])
+                self.assertEqual(sum("Финиш" in e["text"] for e in self.events), 1)
+                self.assertIsNone(self.e.sid)
 
 
 class Tests(unittest.TestCase):
@@ -197,6 +277,21 @@ if False:
 
 
 class VoiceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_lap_survives_simultaneous_pit_call(self):
+        r = server.Race()
+        r.clients["driver"] = object()
+        r.save = lambda *args: None
+        calls = []
+
+        async def render(event, *_):
+            calls.append(event["kind"])
+
+        r.render = render
+        r.emit(dict(kind="lap_result", priority=2, ttl=25))
+        r.emit(dict(kind="pit", priority=3, ttl=5))
+        await r.voice_task
+        self.assertEqual(calls, ["pit", "lap_result"])
+
     async def test_voice_routing(self):
         import asyncio
         r = server.Race()

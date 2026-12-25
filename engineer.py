@@ -1,10 +1,42 @@
 """Session-local race engineer. All timing is monotonic, in seconds."""
 
 from collections import deque
+from dataclasses import dataclass
 from math import dist, ceil, atan2
 from statistics import median
 from uuid import uuid4
 from strategy import pit_window, tyre_tip, crossing, target_speed, line_tip
+
+
+def spoken_time(ms):
+    """Short racing callout, with explicit leading zeroes in the fraction."""
+    minutes, rest = divmod(ms, 60000)
+    seconds, fraction = divmod(rest, 1000)
+    if not minutes:
+        prefix = ""
+    elif minutes == 1:
+        prefix = "минута "
+    elif minutes == 2:
+        prefix = "две минуты "
+    elif minutes in (3, 4):
+        prefix = f"{minutes} минуты "
+    else:
+        prefix = f"{minutes} минут "
+    zeroes = "ноль " * (3 - len(str(fraction)))
+    return f"{prefix}{seconds}, {zeroes}{fraction}"
+
+
+@dataclass
+class LapResult:
+    sid: str
+    lid: str
+    lap: int
+    valid: bool
+    stamp: float
+    previous: int
+    fallback: int | None
+    finished: bool
+    opening_ms: int | None = None
 
 
 def fuel_plan(fuel, rate, laps, reserve=1):
@@ -105,6 +137,8 @@ class Engineer:
         self.finish_key = None
         self.paused_at = None
         self.confirm = None
+        # Separate confirmed GT7 times from local estimates used for strategy.
+        self.best_ms = self.worst_ms = None
 
     def say(self, text, priority=1, ttl=5):
         if self.now - self.last_voice < (12 if priority == 1 else 5) and priority < 3:
@@ -143,21 +177,71 @@ class Engineer:
         self.warned = set()
         self.save("lap", (self.lid, self.sid, self.lap))
 
+    def report_lap(self, lap, ms, include_finish=False):
+        result = None
+        # A recording may begin midway through the first lap. Compare it only
+        # when the observed interval covers the official lap to within 250 ms.
+        comparable = lap.valid or (
+            lap.opening_ms is not None and abs(lap.opening_ms - ms) <= 250
+        )
+        if comparable:
+            if self.best_ms is None:
+                self.best_ms = self.worst_ms = ms
+            elif ms < self.best_ms:
+                self.best_ms, result = ms, "best"
+            elif ms > self.worst_ms:
+                self.worst_ms, result = ms, "worst"
+        text = ("Финиш. " if include_finish else "") + f"Круг {lap.lap}. {spoken_time(ms)}."
+        if result:
+            text += " Это твой лучший круг." if result == "best" else " Это твой худший круг."
+        if self.best_ms and self.best_ms != ms:
+            text += f" Лучший — {spoken_time(self.best_ms)}."
+        self.last_voice = self.now
+        self.emit(dict(
+            id=uuid4().hex, kind="lap_result", sid=lap.sid, lap=lap.lap, lid=lap.lid,
+            last_ms=ms, best_ms=self.best_ms, result=result, finished=lap.finished,
+            comparable=comparable, text=text, priority=3 if lap.finished else 2, ttl=25,
+        ))
+
+    def confirm_lap(self, f):
+        pending = self.confirm
+        if not pending:
+            return
+        last = f.get("last") or 0
+        if self.now - pending.stamp > 2:
+            # A repeated time is plausible only for a matching lap duration.
+            if pending.fallback and last == pending.fallback:
+                self.report_lap(pending, last)
+        elif last > 0 and last != pending.previous:
+            self.save("confirm", (last, pending.lid))
+            if pending.valid and self.times:
+                self.times[-1] = last / 1000
+            self.report_lap(pending, last)
+        else:
+            return
+        self.confirm = None
+
     def close_lap(self, f):
         duration = self.now - self.start
         valid = not self.reason and self.s > 100 and duration > 5
         last = None
-        previous = self.prev["last"]
+        previous = self.prev.get("last") or 0
+        self.confirm = None
         if f["lap"] == self.lap + 1:
-            if f["last"] > 0 and (
+            if (f.get("last") or 0) > 0 and (
                 f["last"] != previous or abs(f["last"] - duration * 1000) < 1000
             ):
                 last = f["last"]
-            self.confirm = (
-                (self.lid, previous, self.now)
-                if last is None or last == previous
-                else None
+            lap = LapResult(
+                self.sid, self.lid, self.lap, valid, self.now,
+                previous, last, bool(f.get("finished")),
+                round(duration * 1000) if self.lap == 1 and self.reason == "partial"
+                and self.s > 100 and duration > 5 else None,
             )
+            if last is None or last == previous:
+                self.confirm = lap
+            else:
+                self.report_lap(lap, last, include_finish=lap.finished)
         self.save(
             "close",
             (
@@ -335,16 +419,25 @@ class Engineer:
             "pause",
         ):
             f["finished"] = True
+            if f["state"] == "running":
+                self.confirm_lap(f)
             return
+        if self.finish_key:
+            self.confirm = None
+            self.best_ms = self.worst_ms = None
         self.finish_key = None
         if f["state"] == "running" and 0 < f["total"] < f["lap"]:
             f["finished"] = True
             if self.sid and self.lap == f["total"] and self.prev["car"] == f["car"]:
                 self.close_lap(f)
-                self.say("Финиш. Гонка завершена", 3)
+                if self.confirm or f["lap"] != self.lap + 1:
+                    self.say("Финиш. Гонка завершена", 3)
                 self.save("finished", (self.sid,))
+                # A late official result can arrive after the recorder closes.
+                pending, best, worst = self.confirm, self.best_ms, self.worst_ms
                 self.sid = None
                 self.finish("finished")
+                self.confirm, self.best_ms, self.worst_ms = pending, best, worst
             elif self.sid:
                 self.finish("outside")
             self.finish_key = (f["car"], f["lap"])
@@ -387,13 +480,7 @@ class Engineer:
             self.close_lap(f)
             self.start_lap(f, skip)
             self.prev = None
-        if self.confirm:
-            lid, old, stamp = self.confirm
-            if now - stamp > 2:
-                self.confirm = None
-            elif f["last"] > 0 and f["last"] != old:
-                self.save("confirm", (f["last"], lid))
-                self.confirm = None
+        self.confirm_lap(f)
         if self.prev:
             step = dist(self.prev["pos"], f["pos"])
             if step > max(12, f["speed"] / 3.6 * (now - self.prev["mono"]) * 2 + 4):

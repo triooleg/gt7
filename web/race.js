@@ -118,13 +118,16 @@ dialog h2{font-size:1.1em}
  .target{padding-left:.65em}
  footer{gap:.75em;padding:0 .85em}
 }
+header #quickCoach{flex:none;min-height:2.35em;padding:0 .8em;background:var(--green);color:#111809;font-weight:800;white-space:nowrap;border-radius:.8em}
+header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);border:1px solid #679942}
+#quickCoach:not([hidden])+#name{font-size:1em;color:#c6d3de}
 #raceVoice{color:#ffd285}
 #raceVoice[aria-pressed=true]{color:var(--green)}
 #tools button{width:100%;margin:.5em 0}
 </style>
 <main>
 <header><div class="row logo"><svg viewBox="0 0 44 36" fill="none" stroke-width="3"><path d="M3 4L14 10Q22 7 30 10L41 4L39 23Q22 43 5 23Z M10 17L18 20M34 17L26 20M20 25H24"/></svg><div>HOMECAT <em>80</em></div></div>
-<div class="title"><b id="name"></b></div><span class="chip" id="link"></span><div class="row"><small>Круг</small><b id="lap" style="font-size:1.3em"></b></div>
+<div class="title"><button id="quickCoach" hidden aria-pressed="false" aria-label="Включить тренера">▶ Тренер</button><b id="name"></b></div><span class="chip" id="link"></span><div class="row"><small>Круг</small><b id="lap" style="font-size:1.3em"></b></div>
 <button id="toggle" aria-label="Пауза"></button>
 <button id="raceVoice" hidden aria-label="Включить голос" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3Z"/><path id="waves" d="M17 9L23 15M23 9L17 15"/></svg></button>
 <button id="full" aria-label="Полный экран"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
@@ -225,6 +228,7 @@ dialog h2{font-size:1.1em}
  if(!demo){
  icon('Настройки гонки','M14 5L7 12 14 19M7 12H22');q('toggle').onclick=()=>{host.hidden=true;clear()};
  q('tools').innerHTML='<p>Кнопка динамика включает голос. Стрелка открывает настройки голоса и тренера. В разделе «Заезд» доступны колёса, история и обычная панель.</p>';
+ q('quickCoach').hidden=false;
  q('raceVoice').hidden=false;
  if(document.fullscreenEnabled){
    q('full').textContent='Полный экран';
@@ -278,7 +282,9 @@ dialog h2{font-size:1.1em}
  const status=({pause:'Пауза',menu:'Меню GT7',waiting:'Ожидание',unconfirmed:'Нет данных',offline:'Нет связи'})[m.state]||'Данные устарели';
  put('link',demo?(m.paused?'ДЕМО':'ДЕМО'):m.source==='demo'?'ДЕМО':ok?(m.hz??'—')+' Гц':({unconfirmed:'Ожидание',stale:'Задержка'})[m.state]||status);
  q('link').style.color=!demo&&ok&&m.source==='live'?'#bdff43':'#ffd285';
- put('name',pt&&trackTitle(profile)?'Тренер · '+trackTitle(profile):'Гоночный инженер');
+ const coachOn=q('quickCoach').ariaPressed==='true';
+ put('name',pt&&trackTitle(profile)?(coachOn?'':'Тренер · ')+trackTitle(profile):
+  coachOn?(ok?'Поиск позиции':'Жду заезд'):'Гоночный инженер');
  put('lap',f.finished?'Финиш':f.lap>0?f.lap+(f.total?' / '+f.total:''):'—');
  put('now',fmt(f.t*1000));put('last',fmt(f.last));put('refLabel',pt?'Эталон':'Лучший');put('ref',fmt(pt?profile.times?.[0]?.[1]:f.best));
  put('km',num(f.speed)?Math.round(f.speed):'—');put('gear',f.gear??'—');put('rev',f.rpm??'—');

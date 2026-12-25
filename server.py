@@ -38,6 +38,7 @@ class Race(asyncio.DatagramProtocol):
         self.audio = {}
         self.voice_task = None
         self.pending = None
+        self.lap_pending = None
         self.generation = 0
         self.event = None
         self.profile = (
@@ -59,18 +60,25 @@ class Race(asyncio.DatagramProtocol):
         self.save("event", e)
         if not self.clients:
             return
-        if self.pending and self.pending[0]["priority"] > e["priority"]:
-            return
-        if self.pending:
-            self.stats["superseded"] += 1
-        self.pending = (e, self.generation, clock())
+        if e.get("kind") == "lap_result":
+            self.lap_pending = (e, self.generation, clock())
+        else:
+            if self.pending and self.pending[0]["priority"] > e["priority"]:
+                return
+            if self.pending:
+                self.stats["superseded"] += 1
+            self.pending = (e, self.generation, clock())
         if self.voice_task is None or self.voice_task.done():
             self.voice_task = asyncio.create_task(self.voice_loop())
 
     async def voice_loop(self):
-        while self.pending:
-            e, generation, stamp = self.pending
-            self.pending = None
+        while self.pending or self.lap_pending:
+            if self.pending and (not self.lap_pending or self.pending[0]["priority"] >= 3):
+                e, generation, stamp = self.pending
+                self.pending = None
+            else:
+                e, generation, stamp = self.lap_pending
+                self.lap_pending = None
             if self.generation == generation and clock() - stamp < e["ttl"]:
                 await self.render(e, generation, stamp)
 
@@ -82,7 +90,8 @@ class Race(asyncio.DatagramProtocol):
         key = e["id"] if name == "denis" else name + "-" + e["id"]
         try:
             audio = await asyncio.wait_for(
-                asyncio.to_thread(self.voices[name].wav, e["text"]), 4
+                asyncio.to_thread(self.voices[name].wav, e["text"]),
+                12 if e.get("kind") == "lap_result" else 4,
             )
         except Exception:
             logging.exception("TTS")
@@ -244,7 +253,7 @@ class Race(asyncio.DatagramProtocol):
     async def ws(self, r):
         ws = web.WebSocketResponse(heartbeat=12, max_msg_size=2048)
         await ws.prepare(r)
-        q = self.clients[ws] = asyncio.Queue(1)
+        q = self.clients[ws] = asyncio.Queue(2)
 
         q.voice = r.query.get("voice", "denis")
         if q.voice not in self.voices:

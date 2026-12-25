@@ -60,7 +60,61 @@ async function run(engine){
    push();window.pump=setInterval(push,50)
   });
   const audio=await p.evaluate(()=>!!(window.AudioContext||window.webkitAudioContext));
+  await p.click('#quickCoach');
+  await p.waitForSelector('#quickIntro');
+  assert(await p.evaluate(()=>!enabled&&!trainer&&panel.classList.contains('quick')));
+  await p.click('#dismissPanel');
   if(audio){
+   for(const finish of [false,true]){
+    await p.click('#quickCoach');
+    await p.click('#coachStart');
+    await p.waitForFunction(()=>!!trial);
+    assert(await p.evaluate(()=>enabled&&sockets.length===1&&!node));
+    if(!finish){
+     await p.click('#dismissPanel');
+     assert(await p.evaluate(()=>!trial&&!loading&&!trainer));
+     continue;
+    }
+    if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-quick.png')});
+    await p.evaluate(()=>{
+     for(let i=0;i<6;i++){trial.start=ctx.currentTime-.45;tap(trial.key)}
+    });
+    assert(await p.evaluate(()=>!!trainer&&!panel.open&&enabled&&sockets.length===1));
+    await p.waitForSelector('#quickCoach[aria-pressed=true]');
+    await p.click('#quickCoach');
+    assert(await p.evaluate(()=>!trainer&&enabled&&!panel.open));
+    await p.click('#raceVoice');
+   }
+   // Wait for the first corner, then let a pedal command interrupt the lap report.
+   await p.click('#raceVoice');
+   await p.evaluate(()=>{
+    cancel();
+    clearInterval(pump);
+    trainer={locked:true,quiet:true};
+    window.report={type:'event',kind:'lap_result',id:'result',voice:selector.value,
+     sid:'s',lap:3,last_ms:107376,priority:2,ttl:25,text:'Это твой лучший круг'};
+    ws.onmessage({data:JSON.stringify(report)});
+    playLapReport(sample.f);
+   });
+   assert(await p.evaluate(()=>lapReport&&!lapReport.playing&&!node));
+   await p.evaluate(async()=>{
+    trainer=null;
+    last=performance.now();
+    window.pump=setInterval(push,50);
+    await speak({id:'status',priority:1,ttl:4,text:'Круг 4',buffer:ctx.createBuffer(1,ctx.sampleRate/5,ctx.sampleRate)});
+   });
+   assert(await p.evaluate(()=>lapReport&&!lapReport.playing&&priority===1));
+   await p.waitForFunction(()=>lapReport?.playing&&!!node&&ctx.currentTime-lapReport.start>.06);
+   await p.evaluate(async()=>{
+    await speak({id:'pedal',text:'Тормози',priority:4,buffer:ctx.createBuffer(1,ctx.sampleRate/3,ctx.sampleRate),ttl:.18,
+      cue:{key:'brake',lap:4,zone:1,target:3,lead:.4},age:0,seq:1});
+   });
+   assert(await p.evaluate(()=>priority===4&&lapReport.offset>0&&!lapReport.playing));
+   // On SUGO the second corner can end just after the initial 25 s deadline.
+   await p.evaluate(()=>{lapReport.expires=performance.now()-1500});
+   await p.waitForFunction(()=>lapReport?.playing&&!!node&&priority===2);
+   await p.click('#raceVoice');
+   assert(await p.evaluate(()=>!lapReport&&!node));
    await p.getByRole('button',{name:'Включить голос',exact:true}).click();
    await p.waitForFunction(()=>!!node);
   }else console.log(engine.name(),'Web Audio unavailable, layout only');
