@@ -1,0 +1,42 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080b0e"><title>Homecat 80 · Экран гонки</title><body style="margin:0;background:#080b0e"><script src="web/race.js"></script><script>
+const ui=createRaceUI(true),{q,modal}=ui;
+q('tools').innerHTML='<p>Нажми на машину, чтобы настроить цвета шин. Данные смоделированы. В режиме «Борьба» интервалы вымышлены, в UDP их нет. Название тренера меняется вместе с профилем трассы.</p><div class="row"><button id="sugo">SUGO</button><button id="ring">Autumn Ring West</button><button id="none">Без профиля</button><button id="battle">Борьба · пример</button></div><div class="row"><button id="before">Подход</button><button id="braking">Торможение</button><button id="exit">Выход</button></div><input type="range" aria-label="Момент круга" min="0" max="107.35" step=".05" id="seek"><p><a href="Homecat80-Portrait.zip" download>Задача Codex и патч для v1.1.0</a></p>';
+const find=id=>modal.querySelector('#'+id);
+const card=q('delta').closest('article');
+const rival=document.createElement('div');
+rival.style.cssText='height:61%;display:flex;flex-direction:column;justify-content:space-between';
+rival.innerHTML='<div class="between"><small>Позиция</small><b>4 / 16</b></div><div class="between"><small>Лидер</small><b>8,32 с</b></div><div class="between"><small>Впереди</small><b>1,14 с</b></div><div class="between" style="color:#ffba63"><small style="color:inherit">Сзади</small><b>0,48 с</b></div><small style="color:#ffba63">Догоняет ↓ 0,32 с</small>';
+card.insertBefore(rival,card.lastElementChild);
+let duel=location.hash==='#battle';
+function switchMode(){
+ card.querySelector('.times').hidden=duel;q('graph').style.display=duel?'none':'';
+ rival.hidden=!duel;
+
+ find('battle').textContent=duel?'Вернуть график':'Борьба · пример';
+ find('battle').classList.toggle('chosen',duel);
+ if(duel){q('link').textContent='ДЕМО';q('result').textContent='БОРЬБА'}
+}
+find('battle').onclick=()=>{duel=!duel;draw();modal.close()};
+let time=location.hash==='#brake'?36.45:33.25,paused=!location.search.includes('play'),name='SUGO',last=performance.now();
+const zones=[5.9,21.8,37.65,42.55,63.36,86.25].map((entry,i)=>({entry,side:['Правый','Левый','Правый','Правый','Левый','Правый'][i],v:[99,93,112,107,86,122][i],n:i+1,marks:['brake','release','gas','full'].map((key,k)=>({key,t:entry+[-1.65,-.55,.27,1.22][k],s:(entry+[-1.65,-.55,.27,1.22][k])*33}))}));
+const gap=t=>Math.round(-254+146*Math.sin(t*.45)+32*Math.sin(t*2.6)+15*Math.sin(t*4.3)+300*Math.sin(t*.2-6.5));
+function draw(){
+ const t=time,z=zones.find(a=>a.entry+1.22>=t),x=z?z.entry-t:55,
+ brake=x<1.65&&x>0?Math.min(85,x*92):0,gas=x>1.65?96:x<-.27?Math.min(100,-x*82):0,
+ speed=Math.round(x>1.65?186+9*Math.sin(t*.55):z.v+Math.abs(x)*43),
+ gear=speed>168?5:speed>135?4:3,rpm=Math.round(speed/gear*167);
+ const f={speed,gear,rpm,lap:4,total:8,last:108042,best:107376,t,delta:name?gap(t):null,tyres:[82,101,64,81],wheelKmh:[speed-1,speed+1,speed+2,speed],gas,brake,fuel:32.1-0.03*t,capacity:50,sid:'demo',lid:'four'};
+ const g={name,times:[[4,name==='SUGO'?107376:147025]],zones,length:3551,path:[[0,0,0,t,t*33,speed-Math.round(7*Math.sin(t*1.47))]]};
+ ui.history(Array.from({length:121},(_,i)=>t-12+i/10).filter(v=>v>=0).map(v=>[v,gap(v)]));ui.clear();
+ if(name&&x<=1.65)ui.cue(x>.55?'Тормози':x>-.27?'Отпускай тормоз':'Плавно газ',0,4);
+ ui.frame({f,state:'running',paused,source:'demo',litres:true,plan:{range:5.8},demoMax:8100},name?{locked:true,index:0}:null,g);
+ ui.icon(paused?'Запустить демо':'Пауза',paused?'M6 3L20 12 6 21Z':'M8 4V20M16 4V20');
+ find('seek').value=t;switchMode();
+}
+function select(n){name=n;for(const [id,v] of [['sugo','SUGO'],['ring','Autumn Ring West'],['none','']]){find(id).classList.toggle('chosen',name===v);find(id).onclick=()=>{select(v);modal.close()}}draw()}
+select(name);
+for(const [id,v] of [['before',33.25],['braking',36.45],['exit',38.45]])find(id).onclick=()=>{time=v;paused=true;draw();modal.close()};
+find('seek').oninput=e=>{time=+e.target.value;paused=true;draw()};
+q('toggle').onclick=()=>{paused=!paused;draw()};
+function tick(n){if(!paused&&!modal.open&&n-last>=45){time=(time+Math.min(.15,(n-last)/1000))%107.376;draw();last=n}else if(paused||modal.open)last=n;requestAnimationFrame(tick)}requestAnimationFrame(tick);
+</script></body></html>

@@ -2,6 +2,24 @@ import logging, math
 from gt_telem import TurismoClient
 from gt_telem.net.crypto import PDEncyption
 
+WHEELS = ("fl", "fr", "rl", "rr")
+
+
+def _reading(t, field):
+    value = getattr(t, field, None)
+    return value if type(value) in (int, float) and math.isfinite(value) else None
+
+
+def _wheel_kmh(t, wheel):
+    # gt-telem 1.2.1 reads raw signed rad/s at 0xA4 despite the "rps" name.
+    # Radius at 0xB4 is in metres. https://docs.gt7-datalogger.com/internals/telemetry-capture/
+    omega = _reading(t, f"wheel_{wheel}_rps")
+    radius = _reading(t, f"tire_{wheel}_radius")
+    if omega is None or radius is None or radius <= 0:
+        return None
+    speed = abs(omega) * radius * 3.6
+    return round(speed, 2) if math.isfinite(speed) else None
+
 
 class Decoder(TurismoClient):
     """Use the pinned library parser only. No discovery or callback pool."""
@@ -36,15 +54,9 @@ class Decoder(TurismoClient):
             capacity=t.fuel_capacity,
             pos=[t.position_x, t.position_y, t.position_z],
             car=t.car_code,
-            tyres=[
-                round(x, 1)
-                for x in (
-                    t.tire_fl_temp,
-                    t.tire_fr_temp,
-                    t.tire_rl_temp,
-                    t.tire_rr_temp,
-                )
-            ],
+            # Compare temperatures to user thresholds before rounding in the UI.
+            tyres=[_reading(t, f"tire_{w}_temp") for w in WHEELS],
+            wheelKmh=[_wheel_kmh(t, w) for w in WHEELS],
             last=max(0, t.last_lap_time_ms),
             best=max(0, t.best_lap_time_ms),
             state=(
@@ -62,7 +74,7 @@ class Decoder(TurismoClient):
             ),
         )
         if not 0 <= f["speed"] < 1500 or not all(
-            map(math.isfinite, [*f["pos"], *f["tyres"], f["fuel"], f["capacity"]])
+            map(math.isfinite, [*f["pos"], f["fuel"], f["capacity"]])
         ):
             raise ValueError("range")
         return f

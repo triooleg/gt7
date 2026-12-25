@@ -17,7 +17,7 @@
 <form><input aria-label="Код подключения" id="pin" type="text" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="000000" required pattern="[0-9]{6}"><button>Подключить</button></form><p id="error"></p>
 </main>
 <main id="live" hidden>
-<nav><button id="voice">▶ Включить голос</button><button id="check">Проверка</button><button id="history">Круги</button><button id="settings">Настройки</button></nav>
+<nav style="flex-wrap:wrap"><button id="openRace">Экран гонки</button><button id="voice">▶ Включить голос</button><button id="check">Проверка</button><button id="history">Круги</button><button id="settings">Настройки</button></nav>
 <section class="radio"><small id="speaker">ИНЖЕНЕР　/　ДЕНИС</small><div id="line">Нажмите «Включить голос» для проверки связи</div></section>
 <section id="dash">
 <div><small>КРУГ</small><b id="lap">—</b><small>ПОСЛЕДНИЙ</small><b id="last">—</b><small>ДЕЛЬТА</small><b id="delta">—</b></div>
@@ -26,7 +26,7 @@
 </section>
 <section id="bars"><div>Тормоз <span id="br"></span><meter id="brake" max="100"></meter></div><div>Газ <span id="ga"></span><meter id="gas" max="100"></meter></div><div>Топливо <span id="fu"></span><meter id="fuel" max="100"></meter></div></section>
 <div id="candidate" hidden><button id="choose">Взять последний полный круг за эталон</button><label><input type="checkbox" id="litres">Расход включён, топливо в литрах</label><label><input type="checkbox" id="allowLine">Линия эталона проверена, сравнивать траекторию</label></div><section id="training" hidden>
-<button id="coachStart">Тренер SUGO</button> <span id="trainingState"></span>
+<button id="coachStart">Тренер</button> <span id="trainingState"></span>
 <div id="calibration" hidden>
 <p>Нажимайте нужную кнопку, как только распознаете команду. Держите оба пальца наготове.</p>
 <button id="tapBrake">Тормоз</button> <button id="tapGas">Газ</button>
@@ -35,7 +35,7 @@
 <p>Если опаздываете, сдвиньте вправо. Плюс означает раньше. Меняйте до старта.</p>
 <label>Тормоз <input id="trimBrake" type="range" min="-200" max="350" step="25" value="0"><output id="msBrake"></output></label>
 <label>Газ <input id="trimGas" type="range" min="-200" max="350" step="25" value="0"><output id="msGas"></output></label></details>
-<details><summary>Мои ориентиры · Prius</summary><p id="targets"></p><p>Точки педалей взяты с круга 1:47.376. Вход определён по изменению направления. На другом автомобиле, покрытии или направлении выключите тренер.</p></details></section>
+<details><summary id="profileName">Мои ориентиры</summary><p id="targets"></p><p>Точки педалей взяты с круга <span id="profileTime"></span>. Вход определён по изменению направления. На другом автомобиле, покрытии или направлении выключите тренер.</p></details></section>
 <footer id="info"></footer>
 <details id="config"><summary>Звук и диагностика</summary>
 <div class="voices"><label for="engineerVoice">Голос инженера</label>
@@ -53,5 +53,5 @@
 <button type="button" id="installBtn" aria-expanded="false" aria-controls="installHelp">На экран «Домой»</button>
 <p id="installHelp" hidden></p>
 </aside>
-<script src="/coach.js"></script><script src="/app.js"></script></html>
+<script src="/coach.js"></script><script src="/race.js"></script><script src="/app.js"></script></html>
 

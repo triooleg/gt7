@@ -1,0 +1,339 @@
+'use strict';
+function trackTitle(g){
+ return (typeof g?.trackName==='string'&&g.trackName.trim())||
+        (typeof g?.name==='string'&&g.name.split('·')[0].trim())||'';
+}
+function tyreHeat(t,lo,hi){
+ if(!Number.isFinite(t))return ['#87919c','Нет данных',''];
+ return t<lo?['#59caff','Холодная','↓']:t>hi?['#ff655f','Перегрев','↑']:['#baff46','Прогрета','✓'];
+}
+function createRaceUI(demo=false,onStale=()=>{}){
+ const host=document.createElement('div'),root=host.attachShadow({mode:'open'});
+ document.body.append(host);
+ host.hidden=!demo;
+ root.innerHTML=`
+<style>
+:host{all:initial;position:fixed;inset:0;z-index:9999;background:#080b0e;color:#f6f9fb;--green:#bdff43;--red:#ff675e;--blue:#65d6ff;--mut:#a3afb9;font-family:Arial,sans-serif;font-variant-numeric:tabular-nums;user-select:none;color-scheme:dark}
+:host([hidden]),[hidden]{display:none!important}
+*{box-sizing:border-box}
+main{position:absolute;inset:max(.7dvh,env(safe-area-inset-top)) max(2vw,env(safe-area-inset-right)) max(1.4dvh,env(safe-area-inset-bottom)) max(2vw,env(safe-area-inset-left));display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:14% 58% 24%;gap:2%;font-size:min(1.57vw,3.33dvh)}
+header,.row,.center,button,.between,footer,.title,.chip{display:flex;align-items:center;gap:.6em}
+.between{justify-content:space-between}.center,button{justify-content:center}header{min-width:0;border-bottom:1px solid #354047;gap:1em}
+.logo{font-size:1.27em;font-weight:700;letter-spacing:-.055em;font-style:italic;white-space:nowrap}
+em,.plus{color:var(--green)}.space{flex:1}
+svg{display:block}.logo svg{width:2em;stroke:var(--green)}.title{min-width:0;padding-left:1em;border-left:1px solid #344047;flex:1}
+#name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:1.14em}
+button,a{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button{background:#1a2026;border:1px solid #303940;border-radius:.6em;min-width:3em;min-height:2.9em;padding:0 .75em;font-weight:700}
+header button{flex:none;background:transparent;border:0;min-width:max(3em,44px);padding:0;height:100%}
+button:active{background:#364047}button svg{width:1.65em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.chip{color:#ffd285;background:#302719;padding:.45em .75em;border-radius:.5em;font-size:.83em;font-weight:800;letter-spacing:.07em}
+.chip:before{content:'';width:.6em;height:.6em;background:currentColor;border-radius:50%}
+small{color:var(--mut);font-size:.83em;letter-spacing:.08em;font-weight:700;text-transform:uppercase}
+section{display:grid;grid-template-columns:28fr 42fr 28fr;gap:1.1%;min-height:0}
+article,footer{background:linear-gradient(135deg,#171d22,#0e1217);border:1px solid #2a333c;border-radius:1em;min-height:0;min-width:0;overflow:hidden}
+article{display:flex;flex-direction:column;justify-content:space-between;padding:1.02em 1.15em}
+#delta{font-size:3.53em;letter-spacing:-.055em;font-weight:800;line-height:1.05}
+#graph{width:100%;height:25%;min-height:0} .times{border-top:1px solid #323b42;padding-top:.5em;display:grid;gap:.32em}
+.times b{font-size:1.18em}.times small{font-size:.78em}.core{background:radial-gradient(ellipse at 50% 37%,#233031,#10151a 76%)}
+#rev{font-size:1.2em}#rpmbar{display:flex;gap:.24em;height:6%;transform:skew(-12deg)}#rpmbar i{flex:1;background:#343e46;border-radius:.12em}
+.speed{display:flex;align-items:center;justify-content:space-evenly;height:49%;line-height:.9}
+#km{font-size:6.4em;font-weight:700;letter-spacing:-.035em;font-style:italic;padding-right:.1em}
+#gear{display:grid;place-items:center;border-radius:.18em;color:var(--green);background:#202f1c;border:1px solid #739443;font-size:4.2em;width:1.18em;height:1.22em;font-weight:900}
+.meter{display:grid;grid-template-columns:4.9em 1fr 3.35em;align-items:center;gap:.5em}.meter b{text-align:right}
+.bar{height:.78em;border-radius:.24em;background:#2e373e;overflow:hidden}.bar i{display:block;height:100%;background:var(--green)}
+#stop{background:var(--red)}.car{display:grid;grid-template-columns:1fr 42% 1fr;grid-template-rows:1fr 1fr;place-items:center;height:68%;min-height:0}
+.car svg{width:100%;height:100%;grid-column:2;grid-row:1/3}
+.car b{font-size:1.57em;letter-spacing:-.05em}.car b:nth-of-type(even){justify-self:end}.car b:nth-of-type(odd){justify-self:start}
+#fuelbar{background:var(--blue)}.fuel{display:grid;gap:.36em}.fuel b{font-size:1.14em}
+footer{padding:0 1.3em;gap:1.3em;position:relative;background:linear-gradient(105deg,#22301c,#121a19 42%,#10161b);border-color:#364832}
+#arrow{height:70%;aspect-ratio:1;color:var(--green);background:#b5ff4213;border-radius:20%;display:grid;place-items:center}#arrow svg{width:76%}
+#cue{font-size:2.07em;letter-spacing:-.038em;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#zone{color:var(--green)}.target{border-left:1px solid #37433c;padding-left:1.4em;flex-shrink:0}.target b{font-size:1.9em;letter-spacing:-.04em}
+#prompt{min-width:0;flex:1}#progress{height:3px;position:absolute;bottom:0;left:0;background:var(--green)}
+dialog{border:1px solid #3a464b;border-radius:1.2em;color:white;background:#151b20;width:min(92vw,34em);padding:1.3em;font-size:clamp(13px,3.4dvh,19px);max-height:94dvh}
+dialog::backdrop{background:#030509de}dialog h2{margin:0;font-size:1.35em}dialog p{line-height:1.4;color:#c2cdd6}dialog .row{flex-wrap:wrap;margin:.65em 0}dialog a{color:var(--green)}input{width:100%;accent-color:var(--green)}.chosen{background:var(--green);color:#101605}#rotate{display:none}
+@media(min-aspect-ratio:23/10){main{font-size:3.5dvh}article{padding:.65em 1.3em}}
+@media(max-aspect-ratio:17/10){main{font-size:1.53vw}#km{font-size:6em}}
+@media(orientation:portrait){
+main{inset:max(1dvh,env(safe-area-inset-top)) max(3vw,env(safe-area-inset-right)) max(1.4dvh,env(safe-area-inset-bottom)) max(3vw,env(safe-area-inset-left));grid-template-columns:1fr 1fr;grid-template-rows:11fr 33fr 20fr 32fr;gap:1.2% 2.2%;font-size:min(3.5vw,1.78dvh)}
+section{display:contents}
+header{grid-area:1/1/2/3;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;grid-template-rows:56% 44%;column-gap:.05em;row-gap:0;border:none}
+.logo{grid-column:1;gap:.35em;font-size:1.3em}.logo svg{width:1.85em}
+.chip{grid-column:2;font-size:.76em;padding:.45em .66em;margin-right:.4em}
+.title{grid-area:2/1/3/4;border:0;padding-left:.12em}#name{font-size:1.12em;letter-spacing:-.025em}
+header>.row:not(.logo){grid-area:2/4/3/6;justify-self:end;font-size:.94em}
+header button{min-width:44px;min-height:44px;padding:0}#toggle{grid-area:1/3}#full{grid-area:1/4}#menu{grid-area:1/5}#menu svg{width:1.9em}
+article{padding:1em .92em}.core{grid-area:2/1/3/3;padding:1em 1.25em}
+#km{font-size:7.4em}#gear{font-size:4.55em;font-weight:700}.speed{height:51%;gap:1.45em;justify-content:center}#rev{font-size:1.23em}
+.meter{grid-template-columns:5em 1fr 3.3em}.meter b{font-size:1.06em}
+article:first-child{grid-area:4/1}article:last-child{grid-area:4/2}
+#delta{font-size:2.95em;font-weight:700}#result{letter-spacing:.02em;font-size:.68em}article:not(.core) small{font-size:.71em;letter-spacing:.04em}
+.times b{font-size:1em}.times{gap:.48em}#graph{height:29%}
+.car{grid-template-columns:1fr 46% 1fr;height:62%}.car b{font-size:1.28em}.fuel .between{display:grid;grid-template-columns:1fr 1fr;gap:.3em}.fuel small{grid-column:1/3}.fuel b{font-size:1.06em}#range{text-align:right;white-space:nowrap}
+footer{grid-area:3/1/4/3;display:grid;grid-template-columns:21% 34% 1fr;grid-template-rows:54% 46%;padding:.6em 1.12em .8em;gap:0}
+#arrow{height:auto;width:82%;max-height:100%}#prompt{grid-area:1/2/2/4}#cue{font-size:min(1.8em,var(--size,1.8em))!important}#zone{font-size:.76em}.target{padding-left:1.1em;align-self:center}
+.target:nth-of-type(3){grid-area:2/1/3/3;padding-left:0;border:0}
+.target b{font-size:1.68em}.target small{font-size:.72em}
+dialog{font-size:min(3.9vw,2.2dvh);padding:1em;max-width:94vw}
+dialog h2{font-size:1.1em}
+#rotate{display:none}
+}
+@media(orientation:portrait) and (min-aspect-ratio: 3/5){#km{font-size:6.7em}#arrow{width:3.5em}main{font-size:min(3.3vw,1.68dvh)}}
+#wheels b{font-size:1.21em;white-space:nowrap;text-align:center}#wheels b::after{content:attr(data-state);display:block;font-size:.57em;letter-spacing:-.02em;margin-top:.2em}
+@media(orientation:portrait){#wheels b{font-size:1.04em;letter-spacing:-.05em}.car{grid-template-columns:29% 42% 29%}}
+#detail input{background:#090e13;color:#fff;border:1px solid #51606c;font:inherit;border-radius:.45em;padding:.5em;width:5em}
+#detail label{display:flex;align-items:center;gap:.5em}#detail small{letter-spacing:0}
+#detail .row{justify-content:space-between}#detail p{margin:.7em 0;font-size:.88em}
+.chip{white-space:nowrap;letter-spacing:.02em}
+#link{max-width:10em;overflow:hidden}
+#arrow svg{height:76%}
+#arrow{min-width:0}
+#arrow.idle{background:transparent}
+#range{white-space:nowrap}
+#detail{overflow:auto;overscroll-behavior:contain}
+#detail input{font-size:max(16px,1em)}
+#detail label{flex-wrap:wrap}
+#cue{white-space:normal;overflow-wrap:anywhere;line-height:1.09}
+@media(orientation:portrait){
+ .title{overflow:hidden}
+ header>.row:not(.logo){white-space:nowrap}
+ .target{min-width:0}
+ #entry{font-size:1.65em}
+ #entry.time{font-size:1.24em}
+ #range,#fuel{font-size:1.22em}
+ .fuel{padding-top:.55em;border-top:1px solid #323b42}
+ .times{gap:.76em}
+ .times b{font-size:1.08em}
+ #cue{font-weight:700}
+ #wheels b::after{font-size:.64em}
+ .car{grid-template-columns:27% 46% 27%}
+ .chip{font-size:.73em}
+ #link{padding:.4em .5em}
+ #mark,#target{letter-spacing:.02em}
+}
+@media(orientation:landscape){
+ #arrow{flex:none}
+ #cue{font-size:min(1.8em,var(--size,1.8em))!important}
+ .target{padding-left:.65em}
+ footer{gap:.75em;padding:0 .85em}
+}
+</style>
+<main>
+<header><div class="row logo"><svg viewBox="0 0 44 36" fill="none" stroke-width="3"><path d="M3 4L14 10Q22 7 30 10L41 4L39 23Q22 43 5 23Z M10 17L18 20M34 17L26 20M20 25H24"/></svg><div>HOMECAT <em>80</em></div></div>
+<div class="title"><b id="name"></b></div><span class="chip" id="link"></span><div class="row"><small>Круг</small><b id="lap" style="font-size:1.3em"></b></div>
+<button id="toggle" aria-label="Пауза"></button>
+<button id="full" aria-label="Полный экран"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
+<button id="menu" aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H21"/></svg></button></header>
+<section>
+<article><div class="between"><small>К эталону · с</small><small id="result"></small></div>
+<div id="delta"></div>
+<svg id="graph" viewBox="0 0 240 54" preserveAspectRatio="none"><defs><linearGradient id="shade" x2="0" y2="1"><stop id="ink" stop-opacity=".35"/><stop offset="1" stop-opacity="0"/></linearGradient><pattern id="grid" width="30" height="17" patternUnits="userSpaceOnUse"><path d="M30 0H0V17" fill="none" stroke="#35404b" stroke-width="1"/></pattern></defs><rect width="240" height="54" fill="url(#grid)"/><path id="area" fill="url(#shade)"/><path id="curve" stroke-width="2.4" fill="none"/><circle id="head" r="3.6"/></svg>
+<div class="times"><div class="between"><small>Текущий ≈</small><b id="now"></b></div><div class="between"><small>Прошлый</small><b id="last"></b></div><div class="between"><small id="refLabel">Эталон</small><b class="plus" id="ref"></b></div></div>
+</article>
+<article class="core"><div class="between"><div><b id="rev"></b> <small>об/мин</small></div><small id="pace"></small><small>км/ч</small></div><div id="rpmbar"></div>
+<div class="speed"><div id="gear"></div><div id="km"></div></div>
+<div class="meter"><small>Газ</small><div class="bar"><i id="go"></i></div><b id="gas"></b></div>
+<div class="meter"><small>Тормоз</small><div class="bar"><i id="stop"></i></div><b id="brake"></b></div></article>
+<article><div class="between"><small>Шины · °C</small><small style="color:var(--blue)" id="temp"></small></div>
+<div class="car" id="wheels" role="button" aria-label="Данные четырёх колёс" tabindex="0" style="cursor:pointer"><b id="w0"></b><b id="w1"></b><b id="w2"></b><b id="w3"></b>
+<svg viewBox="0 0 100 160"><defs><linearGradient id="metal"><stop stop-color="#37434b"/><stop offset=".16" stop-color="#a8b6bd"/><stop offset=".35" stop-color="#45515d"/><stop offset=".53" stop-color="#697885"/><stop offset=".84" stop-color="#93a1ab"/><stop offset="1" stop-color="#29343f"/></linearGradient></defs>
+<path d="M28 8Q50 1 72 8L79 24 77 59 74 69 77 124 72 149Q50 156 28 149L23 124 26 69 23 59 21 24Z" fill="url(#metal)" stroke="#929ca3"/>
+<path d="M46 7H54V150H46Z" fill="#baff46"/><path d="M26 15L43 19 32 22M74 15L57 19 68 22" fill="#defaff"/>
+<path d="M27 47Q50 36 73 47L65 67Q50 61 35 67ZM27 56L33 74 32 101 27 109ZM73 56L67 74 68 101 73 109ZM33 107Q50 114 67 107L72 126Q50 135 28 126Z" fill="#10181f" stroke="#314253"/>
+<path d="M25 135H40M60 135H75" stroke="#ff715f" stroke-width="4"/><path d="M18 144H82V151H18Z" stroke="#819098" fill="#20272c"/>
+<g fill="#65d6ff"><rect id="t0" x="9" y="24" width="10" height="29" rx="3"/><rect id="t1" x="81" y="24" width="10" height="29" rx="3"/><rect id="t2" x="9" y="105" width="10" height="29" rx="3"/><rect id="t3" x="81" y="105" width="10" height="29" rx="3"/></g></svg></div>
+<div class="fuel"><div class="between"><small>Топливо</small><b id="fuel"></b><b id="range" style="color:var(--blue)"></b></div><div class="bar"><i id="fuelbar"></i></div></div></article>
+</section>
+<footer><div id="arrow"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"><path id="dir"/></svg></div>
+<div id="prompt"><small id="zone"></small><div id="cue"></div></div>
+<div class="target"><small id="mark"></small><div><b id="distance"></b> <small id="unit"></small></div></div>
+<div class="target"><small id="target"></small><div><b id="entry"></b> <small id="units"></small></div></div><div id="progress"></div></footer>
+</main>
+<dialog><div class="between"><h2>Homecat 80 · Экран гонки</h2><button id="close">Закрыть</button></div><div id="tools"></div>
+<p>Минус — выигрыш к эталону. График показывает последние 12 секунд, выше — быстрее. Температуры показаны по колёсам, Δ — разница между самым горячим и холодным.</p>
+<p>Голубое число сверху — разница скоростей в одной точке трассы, км/ч. Вход — скорость в точке поворота на эталонном круге. Расстояние по эталону приблизительное. Полоска оборотов показывает долю от наблюдаемого максимума за сессию.</p></dialog><dialog id="detail"><div class="between"><h2>Колёса</h2><button id="back">Закрыть</button></div>
+<p id="wheelInfo"></p><p id="wearInfo"></p><div id="wheelGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:.6em"></div>
+<div class="row"><small style="color:#59caff">↓ Холодная</small><small style="color:#baff46">✓ Прогрета</small><small style="color:#ff655f">↑ Перегрев</small></div>
+<p>Условный диапазон прогрева · °C. Настрой под свои шины. Это ориентир, а не официальные пороги GT7.</p>
+<form id="limits" class="row"><label>От <input required type="number" min="0" max="200" step="0.1" id="low"></label><label>До <input required type="number" min="0" max="200" step="0.1" id="high"></label><button>Сохранить</button></form>
+<p id="notice" role="status"></p>
+<p>Скорость по окружности шины · Δ к скорости машины. В поворотах скорости колёс могут различаться. Прочерк означает, что данных нет.</p></dialog>`;
+ const ids=Object.fromEntries([...root.querySelectorAll('[id]')].map(el=>[el.id,el])),q=k=>ids[k],put=(k,v)=>{if(q(k).textContent!==String(v))q(k).textContent=v},num=Number.isFinite;
+ const fmt=n=>num(n)&&n>0?Math.floor(n/60000)+':'+(n%60000/1000).toFixed(3).padStart(6,'0'):'—';
+ let lo=70,hi=95,latest=[];
+ try{const saved=JSON.parse(localStorage.getItem('hc80.tyre.v1'));if(saved&&num(saved[0])&&num(saved[1])&&saved[0]>=0&&saved[0]<saved[1]&&saved[1]<=200)[lo,hi]=saved}catch{}
+ q('low').value=lo;q('high').value=hi;
+ q('limits').onsubmit=e=>{
+ e.preventDefault();let l=Number(q('low').value),h=Number(q('high').value);
+ if(!(l>=0&&l<h&&h<=200&&num(l)&&num(h)))return put('notice','Укажи границы от 0 до 200, нижняя меньше верхней');
+ lo=l;hi=h;paint(latest);
+ try{localStorage.setItem('hc80.tyre.v1',JSON.stringify([lo,hi]));put('notice','Сохранено на этом устройстве')}catch{put('notice','Применено до закрытия страницы')}
+ };
+ function paint(temps){
+ latest=temps;
+ for(let i=0;i<4;i++){
+ const t=temps[i], [color,label,arrow]=tyreHeat(t,lo,hi);
+ const boundary=Math.abs(t-lo)<1||Math.abs(t-hi)<1;
+ const exact=num(t)?t.toFixed(1):'';
+ const rounded=Number(exact);
+ const shown=t<lo&&rounded>=lo?'<'+lo:t>hi&&rounded<=hi?'>'+hi:exact;
+ const text=num(t)?(boundary?shown:Math.round(t))+'°':'—';
+ put('w'+i,text);q('w'+i).dataset.state=num(t)?label:'—';q('w'+i).style.color=color;
+ q('t'+i).setAttribute('fill',color);
+ const el=cells[i].children[1];el.style.color=color;
+ el.style.fontSize='1.03em';const caption=num(t)?shown+'° '+label:label;
+ if(el.textContent!==caption)el.textContent=caption;
+ }
+ }
+ const cells=['Переднее левое','Переднее правое','Заднее левое','Заднее правое'].map(label=>{
+ const el=document.createElement('div');el.style.cssText='background:#0c1116;padding:.8em;border-radius:.6em;line-height:1.6';el.innerHTML='<small style="letter-spacing:0;font-size:.71em">'+label+'</small><div style="font-size:1.65em;font-weight:bold;color:#bdff43"></div><div></div><div style="color:#65d6ff"></div>';const wear=document.createElement('div');wear.style.color='#d3dce4';wear.hidden=true;el.appendChild(wear);q('wheelGrid').appendChild(el);return el});
+ q('wheels').onclick=()=>q('detail').showModal();q('wheels').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();q('wheels').click()}};
+ q('back').onclick=()=>q('detail').close();
+ const modal=root.querySelector('dialog'),bars=Array.from({length:28},()=>q('rpmbar').appendChild(document.createElement('i')));
+ q('close').onclick=()=>modal.close();q('menu').onclick=()=>modal.showModal();
+ q('full').hidden=!document.fullscreenEnabled;
+ q('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{q('full').hidden=true}};
+ let history=[],key,session,max=0,spoken,received=0,expiry=0,scheduled;
+ let latestFrame={state:'waiting'},trainer,guide,expired=false;
+ const refresh=()=>{if(!host.hidden)render(latestFrame,trainer,guide)};
+ function clear(){
+   if(!spoken)return;
+   spoken=null;
+   if(!demo)clearTimeout(scheduled);
+   put('cue','');
+ }
+ function cue(text,wait=0,priority=1,action){
+   clear();
+   const start=performance.now()+wait*1000;
+   spoken={text,start,end:start+(priority===4?1050:2400),priority,action};
+   // A timer may wake slightly early. Recheck the deadline before painting.
+   const pending=spoken;
+   function reveal(){
+     if(spoken!==pending)return;
+     const left=start-performance.now();
+     if(left>0)scheduled=setTimeout(reveal,Math.ceil(left));
+     else refresh();
+   }
+   if(!demo)scheduled=setTimeout(reveal,Math.ceil(wait*1000));
+ }
+ const icon=(label,d)=>{q('toggle').setAttribute('aria-label',label);q('toggle').innerHTML='<svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>'};
+ if(!demo){
+ icon('Вернуться к инженеру','M14 5L7 12 14 19M7 12H22');q('toggle').onclick=()=>{host.hidden=true;clear()};
+ q('tools').innerHTML='<p>Вернись к инженеру стрелкой вверху, чтобы включить голос, настроить тренера или посмотреть историю.</p>';
+ }
+ function plot(f){
+ if(!num(f.delta)||!num(f.t))history=[];
+ else if(!history.length||f.t-history.at(-1)[0]>=.09)history.push([f.t,f.delta]);
+ history=history.filter(a=>a[0]>=f.t-12);
+ let lo=Math.min(...history.map(a=>a[1]),f.delta||0),hi=Math.max(...history.map(a=>a[1]),f.delta||0),span=Math.max(100,hi-lo);
+ let points=history.map(([t,d])=>[236-(f.t-t)*19.3,27+(d-(lo+hi)/2)*44/span]);
+ let line=points.length?'M'+points.join(' L'):'',c=!num(f.delta)?'#a3afb9':f.delta>0?'#ff675e':'#bdff43';
+ q('delta').style.color=q('result').style.color=c;
+ q('curve').setAttribute('stroke',c);q('curve').setAttribute('d',line);
+ q('area').setAttribute('d',line?line+' V54 H'+points[0][0]+'Z':'');q('ink').setAttribute('stop-color',c);
+ q('head').setAttribute('fill',c);q('head').setAttribute('cx',points.at(-1)?.[0]??-20);q('head').setAttribute('cy',points.at(-1)?.[1]??0);
+ }
+ function frame(m,coach,profile,lag=0){
+   received=performance.now()-Math.max(m.age||0,lag||0);
+   latestFrame=m;trainer=coach;guide=profile;
+   const f=m.state==='running'&&m.f;
+   expiry=f?received+750:0;
+   expired=false;
+   if(f&&session!==f.sid){session=f.sid;max=0}
+   if(f)max=Math.max(max,f.rpm||0,demo?m.demoMax||0:0);
+   if(key!==f?.lid){
+     if(!demo){history=[];clear()}
+     key=f?.lid;
+   }
+   if(!f||f.finished||(!demo&&(performance.now()-received>180||!coach?.locked))){
+     history=[];
+     if(!f||f.finished||spoken?.action||spoken?.priority===4)clear();
+   }
+   refresh();
+ }
+ function render(m,coach,profile){
+ const now=performance.now(),age=demo?0:now-received,ok=m.state==='running'&&m.f&&age<750;
+ const fresh=ok&&!m.f.finished&&age<=180;
+ const locked=fresh&&coach?.locked&&profile&&(demo||(
+   m.source==='live'&&profile.version==='sugo107376'&&m.f.car===profile.car&&m.f.lid===coach.lid));
+ const pt=locked?profile.path[coach.index]:null;
+ const f=ok?{...m.f}:{};
+ if(!pt)f.delta=null;
+ if(!num(f.fuel)||f.fuel<0||!num(f.capacity)||f.capacity<=0)f.fuel=null;
+ if(history.length&&history.at(-1)[0]>f.t)history=[];
+ const change=pt&&num(f.speed)&&num(pt[5])?Math.round(f.speed-pt[5]):null;
+ put('pace',change===null?'':'К эталону '+(change>0?'+':'')+change);
+ q('pace').style.color='#65d6ff';
+ const status=({pause:'Пауза',menu:'Меню GT7',waiting:'Ожидание',unconfirmed:'Нет данных',offline:'Нет связи'})[m.state]||'Данные устарели';
+ put('link',demo?(m.paused?'ДЕМО':'ДЕМО'):m.source==='demo'?'ДЕМО':ok?(m.hz??'—')+' Гц':({unconfirmed:'Ожидание',stale:'Задержка'})[m.state]||status);
+ q('link').style.color=!demo&&ok&&m.source==='live'?'#bdff43':'#ffd285';
+ put('name',pt&&trackTitle(profile)?'Тренер · '+trackTitle(profile):'Гоночный инженер');
+ put('lap',f.finished?'Финиш':f.lap>0?f.lap+(f.total?' / '+f.total:''):'—');
+ put('now',fmt(f.t*1000));put('last',fmt(f.last));put('refLabel',pt?'Эталон':'Лучший');put('ref',fmt(pt?profile.times?.[0]?.[1]:f.best));
+ put('km',num(f.speed)?Math.round(f.speed):'—');put('gear',f.gear??'—');put('rev',f.rpm??'—');
+ bars.forEach((el,i)=>el.style.background=i<28*f.rpm/max?'#bdff43':'#344048');
+ put('delta',num(f.delta)?(f.delta>0?'+':f.delta<0?'−':'')+(Math.abs(f.delta)/1000).toFixed(3):'—');
+ put('result',!num(f.delta)?'':f.delta>0?'потеря':f.delta<0?'выигрыш':'ровно');plot(f);
+ for(const [id,bar,n] of [['gas','go',f.gas],['brake','stop',f.brake],['fuel','fuelbar',num(f.fuel)&&f.capacity>0?f.fuel/f.capacity*100:null]]){
+ put(id,num(n)?Math.round(n)+'%':'—');q(bar).style.width=(num(n)?Math.min(100,Math.max(0,n)):0)+'%'}
+ const temps=f.tyres||[],hot=Math.max(...temps),cold=Math.min(...temps);
+ put('wheelInfo',(demo||m.source==='demo'?'ДЕМО · ':'')+(ok&&num(f.speed)?'Машина '+Math.round(f.speed)+' км/ч':'Нет свежих данных'));
+ // Optional direct percentage worn, never inferred from heat or wheel speed.
+ const wear=fresh&&m.source==='live'&&Array.isArray(f.tyreWearPct)&&f.tyreWearPct.length===4
+   ?f.tyreWearPct.map(n=>num(n)&&n>=0&&n<=100?n:null):[];
+ const hasWear=wear.some(num);
+ put('wearInfo',!fresh?'Износ шин — нет свежих данных':hasWear?'Износ указан для каждого колеса':'Износ шин — в телеметрии нет данных');
+ cells.forEach((el,i)=>{
+ const row=el.children[4];
+ const caption=hasWear?'Износ '+(num(wear[i])?Number(wear[i].toFixed(1))+'%':'—'):'';
+ if(row.hidden===hasWear)row.hidden=!hasWear;
+ if(row.textContent!==caption)row.textContent=caption;
+ const v=f.wheelKmh?.[i],d=num(v)&&num(f.speed)?Math.round(v-f.speed):null;
+ const vals=[num(v)?Math.round(v)+' км/ч':'—','Δ '+(d===null?'—':(d>0?'+':'')+d+' км/ч')];
+ vals.forEach((val,j)=>{if(el.children[j+2].textContent!==val)el.children[j+2].textContent=val})});
+ put('temp',temps.length===4&&temps.every(num)?'Δ '+Math.round(hot-cold)+'°':'');
+ paint(temps);
+ const deficit=ok&&num(f.fuel)&&m.litres===true&&num(m.plan?.add)&&m.plan.add>0;
+ put('range',ok&&num(f.fuel)&&num(m.plan?.range)?m.plan.range.toFixed(1)+' кр.':'—');
+ if(deficit){
+ put('range','−'+Math.ceil(m.plan.add)+' л');q('range').style.color='#ff786d'
+ }else q('range').style.color='#65d6ff';
+ if(!fresh||(!pt&&(spoken?.action||spoken?.priority===4)))clear();
+ const active=spoken&&now>=spoken.start&&now<spoken.end?spoken:null;
+ const action=active?.action;
+ const next=pt&&profile.zones.find(a=>a.marks.at(-1).t>=pt[3]);
+ const wrap=pt&&!next&&(!f.total||f.lap<f.total)&&pt[3]>profile.duration-10;
+ const pinned=pt&&action&&(action.priority===4||action.priority===2)&&profile.zones.find(a=>a.n===action.zone);
+ const z=pinned||next||(wrap&&profile.zones[0]);
+ const stationTime=pt&&(wrap?pt[3]-profile.duration:pt[3]);
+ const mark=z&&z.marks.find(a=>a.t>=stationTime);
+ const right=z?.side==='Правый';
+ q('dir').setAttribute('d',z?'M10 42V23Q10 13 20 13H40M29 2L40 13 29 24':pt?'M24 44V5M8 21L24 5 40 21':'');
+ q('dir').setAttribute('transform',z&&!right?'translate(48 0) scale(-1 1)':'');
+ q('arrow').classList.toggle('idle',!pt);
+ const words=({brake:'До торможения',soft:'До замедления',release:'До отпускания',gas:'До газа',full:'До полного газа'})[mark?.key];
+ const gap=mark?Math.max(0,mark.s-pt[4]+(wrap?profile.length:0)):null;
+ q('distance').style.color=mark&&gap<=50&&['brake','soft'].includes(mark.key)?'#ffca66':'';
+ const urgent=active?.priority===4,accent=urgent&&/тормоз|тормози/i.test(active.text)?'#ff766b':'#bdff43';
+ q('cue').style.color=urgent?accent:'#f6f9fb';q('arrow').style.color=q('zone').style.color=accent;
+ put('zone',!ok?'Состояние':z?'Зона '+z.n+' / '+profile.zones.length+' · '+z.side:'Гоночный инженер');
+ let line=!ok?status:f.finished?'Финиш':!fresh?'Синхронизация':active?.text||m.err||(z?z.side+' поворот':pt?'Прямая':coach?'Поиск позиции':m.reference?'Сравнение с эталоном':'Заезд без тренера');
+ if(!active&&fresh&&deficit&&!mark)line='Не хватает '+Math.ceil(m.plan.add)+' л';
+ put('cue',line);q('cue').title=line;q('cue').style.setProperty('--size',line.length>23?'1.02em':line.length>17?'1.34em':'1.8em');q('cue').style.fontSize=line.length>24?'1.15em':line.length>17?'1.55em':'2em';
+ put('mark',mark?words||'До отметки':'Запас');put('distance',mark?'≈ '+Math.round(gap):ok&&num(f.fuel)&&f.capacity>0?Math.round(f.fuel*100/f.capacity):'—');put('unit',mark?'м':num(f.fuel)&&f.capacity>0?'%':'');
+ q('entry').classList.toggle('time',!pt);
+ put('target',z&&stationTime<=z.entry?'Вход':pt?'Эталон сейчас':'Лучший круг');
+ put('entry',z&&stationTime<=z.entry?Math.round(z.v):pt?Math.round(pt[5]):fmt(f.best));put('units',pt?'км/ч':'');
+ q('progress').style.width=pt&&profile.length>0?Math.min(100,pt[4]/profile.length*100)+'%':'0%';
+ }
+ if(!demo)setInterval(()=>{
+   if(!expiry)return;
+   const now=performance.now();
+   if(!expired&&now-received>180){
+     expired=true;clear();history=[];onStale();refresh();
+   }
+   if(now>=expiry)frame({state:'stale'});
+ },25);
+ return {host,frame,refresh,clear,cue,icon,q,modal,history:a=>history=a};
+}

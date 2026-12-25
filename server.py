@@ -190,6 +190,7 @@ class Race(asyncio.DatagramProtocol):
             clients=len(self.clients),
             free=round(self.db.free / 2**30, 1),
             plan=self.engine.plan,
+            litres=self.engine.profile.get("litres") is True,
             reference=bool(self.engine.reference),
             zones=len(self.engine.zones),
             candidate=self.engine.candidate[0] if self.engine.candidate else None,
@@ -365,10 +366,10 @@ class Race(asyncio.DatagramProtocol):
             }
         )
         await out.prepare(r)
-        fields = "seq lap t speed rpm gear gas brake fuel pos tyres delta".split()
+        fields = "seq lap t speed rpm gear gas brake fuel pos tyres delta wheelKmh".split()
         await out.write(
             (
-                "seq,lap,time_s,speed_kmh,rpm,gear,gas_pct,brake_pct,fuel,pos_m,tyres_c,delta_ms\r\n"
+                "seq,lap,time_s,speed_kmh,rpm,gear,gas_pct,brake_pct,fuel,pos_m,tyres_c,delta_ms,wheels_kmh\r\n"
                 if is_csv
                 else '{"schema":1,"samples":['
             ).encode()
@@ -591,7 +592,7 @@ def make_app():
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|coach|install|sw)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|coach|install|sw|race)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/compare", compare),
             web.post("/api/v1/reference", reference),
             web.get("/api/v1/guide", guide),

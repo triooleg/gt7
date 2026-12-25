@@ -1,0 +1,148 @@
+// Run from the repository root with playwright-core and its Chromium/WebKit binaries.
+const { chromium, webkit }=require('playwright-core');
+const {pathToFileURL}=require('node:url');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const sizes=[[360,720],[390,844],[430,932],[360,560],[844,390]];
+const capture=process.env.PORTRAIT_SHOTS;
+const demo=pathToFileURL(path.resolve('portrait.html')).href;
+const profile={
+ version:'sugo107376',car:3659,times:[[4,107376]],length:3551,duration:107,
+ name:'SUGO · Prius',lines:{brake:'Тормози',gas:'Плавно газ'},
+ path:[[0,0,0,3,100,188]],
+ zones:[{n:1,side:'Правый',entry:5,v:103,marks:['brake','release','gas','full'].map((key,i)=>({key,s:150+i*50,t:4+i}))}]
+};
+async function run(engine){
+ const browser=await engine.launch();
+ try{
+  const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
+  p.setDefaultTimeout(4000);
+  const errors=[];
+  p.on('pageerror',err=>errors.push(err.message));
+  for(const hash of ['brake','battle']){
+   await p.goto(demo+'#'+hash);await p.reload();
+   assert.equal(await p.locator('#wheels').isVisible(),true);
+   assert.equal(await p.getByText('Впереди',{exact:true}).isVisible(),hash==='battle');
+   assert.equal(await p.locator('#temp').innerText(),'Δ 37°');
+   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-'+hash+'.png')});
+  }
+  await p.addInitScript(()=>{
+   window.sockets=[];
+   window.WebSocket=class {
+    constructor(){this.readyState=1;sockets.push(this);setTimeout(()=>this.onopen(),0)}
+    close(){this.readyState=3;this.onclose()}
+    send(){}
+   };
+   window.confirm=()=>true;
+  });
+  let paired=false;
+  await p.route('http://localhost/**',async route=>{
+   const url=new URL(route.request().url()),file=url.pathname.slice(1)||'index.html';
+   if(file==='api/v1/status')return route.fulfill({status:paired?200:401,json:{voices:{denis:'Денис',irina:'Ирина',dmitri:'Дмитрий'}}});
+   if(file==='api/v1/pair'){paired=true;return route.fulfill({json:{ok:true}})}
+   if(file==='api/v1/guide')return route.fulfill({json:profile});
+   if(file.startsWith('api/v1/audio/'))return route.fulfill({path:'audio/0.wav',contentType:'audio/wav'});
+   if(!/^[\w.-]+$/.test(file)||!fs.existsSync('web/'+file))return route.abort();
+   return route.fulfill({path:'web/'+file});
+  });
+  await p.goto('http://localhost/');
+  await p.waitForSelector('#pair');
+  assert.equal(await p.locator('#openRace').isVisible(),false);
+  await p.fill('#pin','123456');await p.locator('form button').first().click();
+  await p.waitForSelector('#training');
+  await p.evaluate(()=>{
+   window.sample={state:'running',source:'live',hz:60,age:0,stats:{},f:{car:3659,lap:4,total:8,sid:'s',lid:'l',t:33.517,
+    speed:182,rpm:6079,gear:5,gas:96,brake:0,fuel:31,capacity:50,tyres:[82,101,64,81],wheelKmh:[181,180,186,182],last:108042,delta:-137}};
+   window.push=()=>sockets.at(-1).onmessage({data:JSON.stringify(sample)});
+   push();window.pump=setInterval(push,50)
+  });
+  const audio=await p.evaluate(()=>!!(window.AudioContext||window.webkitAudioContext));
+  if(audio){
+   await p.click('#voice');
+   await p.waitForFunction(()=>!!node);
+  }else console.log(engine.name(),'Web Audio unavailable, layout only');
+  await p.evaluate(()=>{window.sourceBefore=node});
+  await p.click('#openRace');
+  assert(await p.evaluate(()=>node===sourceBefore&&sockets.length===1&&document.body.style.overflow==='hidden'));
+  assert.equal(await p.evaluate(()=>raceView.q('delta').textContent),'—');
+  await p.getByLabel('Вернуться к инженеру').click();
+  assert(await p.evaluate(()=>document.activeElement.id==='openRace'&&document.body.style.overflow===''));
+  if(audio){
+   await p.click('#coachStart');
+   await p.waitForFunction(()=>!!trial);
+   // Synthetic taps at known offsets, without waiting for each random pre-roll.
+   await p.evaluate(()=>{
+    for(let i=0;i<6;i++){trial.start=ctx.currentTime-.45;tap(trial.key)}
+    window.activeCoach=trainer;
+    window.calibrated=measured;
+   });
+   await p.click('#openRace');
+   await p.getByLabel('Вернуться к инженеру').click();
+   assert(await p.evaluate(()=>!!trainer&&trainer===activeCoach&&measured===calibrated&&sockets.length===1));
+   await p.click('#settings');
+   await p.selectOption('#engineerVoice','dmitri');
+   assert(await p.evaluate(()=>!trainer&&!trial&&Object.keys(clips).length===0));
+   await p.click('#listenVoice');
+   await p.waitForFunction(()=>!!node);
+   assert(await p.evaluate(()=>document.getElementById('speaker').textContent.includes('ДМИТРИЙ')));
+  }
+  await p.click('#openRace');
+  await p.evaluate(()=>{
+   clearInterval(pump);
+   window.view=(m=sample,age=0)=>raceView.frame(m,{locked:true,index:0,lid:'l'},guide,age);
+   guide.trackName='Длинное название трассы для проверки переноса текста в шапке';
+   window.runView=()=>{view();raceView.cue('Отпускай тормоз',0,4,{zone:1,priority:4});view()};
+   runView();window.renderTimer=setInterval(()=>view(),45)
+  });
+  for(const [width,height] of sizes){
+   await p.setViewportSize({width,height});
+   await p.evaluate(()=>runView());
+   const geometry=await p.evaluate(()=>{
+    const q=raceView.q,box=k=>q(k).getBoundingClientRect();
+    const main=q('km').closest('main');
+    const clipped=[...main.querySelectorAll('article,header,footer,.times,.car,.target')].filter(e=>e.scrollHeight>e.clientHeight+2||e.scrollWidth>e.clientWidth+2);
+    return [main.scrollWidth<=main.clientWidth+1,box('name').right<=box('lap').left,box('cue').right<=innerWidth,
+     q('cue').textContent,q('pace').textContent,q('delta').textContent,clipped.map(e=>e.className||e.tagName)]
+   });
+   assert.deepEqual(geometry,[true,true,true,'Отпускай тормоз','К эталону -6','−0.137',[]],engine.name()+' '+width+' '+JSON.stringify(geometry));
+   if(capture)await p.screenshot({path:path.join(capture,engine.name()+width+'x'+height+'.png')});
+  }
+  await p.setViewportSize({width:390,height:844});
+  await p.getByLabel('Данные четырёх колёс').click();
+  if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-tyres.png')});
+  await p.fill('#low','60');await p.fill('#high','105');await p.getByText('Сохранить',{exact:true}).click();
+  assert(await p.evaluate(()=>[0,1,2,3].every(i=>raceView.q('w'+i).dataset.state==='Прогрета')));
+  await p.evaluate(()=>{clearInterval(renderTimer);view({...sample,state:'pause'})});
+  assert(await p.evaluate(()=>raceView.q('w0').textContent==='—'&&raceView.q('wheelGrid').textContent.includes('Нет данных')));
+  await p.locator('#back').click();
+  await p.evaluate(()=>{view();raceView.cue('Тормози',.08,4);view()});
+  assert(await p.evaluate(()=>raceView.q('cue').textContent!=='Тормози'));
+  await p.waitForFunction(()=>raceView.q('cue').textContent==='Тормози',null,{timeout:900});
+  await p.waitForTimeout(180);
+  assert(await p.evaluate(()=>!raceView.q('dir').getAttribute('d')&&raceView.q('delta').textContent==='—'&&raceView.q('cue').textContent!=='Тормози'));
+  await p.waitForTimeout(630);
+  assert(await p.evaluate(()=>raceView.q('km').textContent==='—'&&raceView.q('fuel').textContent==='—'));
+  await p.evaluate(()=>{view();sockets[0].close()});
+  assert(await p.evaluate(()=>raceView.q('km').textContent==='—'));
+  await p.waitForFunction(()=>sockets.length===2);
+  await p.evaluate(()=>push());
+  assert(await p.evaluate(()=>raceView.q('km').textContent==='182'&&sockets.filter(s=>s.readyState===1).length===1));
+  await p.getByLabel('Вернуться к инженеру').click();
+  await p.click('#settings');
+  await p.selectOption('#engineerVoice','irina');
+  await p.reload();
+  await p.waitForSelector('#training');
+  assert.equal(await p.locator('#engineerVoice').inputValue(),'irina');
+  await p.route('http://localhost/api/v1/guide',route=>route.fulfill({status:404,body:'missing'}));
+  await p.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw Error('disabled')}}));
+  await p.reload();await p.waitForSelector('#openRace');await p.click('#openRace');
+  assert(await p.evaluate(()=>!guide&&document.getElementById('training').hidden));
+  await p.getByLabel('Данные четырёх колёс').click();
+  await p.getByText('Сохранить',{exact:true}).click();
+  assert.match(await p.locator('#notice').innerText(),/закрытия/);
+  assert.deepEqual(errors,[]);
+  console.log(engine.name(),'PASS',sizes);
+ } finally{await browser.close()}
+}
+(async()=>{for(const engine of [webkit,chromium])await run(engine)})().catch(e=>{console.error(e);process.exitCode=1});

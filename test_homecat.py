@@ -1,10 +1,56 @@
 import unittest, tempfile, math, sqlite3, time
 from pathlib import Path
+from types import SimpleNamespace
+from adapter import Decoder
 from demo import sample
 from engineer import Engineer, features, advice, fuel_plan
 from strategy import target_speed, line_tip, crossing, pit_window, tyre_tip
 from storage import Store
 import server
+
+
+class WheelTests(unittest.TestCase):
+    def setUp(self):
+        self.packet = SimpleNamespace(
+            current_gear=3, flags=1, packet_id=12, current_lap=2, total_laps=4,
+            speed_mps=30, engine_rpm=3200, throttle=128, brake=0,
+            fuel_level=45, fuel_capacity=60, car_code=3659,
+            position_x=1, position_y=2, position_z=3, race_start_pos=3, total_cars=10,
+            last_lap_time_ms=102000, best_lap_time_ms=101000,
+            is_paused=False, is_loading=False, cars_on_track=True,
+            tire_fl_temp=69.99, tire_fr_temp=70, tire_rl_temp=95, tire_rr_temp=95.01,
+            wheel_fl_rps=-100, wheel_fr_rps=90, wheel_rl_rps=-80, wheel_rr_rps=0,
+            tire_fl_radius=.3, tire_fr_radius=.31, tire_rl_radius=.32, tire_rr_radius=.33,
+        )
+        self.decoder = Decoder()
+        self.decoder._handle_data = lambda _: setattr(self.decoder, "telemetry", self.packet)
+
+    def test_wheel_order_units_and_temperature_precision(self):
+        f = self.decoder.decode(bytes(296))
+        self.assertEqual(f["wheelKmh"], [108, 100.44, 92.16, 0])
+        self.assertEqual(f["speed"], 108)
+        self.assertEqual(f["tyres"], [69.99, 70, 95, 95.01])
+
+    def test_unavailable_channels_are_independent(self):
+        self.packet.tire_fl_radius = 0
+        self.packet.tire_fr_radius = -1
+        self.packet.wheel_rl_rps = math.nan
+        self.packet.tire_fr_temp = math.inf
+        del self.packet.tire_rr_temp
+        f = self.decoder.decode(bytes(296))
+        self.assertEqual(f["wheelKmh"], [None, None, None, 0])
+        self.assertEqual(f["tyres"], [69.99, None, 95, None])
+        self.assertEqual(f["state"], "running")
+        del self.packet.tire_rr_radius
+        self.assertEqual(self.decoder.decode(bytes(296))["wheelKmh"], [None] * 4)
+
+    def test_start_position_is_not_live_race_context(self):
+        f = self.decoder.decode(bytes(296))
+        self.assertEqual(f["pos"], [1, 2, 3])
+        self.assertIsNone(f.get("raceContext"))
+        self.assertIsNone(f.get("tyreWearPct"))
+        self.assertIsNone(f.get("position"))
+        self.assertIsNone(f.get("fieldSize"))
 
 
 class Tests(unittest.TestCase):
