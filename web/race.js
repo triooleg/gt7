@@ -63,7 +63,7 @@ header{grid-area:1/1/2/3;display:grid;grid-template-columns:minmax(0,1fr) auto a
 .chip{grid-column:2;font-size:.76em;padding:.45em .66em;margin-right:.4em}
 .title{grid-area:2/1/3/4;border:0;padding-left:.12em}#name{font-size:1.12em;letter-spacing:-.025em}
 header>.row:not(.logo){grid-area:2/4/3/6;justify-self:end;font-size:.94em}
-header button{min-width:44px;min-height:44px;padding:0}#toggle{grid-area:1/3}#full{grid-area:1/4}#menu{grid-area:1/5}#menu svg{width:1.9em}
+header button{min-width:44px;min-height:44px;padding:0}#toggle{grid-area:1/3}#full,#raceVoice{grid-area:1/4}#menu{grid-area:1/5}#menu svg{width:1.9em}
 article{padding:1em .92em}.core{grid-area:2/1/3/3;padding:1em 1.25em}
 #km{font-size:7.4em}#gear{font-size:4.55em;font-weight:700}.speed{height:51%;gap:1.45em;justify-content:center}#rev{font-size:1.23em}
 .meter{grid-template-columns:5em 1fr 3.3em}.meter b{font-size:1.06em}
@@ -118,11 +118,15 @@ dialog h2{font-size:1.1em}
  .target{padding-left:.65em}
  footer{gap:.75em;padding:0 .85em}
 }
+#raceVoice{color:#ffd285}
+#raceVoice[aria-pressed=true]{color:var(--green)}
+#tools button{width:100%;margin:.5em 0}
 </style>
 <main>
 <header><div class="row logo"><svg viewBox="0 0 44 36" fill="none" stroke-width="3"><path d="M3 4L14 10Q22 7 30 10L41 4L39 23Q22 43 5 23Z M10 17L18 20M34 17L26 20M20 25H24"/></svg><div>HOMECAT <em>80</em></div></div>
 <div class="title"><b id="name"></b></div><span class="chip" id="link"></span><div class="row"><small>Круг</small><b id="lap" style="font-size:1.3em"></b></div>
 <button id="toggle" aria-label="Пауза"></button>
+<button id="raceVoice" hidden aria-label="Включить голос" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3Z"/><path id="waves" d="M17 9L23 15M23 9L17 15"/></svg></button>
 <button id="full" aria-label="Полный экран"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
 <button id="menu" aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H21"/></svg></button></header>
 <section>
@@ -220,7 +224,13 @@ dialog h2{font-size:1.1em}
  const icon=(label,d)=>{q('toggle').setAttribute('aria-label',label);q('toggle').innerHTML='<svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>'};
  if(!demo){
  icon('Вернуться к инженеру','M14 5L7 12 14 19M7 12H22');q('toggle').onclick=()=>{host.hidden=true;clear()};
- q('tools').innerHTML='<p>Вернись к инженеру стрелкой вверху, чтобы включить голос, настроить тренера или посмотреть историю.</p>';
+ q('tools').innerHTML='<p>Кнопка динамика включает голос. Стрелка вверху возвращает к настройкам, калибровке тренера и истории.</p>';
+ q('raceVoice').hidden=false;
+ if(document.fullscreenEnabled){
+   q('full').textContent='Полный экран';
+   q('tools').appendChild(q('full'));
+   q('full').addEventListener('click',()=>modal.close());
+ }
  }
  function plot(f){
  if(!num(f.delta)||!num(f.t))history=[];

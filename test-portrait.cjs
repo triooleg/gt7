@@ -51,6 +51,7 @@ async function run(engine){
   assert.equal(await p.locator('#openRace').isVisible(),false);
   await p.fill('#pin','123456');await p.locator('form button').first().click();
   await p.waitForSelector('#training');
+  await p.getByLabel('Вернуться к инженеру').waitFor();
   await p.evaluate(()=>{
    window.sample={state:'running',source:'live',hz:60,age:0,stats:{},f:{car:3659,lap:4,total:8,sid:'s',lid:'l',t:33.517,
     speed:182,rpm:6079,gear:5,gas:96,brake:0,fuel:31,capacity:50,tyres:[82,101,64,81],wheelKmh:[181,180,186,182],last:108042,delta:-137}};
@@ -59,10 +60,11 @@ async function run(engine){
   });
   const audio=await p.evaluate(()=>!!(window.AudioContext||window.webkitAudioContext));
   if(audio){
-   await p.click('#voice');
+   await p.getByRole('button',{name:'Включить голос',exact:true}).click();
    await p.waitForFunction(()=>!!node);
   }else console.log(engine.name(),'Web Audio unavailable, layout only');
   await p.evaluate(()=>{window.sourceBefore=node});
+  await p.getByLabel('Вернуться к инженеру').click();
   await p.click('#openRace');
   assert(await p.evaluate(()=>node===sourceBefore&&sockets.length===1&&document.body.style.overflow==='hidden'));
   assert.equal(await p.evaluate(()=>raceView.q('delta').textContent),'—');
@@ -116,10 +118,14 @@ async function run(engine){
   await p.evaluate(()=>{clearInterval(renderTimer);view({...sample,state:'pause'})});
   assert(await p.evaluate(()=>raceView.q('w0').textContent==='—'&&raceView.q('wheelGrid').textContent.includes('Нет данных')));
   await p.locator('#back').click();
-  await p.evaluate(()=>{view();raceView.cue('Тормози',.08,4);view()});
-  assert(await p.evaluate(()=>raceView.q('cue').textContent!=='Тормози'));
+  assert(await p.evaluate(()=>{
+   view();raceView.cue('Тормози',.08,4);view();
+   window.cuePump=setInterval(()=>view(),45);
+   return raceView.q('cue').textContent!=='Тормози';
+  }));
   await p.waitForFunction(()=>raceView.q('cue').textContent==='Тормози',null,{timeout:900});
-  await p.waitForTimeout(180);
+  await p.evaluate(()=>clearInterval(cuePump));
+  await p.waitForTimeout(235);
   assert(await p.evaluate(()=>!raceView.q('dir').getAttribute('d')&&raceView.q('delta').textContent==='—'&&raceView.q('cue').textContent!=='Тормози'));
   await p.waitForTimeout(630);
   assert(await p.evaluate(()=>raceView.q('km').textContent==='—'&&raceView.q('fuel').textContent==='—'));
@@ -136,7 +142,7 @@ async function run(engine){
   assert.equal(await p.locator('#engineerVoice').inputValue(),'irina');
   await p.route('http://localhost/api/v1/guide',route=>route.fulfill({status:404,body:'missing'}));
   await p.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw Error('disabled')}}));
-  await p.reload();await p.waitForSelector('#openRace');await p.click('#openRace');
+  await p.reload();await p.getByLabel('Вернуться к инженеру').waitFor();
   assert(await p.evaluate(()=>!guide&&document.getElementById('training').hidden));
   await p.getByLabel('Данные четырёх колёс').click();
   await p.getByText('Сохранить',{exact:true}).click();

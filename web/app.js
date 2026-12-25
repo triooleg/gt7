@@ -68,6 +68,7 @@ $('check').onclick=check;
 $('voice').onclick=()=>{
  enabled=!enabled;$('voice').classList.toggle('on',enabled);txt('voice',enabled?'■ Выключить голос':'▶ Включить голос');
  send(enabled?'voice-on':'voice-off');
+ syncRaceVoice();
  if(enabled){check();navigator.wakeLock?.request('screen').catch(()=>{})}
  else{disableCoach();cancel();txt('speaker','ГОЛОС ВЫКЛЮЧЕН');txt('line','Озвучивание остановлено')}
 };
@@ -128,9 +129,17 @@ function connect(){
 }
 setInterval(()=>{if(state==='running'&&performance.now()-last>(guideSound?250:750)){if(!testing)cancel();$('dash').style.opacity=.35;txt('link','Данные устарели');if(performance.now()-last>3000)frame({state:'offline',stats:{},hz:0,err:'Проверьте соединение'})}},150);
 document.onvisibilitychange=()=>{if(document.hidden){raceView.frame({state:'offline'});disableCoach();cancel();ws?.close()}else{if(!ws||ws.readyState>1)start();if(enabled&&ctx?.state!=='running')txt('line','Нажмите «Проверка» для возобновления звука')}};
+let launched=false;
 async function start(){
- try{const status=await get('status');configureVoices(status.voices||{denis:'Денис'});loadGuide();$('pair').hidden=true;$('live').hidden=false;connect()}
- catch(err){$('pair').hidden=false;$('live').hidden=true;txt('link',err.message==='401'?'Сопряжение':'Сервер недоступен')}
+ try{const status=await get('status');configureVoices(status.voices||{denis:'Денис'});loadGuide();$('pair').hidden=true;$('live').hidden=false;connect();
+  if(!launched){
+   launched=true;
+   const mode=new URLSearchParams(location.search).get('race');
+   const mobile=matchMedia('(display-mode: standalone), (pointer: coarse), (max-width: 700px)').matches||navigator.standalone;
+   if(mode==='1'||(mode!=='0'&&mobile))openRace.click();
+  }
+ }
+ catch(err){closeRace();launched=false;$('pair').hidden=false;$('live').hidden=true;txt('link',err.message==='401'?'Сопряжение':'Сервер недоступен')}
 }
 document.querySelector('form').onsubmit=async e=>{
  e.preventDefault();const r=await fetch(api+'pair',{method:'POST',body:$('pin').value});
@@ -153,7 +162,6 @@ $('history').onclick=async()=>{
   }
  }
 };
-start();
 
 $('choose').onclick=async()=>{
  if(!confirm('Круг чистый, трасса, шины и условия совпадают?'))return;
@@ -322,7 +330,7 @@ raceView.host.addEventListener('keydown',e=>{
 });
 openRace.onclick=()=>{
  if($('live').hidden||!raceView.host.hidden||trial||loading)return;
- previousFocus=document.activeElement===document.body?openRace:document.activeElement;
+ previousFocus=$('live').contains(document.activeElement)?document.activeElement:openRace;
  oldOverflow=document.documentElement.style.overflow;
  oldBodyOverflow=document.body.style.overflow;
  wasFullscreen=!!document.fullscreenElement;
@@ -332,3 +340,15 @@ openRace.onclick=()=>{
  raceView.refresh();
  raceView.q('toggle').focus({preventScroll:true});
 };
+
+function syncRaceVoice(){
+ const button=raceView.q('raceVoice');
+ button.setAttribute('aria-pressed',String(enabled));
+ button.setAttribute('aria-label',enabled?'Выключить голос':'Включить голос');
+ raceView.q('waves').setAttribute('d',enabled?'M17 8Q21 12 17 16M20 5Q27 12 20 19':'M17 9L23 15M23 9L17 15');
+}
+raceView.q('raceVoice').onclick=()=>$('voice').onclick();
+const versionLabel=document.createElement('small');
+versionLabel.textContent='Homecat 80 · v'+document.querySelector('meta[name="app-version"]').content;
+raceView.q('tools').appendChild(versionLabel);
+start();
