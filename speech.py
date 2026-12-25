@@ -5,8 +5,20 @@ from threading import Lock
 TEST = "Связь проверена. Гоночный инженер на связи."
 
 
+VOICES = {"denis": "Денис", "irina": "Ирина", "dmitri": "Дмитрий"}
+
+
+def installed():
+    return [name for name in VOICES if name == "denis" or (
+        os.name != "nt" and all(Path(f"/model/ru_RU-{name}-medium.{ext}").is_file()
+                                for ext in ("onnx", "onnx.json")))]
+
+
 class Speech:
-    def __init__(self):
+    def __init__(self, name="denis"):
+        if name not in VOICES:
+            raise ValueError("Unknown voice")
+        self.name = name
         self.lock = Lock()
         self.proc = None
 
@@ -47,7 +59,7 @@ class Speech:
 
         with self.lock:
             if not hasattr(self, "voice"):
-                self.voice = PiperVoice.load("/model/ru_RU-denis-medium.onnx")
+                self.voice = PiperVoice.load(f"/model/ru_RU-{self.name}-medium.onnx")
             text = re.sub(r"\d+", lambda m: num2words(int(m[0]), lang="ru"), text)
             buf = io.BytesIO()
             with wave.open(buf, "wb") as out:

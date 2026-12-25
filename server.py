@@ -4,7 +4,7 @@ from aiohttp import web, WSMsgType
 from adapter import Decoder
 from engineer import Engineer
 from storage import Store
-from speech import Speech, TEST
+from speech import Speech, TEST, VOICES, installed
 
 clock = time.monotonic
 root = Path(__file__).parent
@@ -24,6 +24,13 @@ class Race(asyncio.DatagramProtocol):
         self.decoder = Decoder()
         self.clients = {}
         self.speech = Speech()
+        self.voices = {"denis": self.speech}
+        folder = data / "sugo107376"
+        guide = folder / "guide.json"
+        keys = json.loads(guide.read_text())["lines"] if guide.exists() else {}
+        for name in installed():
+            if name != "denis" and all((folder / name / f"cue-{k}.wav").is_file() for k in keys):
+                self.voices[name] = Speech(name)
         self.frame = None
         self.last = 0
         self.stats = collections.Counter()
@@ -68,9 +75,14 @@ class Race(asyncio.DatagramProtocol):
                 await self.render(e, generation, stamp)
 
     async def render(self, e, generation, since):
+        selected = {q.voice for q in self.clients.values()} or {"denis"}
+        await asyncio.gather(*(self.render_voice(e, generation, since, name) for name in selected))
+
+    async def render_voice(self, e, generation, since, name):
+        key = e["id"] if name == "denis" else name + "-" + e["id"]
         try:
             audio = await asyncio.wait_for(
-                asyncio.to_thread(self.speech.wav, e["text"]), 4
+                asyncio.to_thread(self.voices[name].wav, e["text"]), 4
             )
         except Exception:
             logging.exception("TTS")
@@ -84,11 +96,13 @@ class Race(asyncio.DatagramProtocol):
         ):
             return
         if audio:
-            self.audio[e["id"]] = audio
+            self.audio[key] = audio
             if len(self.audio) > 12:
                 self.audio.pop(next(k for k in self.audio if k != "test"))
-        msg = dict(e, type="event", schema=1, audio=bool(audio), ttl=e["ttl"] - age)
+        msg = dict(e, id=key, voice=name, type="event", schema=1, audio=bool(audio), ttl=e["ttl"] - age)
         for q in list(self.clients.values()):
+            if q.voice != name:
+                continue
             if q.full():
                 q.get_nowait()
             q.put_nowait((msg, generation, since + e["ttl"]))
@@ -208,7 +222,8 @@ class Race(asyncio.DatagramProtocol):
             self.udp.close()
         self.engine.finish("interrupted")
         self.db.close()
-        self.speech.close()
+        for voice in self.voices.values():
+            voice.close()
 
     async def tick(self):
         last = -100
@@ -230,6 +245,10 @@ class Race(asyncio.DatagramProtocol):
         await ws.prepare(r)
         q = self.clients[ws] = asyncio.Queue(1)
 
+        q.voice = r.query.get("voice", "denis")
+        if q.voice not in self.voices:
+            q.voice = "denis"
+
         async def sender():
             while not ws.closed:
                 snapshot = self.snapshot()
@@ -240,7 +259,7 @@ class Race(asyncio.DatagramProtocol):
                 if not q.empty():
                     event, generation, expires = q.get_nowait()
                     if (
-                        expires > clock()
+                        event["voice"] == q.voice and expires > clock()
                         and generation == self.generation
                         and self.state() == "running"
                     ):
@@ -253,6 +272,9 @@ class Race(asyncio.DatagramProtocol):
         try:
             async for msg in ws:
                 if msg.type != WSMsgType.TEXT:
+                    continue
+                if msg.data.startswith("voice:") and msg.data[6:] in self.voices:
+                    q.voice = msg.data[6:]
                     continue
                 if msg.data.startswith("ping:") and len(msg.data)<40:
                     await ws.send_json(dict(type="pong",stamp=msg.data[5:],now=clock()))
@@ -268,7 +290,7 @@ class Race(asyncio.DatagramProtocol):
                         lap,zone,seq,target,lead,age,wait = map(int,parts[2:])
                         self.stats["coach-scheduled"] += 1
                         self.save("event", dict(id=secrets.token_hex(16),sid=self.engine.sid,
-                            type="coach-scheduled",key=parts[1],lap=lap,zone=zone,seq=seq,
+                            type="coach-scheduled",voice=q.voice,key=parts[1],lap=lap,zone=zone,seq=seq,
                             reference_ms=target,lead_ms=lead,frame_age_ms=age,wait_ms=wait,mono=clock()))
                     continue
                 if msg.type == WSMsgType.TEXT and msg.data in (
@@ -514,14 +536,24 @@ def make_app():
                 event=race.event,
                 p95_ms=timings[int(0.95 * len(timings))] if timings else None,
                 voice="test" in race.audio,
+                voices={k: VOICES[k] for k in race.voices},
                 profile=race.profile,
             )
         )
 
     async def audio(r):
         key = r.match_info["key"]
+        name = r.query.get("voice", "denis")
+        if name not in race.voices:
+            raise web.HTTPNotFound()
+        if key == "test" and name != "denis":
+            b = await asyncio.to_thread(race.voices[name].wav, TEST)
+            return web.Response(body=b, content_type="audio/wav", headers={"Cache-Control":"no-store"})
         if key.startswith("cue-") and key[4:].isascii() and key[4:].isalnum():
-            path = data / "sugo107376" / (key + ".wav")
+            folder = data / "sugo107376"
+            if name != "denis":
+                folder = folder / name
+            path = folder / (key + ".wav")
             if not path.is_file():
                 raise web.HTTPNotFound()
             return web.FileResponse(

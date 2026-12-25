@@ -11,3 +11,8 @@
 #installBtn{color:var(--lime);padding:10px 18px;border:1px solid #4b5936;background:#1c2319}
 #installHelp{font-size:15px;line-height:1.5}
 @media(display-mode:standalone){#installation{display:none}}
+
+.voices{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px}
+.voices label{grid-column:1/-1;font-weight:600}
+#engineerVoice{padding:10px 12px;background:#20252b;color:var(--lime);border-radius:12px;border:1px solid #505861;font:inherit;min-height:46px}
+#voiceHelp{font-size:14px;margin:7px 0 14px}

@@ -151,6 +151,23 @@ if False:
 
 
 class VoiceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_voice_routing(self):
+        import asyncio
+        r = server.Race()
+        r.state = lambda: "running"
+        for name in ("denis", "irina", "dmitri"):
+            q = asyncio.Queue(1)
+            q.voice = name
+            r.clients[name] = q
+            r.voices[name] = server.Speech(name)
+            r.voices[name].wav = lambda text, v=name: v.encode()
+        await r.render({"id": "race", "text": "test", "ttl": 5}, 0, time.monotonic())
+        for name, q in r.clients.items():
+            event = q.get_nowait()[0]
+            self.assertEqual(event["voice"], name)
+            self.assertEqual(r.audio[event["id"]], name.encode())
+            self.assertTrue(q.empty())
+
     async def test_check_survives_cache_rotation(self):
         r = server.Race()
         r.audio["test"] = b"test"

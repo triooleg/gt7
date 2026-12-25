@@ -53,6 +53,9 @@ async def smoke():
                     await c.get(api + "live", headers={"Origin": "http://other"})
                 ).status == 403
                 assert (await c.get(api + "audio/test")).status == 200
+                voices = (await (await c.get(api+"status")).json())["voices"]
+                assert "denis" in voices
+                assert (await c.get(api+"audio/test?voice=unknown")).status == 404
                 for _ in range(3):
                     assert (await c.get(u+"/", headers=reload_headers)).status == 200
                     assert (await c.get(api+"status")).status == 200
@@ -71,10 +74,13 @@ async def smoke():
                     else:
                         raise AssertionError("clock sync failed")
                     await b.close()
+                    selected = "irina" if "irina" in voices else "denis"
+                    await a.send_str("voice:"+selected)
                     start = time.monotonic()
                     while time.monotonic() - start < 32:
                         event = await a.receive_json(timeout=3)
                         if event["type"] == "event":
+                            assert event["voice"] == selected
                             wav = await (
                                 await c.get(api + "audio/" + event["id"])
                             ).read()

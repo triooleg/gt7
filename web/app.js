@@ -3,6 +3,28 @@ const $=id=>document.getElementById(id),txt=(id,v)=>$(id).textContent=v;
 const api='/api/v1/',get=async path=>{const r=await fetch(api+path,{cache:'no-store'});if(!r.ok)throw Error(r.status);return r.json()};
 const fmt=ms=>ms>0?Math.floor(ms/60000)+':'+(ms%60000/1000).toFixed(3).padStart(6,'0'):'—';
 let ws,retry=1,timer,last=0,state,generation,enabled=false,ctx,node,volume,epoch=0,testing=false,priority=0,seen='',path=[],lid;
+const selector=$('engineerVoice');
+const voiceQuery=()=>'?voice='+encodeURIComponent(selector.value);
+const voiceLabel=()=>selector.selectedOptions[0].textContent.toUpperCase();
+function configureVoices(names){
+ const saved=localStorage.getItem('engineerVoice');
+ selector.replaceChildren(...Object.entries(names).map(([key,name])=>new Option(name,key)));
+ selector.value=Object.hasOwn(names,saved)?saved:'denis';
+ $('directTest').href=api+'audio/test'+voiceQuery();
+ txt('speaker','ИНЖЕНЕР　/　'+voiceLabel());
+}
+selector.onchange=()=>{
+ const reset=!!(trial||trainer||loading);
+ disableCoach();cancel();
+ clips={};duration={};
+ localStorage.setItem('engineerVoice',selector.value);
+ send('voice:'+selector.value);
+ $('directTest').href=api+'audio/test'+voiceQuery();
+ txt('speaker','ИНЖЕНЕР　/　'+voiceLabel());
+ txt('voiceHelp',reset?'Голос изменён. Перед стартом заново откалибруйте тренера.':'Выбор сохранён на этом устройстве.');
+ if(reset)txt('trainingState','Голос изменён · повторите калибровку');
+};
+$('listenVoice').onclick=check;
 const send=x=>{if(ws?.readyState===1)ws.send(x)};
 for(const key of ['volume','rate','important']){
  const e=$(key),saved=localStorage.getItem(key);
@@ -20,7 +42,7 @@ async function speak(e,test=false){
   if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();volume=ctx.createGain();volume.gain.value=+$('volume').value;volume.connect(ctx.destination)}
   if(ctx.state!=="running")await ctx.resume();
   if(e.audio===false)throw Error('Синтезатор недоступен');
-  let buffer=e.buffer; if(!buffer){const r=await fetch(api+'audio/'+e.id);
+  let buffer=e.buffer; if(!buffer){const r=await fetch(api+'audio/'+e.id+voiceQuery());
   if(!r.ok)throw Error('HTTP '+r.status);
   buffer=await ctx.decodeAudioData(await r.arrayBuffer());}
   if(token!==epoch)return;
@@ -33,10 +55,10 @@ async function speak(e,test=false){
     const c=e.cue,ms=x=>Math.round(x*1000);
     send(['cue',c.key,c.lap,c.zone,e.seq,ms(c.target),ms(c.lead),ms(e.age),ms(wait)].join(':'));
   }
-  txt('speaker','● ГОВОРИТ ДЕНИС');
+  txt('speaker','● ГОВОРИТ '+voiceLabel());
  }catch(err){if(token===epoch){cancel();send('failed');txt('speaker','ОШИБКА ЗВУКА · '+err.message);$('config').open=true}}
 }
-function check(){if(trial)disableCoach();speak({text:'Связь проверена. Гоночный инженер на связи.',id:'test',priority:9},true)}
+function check(){if(trial||loading)disableCoach();speak({text:'Связь проверена. Гоночный инженер на связи.',id:'test',priority:9},true)}
 $('check').onclick=check;
 $('voice').onclick=()=>{
  enabled=!enabled;$('voice').classList.toggle('on',enabled);txt('voice',enabled?'■ Выключить голос':'▶ Включить голос');
@@ -85,23 +107,23 @@ function frame(m){
 }
 function connect(){
  clearTimeout(timer);if(document.hidden)return;
- ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+api+'live');
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+api+'live'+voiceQuery());
  offsets=[];fastestTransit=Infinity;
- ws.onopen=ping;
- ws.onmessage=msg=>{retry=1;const m=JSON.parse(msg.data);if(m.type==='pong'){sync(m);return}if(m.type==='event'){if(trial||loading||backlog>250)return;if(trainer?.locked&&m.priority<3&&(trainer.quiet||m.priority===1||m.text.includes('Скорость')))return;if(enabled)speak(m);else txt('line',m.text)}else frame(m)};
+ ws.onopen=()=>{send('voice:'+selector.value);ping()};
+ ws.onmessage=msg=>{retry=1;const m=JSON.parse(msg.data);if(m.type==='pong'){sync(m);return}if(m.type==='event'){if(m.voice&&m.voice!==selector.value)return;if(trial||loading||backlog>250)return;if(trainer?.locked&&m.priority<3&&(trainer.quiet||m.priority===1||m.text.includes('Скорость')))return;if(enabled)speak(m);else txt('line',m.text)}else frame(m)};
  ws.onclose=()=>{if(!testing)cancel();txt('link','Нет связи с сервером');timer=setTimeout(connect,retry*1000);retry=Math.min(15,retry*2)}
 }
 setInterval(()=>{if(state==='running'&&performance.now()-last>(guideSound?250:750)){if(!testing)cancel();$('dash').style.opacity=.35;txt('link','Данные устарели');if(performance.now()-last>3000)frame({state:'offline',stats:{},hz:0,err:'Проверьте соединение'})}},150);
 document.onvisibilitychange=()=>{if(document.hidden){disableCoach();cancel();ws?.close()}else{if(!ws||ws.readyState>1)start();if(enabled&&ctx?.state!=='running')txt('line','Нажмите «Проверка» для возобновления звука')}};
 async function start(){
- try{await get('status');loadGuide();$('pair').hidden=true;$('live').hidden=false;connect()}
+ try{const status=await get('status');configureVoices(status.voices||{denis:'Денис'});loadGuide();$('pair').hidden=true;$('live').hidden=false;connect()}
  catch(err){$('pair').hidden=false;$('live').hidden=true;txt('link',err.message==='401'?'Сопряжение':'Сервер недоступен')}
 }
 document.querySelector('form').onsubmit=async e=>{
  e.preventDefault();const r=await fetch(api+'pair',{method:'POST',body:$('pin').value});
  if(r.ok){$('pin').value='';start()}else txt('error',r.status===429?'Повторите через минуту':'Неверный или просроченный код')
 };
-$('settings').onclick=()=>{$('config').open=true;$('config').scrollIntoView()};
+$('settings').onclick=()=>{$('config').open=true;$('config').scrollIntoView({block:'start'})};
 $('close').onclick=()=>document.querySelector('dialog').close();
 $('history').onclick=async()=>{
  cancel();const box=$('list');box.replaceChildren();document.querySelector('dialog').showModal();
@@ -220,14 +242,16 @@ $('coachStart').onclick=async()=>{
  $('coachStart').disabled=true;txt('trainingState','Загружаю фразы…');
  try{
   await ctx.resume();
-  const keys=Object.keys(guide.lines);
+  const keys=Object.keys(guide.lines),query=voiceQuery();
   async function worker(){
    while(keys.length&&token===job){
     const key=keys.pop();
     if(clips[key])continue;
-    const r=await fetch(api+'audio/cue-'+key);
+    const r=await fetch(api+'audio/cue-'+key+query);
     if(!r.ok)throw Error();
-    clips[key]=await ctx.decodeAudioData(await r.arrayBuffer());
+    const decoded=await ctx.decodeAudioData(await r.arrayBuffer());
+    if(token!==job)return;
+    clips[key]=decoded;
     duration[key]=clips[key].duration;
    }
   }
@@ -236,7 +260,7 @@ $('coachStart').onclick=async()=>{
   samples={gas:[],brake:[]};
   $('calibration').hidden=false;$('calibration').scrollIntoView({block:'center'});
   txt('coachStart','Отменить');tone();
- }catch{disableCoach();txt('trainingState','Не удалось загрузить звук')}
+ }catch{if(token===job){disableCoach();txt('trainingState','Не удалось загрузить звук')}}
  finally{loading=false;$('coachStart').disabled=false}
 };
 function updateCoach(m,f){

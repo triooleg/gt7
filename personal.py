@@ -2,7 +2,7 @@
 
 from pathlib import Path
 import json, sqlite3, wave, io, math, array, os
-from speech import Speech
+from speech import Speech, installed
 
 LID = "9f3f911bb9e24817ac3682a9caeb8916"
 VERSION = "sugo107376"
@@ -172,12 +172,23 @@ if __name__ == "__main__":
         )
     out = base / VERSION
     out.mkdir(exist_ok=True)
-    voice = Speech()
-    voice.scale = 0.78
-    for k, text in g["lines"].items():
-        wav, seconds = trim(voice.wav(text))
-        (out / f"cue-{k}.wav").write_bytes(wav)
-        print(k, text, round(seconds, 3))
-    (out / "guide.json").write_text(
-        json.dumps(g, ensure_ascii=False, separators=(",", ":")), encoding="utf8"
-    )
+    import sys
+    for name in sys.argv[1:] or installed():
+        voice = Speech(name)
+        voice.scale = 0.78
+        folder = out if name == "denis" else out / name
+        folder.mkdir(exist_ok=True)
+        for k, text in g["lines"].items():
+            wav, seconds = trim(voice.wav(text))
+            target = folder / f"cue-{k}.wav"
+            tmp = target.with_suffix(".tmp")
+            tmp.write_bytes(wav)
+            tmp.replace(target)
+            print(name, k, text, round(seconds, 3), flush=True)
+        voice.wav.cache_clear()
+        voice.close()
+        del voice
+    target = out / "guide.json"
+    tmp = target.with_suffix(".tmp")
+    tmp.write_text(json.dumps(g, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
+    tmp.replace(target)

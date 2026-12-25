@@ -25,11 +25,13 @@ elif ss -lntuH | awk '{print $5}' | grep -Eq ":(33740|$port)$"; then
 fi
 if [ -f .env ]; then cp -p .env ".env-prev-$(date +%s)"; fi
 printf '%s\n' "GT7_PS5_IP=$ip" "HTTP_BIND=$bind" "HTTP_PORT=$port" "LAN=$net" "LOCAL_UID=$(id -u)" "LOCAL_GID=$(id -g)" >.env
+for voice in denis irina dmitri; do
 for ext in onnx onnx.json; do
-  path=ru_RU-denis-medium.$ext
+  path=ru_RU-${voice}-medium.$ext
   if [ ! -f "model/$path" ]; then
-    curl --retry 3 -fsSL "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/denis/medium/$path" -o "model/$path"
+    curl --retry 3 -fsSL "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/$voice/medium/$path" -o "model/$path"
   fi
+done
 done
 sha256sum -c deploy/checksums
 mkdir -p src

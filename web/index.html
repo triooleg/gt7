@@ -38,11 +38,15 @@
 <details><summary>Мои ориентиры · Prius</summary><p id="targets"></p><p>Точки педалей взяты с круга 1:47.376. Вход определён по изменению направления. На другом автомобиле, покрытии или направлении выключите тренер.</p></details></section>
 <footer id="info"></footer>
 <details id="config"><summary>Звук и диагностика</summary>
+<div class="voices"><label for="engineerVoice">Голос инженера</label>
+<select id="engineerVoice"><option value="denis">Денис</option></select>
+<button type="button" id="listenVoice">Прослушать</button></div>
+<p id="voiceHelp">Для инженера и тренера. Меняйте голос до старта.</p>
 <label>Громкость <input type="range" id="volume" min="0" max="1" value="1" step=".05"></label>
 <label>Темп <input type="range" id="rate" min=".8" max="1.4" step=".05" value="1"></label>
 <label><input id="important" type="checkbox"> Только важное</label>
 <p>Держите вкладку открытой, а экран включённым. Проверьте громкость мультимедиа и подключённые наушники.</p>
-<a href="/api/v1/audio/test" target="_blank">Открыть проверочную запись отдельно</a><p id="diag"></p></details>
+<a id="directTest" href="/api/v1/audio/test" target="_blank">Открыть проверочную запись отдельно</a><p id="diag"></p></details>
 <dialog><button id="close">Закрыть</button><h2>История заездов</h2><div id="replay" hidden><h3>Повтор · без голоса</h3><canvas id="plot" width="560" height="120" style="width:100%"></canvas><p id="sample"></p><input id="cursor" type="range" min="0" style="width:100%"><button id="pause">Старт / пауза</button> <select id="pace"><option value=".5">0,5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div><div id="list"></div></dialog>
 </main>
 <aside id="installation" hidden>

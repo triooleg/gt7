@@ -1,2 +1,6 @@
 879bc365cb14d1380e3f5ed6044162ccf54c99f6161871569b7f830aec3ce841  model/ru_RU-denis-medium.onnx
 5891b94580ae739a8cdc5d17591db6800333f85164d13599aca893883d99b9eb  model/ru_RU-denis-medium.onnx.json
+4b728cb782e535c3042df35a7f29c08a720e72ceb3ad681d5bc786db4011fadd  model/ru_RU-irina-medium.onnx
+f525573fbc96f2f8c07cb4a1299496bd1aee3b807c81a27f408a6a282310491f  model/ru_RU-irina-medium.onnx.json
+9ed9941bac7373f2ec1be36627e0e71a349a59ca5522d4363fd50701db05193a  model/ru_RU-dmitri-medium.onnx
+c3741c9c1558fc38e902fd80d39155c32a7d019d7d17e3a43eac66b7bd3fbe09  model/ru_RU-dmitri-medium.onnx.json
