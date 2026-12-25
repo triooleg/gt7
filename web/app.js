@@ -1,0 +1,264 @@
+'use strict';
+const $=id=>document.getElementById(id),txt=(id,v)=>$(id).textContent=v;
+const api='/api/v1/',get=async path=>{const r=await fetch(api+path,{cache:'no-store'});if(!r.ok)throw Error(r.status);return r.json()};
+const fmt=ms=>ms>0?Math.floor(ms/60000)+':'+(ms%60000/1000).toFixed(3).padStart(6,'0'):'—';
+let ws,retry=1,timer,last=0,state,generation,enabled=false,ctx,node,volume,epoch=0,testing=false,priority=0,seen='',path=[],lid;
+const send=x=>{if(ws?.readyState===1)ws.send(x)};
+for(const key of ['volume','rate','important']){
+ const e=$(key),saved=localStorage.getItem(key);
+ if(saved!=null){if(key==='important')e.checked=saved==='true';else e.value=saved}
+ e.oninput=()=>{localStorage.setItem(key,key==='important'?e.checked:e.value);if(volume)volume.gain.value=+$('volume').value}
+}
+function cancel(){if(guideSound)send('coach-cancelled');guideSound=false;epoch++;testing=false;priority=0;if(node){node.onended=null;node.stop();node=null}}
+async function speak(e,test=false){
+ if(!test&&(document.querySelector('dialog').open||!enabled||testing||document.hidden||state!=='running'||e.id===seen||($('important').checked&&e.priority<2)||(priority>=e.priority&&e.priority!==4)))return;
+ if(!test)seen=e.id;
+ cancel();testing=test;priority=e.priority;
+ const token=epoch,start=performance.now();
+ txt('line',e.text);
+ try{
+  if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();volume=ctx.createGain();volume.gain.value=+$('volume').value;volume.connect(ctx.destination)}
+  if(ctx.state!=="running")await ctx.resume();
+  if(e.audio===false)throw Error('Синтезатор недоступен');
+  let buffer=e.buffer; if(!buffer){const r=await fetch(api+'audio/'+e.id);
+  if(!r.ok)throw Error('HTTP '+r.status);
+  buffer=await ctx.decodeAudioData(await r.arrayBuffer());}
+  if(token!==epoch)return;
+  if(!test&&(backlog>250||performance.now()-start>e.ttl*1000||performance.now()-last>750||state!=='running')){cancel();return}
+  node=ctx.createBufferSource();node.buffer=buffer;node.playbackRate.value=+$('rate').value;node.connect(volume);
+  node.onended=()=>{if(token===epoch){guideSound=false;node=null;priority=0;testing=false;send(e.buffer?'coach-played':'played');txt('speaker',enabled?'ИНЖЕНЕР　/　НА СВЯЗИ':'ПРОВЕРКА ЗАВЕРШЕНА')}};
+  guideSound=!!e.buffer;const wait=Math.max(0,(e.when||0)-ctx.currentTime);
+  node.start(ctx.currentTime+wait);
+  if(e.cue){
+    const c=e.cue,ms=x=>Math.round(x*1000);
+    send(['cue',c.key,c.lap,c.zone,e.seq,ms(c.target),ms(c.lead),ms(e.age),ms(wait)].join(':'));
+  }
+  txt('speaker','● ГОВОРИТ ДЕНИС');
+ }catch(err){if(token===epoch){cancel();send('failed');txt('speaker','ОШИБКА ЗВУКА · '+err.message);$('config').open=true}}
+}
+function check(){if(trial)disableCoach();speak({text:'Связь проверена. Гоночный инженер на связи.',id:'test',priority:9},true)}
+$('check').onclick=check;
+$('voice').onclick=()=>{
+ enabled=!enabled;$('voice').classList.toggle('on',enabled);txt('voice',enabled?'■ Выключить голос':'▶ Включить голос');
+ send(enabled?'voice-on':'voice-off');
+ if(enabled){check();navigator.wakeLock?.request('screen').catch(()=>{})}
+ else{disableCoach();cancel();txt('speaker','ГОЛОС ВЫКЛЮЧЕН');txt('line','Озвучивание остановлено')}
+};
+function draw(f){
+ const canvas=document.querySelector('canvas'),g=canvas.getContext('2d');
+ if(lid!==f?.lid){lid=f?.lid;path=[];g.clearRect(0,0,380,190)}
+ if(!f?.pos||!lid)return;
+ const [x,,z]=f.pos,prev=path.at(-1);
+ if(prev&&Math.hypot(x-prev[0],z-prev[1])<4)return;
+ path.push([x,z]);if(path.length>5000)path.shift();
+ let xs=path.map(p=>p[0]),zs=path.map(p=>p[1]),a=Math.min(...xs),b=Math.min(...zs),w=Math.max(...xs)-a,h=Math.max(...zs)-b,k=Math.min(350/(w||1),160/(h||1));
+ const xy=([u,v])=>[190+(u-a-w/2)*k,95+(v-b-h/2)*k];
+ g.clearRect(0,0,380,190);g.beginPath();for(const p of path)g.lineTo(...xy(p));
+ g.strokeStyle='#8896a3';g.lineWidth=5;g.stroke();g.beginPath();g.arc(...xy([x,z]),8,0,Math.PI*2);g.fillStyle='#c0fc45';g.fill()
+}
+const labels={running:'Заезд',pause:'Пауза',unconfirmed:'До старта / повтор',menu:'Меню GT7',stale:'Данные устарели',offline:'Нет данных от PS5',waiting:'Ожидание PS5'};
+let fastestTransit=Infinity,backlog=0,guideSound=false;
+function frame(m){
+ if(m.f?.mono){
+  const transit=performance.now()-1000*m.f.mono;
+  fastestTransit=Math.min(transit,fastestTransit);
+  backlog=transit-fastestTransit;
+ }else{fastestTransit=Infinity;backlog=0}
+ if(guideSound&&(backlog>180||m.age>180||!m.f?.lid)&&!testing)cancel();
+ last=performance.now()-(m.age||0);
+ if((state!==m.state||generation!==m.generation)&&!testing)cancel();
+ state=m.state;generation=m.generation;
+ txt('link',(m.source==='demo'?'ДЕМО · ':'')+labels[state]+' · '+m.hz+' Гц');
+ const f=m.f||{};
+ updateCoach(m,f);
+ $('dash').style.opacity=state==='stale'?.35:1;
+ txt('lap',f.finished?'Финиш':f.lap>0?f.lap+(f.total?' / '+f.total:''): '—');txt('last',fmt(f.last));txt('speed',f.speed==null?'—':Math.round(f.speed));txt('gear',f.gear??'—');
+ txt('delta',f.delta==null?'—':(f.delta>0?'+':'')+(f.delta/1000).toFixed(3));
+ txt('rpm',f.rpm!=null?f.rpm+' об/мин':'—');
+ txt('ref',trainer?.locked?'SUGO · '+fmt(guide.times[0][1]):m.reference?'Эталон · зон '+m.zones:'Нет эталона');
+ txt('tyres',f.tyres?f.tyres.map(Math.round).join(' · ')+' °C':'');
+ for(const [id,tag,v] of [['gas','ga',f.gas],['brake','br',f.brake],['fuel','fu',f.capacity>0?100*f.fuel/f.capacity:null]]){$(id).value=v??0;txt(tag,v==null?'—':Math.round(v)+'%')}
+ txt('info',m.err||('Записано кадров '+m.recorded+' · '+m.free+' ГБ свободно'+(m.plan?' · Запас '+m.plan.range+' кр.':'')));
+ txt('diag','Получено '+(m.stats.received||0)+' · Пропуски UDP '+(m.stats.missing||0)+' · Потери записи '+m.lost);
+ $('candidate').hidden=!!trainer||!m.candidate||m.reference||state!=='running';$('choose').dataset.id=m.candidate||'';
+ draw(m.f)
+}
+function connect(){
+ clearTimeout(timer);if(document.hidden)return;
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+api+'live');
+ offsets=[];fastestTransit=Infinity;
+ ws.onopen=ping;
+ ws.onmessage=msg=>{retry=1;const m=JSON.parse(msg.data);if(m.type==='pong'){sync(m);return}if(m.type==='event'){if(trial||loading||backlog>250)return;if(trainer?.locked&&m.priority<3&&(trainer.quiet||m.priority===1||m.text.includes('Скорость')))return;if(enabled)speak(m);else txt('line',m.text)}else frame(m)};
+ ws.onclose=()=>{if(!testing)cancel();txt('link','Нет связи с сервером');timer=setTimeout(connect,retry*1000);retry=Math.min(15,retry*2)}
+}
+setInterval(()=>{if(state==='running'&&performance.now()-last>(guideSound?250:750)){if(!testing)cancel();$('dash').style.opacity=.35;txt('link','Данные устарели');if(performance.now()-last>3000)frame({state:'offline',stats:{},hz:0,err:'Проверьте соединение'})}},150);
+document.onvisibilitychange=()=>{if(document.hidden){disableCoach();cancel();ws?.close()}else{if(!ws||ws.readyState>1)start();if(enabled&&ctx?.state!=='running')txt('line','Нажмите «Проверка» для возобновления звука')}};
+async function start(){
+ try{await get('status');loadGuide();$('pair').hidden=true;$('live').hidden=false;connect()}
+ catch(err){$('pair').hidden=false;$('live').hidden=true;txt('link',err.message==='401'?'Сопряжение':'Сервер недоступен')}
+}
+document.querySelector('form').onsubmit=async e=>{
+ e.preventDefault();const r=await fetch(api+'pair',{method:'POST',body:$('pin').value});
+ if(r.ok){$('pin').value='';start()}else txt('error',r.status===429?'Повторите через минуту':'Неверный или просроченный код')
+};
+$('settings').onclick=()=>{$('config').open=true;$('config').scrollIntoView()};
+$('close').onclick=()=>document.querySelector('dialog').close();
+$('history').onclick=async()=>{
+ cancel();const box=$('list');box.replaceChildren();document.querySelector('dialog').showModal();
+ const rows=await get('sessions');if(!rows.length)box.textContent='Записанных заездов пока нет';
+ for(const s of rows){
+  const b=document.createElement('button'),div=document.createElement('div');
+  b.textContent=s.started+' UTC · Авто '+s.car;box.append(b,div);
+  b.onclick=async()=>{
+   div.replaceChildren();
+   for(const lap of await get('sessions/'+s.id+'/laps')){if(lap.reason==='postfinish')continue;
+    const p=document.createElement('button');p.onclick=()=>replayLap(lap.id);p.textContent='Круг '+lap.lap+' · '+(lap.ms?fmt(lap.ms):'≈ '+fmt(lap.estimate))+' · '+({candidate:'Не проверено игрой',partial:'Неполный',open:'На трассе',postfinish:'После финиша',outside:'Выезд завершён',gap:'Разрыв',pause:'Пауза',interrupted:'Прерван'}[lap.reason]||lap.reason);div.append(p)
+   }
+   for(const ext of ['csv','json']){const a=document.createElement('a');a.href=api+'sessions/'+s.id+'/export?format='+ext;a.download=s.id+'.'+ext;a.textContent=ext.toUpperCase();div.append(a)}
+  }
+ }
+};
+start();
+
+$('choose').onclick=async()=>{
+ if(!confirm('Круг чистый, трасса, шины и условия совпадают?'))return;
+ const r=await fetch(api+'reference',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:$('choose').dataset.id,litres:$('litres').checked,line:$('allowLine').checked})});
+ if(!r.ok)txt('line','Эталон недоступен. Дождитесь следующего полного круга.')
+};
+let playback,records=[],playTime=0;
+function showSample(){
+ const idx=+$('cursor').value,p=records[idx];if(!p)return;
+ txt('sample',fmt(p.t*1000)+' · '+Math.round(p.speed)+' км/ч · '+p.gear+' передача · газ '+p.gas+'% · тормоз '+p.brake+'%');
+ const g=$('plot').getContext('2d');g.clearRect(0,0,560,120);
+ for(const [key,color,scale] of [['speed','#fff',.35],['gas','#bdff36',1],['brake','#ff6950',1]]){
+  g.beginPath();g.strokeStyle=color;
+  for(let i=0;i<records.length;i+=Math.ceil(records.length/1400))g.lineTo(560*i/records.length,118-records[i][key]*scale);
+  g.stroke()
+ }
+ g.fillStyle='#ffda60';g.fillRect(560*idx/records.length,0,2,120)
+}
+function stopReplay(){clearInterval(playback);playback=null}
+async function replayLap(id){
+ stopReplay();records=await get('laps/'+id+'/samples');if(!records.length)return;
+ $('replay').hidden=false;$('cursor').max=records.length-1;$('cursor').value=0;showSample();$('replay').scrollIntoView()
+}
+$('cursor').oninput=()=>{stopReplay();showSample()};
+$('pause').onclick=()=>{
+ if(playback)return stopReplay();
+ playTime=records[+$('cursor').value].t;playback=setInterval(()=>{
+  let i=+$('cursor').value;playTime+=.05*Number($('pace').value);const until=playTime;
+  while(i+1<records.length&&records[i+1].t<=until)i++;
+  $('cursor').value=i;showSample();if(i===records.length-1)stopReplay()
+ },50)
+};
+document.querySelector('dialog').onclose=stopReplay;
+let trainer=null,guide=null,clips={},duration={},trial=null,job=0,loading=false;
+let offsets=[],samples,measured;
+const ping=()=>send('ping:'+performance.now());
+setInterval(ping,2000);
+function sync(m){
+ const now=performance.now(),rtt=now-Number(m.stamp);
+ if(rtt>=0&&rtt<240)offsets.push({at:now,rtt,offset:now-rtt/2-m.now*1000});
+ offsets=offsets.filter(p=>now-p.at<12000);
+}
+async function loadGuide(){
+ if(guide||typeof TrackGuide==='undefined')return;
+ try{
+  const profile=await get('guide');
+  if(profile.version!=='sugo107376')return;
+  guide=profile;
+  $('training').hidden=false;
+  txt('targets',guide.zones.map(z=>'Зона '+z.n+' · '+z.side+' · вход около '+z.v+' км/ч').join('  /  '));
+  txt('trainingState','Лучший круг '+fmt(guide.times[0][1]));
+ }catch{}
+}
+for(const key of ['Brake','Gas']){
+ const e=$('trim'+key);
+ e.value=localStorage.getItem(e.id)||0;
+ e.oninput=()=>{localStorage.setItem(e.id,e.value);txt('ms'+key,(+e.value>0?'+':'')+e.value+' мс')};
+ e.oninput();
+}
+function disableCoach(){
+ job++;trainer=null;loading=false;
+ if(trial){clearTimeout(trial.timer);trial.n.stop();trial=null}
+ if(guideSound)cancel();
+ $('calibration').hidden=true;
+ txt('coachStart','Тренер SUGO');
+ txt('trainingState','Настраивайте до старта');
+}
+function tone(){
+ const n=ctx.createBufferSource(),key=Math.random()*(6-samples.brake.length-samples.gas.length)<3-samples.brake.length?'brake':'gas';
+ n.buffer=clips[key];n.playbackRate.value=+$('rate').value;n.connect(volume);
+ const start=ctx.currentTime+.65+Math.random()*.95;
+ trial={start,n,key,timer:setTimeout(()=>{disableCoach();txt('trainingState','Нет ответа · начните заново')},4300)};
+ txt('trainingState','Калибровка · тормоз '+samples.brake.length+'/3 · газ '+samples.gas.length+'/3');
+ n.start(start);
+}
+function tap(key){
+ if(!trial)return;
+ const reaction=ctx.currentTime-trial.start;
+ clearTimeout(trial.timer);trial.n.stop();
+ if(key!==trial.key||reaction<.12||reaction>1.25){
+  disableCoach();txt('trainingState','Ошибка или задержка вне диапазона · повторите калибровку');return
+ }
+ trial=null;
+ if(samples[key].length<3)samples[key].push(reaction);
+ if(samples.brake.length<3||samples.gas.length<3){tone();return}
+ measured={};
+ for(const k of ['brake','gas'])measured[k]=samples[k].sort((a,b)=>a-b)[1];
+ $('calibration').hidden=true;
+ trainer=new TrackGuide(guide);
+ txt('coachStart','Выключить тренера');txt('trainingState','Жду совпадения с трассой');
+}
+$('tapBrake').onpointerdown=()=>tap('brake');
+$('tapGas').onpointerdown=()=>tap('gas');
+$('coachStart').onclick=async()=>{
+ if(trainer||trial){disableCoach();return}
+ if(!enabled||ctx?.state!=='running'){txt('trainingState','Сначала включите голос');return}
+ if(!confirm('SUGO · Prius · 1:47.376. Подтвердите, что трасса, направление и условия совпадают. До старта настройте реакцию в тех же наушниках или на том же динамике.'))return;
+ cancel();const token=++job;loading=true;
+ $('coachStart').disabled=true;txt('trainingState','Загружаю фразы…');
+ try{
+  await ctx.resume();
+  const keys=Object.keys(guide.lines);
+  async function worker(){
+   while(keys.length&&token===job){
+    const key=keys.pop();
+    if(clips[key])continue;
+    const r=await fetch(api+'audio/cue-'+key);
+    if(!r.ok)throw Error();
+    clips[key]=await ctx.decodeAudioData(await r.arrayBuffer());
+    duration[key]=clips[key].duration;
+   }
+  }
+  await Promise.all(Array.from({length:5},worker));
+  if(token!==job)return;
+  samples={gas:[],brake:[]};
+  $('calibration').hidden=false;$('calibration').scrollIntoView({block:'center'});
+  txt('coachStart','Отменить');tone();
+ }catch{disableCoach();txt('trainingState','Не удалось загрузить звук')}
+ finally{loading=false;$('coachStart').disabled=false}
+};
+function updateCoach(m,f){
+ if(!trainer)return;
+ if(f.finished){disableCoach();return}
+ if(f.lap>0&&f.car!==guide.car){disableCoach();txt('trainingState','Другая машина');return}
+ const now=performance.now();
+ const clock=offsets.filter(p=>now-p.at<12000).sort((a,b)=>a.rtt-b.rtt)[0];
+ const age=clock&&f.mono?Math.max(m.age,now-clock.offset-f.mono*1000)/1000:Infinity;
+ const lead={brake:Math.max(.12,measured.brake+$('trimBrake').value/1000),gas:Math.max(.12,measured.gas+$('trimGas').value/1000)};
+ const summary=' · тормоз '+Math.round(lead.brake*1000)+' мс · газ '+Math.round(lead.gas*1000)+' мс';
+ if(m.state!=='running'||backlog>180||age>.18||m.source!=='live'||ctx.state!=='running'){
+  if(guideSound)cancel();
+  trainer.reset();txt('trainingState',(ctx.state!=='running'?'Нажмите «Проверка»':!clock?'Синхронизация':'Ожидание заезда')+summary);return
+ }
+ const base=ctx.currentTime;
+ const cue=trainer.process(f,lead,duration,+$('rate').value,age);
+ if(!trainer.locked&&guideSound)cancel();
+ if(trainer.delta!==null)f.delta=Math.round(trainer.delta*1000);
+ txt('trainingState',(trainer.locked?'SUGO · 1:47.376':'Ищу позицию')+summary);
+ if(cue)speak({text:guide.lines[cue.key],id:f.lid+cue.id,buffer:clips[cue.key],priority:cue.priority,ttl:.18,
+   when:base+cue.wait,cue,age,seq:f.seq});
+}
+$('rate').addEventListener('change',()=>{if(trainer||trial||loading)disableCoach()});
+navigator.mediaDevices?.addEventListener('devicechange',()=>{if(trainer||trial||loading)disableCoach()});

@@ -1,0 +1,40 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Homecat 80 • Радио</title>
+<style>
+*{box-sizing:border-box}body{background:#101214;color:#f4f6f8;font:17px system-ui;margin:auto;max-width:880px;padding:4vmin}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}b,small{color:#c0ff41;letter-spacing:2px}header{border-bottom:1px solid #444;padding-bottom:14px}article{background:#1c2023;padding:4vmin;border-radius:18px;margin:3vmin 0;border-left:5px solid #bdff36}h1{font-size:clamp(24px,5vmin,46px);margin:12px 0;line-height:1.15}p,footer{color:#b7bfc6;font-size:15px}button{background:#292e32;color:white;border:0;border-radius:10px;min-height:46px;padding:10px 16px;font:inherit;cursor:pointer}button:first-child{background:#bdff36;color:#101214;font-weight:bold}progress{width:100%;accent-color:#bdff36;height:6px}footer{margin-top:16px}
+</style>
+<header><strong>HOMECAT 80　/　РАДИО</strong><b>ДЕМО · БЕЗ PS5</b></header>
+<article><small id="phase">ГОЛОСОВОЙ ИНЖЕНЕР</small><h1 id="phrase" aria-live="polite">Послушайте подсказки во время гонки</h1><p id="data">Два поворота и пит-стоп. Все данные вымышлены. Паузы сокращены.</p><progress value="0" max="10"></progress></article>
+<nav><button id="play">▶ Слушать</button><button id="next">Следующая →</button><button id="stop">Стоп</button></nav>
+<footer><span id="voice"></span><label>Темп <input id="rate" type="range" min=".8" max="1.5" step=".1" value="1.1"></label></footer>
+<script>
+const $=id=>document.getElementById(id), player=new Audio();
+const target=[117,120,118].sort((a,b)=>a-b)[1], fuel=6*3.5+1, add=fuel-18;
+const cues=[
+['СТАТУС','Четвёртый из двенадцати. Проигрываем три десятых.','Круг 4 / 12　·　+0,300 с к личному эталону'],
+['ТОРМОЖЕНИЕ','Третий правый. Тормози чуть раньше.','Три поздних торможения подряд　·　потеря 0,24 с'],
+['ВХОД','Цель на входе — '+target+'.','Быстрые проезды　·　117 / 120 / 118 км/ч'],
+['РЕЗУЛЬТАТ','Выиграл две десятых.','Участок 3　·　12,40 → 12,20 с'],
+['ТРАЕКТОРИЯ','Пятый правый. На входе держись левее.','Слишком узкий вход относительно быстрой линии'],
+['РАЗГОН','После второго поребрика плавно на газ.','Ориентир подтверждён　·　начало тяги'],
+['ШИНЫ','Темп упал на семь десятых. Проверь шины.','Износ неизвестен　·　сравнение двух серий по три круга'],
+['СТРАТЕГИЯ','Боксы на следующем круге.','Круг 5　·　плановая остановка в конце шестого круга'],
+['ПИТ-СТОП','В боксы на этом круге.','Круг 6　·　до въезда в пит-лейн'],
+['ЗАПРАВКА','Добавь четыре литра. До двадцати двух.','6 кругов × 3,5 л + 1 л резерва　·　18 + '+add+' = '+fuel+' л']
+];
+let i=-1,timer,run=0;
+$('voice').textContent='Русская озвучка · Ирина';
+function halt(){run++;clearTimeout(timer);player.pause();player.onended=null;$('play').textContent='▶ С начала'}
+function show(index){
+ halt();if(index>=cues.length)return;
+ i=index;const token=run;
+ [$('phase').textContent,$('phrase').textContent,$('data').textContent]=cues[i];
+ document.querySelector('progress').value=i+1;
+ player.src='audio/'+(index+1)+'.wav';
+ player.playbackRate=+$('rate').value;
+ player.onended=()=>{if(token===run&&i+1<cues.length)timer=setTimeout(()=>show(i+1),1100)};
+ player.play().catch(e=>{if(token===run)$('voice').textContent='Нет звука · '+e.name+' · проверьте папку audio и разрешение звука'})
+}
+$('play').onclick=()=>show(0);$('next').onclick=()=>show((i+1)%cues.length);$('stop').onclick=halt;
+document.onvisibilitychange=()=>{if(document.hidden)halt()};
+</script></html>
