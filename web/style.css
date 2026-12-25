@@ -16,3 +16,42 @@
 .voices label{grid-column:1/-1;font-weight:600}
 #engineerVoice{padding:10px 12px;background:#20252b;color:var(--lime);border-radius:12px;border:1px solid #505861;font:inherit;min-height:46px}
 #voiceHelp{font-size:14px;margin:7px 0 14px}
+
+#raceSettings{width:min(94vw,460px);max-width:94vw;max-height:90vh;max-height:min(90dvh,760px);color-scheme:dark;overflow:hidden;padding:0;border:1px solid #39444c;border-radius:21px;background:#141a20;color:#f5f7fa;font:15px Arial,sans-serif;box-shadow:0 18px 76px #0009}
+#raceSettings[open]{display:flex;flex-direction:column}
+#raceSettings::backdrop{background:#020609c9}
+#raceSettings [hidden]{display:none!important}
+.panelHead,.panelTabs,.panelFoot{display:flex;align-items:center;gap:8px;flex:none}
+.panelHead{justify-content:space-between;padding:16px 18px 14px}
+.panelHead small{color:var(--lime);font:bold italic 12px Arial;letter-spacing:1px}
+.panelHead h2{font-size:21px;line-height:1.2;margin:3px 0 0}
+#raceSettings button{font-size:14px;line-height:1.25;border-radius:12px;background:#263039;color:#f3f7fa;padding:9px 12px}
+#raceSettings button:active{filter:brightness(1.22)}
+#raceSettings button:focus-visible{outline:2px solid #baff46;outline-offset:-2px}
+#raceSettings #dismissPanel{flex:none;width:44px;font-size:26px;line-height:1;padding:0;border-radius:50%}
+.panelTabs{margin:0 16px 4px;padding:4px;border-radius:14px;background:#090e12;gap:3px}
+#raceSettings .panelTabs button{background:transparent;flex:1;color:#b5c0ca;min-height:40px;padding:6px 3px}
+#raceSettings .panelTabs [aria-pressed=true]{color:#10150a;background:var(--lime);font-weight:700}
+#panelBody{overflow:auto;overscroll-behavior:contain;min-height:0;padding:10px 17px 16px}
+#panelBody p{font-size:14px;line-height:1.45;margin:10px 0;color:#b3bfc9}
+#panelBody summary{padding:12px 0;color:#ecf2f8}
+#panelBody #config>summary{display:none}
+#panelBody .voices{margin-top:0}
+#panelBody label{min-height:40px;gap:8px}
+#panelBody input{accent-color:var(--lime);padding:0}
+#panelBody input[type=range]{flex:1;min-width:65px;width:100px}
+#panelBody output{color:var(--lime);text-align:right;min-width:54px}
+#panelBody input[type=checkbox]{width:20px;min-height:22px;height:20px;flex:none}
+#panelBody #training{margin:0}
+#panelBody #coachStart{background:#303f23;color:var(--lime);width:100%}
+#panelBody #trainingState{font-size:14px}
+#panelBody #tapBrake{background:#ad3541}
+#panelBody #tapGas{background:#107652}
+.panelActions{display:grid;gap:7px}
+#raceSettings .panelActions button{text-align:left;padding:12px 14px}
+.panelActions button:after{content:'›';float:right;color:var(--lime)}
+#diagnostics small{display:block;margin:10px 0}
+.panelFoot{border-top:1px solid #303d46;padding:12px 16px;justify-content:space-between}
+#raceSettings #backToRace{background:var(--lime);color:#11160c}
+#raceSettings #panelVoice[aria-pressed=true]{color:var(--lime);background:#26361f}
+@media(max-height:480px){.panelHead{padding:4px 14px}.panelHead small{display:none}.panelHead h2{font-size:17px}.panelFoot{padding:5px 14px}#raceSettings{max-height:96dvh}}

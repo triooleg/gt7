@@ -223,8 +223,8 @@ dialog h2{font-size:1.1em}
  }
  const icon=(label,d)=>{q('toggle').setAttribute('aria-label',label);q('toggle').innerHTML='<svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>'};
  if(!demo){
- icon('Вернуться к инженеру','M14 5L7 12 14 19M7 12H22');q('toggle').onclick=()=>{host.hidden=true;clear()};
- q('tools').innerHTML='<p>Кнопка динамика включает голос. Стрелка вверху возвращает к настройкам, калибровке тренера и истории.</p>';
+ icon('Настройки гонки','M14 5L7 12 14 19M7 12H22');q('toggle').onclick=()=>{host.hidden=true;clear()};
+ q('tools').innerHTML='<p>Кнопка динамика включает голос. Стрелка открывает настройки голоса и тренера. В разделе «Заезд» доступны колёса, история и обычная панель.</p>';
  q('raceVoice').hidden=false;
  if(document.fullscreenEnabled){
    q('full').textContent='Полный экран';

@@ -41,6 +41,7 @@ async function run(engine){
    const url=new URL(route.request().url()),file=url.pathname.slice(1)||'index.html';
    if(file==='api/v1/status')return route.fulfill({status:paired?200:401,json:{voices:{denis:'Денис',irina:'Ирина',dmitri:'Дмитрий'}}});
    if(file==='api/v1/pair'){paired=true;return route.fulfill({json:{ok:true}})}
+   if(file==='api/v1/sessions')return route.fulfill({json:[]});
    if(file==='api/v1/guide')return route.fulfill({json:profile});
    if(file.startsWith('api/v1/audio/'))return route.fulfill({path:'audio/0.wav',contentType:'audio/wav'});
    if(!/^[\w.-]+$/.test(file)||!fs.existsSync('web/'+file))return route.abort();
@@ -51,7 +52,7 @@ async function run(engine){
   assert.equal(await p.locator('#openRace').isVisible(),false);
   await p.fill('#pin','123456');await p.locator('form button').first().click();
   await p.waitForSelector('#training');
-  await p.getByLabel('Вернуться к инженеру').waitFor();
+  await p.locator('#toggle').waitFor();
   await p.evaluate(()=>{
    window.sample={state:'running',source:'live',hz:60,age:0,stats:{},f:{car:3659,lap:4,total:8,sid:'s',lid:'l',t:33.517,
     speed:182,rpm:6079,gear:5,gas:96,brake:0,fuel:31,capacity:50,tyres:[82,101,64,81],wheelKmh:[181,180,186,182],last:108042,delta:-137}};
@@ -64,12 +65,25 @@ async function run(engine){
    await p.waitForFunction(()=>!!node);
   }else console.log(engine.name(),'Web Audio unavailable, layout only');
   await p.evaluate(()=>{window.sourceBefore=node});
-  await p.getByLabel('Вернуться к инженеру').click();
-  await p.click('#openRace');
+  await p.locator('#toggle').click();
+  await p.waitForSelector('#raceSettings[open]');
+  await p.click('#backToRace');
   assert(await p.evaluate(()=>node===sourceBefore&&sockets.length===1&&document.body.style.overflow==='hidden'));
   assert.equal(await p.evaluate(()=>raceView.q('delta').textContent),'—');
-  await p.getByLabel('Вернуться к инженеру').click();
-  assert(await p.evaluate(()=>document.activeElement.id==='openRace'&&document.body.style.overflow===''));
+  await p.locator('#toggle').click();
+  assert(await p.evaluate(()=>document.body.style.overflow==='hidden'&&sockets.length===1));
+  if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-sound.png')});
+  for(const [width,height] of sizes){
+   await p.setViewportSize({width,height});
+   assert(await p.evaluate(()=>{
+    const el=document.getElementById('raceSettings'),r=el.getBoundingClientRect();
+    return r.top>=0&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1&&
+      document.getElementById('panelBody').scrollWidth<=document.getElementById('panelBody').clientWidth+1;
+   }),engine.name()+' settings '+width+'x'+height);
+  }
+  await p.setViewportSize({width:390,height:844});
+  await p.click('[aria-controls=coachPage]');
+  if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-coach.png')});
   if(audio){
    await p.click('#coachStart');
    await p.waitForFunction(()=>!!trial);
@@ -79,20 +93,29 @@ async function run(engine){
     window.activeCoach=trainer;
     window.calibrated=measured;
    });
-   await p.click('#openRace');
-   await p.getByLabel('Вернуться к инженеру').click();
+   await p.click('#backToRace');
+   await p.locator('#toggle').click();
    assert(await p.evaluate(()=>!!trainer&&trainer===activeCoach&&measured===calibrated&&sockets.length===1));
-   await p.click('#settings');
+   await p.waitForSelector('#audioPage');
    await p.selectOption('#engineerVoice','dmitri');
    assert(await p.evaluate(()=>!trainer&&!trial&&Object.keys(clips).length===0));
    await p.click('#listenVoice');
    await p.waitForFunction(()=>!!node);
    assert(await p.evaluate(()=>document.getElementById('speaker').textContent.includes('ДМИТРИЙ')));
   }
+  await p.click('[aria-controls=racePage]');
+  await p.click('#panelTyres');
+  await p.click('#back');
+  await p.click('#panelHistory');
+  await p.waitForSelector('#historyDialog[open]');
+  await p.locator('#historyDialog #close').click();
+  if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-race-menu.png')});
+  await p.click('#panelClassic');
+  assert(await p.evaluate(()=>document.activeElement.id==='openRace'&&document.body.style.overflow===''));
   await p.click('#openRace');
   await p.evaluate(()=>{
    clearInterval(pump);
-   window.view=(m=sample,age=0)=>raceView.frame(m,{locked:true,index:0,lid:'l'},guide,age);
+   window.view=(m=sample,age=0)=>{last=performance.now();raceView.frame(m,{locked:true,index:0,lid:'l'},guide,age)};
    guide.trackName='Длинное название трассы для проверки переноса текста в шапке';
    window.runView=()=>{view();raceView.cue('Отпускай тормоз',0,4,{zone:1,priority:4});view()};
    runView();window.renderTimer=setInterval(()=>view(),45)
@@ -134,15 +157,20 @@ async function run(engine){
   await p.waitForFunction(()=>sockets.length===2);
   await p.evaluate(()=>push());
   assert(await p.evaluate(()=>raceView.q('km').textContent==='182'&&sockets.filter(s=>s.readyState===1).length===1));
-  await p.getByLabel('Вернуться к инженеру').click();
-  await p.click('#settings');
+  await p.locator('#toggle').click();
+  await p.waitForSelector('#audioPage');
   await p.selectOption('#engineerVoice','irina');
   await p.reload();
   await p.waitForSelector('#training');
   assert.equal(await p.locator('#engineerVoice').inputValue(),'irina');
+  await p.locator('#menu').click();
+  await p.waitForSelector('#racePage');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('#raceSettings',{state:'hidden'});
+  assert(await p.evaluate(()=>!raceView.host.hidden&&document.getElementById('live').contains(selector)));
   await p.route('http://localhost/api/v1/guide',route=>route.fulfill({status:404,body:'missing'}));
   await p.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw Error('disabled')}}));
-  await p.reload();await p.getByLabel('Вернуться к инженеру').waitFor();
+  await p.reload();await p.locator('#toggle').waitFor();
   assert(await p.evaluate(()=>!guide&&document.getElementById('training').hidden));
   await p.getByLabel('Данные четырёх колёс').click();
   await p.getByText('Сохранить',{exact:true}).click();
