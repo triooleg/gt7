@@ -3,9 +3,11 @@ function trackTitle(g){
  return (typeof g?.trackName==='string'&&g.trackName.trim())||
         (typeof g?.name==='string'&&g.name.split('·')[0].trim())||'';
 }
-function tyreHeat(t,lo,hi){
- if(!Number.isFinite(t))return ['#87919c','Нет данных',''];
- return t<lo?['#59caff','Холодная','↓']:t>hi?['#ff655f','Перегрев','↑']:['#baff46','Прогрета','✓'];
+function tyreHeat(t,lo,hi,state){
+ if(!Number.isFinite(t))return ['#87919c','Нет данных','—'];
+ if(!Number.isFinite(lo)||!Number.isFinite(hi)||lo>=hi)return ['#87919c','Нет профиля','—'];
+ const status=state||(t<lo?'cold':t>hi?'hot':'ok');
+ return status==='cold'?['#59caff','Холодная','↓']:status==='hot'?['#ff655f','Перегрев','↑']:['#baff46','Прогрета','✓'];
 }
 function createRaceUI(demo=false,onStale=()=>{}){
  const host=document.createElement('div'),root=host.attachShadow({mode:'open'});
@@ -99,8 +101,27 @@ dialog h2{font-size:1.1em}
 #arrow svg{height:76%}
 #arrow{min-width:0}
 #arrow.idle{background:transparent}
-#detail{overflow:auto;overscroll-behavior:contain}
-#detail input{font-size:max(16px,1em)}
+#detail{overflow:auto;overscroll-behavior:contain;width:min(96vw,510px);max-width:96vw;
+ max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)));
+ font-size:clamp(14px,3.9vw,17px);padding:0 .86em 1em;scroll-padding-top:64px}
+#detail>.between{position:sticky;top:0;z-index:1;background:#151b20;padding:.55em 0;border-bottom:1px solid #344047}
+#detail input,#detail select{font-size:max(16px,1em);min-height:44px}
+#detail select{background:#1b242d;color:white;border:1px solid #415263;border-radius:8px;width:100%;padding:.35em}
+#detail button,#detail summary,#detail label{min-height:44px}
+#detail summary{cursor:pointer;padding:.75em 0}
+#detail input[type=checkbox]{width:22px;accent-color:var(--green)}
+#detail .check{flex-wrap:nowrap}
+#wheelGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.48em}
+#wheelGrid>div{background:#0b1015;border-radius:.8em;padding:.64em;display:flex;flex-direction:column;
+ font-size:.88em;line-height:1.4;overflow-wrap:anywhere;color:#c5d0db}
+#wheelGrid small{font-size:.9em;line-height:1.3;text-transform:none}
+#wheelGrid b{font-size:1.85em;line-height:1.15;margin-top:.15em}
+#wheelGrid .thermal{font-weight:700;margin-bottom:.36em}
+#wheelGrid .risk{color:#ffcc7c;font-weight:700}
+#axles,#gripInfo{white-space:pre-line}
+#detail h3{margin:.8em 0 .4em;font-size:1.04em}
+#limits select{flex-basis:100%}
+#notice{color:#ffcd86}
 #detail label{flex-wrap:wrap}
 #cue{white-space:normal;overflow-wrap:anywhere;line-height:1.09}
 @media(orientation:portrait){
@@ -174,13 +195,21 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 </main>
 <dialog><div class="between"><h2>Homecat 80 · Экран гонки</h2><button id="close">Закрыть</button></div><div id="tools"></div>
 <p>Минус — выигрыш к эталону. График показывает последние 12 секунд, выше — быстрее. Температуры показаны по колёсам, Δ — разница между самым горячим и холодным.</p>
-<p>Голубое число сверху — разница скоростей в одной точке трассы, км/ч. Вход — скорость в точке поворота на эталонном круге. Расстояние по эталону приблизительное. Полоска оборотов показывает долю от наблюдаемого максимума за сессию.</p></dialog><dialog id="detail"><div class="between"><h2>Колёса</h2><button id="back">Закрыть</button></div>
-<p id="wheelInfo"></p><div id="stint"></div><p id="wearInfo"></p><div id="wheelGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:.6em"></div>
-<div class="row"><small style="color:#59caff">↓ Холодная</small><small style="color:#baff46">✓ Прогрета</small><small style="color:#ff655f">↑ Перегрев</small></div>
-<p>Условный диапазон прогрева · °C. Настрой под свои шины. Это ориентир, а не официальные пороги GT7.</p>
-<form id="limits" class="row"><label>От <input required type="number" min="0" max="200" step="0.1" id="low"></label><label>До <input required type="number" min="0" max="200" step="0.1" id="high"></label><button>Сохранить</button></form>
+<p>Голубое число сверху — разница скоростей в одной точке трассы, км/ч. Вход — скорость в точке поворота на эталонном круге. Расстояние по эталону приблизительное. Полоска оборотов показывает долю от наблюдаемого максимума за сессию.</p></dialog>
+<dialog id="detail" aria-labelledby="tyreTitle"><div class="between"><h2 id="tyreTitle">Шины</h2><small>↑ По ходу</small><button id="back">Закрыть</button></div>
+<p id="wheelInfo"></p><p id="axleProfiles"></p><div id="wheelGrid"></div>
+<p id="axles"></p><p id="slipInfo"></p><p id="wearInfo"></p>
+<h3>Сцепление</h3><p id="gripInfo"></p>
+<div id="stint"></div>
+<h3>Температура и голос</h3>
+<label class="check"><input type="checkbox" id="heatVoice">Сообщать голосом о перегреве</label>
+<label class="check"><input type="checkbox" id="showSlip">Показывать проскальзывание</label>
+<p>Задайте рабочий диапазон в °C. Настройка для состава на выбранной оси важнее общей. Это ваши ориентиры, а не пороги GT7.</p>
+<form id="limits" class="row"><select id="axis" aria-label="Диапазон прогрева"><option value="all">Общий диапазон</option>
+<option id="frontChoice" value="front" disabled>Передняя ось</option><option id="rearChoice" value="rear" disabled>Задняя ось</option></select>
+<label>От <input required type="number" min="0" max="200" step="0.1" id="low"></label><label>До <input required type="number" min="0" max="200" step="0.1" id="high"></label><button>Сохранить</button></form>
 <p id="notice" role="status"></p>
-<p>Скорость по окружности шины · Δ к скорости машины. В поворотах скорости колёс могут различаться. Прочерк означает, что данных нет.</p></dialog>
+<p>Скорость колеса и Δ к скорости машины рассчитаны по данным GT7. Изменение температуры за 10 секунд появляется после непрерывного замера. Проскальзывание оценивается на прямой при движении вперёд быстрее 30 км/ч.</p></dialog>
 <dialog id="fuelDetail" aria-labelledby="fuelHeading">
 <div class="between"><h2 id="fuelHeading">Топливо и прогноз</h2><button id="fuelBack">Закрыть</button></div>
 <p id="fuelInfo"></p><p id="fuelPlan"></p>
@@ -188,33 +217,130 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 </dialog>`;
  const ids=Object.fromEntries([...root.querySelectorAll('[id]')].map(el=>[el.id,el])),q=k=>ids[k],put=(k,v)=>{if(q(k).textContent!==String(v))q(k).textContent=v},num=Number.isFinite;
  const fmt=n=>num(n)&&n>0?Math.floor(n/60000)+':'+(n%60000/1000).toFixed(3).padStart(6,'0'):'—';
- let lo=70,hi=95,latest=[];
- try{const saved=JSON.parse(localStorage.getItem('hc80.tyre.v1'));if(saved&&num(saved[0])&&num(saved[1])&&saved[0]>=0&&saved[0]<saved[1]&&saved[1]<=200)[lo,hi]=saved}catch{}
- q('low').value=lo;q('high').value=hi;
+ const heat=typeof createHeat==='function'&&!demo?createHeat():null;
+ const defaults=[70,95],profiles=new Map();
+ const validBounds=b=>Array.isArray(b)&&num(b[0])&&num(b[1])&&b[0]>=0&&b[0]<b[1]&&b[1]<=200;
+ const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
+ function store(key,value){
+   try{localStorage.setItem(key,JSON.stringify(value));put('notice','Сохранено на этом устройстве')}
+   catch{put('notice','Применено до закрытия страницы')}
+ }
+ function bounds(k){
+   if(!profiles.has(k)){
+     const saved=read(k,null);
+     profiles.set(k,validBounds(saved)?saved:null);
+   }
+   return profiles.get(k);
+ }
+ const common='hc80.tyre.v1';
+ const keys={all:common};
+ let ranges=[],thermal=null;
+ const selected=()=>keys[q('axis').value]||common;
+ function showLimits(){
+   const [lo,hi]=bounds(selected())||bounds(common)||defaults;
+   q('low').value=lo;q('high').value=hi;
+   put('notice','');
+ }
+ q('axis').onchange=showLimits;
+ q('heatVoice').checked=!!heat&&read('hc80.heatVoice.v1',false)===true;
+ q('heatVoice').disabled=!heat;
+ q('showSlip').checked=read('hc80.showSlip.v1',true)!==false;
+ q('heatVoice').onchange=()=>store('hc80.heatVoice.v1',q('heatVoice').checked);
+ q('showSlip').onchange=()=>{store('hc80.showSlip.v1',q('showSlip').checked);refresh()};
+ showLimits();
+ function readHeat(m,age,notify){
+   const s=m.stint;
+   const shared=bounds(common)||(!s?defaults:null);
+   for(const side of ['front','rear']){
+     const compound=s?.[side];
+     const known=compound&&compound!=='unknown';
+     const key=known?common+'.'+side+'.'+compound:null;
+     if(keys[side]!==key){
+       keys[side]=key;
+       q(side+'Choice').disabled=!known;
+       put(side+'Choice',(side==='front'?'Передняя ось':'Задняя ось')+' · '+(known?compound:'укажите состав'));
+       if(q('axis').value===side){
+         q('axis').value='all';
+         showLimits();
+       }
+     }
+     const i=side==='front'?0:2;
+     ranges[i]=ranges[i+1]=(key&&bounds(key))||shared;
+   }
+   thermal=heat?.frame(m,ranges,age,notify&&q('heatVoice').checked&&!document.hidden&&!!(s||bounds(common)));
+   if(notify&&thermal?.alerts.length)view.onHeat?.(thermal.alerts,m.f);
+ }
  q('limits').onsubmit=e=>{
- e.preventDefault();let l=Number(q('low').value),h=Number(q('high').value);
- if(!(l>=0&&l<h&&h<=200&&num(l)&&num(h)))return put('notice','Укажи границы от 0 до 200, нижняя меньше верхней');
- lo=l;hi=h;paint(latest);
- try{localStorage.setItem('hc80.tyre.v1',JSON.stringify([lo,hi]));put('notice','Сохранено на этом устройстве')}catch{put('notice','Применено до закрытия страницы')}
+   e.preventDefault();
+   const values=[Number(q('low').value),Number(q('high').value)];
+   if(!validBounds(values))return put('notice','Укажи границы от 0 до 200, нижняя меньше верхней');
+   profiles.set(selected(),values);
+   store(selected(),values);
+   readHeat(latestFrame,performance.now()-received,false);refresh();
  };
- function paint(temps){
- latest=temps;
- for(let i=0;i<4;i++){
- const t=temps[i], [color,label,arrow]=tyreHeat(t,lo,hi);
- const boundary=Math.abs(t-lo)<1||Math.abs(t-hi)<1;
- const exact=num(t)?t.toFixed(1):'';
- const rounded=Number(exact);
- const shown=t<lo&&rounded>=lo?'<'+lo:t>hi&&rounded<=hi?'>'+hi:exact;
- const text=num(t)?(boundary?shown:Math.round(t))+'°':'—';
- put('w'+i,text);q('w'+i).dataset.state=num(t)?label:'—';q('w'+i).style.color=color;
- q('t'+i).setAttribute('fill',color);
- const el=cells[i].children[1];el.style.color=color;
- el.style.fontSize='1.03em';const caption=num(t)?shown+'° '+label:label;
- if(el.textContent!==caption)el.textContent=caption;
- }
- }
  const cells=['Переднее левое','Переднее правое','Заднее левое','Заднее правое'].map(label=>{
- const el=document.createElement('div');el.style.cssText='background:#0c1116;padding:.8em;border-radius:.6em;line-height:1.6';el.innerHTML='<small style="letter-spacing:0;font-size:.71em">'+label+'</small><div style="font-size:1.65em;font-weight:bold;color:#bdff43"></div><div></div><div style="color:#65d6ff"></div>';const wear=document.createElement('div');wear.style.color='#d3dce4';wear.hidden=true;el.appendChild(wear);q('wheelGrid').appendChild(el);return el});
+   const el=document.createElement('div');
+   for(const tag of ['small','b','div','div','div','div','div','div','div'])el.appendChild(document.createElement(tag));
+   el.children[0].textContent=label;
+   el.children[4].hidden=true;
+   el.children[5].className='thermal';
+   el.children[8].className='risk';
+   for(const i of [5,6,7,8])el.children[i].style.order=-1;
+   el.children[0].style.order=el.children[1].style.order=-2;
+   q('wheelGrid').appendChild(el);
+   return el;
+ });
+ const signed=(v,unit)=>num(v)?(v>0?'+':v<0?'−':'')+Number(Math.abs(v).toFixed(1))+unit:'—';
+ function paint(temps,fresh,m){
+   const g=m.grip;
+   const grip=fresh&&m.source==='live'&&g&&g.state!=='stale'&&!(g.age_ms>180)&&
+     ['sid','lap','seq'].every(k=>g[k]==null||g[k]===m.f[k])?g:null;
+   const showSlip=q('showSlip').checked;
+   const diff=(a,b)=>num(a)&&num(b)?signed(a-b,'°'):'—';
+   const mean=(a,b)=>num(a)&&num(b)?(a+b)/2:null;
+   const [fl,fr,rl,rr]=temps;
+   const axle=(key,i)=>{
+     const compound=m.stint?.[key];
+     const name=({unknown:'—',snow:'Снег',dirt:'Грязь',road:'Дорожные',sport:'Спорт'})[compound]||compound||'—';
+     return name+(ranges[i]?' ('+ranges[i].join('–')+'°)':'');
+   };
+   put('axleProfiles',fresh&&m.stint?'Перед · '+axle('front',0)+' / Зад · '+axle('rear',2)+' · вручную':'');
+   put('axles','Лево − право · перед '+diff(fl,fr)+' · зад '+diff(rl,rr)+'\nПеред − зад · среднее '+diff(mean(fl,fr),mean(rl,rr)));
+   const reason=({turn:'Поворот',speed:'Низкая скорость',direction:'Смена направления',pit:'Пит-лейн',quality:'Недостаточно надёжных данных',missing:'Нет данных',straight:'Прямая'})[grip?.slipReason];
+   put('slipInfo',showSlip?'Проскальзывание · экспериментальная оценка · '+(reason||'нет свежих данных'):'');
+   const trend=({pit:'В боксах',service:'Подтвердите обслуживание',quality:'Круги несопоставимы',
+       pace:'Темп снизился'})[grip?.reason]||
+     ({stable:'Стабильно',declining:'Снижение эффективности'})[grip?.trend]||'Недостаточно данных';
+   const summary=[trend+' · сопоставимых кругов '+(grip?.observations??'—')];
+   if(num(grip?.brake_pct))summary.push('Тормозной путь '+signed(grip.brake_pct,'%'));
+   if(num(grip?.pace_pct))summary.push('Время круга '+signed(grip.pace_pct,'%'));
+   if(grip?.replace)summary.push('Планируйте замену шин');
+   else if(num(grip?.recheck))summary.push('Повторная проверка через '+grip.recheck+' кр.');
+   put('gripInfo',summary.join('\n'));
+   for(let i=0;i<4;i++){
+     const t=temps[i], [lo,hi]=ranges[i]||[];
+     const wheel=fresh?thermal?.wheels[i]:null;
+     const state=wheel?.state;
+     const [color,label,arrow]=tyreHeat(t,lo,hi,state);
+     const boundary=Math.abs(t-lo)<1||Math.abs(t-hi)<1;
+     const exact=num(t)?t.toFixed(1):'';
+     const rounded=Number(exact);
+     const shown=t<lo&&rounded>=lo?'<'+lo:t>hi&&rounded<=hi?'>'+hi:exact;
+     put('w'+i,num(t)?(boundary?shown:Math.round(t))+'°':'—');
+     q('w'+i).dataset.state=num(t)?label:'—';q('w'+i).style.color=color;
+     q('t'+i).setAttribute('fill',color);
+     const parts=cells[i].children;
+     parts[1].style.color=parts[5].style.color=color;
+     const write=(j,text)=>{if(parts[j].textContent!==text)parts[j].textContent=text};
+     write(1,num(t)?shown+' °C':'—');
+     write(5,arrow+' '+label+(state==='hot'&&num(wheel.seconds)?' · '+Math.floor(wheel.seconds)+' с':''));
+     write(6,'За 10 с · '+signed(wheel?.delta,'°'));
+     const slip=grip?.slipReason==='straight'&&m.f.speed>30&&!m.pitStop?.active?grip.slip?.[i]:null;
+     write(7,showSlip?'Скольжение · '+signed(slip,'%'):'');
+     const warning=({spin:'Возможна пробуксовка',lock:'Возможна блокировка'})[grip?.flags?.[i]];
+     write(8,showSlip&&num(slip)&&warning?warning:'');
+   }
+ }
  q('wheels').onclick=()=>q('detail').showModal();q('wheels').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();q('wheels').click()}};
  q('back').onclick=()=>q('detail').close();
  q('fuelPanel').onclick=()=>{q('fuelDetail').showModal();refresh()};
@@ -273,6 +399,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  function frame(m,coach,profile,lag=0){
    received=performance.now()-Math.max(m.age||0,lag||0);
    latestFrame=m;trainer=coach;guide=profile;
+   readHeat(m,performance.now()-received,true);
    const f=m.state==='running'&&m.f;
    expiry=f?received+750:0;
    expired=false;
@@ -368,7 +495,8 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  for(const [id,bar,n] of [['gas','go',f.gas],['brake','stop',f.brake]]){
  put(id,num(n)?Math.round(n)+'%':'—');q(bar).style.width=(num(n)?Math.min(100,Math.max(0,n)):0)+'%'}
  const temps=f.tyres||[],hot=Math.max(...temps),cold=Math.min(...temps);
- put('wheelInfo',(ok&&m.serviceSummary?m.serviceSummary+' · ':'')+(ok&&m.carName?m.carName+' · ':'')+(demo||m.source==='demo'?'ДЕМО · ':'')+(ok&&num(f.speed)?'Машина '+Math.round(f.speed)+' км/ч':'Нет свежих данных'));
+ const source=demo||m.source==='demo'?'ДЕМО':m.source==='replay'?'ПОВТОР':'GT7';
+ put('wheelInfo',(ok&&m.serviceSummary?m.serviceSummary+' · ':'')+(ok&&m.carName?m.carName+' · ':'')+source+' · '+(fresh?Math.round(age)+' мс':'Нет свежих данных')+(ok&&num(f.speed)?' · '+Math.round(f.speed)+' км/ч':''));
  // Optional direct percentage worn, never inferred from heat or wheel speed.
  const wear=fresh&&m.source==='live'&&Array.isArray(f.tyreWearPct)&&f.tyreWearPct.length===4
    ?f.tyreWearPct.map(n=>num(n)&&n>=0&&n<=100?n:null):[];
@@ -384,7 +512,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  vals.forEach((val,j)=>{if(el.children[j+2].textContent!==val)el.children[j+2].textContent=val})});
  put('rubber',ok&&m.compound?m.compound:'°C');
  put('temp',fresh&&num(m.checkIn)?'≈ '+m.checkIn+' кр.':temps.length===4&&temps.every(num)?'Δ '+Math.round(hot-cold)+'°':'');
- paint(temps);
+ paint(temps,fresh,m);
  const plan=showFuel(m,f,ok,age,status);
  if(!fresh||(!pt&&(spoken?.action||spoken?.priority===4)))clear();
  const active=spoken&&now>=spoken.start&&now<spoken.end?spoken:null;
@@ -427,5 +555,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
    }
    if(now>=expiry)frame({state:'stale'});
  },25);
- return {host,frame,refresh,clear,cue,icon,q,modal,history:a=>history=a};
+ const view={host,frame,refresh,clear,cue,icon,q,modal,history:a=>history=a,
+   heatValid:indices=>!!(heat&&q('heatVoice').checked&&!document.hidden&&performance.now()-received<=180&&heat.valid(indices))};
+ return view;
 }

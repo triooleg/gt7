@@ -23,7 +23,8 @@ def _wheel_kmh(t, wheel):
     # Radius at 0xB4 is in metres. https://docs.gt7-datalogger.com/internals/telemetry-capture/
     omega = _reading(t, f"wheel_{wheel}_rps")
     radius = _reading(t, f"tire_{wheel}_radius")
-    if omega is None or radius is None or radius <= 0:
+    # Metres: reject missing/sentinel radii and implausible unit scales.
+    if omega is None or radius is None or not .05 <= radius <= 1.5:
         return None
     speed = abs(omega) * radius * 3.6
     return round(speed, 2) if math.isfinite(speed) else None

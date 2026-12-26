@@ -144,7 +144,7 @@ class Replay:
         return dict(source="replay", id=self.id, paused=self.paused, speed=self.speed,
                     ended=self.pending is None, offset=self.offset, f=f, muted=True,
                     state=state, age=round(1000*age) if f else None, stats=dict(race.stats),
-                    event=race.event, plan=race.engine.plan, pitStop=race.pit_stop,
+                    event=race.event, grip=race.wheel_report if state == "running" else None, plan=race.engine.plan, pitStop=race.pit_stop,
                     error=self.error)
 
     def close(self):

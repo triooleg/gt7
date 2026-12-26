@@ -7,6 +7,8 @@ from aiohttp import web, WSMsgType
 from adapter import Decoder
 from capture import Recorder
 import diagnostics
+from grip import Grip
+from radio import LINES
 from pitstop import PitStop
 from stint import Stint
 from engineer import Engineer, plural
@@ -27,7 +29,7 @@ stale = float(env.get("STALE_MS", "750")) / 1000
 
 VOICE_PHASES = frozenset("queued start end skip cancel error resume ready off".split())
 VOICE_FIELDS = {
-    "kind": frozenset("coach lap engineer test system position fuel weather pit_stop pit_entry tyre_life".split()),
+    "kind": frozenset("coach lap engineer test system position fuel weather pit_stop pit_entry tyre_life heat".split()),
     "reason": frozenset((
         "stale late busy off hidden history important duplicate quiet expired superseded "
         "pause disconnect device suspended blocked network decode missing timeout car "
@@ -154,6 +156,8 @@ class Race(asyncio.DatagramProtocol):
             else {}
         )
         self.stint = Stint()
+        self.grip = Grip()
+        self.wheel_report = None
         self.detector = PitStop()
         self.pit_stop = None
         self.engine = Engineer(self.emit, self.save, self.profile)
@@ -345,7 +349,10 @@ class Race(asyncio.DatagramProtocol):
         elif self.pit_stop and self.pit_stop.get("active") and f["state"] == "running":
             self.pit_stop = None
         if sid and f.get("sid") == sid and f["state"] == "running":
+            if self.engine.reference and not self.engine.partial and not self.engine.reason:
+                f["projectionOK"] = "match" in f
             notice = self.stint.update(f, self.pit_stop)
+            self.wheel_report = self.grip.update(f, self.pit_stop, self.stint.snapshot())
             if notice:
                 self.emit(dict(id=secrets.token_hex(16), kind="tyre_life", sid=sid, text=notice,
                                lap=f["lap"], priority=2, ttl=50))
@@ -401,6 +408,8 @@ class Race(asyncio.DatagramProtocol):
             plan=self.engine.plan,
             fuelMetrics=self.fuel_metrics(state),
             pitStop=self.pit_stop,
+            grip=(dict(self.wheel_report, age_ms=max(0, round((clock()-self.last)*1000)))
+                  if self.engine.sid and self.wheel_report and state == "running" else None),
             stint=self.stint.snapshot() if self.engine.sid else None,
             litres=self.engine.profile.get("litres") is True,
             reference=bool(self.engine.reference),
@@ -834,7 +843,7 @@ def make_app():
         return web.json_response(list(race.voice_log), headers={"Cache-Control": "no-store"})
 
     db_path = data / "homecat.sqlite"
-    allowed = adaptive.WEATHER | adaptive.common_lines()
+    allowed = adaptive.WEATHER | adaptive.common_lines() | LINES
     render_lock, profile_lock = asyncio.Lock(), asyncio.Lock()
     profiles, analyses, last_profile = {}, {}, {}
 
@@ -970,7 +979,7 @@ def make_app():
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|heat|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/compare", compare),
             web.post("/api/v1/reference", reference),
             web.post("/api/v1/tyres", tyres),

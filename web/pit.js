@@ -116,10 +116,18 @@ function createCompoundControls(root) {
   root.innerHTML='<style>#stint label{display:block;margin:.5em 0}#stint select{width:100%;font-size:16px;padding:.45em;background:#1b242d;color:white;border:1px solid #415263;border-radius:8px}#stint button{padding:.6em;background:#bdff43;color:#151b18;font-weight:bold;border-radius:8px}#stint output{display:block;line-height:1.4;margin:.5em 0;color:#bdff43}</style>'+
     '<b>Комплект в заезде</b><output></output><details><summary>Указать шины вручную</summary>'+
     '<label>Спереди<select>'+fields+'</select></label><label>Сзади<select>'+fields+'</select></label>'+
+    '<label class="check"><input type="checkbox" data-new>Установлен новый комплект</label>'+
+    '<label class="check" hidden><input type="checkbox" data-same>Оставили прежние шины</label>'+
     '<button type="button">Применить комплект</button><p role="status"></p></details>'+
-    '<p>Оценка по торможению до снижения замедления на 10%. Для прогноза нужны минимум четыре сопоставимых круга. Состав и остаток протектора в телеметрии отсутствуют. До старта можно указать комплект на следующий заезд.</p>';
+    '<p>Состав указывает пилот. Процент изменения эффективности торможения не показывает износ протектора. До старта можно выбрать комплект на следующий заезд.</p>';
   const [front,rear]=root.querySelectorAll('select'),status=root.querySelector('[role=status]');
   const output=root.querySelector('output'),button=root.querySelector('button');
+  const renewal=root.querySelector('[data-new]'),same=root.querySelector('[data-same]');
+  function sync(){
+    front.disabled=rear.disabled=renewal.disabled=same.checked;
+    if(same.checked)renewal.checked=false;
+  }
+  same.onchange=sync;
   const short=k=>({unknown:'?',dirt:'ГР',snow:'СН',road:'Дор.',sport:'Сп.'})[k]||k;
   let last=null,signature='',pendingSurface=null,pendingSet=null;
   async function save(values,stop){
@@ -130,12 +138,16 @@ function createCompoundControls(root) {
       if(!response.ok)throw Error();
       const current=await response.json();
       if(current.sid!==last?.sid||current.stop!==last.stop)return;
-      if(!values.surface)status.textContent='Комплект принят для этого заезда';
+      if(!values.surface){
+        renewal.checked=same.checked=false;sync();
+        status.textContent='Комплект принят для этого заезда';
+      }
     }catch{status.textContent='Не удалось сохранить. Проверьте соединение и повторите.'}
   }
   front.onchange=()=>{rear.value=front.value};
   button.onclick=()=>{
-    const selected={front:front.value,rear:rear.value};
+    const selected=same.checked?{front:'same',rear:'same'}:
+      {front:front.value,rear:rear.value,newSet:renewal.checked};
     if(last){save(selected);return}
     pendingSet=selected;
     status.textContent='Выбрано для следующего заезда. Оставьте приложение открытым.';
@@ -143,7 +155,10 @@ function createCompoundControls(root) {
   function frame(m){
     const s=m.stint;
     if(!s){
-      if(m.state==='menu'||m.f?.finished){last=null;signature='';output.textContent='Жду заезд'}
+      if(m.state==='menu'||m.f?.finished){
+        last=null;signature='';output.textContent='Жду заезд';
+        renewal.checked=same.checked=false;same.parentElement.hidden=true;sync();
+      }else output.textContent='Нет свежих данных';
       return;
     }
     last=s;
@@ -152,18 +167,22 @@ function createCompoundControls(root) {
     const key=[s.sid,s.stop,s.front,s.rear].join(':');
     if(signature!==key){
       signature=key;front.value=s.front;rear.value=s.rear;status.textContent='';
+      renewal.checked=same.checked=false;sync();
     }
+    same.parentElement.hidden=!s.stop;
     const label=short(s.front)+(s.rear===s.front?'':' / '+short(s.rear));
-    const left=s.remaining;
+    const left=m.grip?m.grip.recheck:s.remaining;
     m.compound=label;
     m.checkIn=left;
     const loss=s.loss==null?'':' · снижение замедления '+s.loss+'%';
-    const forecast=left==null?'Недостаточно данных для прогноза':
-        left<=1?'Проверьте шины, планируйте замену на ближайшем пит-стопе':
-        'До проверки ≈ '+left+' кр. · планируйте замену через '+Math.max(1,Math.floor(left))+' кр.';
-    const text=(label==='?'?'Шины не указаны':label+' · вручную')+' · кругов '+s.laps+loss+'. '+forecast;
+    const forecast=left==null?'Недостаточно данных для прогноза':'До проверки ≈ '+left+' кр.';
+    const completed=s.confirm?'—':Number.isFinite(s.setLap)&&Number.isFinite(m.f?.lap)?Math.max(0,m.f.lap-s.setLap):
+      ('setLap' in s?'—':s.laps??'—');
+    const confirm=s.confirm||m.grip?.confirm?' Подтвердите, меняли ли шины.':
+      s.service==='same'?' Без замены шин.':s.service==='changed'?' Замена подтверждена.':'';
+    const text=(label==='?'?'Шины не указаны':label+' · вручную')+' · кругов на комплекте '+completed+loss+'. '+forecast+confirm;
     if(output.textContent!==text)output.textContent=text;
   }
-  return {frame,select:(stop,key)=>save({front:key,rear:key},stop),
+  return {frame,select:(stop,key)=>save({front:key,rear:key,newSet:last?.service==='same'&&!['unknown','same'].includes(key)},stop),
     surface:value=>{if(last)save({surface:value});else pendingSurface=value}};
 }

@@ -305,7 +305,18 @@ async function run(engine){
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-fuel.png')});
   await p.locator('#fuelBack').click();
   await p.getByLabel('Данные четырёх колёс').click();
-  await p.evaluate(()=>compounds.frame({stint:{sid:'s',front:'RM',rear:'RH',stop:null,laps:4,loss:6,remaining:2}}));
+  await p.evaluate(()=>{
+   sample.grip={slip:[8,-10,0,1],flags:['normal','normal','normal','normal'],observations:2,slipReason:'straight',recheck:2};
+   sample.stint={sid:'s',front:'RM',rear:'RH',stop:null,laps:4,loss:6,remaining:2};
+   compounds.frame(sample);view();
+  });
+  assert.equal(await p.isChecked('#heatVoice'),false);
+  await p.waitForFunction(()=>raceView.q('wheelGrid').textContent.includes('Скольжение'));
+  for(const [width,height] of [[360,740],[390,844],[430,932]]){
+   await p.setViewportSize({width,height});
+   assert(await p.evaluate(()=>{const el=raceView.q('detail');return el.scrollWidth<=el.clientWidth+1}));
+  }
+  await p.setViewportSize({width:390,height:844});
   assert.match(await p.locator('#stint output').textContent(),/RM \/ RH.*2 кр/);
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-tyres.png')});
   await p.click('#stint summary');
@@ -316,7 +327,22 @@ async function run(engine){
   await p.click('#stint summary');
   await p.fill('#low','60');await p.fill('#high','105');await p.getByText('Сохранить',{exact:true}).click();
   assert(await p.evaluate(()=>[0,1,2,3].every(i=>raceView.q('w'+i).dataset.state==='Прогрета')));
-  await p.evaluate(()=>{clearInterval(renderTimer);view({...sample,state:'pause'})});
+  await p.evaluate(()=>{
+   clearInterval(renderTimer);
+   const seen=[],callback=raceView.onHeat;
+   raceView.onHeat=indices=>seen.push(indices);
+   raceView.q('heatVoice').checked=true;
+   for(let i=0;i<=110;i++){
+    const f={...sample.f,seq:i,mono:100+i/10,tyres:[110,111,82,83]};
+    view({...sample,f});
+   }
+   if(JSON.stringify(seen)!=='[[0,1]]'||!raceView.heatValid([0,1]))throw Error('Heat group '+JSON.stringify(seen));
+   raceView.onHeat=callback;
+   raceView.q('heatVoice').checked=false;
+   raceView.q('detail').scrollTop=0;
+  });
+  if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-hot.png')});
+  await p.evaluate(()=>view({...sample,state:'pause'}));
   assert(await p.evaluate(()=>raceView.q('w0').textContent==='—'&&raceView.q('wheelGrid').textContent.includes('Нет данных')));
   await p.locator('#back').click();
   assert(await p.evaluate(()=>{

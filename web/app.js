@@ -248,7 +248,7 @@ async function speak(e,test=false){
    }
   }
   if(token!==epoch)return;
-  if(!test&&(outdated(e)||performance.now()-start>e.ttl*1000||state!=='running'||
+  if(!test&&((e.valid&&!e.valid())||outdated(e)||performance.now()-start>e.ttl*1000||state!=='running'||
      (e.cue&&(backlog>180||performance.now()-last>180||ctx.currentTime-(e.when??ctx.currentTime)>.08)))){
    cancel(!report,'late');return
   }
@@ -411,6 +411,7 @@ function frame(m){
  identifyRace(m);
  playWeather(m,f,age);
  raceView.frame(m,trainer,guide,age);
+ playAdvice(m,f,age);
  playLapReport(f);
  playUpdate(f);
  $('dash').style.opacity=state==='stale'?.35:1;
@@ -821,6 +822,36 @@ function updateCoach(m,f,age){
 navigator.mediaDevices?.addEventListener('devicechange',()=>{if(enabled){cancel(true,'device');recover()}});
 
 const raceView=createRaceUI(false,()=>{if(guideSound)cancel(true,"stale")});
+// Non-urgent clips wait for a clear straight. Only the server can supply audio.
+const adviceQueue=[];
+function enqueueAdvice(key,kind,text,f,valid,life=15000){
+ if(!enabled||!f?.sid||state!=='running'||document.hidden)return;
+ const item={id:key+'-'+Date.now(),logKind:kind,text,seq:f.seq,lap:f.lap,sid:f.sid,
+   generation,query:voiceQuery(),valid,receivedAt:performance.now(),priority:2};
+ item.deadline=item.receivedAt+life;
+ if(adviceQueue.length>=6)adviceQueue.shift();
+ adviceQueue.push(item);
+ audioBuffer(api+'audio/cue-'+key+item.query,8000).then(b=>item.buffer=b).catch(()=>item.failed=true);
+}
+function playAdvice(m,f,age){
+ for(let i=adviceQueue.length-1;i>=0;i--){
+  const a=adviceQueue[i];
+  if(a.failed||!enabled||state!=='running'||f.finished||a.sid!==f.sid||a.lap!==f.lap||
+     f.pitActive||a.generation!==generation||a.query!==voiceQuery()||age>180||
+     performance.now()>a.deadline||!a.valid())adviceQueue.splice(i,1);
+ }
+ const a=adviceQueue[0];
+ if(!a?.buffer||priority||testing||blocked||trainer?.quiet||f.brake>5||f.gas<35||
+    f.speed<35||document.hidden||$('historyDialog').open||lapReport||raceUpdates.size)return;
+ adviceQueue.shift();
+ speak({...a,ttl:(a.deadline-performance.now())/1000});
+}
+raceView.onHeat=(indices,f)=>{
+ const mask=indices.reduce((bits,i)=>bits|(1<<i),0);
+ const names=['передняя левая','передняя правая','задняя левая','задняя правая'];
+ enqueueAdvice('heat'+mask,'heat','Перегрев · '+indices.map(i=>names[i]).join(', '),f,
+   ()=>raceView.heatValid(indices));
+};
 const compounds=createCompoundControls(raceView.q('stint'));
 $('weather').addEventListener('click',e=>{if(e.target.dataset.surface)compounds.surface(e.target.dataset.surface)});
 const openRace=$('openRace');

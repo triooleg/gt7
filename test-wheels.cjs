@@ -3,8 +3,8 @@ const el=()=>({dataset:{},style:{setProperty(){}},children:[],classList:{toggle(
 let ids={},root=el();root.querySelectorAll=()=>[...src.matchAll(/id="([\w-]+)"/g)].map(m=>ids[m[1]]=Object.assign(el(),{id:m[1]}));
 const src=fs.readFileSync('web/race.js','utf8');const ctx={document:{createElement:el,body:{append(){}}},performance,setTimeout,clearTimeout,setInterval(){}};vm.createContext(ctx);vm.runInContext(src,ctx);
 const ui=ctx.createRaceUI(false);ui.host.hidden=false;let f={tyres:[82,85,79,81],speed:180,t:1,lid:'a',sid:'a'};let m={f,state:'running',age:0,source:'live'};
-ui.frame(m);let c=ids.wheelGrid.children.slice(-4);assert.deepEqual(c.map(e=>e.children[1].textContent),['82.0° Прогрета','85.0° Прогрета','79.0° Прогрета','81.0° Прогрета']);assert.equal(c[0].children[2].textContent,'—');ids.wheels.onclick();assert(ids.detail.open);
-f.wheelKmh=[175,180,185,181];ui.frame(m);assert.equal(c[2].children[3].textContent,'Δ +5 км/ч');assert.equal(c[0].children[3].textContent,'Δ -5 км/ч');ui.frame({state:'offline'});assert.equal(c[0].children[1].textContent,'Нет данных');assert.equal(c[2].children[2].textContent,'—');ids.back.onclick();assert(!ids.detail.open);
+ui.frame(m);let c=ids.wheelGrid.children.slice(-4);assert.deepEqual(c.map(e=>e.children[1].textContent),['82.0 °C','85.0 °C','79.0 °C','81.0 °C']);assert(c.every(e=>e.children[5].textContent==='✓ Прогрета'));assert.equal(c[0].children[2].textContent,'—');ids.wheels.onclick();assert(ids.detail.open);
+f.wheelKmh=[175,180,185,181];ui.frame(m);assert.equal(c[2].children[3].textContent,'Δ +5 км/ч');assert.equal(c[0].children[3].textContent,'Δ -5 км/ч');ui.frame({state:'offline'});assert.equal(c[0].children[5].textContent,'— Нет данных');assert.equal(c[2].children[2].textContent,'—');ids.back.onclick();assert(!ids.detail.open);
 assert.equal(ctx.trackTitle({name:'SUGO · Prius'}),'SUGO');assert.equal(ctx.trackTitle({trackName:'Spa'}),'Spa');console.log('wheel mapping, missing channels, deltas, loss of data, modal, track name PASS');
 assert.deepEqual([69,70,95,96,null].map(t=>ctx.tyreHeat(t,70,95)[1]),['Холодная','Прогрета','Прогрета','Перегрев','Нет данных']);
 f.tyres=[82,101,64,81];ui.frame(m);assert.deepEqual([0,1,2,3].map(i=>ids['w'+i].style.color),['#baff46','#ff655f','#59caff','#baff46']);
@@ -70,3 +70,45 @@ assert.equal(ids.name.textContent,'Тренер · ищу трассу');
 m.trackName='Спа';show();assert.equal(ids.name.textContent,'Тренер · Спа');
 delete m.trackName;coach.locked=false;show();assert.equal(ids.name.textContent,'Тренер · ищу трассу');
 console.log('independent fuel, range, signed finish, details, stale and coach title PASS');
+
+// Real heat module + wheel panel, with independent front and rear profiles.
+vm.runInContext(fs.readFileSync('web/heat.js','utf8'),ctx);
+const panel=ctx.createRaceUI(false);panel.host.hidden=false;
+const wheel=ids.wheelGrid.children.slice(-4);
+const snapshot={state:'running',source:'live',stint:{sid:'s',front:'RM',rear:'RH',setId:0},
+ f:{speed:100,lap:1,seq:0,mono:0,sid:'s',tyres:[98,99,78,76],wheelKmh:[108,90,100,100]},
+ grip:{slip:[8,-10,0,null],flags:['spin','lock','normal','unknown'],slipReason:'straight',
+    observations:3,trend:'stable',recheck:2,brake_pct:2}};
+function feed(){panel.frame(snapshot);snapshot.f.seq++;snapshot.f.mono+=.25}
+const putLimits=(axis,lo,hi)=>{
+ ids.axis.value=axis;ids.axis.onchange();ids.low.value=lo;ids.high.value=hi;
+ ids.limits.onsubmit({preventDefault(){}});
+};
+const warnings=[];panel.onHeat=(indices)=>warnings.push([...indices]);
+assert(!ids.heatVoice.checked);ids.heatVoice.checked=true;ids.heatVoice.onchange();
+feed();
+assert.equal(wheel[0].children[5].textContent,'— Нет профиля');
+assert.match(wheel[0].children[7].textContent,/\+8%/);
+assert.match(wheel[1].children[7].textContent,/−10%/);
+assert.match(wheel[2].children[7].textContent,/ 0%/);
+assert.match(wheel[3].children[7].textContent,/—/);
+assert.match(ids.axles.textContent,/перед −1° · зад \+2°/);
+assert.match(ids.gripInfo.textContent,/сопоставимых кругов 3/);
+putLimits('front',70,95);putLimits('rear',60,80);
+for(let i=0;i<40;i++)feed();
+snapshot.f.tyres[0]=100;feed();
+assert.deepEqual(warnings,[[0,1]]);assert(panel.heatValid([0,1]));
+assert.match(wheel[0].children[6].textContent,/\+2°/);
+assert.match(wheel[0].children[5].textContent,/Перегрев · 10 с/);
+ids.heatVoice.checked=false;assert(!panel.heatValid([0,1]));
+snapshot.grip.slipReason='turn';feed();assert.equal(wheel[1].children[8].textContent,'');
+snapshot.grip.slipReason='straight';snapshot.f.speed=30;feed();assert.match(wheel[0].children[7].textContent,/—/);
+snapshot.f.speed=100;snapshot.grip.sid='old';feed();assert.match(wheel[0].children[7].textContent,/—/);
+snapshot.stint.front='RS';snapshot.stint.setId++;feed();
+assert.equal(wheel[0].children[5].textContent,'— Нет профиля');
+assert.equal(wheel[3].children[5].textContent,'✓ Прогрета');
+assert.match(wheel[0].children[6].textContent,/—/);
+snapshot.f.tyres[1]=null;feed();
+assert.equal(wheel[1].children[5].textContent,'— Нет данных');
+assert.match(ids.axles.textContent,/перед — · зад \+2°/);
+console.log('heat profiles, service, valid alerts, signed slip and missing channels PASS');
