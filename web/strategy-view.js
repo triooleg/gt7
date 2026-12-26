@@ -128,6 +128,7 @@ window.StrategyView=(()=>{
      #strategyView #strategyApply{margin:10px 0;width:100%;background:var(--lime);color:#0d1519}
      #strategyView #strategyNotice{color:#ffd88f}
     </style>${cardStyle}
+    <div id="strategyEconomy"></div>
     <label class="check"><input type="checkbox" id="strategyEnabled">Расширенная стратегия</label>
     ${planHelp}
     <div id="strategyBody" hidden>
@@ -189,7 +190,7 @@ window.StrategyView=(()=>{
       controls.flow.disabled=!controls.refuel.checked;
     }
     const popup=document.createElement('div');
-    popup.innerHTML=cardStyle+'<div class="plans"></div>'+planHelp+'<button type="button">Настроить стратегию</button>';
+    popup.innerHTML=cardStyle+'<div class="plans"></div>'+planHelp+'<button type="button">Настроить стратегию</button><div data-economy></div>';
     const extra=popup.querySelector('.plans');
     popup.querySelector('button').onclick=()=>{
       raceView.q('fuelDetail').close();openPanel();root.scrollIntoView({block:'start'});
@@ -217,6 +218,7 @@ window.StrategyView=(()=>{
     }
     const api={config:()=>config,selected:()=>selected,update,deactivate,serviced,pending};
     q('Enabled').onchange=reset;
+    api.economyPanels=[q('Economy'),popup.querySelector('[data-economy]')];
     q('Output').onclick=extra.onclick=e=>{
       const plan=result?.plans?.[e.target.dataset.plan];
       if(!plan)return;

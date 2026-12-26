@@ -7,7 +7,7 @@ from math import dist, ceil, atan2
 from statistics import median
 from uuid import uuid4
 from race_position import PositionTracker, grid_pair
-from strategy import pit_window, tyre_tip, crossing, target_speed, line_tip
+from strategy import economy_budget, pit_window, tyre_tip, crossing, target_speed, line_tip
 
 
 # Minimum stable period for a changed pit window or the end of a refill.
@@ -145,6 +145,7 @@ class Engineer:
         self.last_hint = 0
         self.lap_tip = None
         self.burn = deque(maxlen=5)
+        self.last_burn_lap = self.economy = None
         self.constant_fuel = False
         self.constant_reported = False
         self.grid = None
@@ -207,6 +208,18 @@ class Engineer:
         self.plan_version += 1
         source = "service" if self.reason in ("pit", "refuel") else "line"
         self.plan = self._forecast(f, 0., source)
+        # Compute once at the line. The phone can change the chosen stint
+        # independently without changing the engineer's original forecast.
+        self.economy = None
+        if self.plan:
+            p = self.plan
+            distance = p.get("in_laps") if p.get("fill") else p.get("remaining")
+            self.economy = dict(samples=len(self.burn), rate=p["rate"], best=min(self.burn),
+                                actual=self.burn[-1], lastLap=self.last_burn_lap,
+                                pace=median(self.times[-5:]) if self.times else None,
+                                reserve=p["reserve"], capacity=f["capacity"],
+                                line=economy_budget(f["fuel"], p["reserve"], distance, self.burn)
+                                     if source == "line" else None)
         if self.plan and self.plan["pit_lap"]:
             self.pit = self.plan
 
@@ -279,6 +292,7 @@ class Engineer:
         if not 0 <= fuel <= capacity or capacity <= 0 or capacity != self.tank:
             self.plan = self.pit = None
             self.burn.clear()
+            self.economy = None
             self.fuel_reported = True
             return
         if self.reason == "refuel" and (self.refuelling or not self.plan
@@ -445,6 +459,7 @@ class Engineer:
         )) and 0 <= self.fuel0 <= self.tank:
             if used >= max(0.005, self.tank * .0001):
                 self.burn.append(used)
+                self.last_burn_lap = self.lap
                 self.constant_reported = False
             elif used <= 0:
                 self.burn.clear()

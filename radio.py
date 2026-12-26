@@ -63,3 +63,10 @@ for n in range(1, 201):
     LINES[f"box{n}"] = LINES["box"] + f" Долить {n} " + plural(n, "литр.", "литра.", "литров.")
 for n in range(1, 100):
     LINES[f"save{n}"] = f"Экономь {saving(n)} на круг."
+
+# These state changes apply equally to litres and percentage points.
+LINES.update(ecopre="Предварительно. Есть первый замер расхода.",
+             ecorisk="Цель пока не подтверждена. Проверь остановку.",
+             ecogood="Расход в пределах цели.",
+             ecoover="Расход выше цели.",
+             ecook="По расходу есть запас.")

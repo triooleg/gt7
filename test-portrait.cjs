@@ -337,6 +337,12 @@ async function run(engine){
   assert.equal(await p.textContent('#modeTitle'),'Тренування швидкості');
   await p.click('[aria-controls=racePage]');
   assert.match(await p.innerText('#strategyView'),/стратегія/);
+  assert.equal(await p.innerText('#strategyEconomy button'),'Тренувати економію');
+  await p.click('#strategyEconomy button');
+  assert.equal(await p.getAttribute('#pitPanel [data-economy] button','aria-pressed'),'true');
+  assert.equal(await p.innerText('#strategyEconomy button'),'Вимкнути економію');
+  await p.click('#strategyEconomy button');
+  assert.equal(await p.getAttribute('#strategyEconomy button','aria-pressed'),'false');
   await p.click('#strategyView .strategyHelp summary');
   assert.match(await p.innerText('#strategyView .strategyHelp'),/базовий план[\s\S]*другий варіант[\s\S]*третій варіант/);
   await p.click('#strategyView .strategyHelp summary');
@@ -404,6 +410,7 @@ async function run(engine){
    assert(await p.evaluate(()=>document.getElementById('speaker').textContent.includes('ДМИТРИЙ')));
   }
   await p.click('[aria-controls=racePage]');
+  assert.equal(await p.innerText('#strategyEconomy button'),'Тренировать экономию');
   assert.equal(await p.isChecked('#strategyEnabled'),false);
   await p.click('#strategyEnabled');
   assert(await p.isVisible('#strategyApply'));

@@ -401,6 +401,7 @@ class Race(asyncio.DatagramProtocol):
 
         unit = "l" if litres else "%"
         return dict(sid=f.get("sid"), lap=f.get("lap"), seq=f.get("seq"),
+                    economy=self.engine.economy, constant=self.engine.constant_fuel,
                     level=metric(level, unit, source, self.last if f else None),
                     range=metric(p.get("range"), "lap", "estimate", self.last if p else None),
                     balance=metric(p.get("balance" if litres else "balance_pct"),

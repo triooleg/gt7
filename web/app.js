@@ -488,6 +488,7 @@ function frame(m){
  m.reversed=!!trainer?.reversed;
  if(trainer?.locked&&trainer.before&&guide?.length>0)m.fraction=trainer.before.s/guide.length;
  strategyLive.frame(m,age,weather.surface);
+ economyCoach.frame(m,age,strategyView.config());
  primeFuel();
  if(outdated(current))cancel(true,'session');
  reviewFrame(m,f,age);
@@ -539,7 +540,7 @@ function connect(){
   if(enabled)speak(m);else{logVoice(m,'skip','off');txt('line',m.text)}
  };
  const socket=ws;
- ws.onclose=()=>{if(socket!==ws)return;strategyLive.disconnect();trainer?.reset();raceView.frame({state:'offline'});if(!testing)cancel(false,'disconnect');txt('link','Нет связи с сервером');timer=setTimeout(connect,retry*1000);retry=Math.min(15,retry*2)}
+ ws.onclose=()=>{if(socket!==ws)return;strategyLive.disconnect();economyCoach.disconnect();trainer?.reset();raceView.frame({state:'offline'});if(!testing)cancel(false,'disconnect');txt('link','Нет связи с сервером');timer=setTimeout(connect,retry*1000);retry=Math.min(15,retry*2)}
 }
 setInterval(()=>{if(state==='running'&&performance.now()-last>(guideSound?250:750)){if(!testing)cancel(guideSound,'stale');$('dash').style.opacity=.35;txt('link','Данные устарели');if(performance.now()-last>3000)frame({state:'offline',stats:{},hz:0,err:'Проверьте соединение'})}},150);
 function returnToRace(){
@@ -933,6 +934,10 @@ function announcePlan(key,f,valid,meta){
 const strategyLive=StrategyLive.create(strategyView,requestPlan,announcePlan);
 const cornerView=CornerView.create(raceView,()=>openPanel('coachPage'));
 const approach=Approach.create(enqueueAdvice);
+const economyCoach=createEconomyCoach([pitPanel.economy,...strategyView.economyPanels],
+  (key,label,f,valid)=>enqueueAdvice(key,'strategy',label,f,valid,65000),
+  (cfg,plan)=>strategyView.config()===cfg&&(!cfg||strategyLive.snapshot()?.revision===plan.revision));
+window.addEventListener('offline',economyCoach.disconnect);
 let reviewing=null;
 function reviewFrame(m,f,age){
  const fresh=m.source==='live'&&state==='running'&&age<=180&&f.lid;

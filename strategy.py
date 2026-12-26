@@ -1,5 +1,5 @@
 from statistics import median
-from math import dist
+from math import dist, isfinite
 
 
 def target_speed(speeds):
@@ -30,6 +30,21 @@ def tyre_tip(remaining, pace):
         return f"{wheel}. Остаток в процентах: {round(min(remaining))}"
     if len(pace) >= 6 and median(pace[-3:]) - median(pace[-6:-3]) > 0.6:
         return "Темп упал. Проверь шины"
+
+
+def economy_budget(fuel, reserve, distance, burns):
+    """One stint in native gauge units. The projected balance includes the reserve."""
+    if (distance is None or not all(isfinite(x) for x in (distance, fuel, reserve))
+            or distance <= 0 or fuel < 0 or reserve < 0):
+        return None
+    usable = [b for b in burns if isfinite(b) and b > 0][-5:]
+    if not usable:
+        return None
+    rate = median(usable)
+    target = max(0., fuel - reserve) / distance
+    return dict(distance=distance, target=target, saving=max(0., 1-target/rate),
+                projected=fuel-rate*distance, rate=rate, best=min(usable),
+                samples=len(usable), actual=usable[-1], risk=min(usable) > target+1e-6)
 
 
 def pit_window(laps, fuel, rate, capacity, reserve, profile, *, lap=1, fraction=0.,

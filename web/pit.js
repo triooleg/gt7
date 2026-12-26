@@ -17,6 +17,7 @@ function createPitPanel(root, changed) {
       :is(#pitPanel,.serviceRecord) [data-added]{color:var(--lime);margin:10px 0;font-weight:bold}
     </style>
     <h3>Пит-стоп</h3>
+    <div data-economy></div>
     <p data-empty>Нет данных об обслуживании в этом заезде.</p>
     <div data-stop hidden>
       <div data-added></div>
@@ -100,10 +101,123 @@ function createPitPanel(root, changed) {
     litres = m.litres === true;
     render();
   }
-  return {frame, summary: () => text};
+  return {frame, summary: () => text,economy:root.querySelector('[data-economy]')};
 }
 
-if (typeof module !== 'undefined') module.exports = {createPitPanel};
+// Read-only. Use the chosen scenario and observed consumption, never write
+// back to the strategy or change a pit call to meet a training objective.
+function createEconomyCoach(roots,announce,stillCurrent=()=>true) {
+  const finite=Number.isFinite;
+  const num=v=>v.toFixed(2).replace(/\.?0+$/,'').replace('.',',');
+  const words={ecopre:'Предварительно. Есть первый замер расхода.',
+    ecorisk:'Цель пока не подтверждена. Проверь остановку.',
+    ecogood:'Расход в пределах цели.',ecoover:'Расход выше цели.',ecook:'По расходу есть запас.'};
+  let enabled=false,latest=null,prior=null,atLine=null,session=null,shown='',spoken='',epoch=0,active=null;
+  const panels=roots.filter(Boolean).map(root=>{
+    root.innerHTML='<button type="button" aria-pressed="false" style="width:100%;min-height:44px;margin-top:8px;white-space:normal">Тренировать экономию</button><p hidden style="font:14px/1.5 Arial;white-space:pre-line;overflow-wrap:anywhere"></p>';
+    const button=root.querySelector('button'),detail=root.querySelector('p');
+    button.onclick=()=>enable(!enabled);
+    return {button,detail};
+  });
+  function enable(value){
+    enabled=!!value;
+    epoch++;
+    latest=active=prior=atLine=null;
+    shown=spoken='';
+    for(const {button,detail} of panels){
+      button.setAttribute('aria-pressed',String(enabled));
+      button.textContent=enabled?'Выключить экономию':'Тренировать экономию';
+      detail.hidden=!enabled;
+      detail.textContent=enabled?'Жду данные заезда':'';
+    }
+  }
+  function show(row){
+    latest=row;
+    if(shown!==row.text){
+      shown=row.text;
+      for(const {detail} of panels)detail.textContent=shown;
+    }
+    return row;
+  }
+  function wait(text,reset=false){
+    active=null;
+    if(reset){prior=atLine=null;spoken='';epoch++}
+    return show({text});
+  }
+  function disconnect(){if(enabled)wait('Жду данные заезда',true)}
+  function frame(m,age,config){
+    if(!enabled)return;
+    const f=m.f,p=m.plan,s=m.strategy,h=m.fuelMetrics?.economy;
+    if(!f?.sid||m.source!=='live'||f.finished||!Number.isInteger(f.lap)||f.lap<1)
+      return wait('Жду данные заезда',true);
+    if(session!==f.sid){disconnect();session=f.sid}
+    if(f.pitActive||m.pitStop?.active||m.invalidReason==='refuel'&&p?.source!=='service')
+      return wait('Обслуживание…',true);
+    if(m.state!=='running'||!(age>=0&&Math.max(m.age||0,age)<=180)||m.reversed||f.gear==='R')
+      return wait('Жду данные заезда');
+    if(m.fuelMetrics?.constant)return wait('Расход топлива отключён или не измеряется',true);
+    if(!h||!(h.rate>0&&h.samples>=1&&h.best>0&&h.actual>0))
+      return wait('Пока нет чистого круга');
+    if(!(f.capacity>0&&finite(f.fuel)&&f.fuel>=0&&f.fuel<=f.capacity)||
+        h.capacity!=null&&h.capacity!==f.capacity)return wait('Нет замера топлива',true);
+    if(config&&(!s||s.sid!==f.sid||s.lap!==f.lap||s.validity==='pending'))return wait('Пересчёт…');
+    if(config&&s.validity!=='valid'&&s.reason!=='fuel')return wait('Проверь план',true);
+    const unit=config?config.unit:m.litres?'l':'%',litres=unit==='l';
+    const scale=(litres?(config?.capacity||f.capacity):100)/f.capacity;
+    const fuel=f.fuel*scale,rate=h.rate*scale,actual=h.actual*scale;
+    const reserve=config?config.reserve:(h.reserve??f.capacity*.01)*scale;
+    const stop=config?s.chosen?.stops.find(x=>x.add>0&&x.lap>=f.lap)?.lap:
+      p?.fill>0?p.pit_lap:null;
+    const end=stop||(config?s.chosen?.laps||config.laps:f.total);
+    if(!(end>=f.lap))return wait('Неизвестна дистанция до финиша',true);
+    const pace=h.pace||config?.pace||(f.last>0?f.last/1000:null);
+    const fraction=finite(m.fraction)?m.fraction:
+      finite(f.t)&&f.t===0?0:pace>0&&finite(f.t)?Math.min(1,f.t/pace):null;
+    if(!(fraction!==null&&fraction>=0&&fraction<=1))return wait('Жду положение на трассе');
+    const distance=end-f.lap+1-fraction;
+    if(!(distance>0&&reserve>=0))return wait('Расчёт завершён',true);
+    const target=Math.max(0,fuel-reserve)/distance;
+    const saving=Math.max(0,1-target/rate),projected=fuel-rate*distance;
+    const risk=h.best*scale>target+1e-6;
+    const key=[f.sid,unit,scale,reserve,config?s.revision:'auto',config?s.plan_id:'',end,
+      m.pitStop?.id,m.stint?.setId].join('/');
+    // Only compare a burn with a target captured at the previous timing line.
+    // No retrospective comparison after a mid-lap plan change.
+    if(!atLine||atLine.lap!==f.lap){
+      prior=atLine;
+      atLine={lap:f.lap,key,target:fraction<=.02&&f.t<=1?target:null};
+    }else if(atLine.key!==key){prior=null;atLine={lap:f.lap,key,target:null}}
+    const delta=prior?.key===key&&prior.target!=null&&prior.lap===f.lap-1&&
+      h.lastLap===prior.lap?prior.target-actual:null;
+    const amount=litres?' л':'% бака',u=litres?' л':' п. п.';
+    const distances=config?.duration?(s.plans||[]).map(q=>q.laps-f.lap+1-fraction).filter(x=>x>0):[];
+    const band=distances.length?[Math.min(...distances),Math.max(...distances)]:null;
+    const rows=[];
+    if(h.samples===1)rows.push('Предварительно');
+    if(band)rows.push('До финиша по сценариям · '+band.map(num).join('–')+' кр.');
+    rows.push((stop?'До заправки':'До финиша')+' · '+num(distance)+' кр.',
+      'Цель на круг · '+num(target)+u+' · '+(100*saving).toFixed(1).replace('.',',')+'%',
+      'Последний чистый круг · '+num(actual)+u,
+      'Медиана расхода · '+num(rate)+u);
+    if(delta!==null)rows.push((delta<0?'Перерасход':'Сэкономлено')+' · '+num(Math.abs(delta))+u);
+    rows.push((projected<0?'Прогноз дефицита':'Прогноз остатка')+' · '+num(Math.abs(projected))+amount);
+    if(risk)rows.push('Риск. Такой расход ещё не достигнут. Проверь остановку.');
+    const text=rows.join('\n');
+    const code=h.samples===1?'ecopre':delta!==null?(delta>=-1e-6?'ecogood':'ecoover'):risk?'ecorisk':'ecook';
+    // Hold one state on the lap; a few drops of fuel must not repeatedly
+    // trigger the same warning on either side of the target.
+    const token=[key,f.lap].join('/');
+    if(active?.token!==token)active={token,code};
+    const stable=active,revision=epoch;
+    const valid=()=>enabled&&revision===epoch&&active===stable&&stillCurrent(config,s);
+    if(!(config?s?.urgent:p?.urgent)&&fuel>=rate*(1-fraction)&&spoken!==key+'/'+stable.code){
+      if(announce(stable.code,words[stable.code],f,valid)!==false)spoken=key+'/'+stable.code;
+    }
+    return show({text,unit,rate,actual,target,delta,distance,saving,projected,risk,band,stop});
+  }
+  return {enable,frame,disconnect,snapshot:()=>latest};
+}
+if (typeof module !== 'undefined') module.exports = {createPitPanel,createEconomyCoach};
 
 // Compound and axle are declarations from the driver. Never derive them from temperature.
 function createCompoundControls(root) {
