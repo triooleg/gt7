@@ -2,6 +2,10 @@
 
 Голосовой помощник для Gran Turismo 7. PS5 передаёт состояние машины, минисервер записывает заезд и готовит голос, телефон определяет момент воспроизведения подсказок персонального тренера. Управление остаётся у пилота.
 
+## Стратегия и пит-стопы 1.14.0
+
+planner.py перебирает варианты через защищённый POST /api/v1/strategy в отдельном потоке. web/strategy-view.js хранит шаблоны, web/strategy-live.js обновляет наблюдения и выбранный вариант. web/race.js выводит единый прогноз, web/app.js и radio.py отвечают за речь. Проверки в test_planner.py, test_review_api.py и test-strategy-*.cjs.
+
 ## Техника управления 1.13.0
 
 pedals.py измеряет переходы и сжимает графики. corners.py и corner_advice.py связывают их с эталоном и двумя общими целями. web/corner-view.js отображает графики. Проверки в test_pedals.py, test_review_api.py, test_corner_advice.py и test-corner-view.cjs.

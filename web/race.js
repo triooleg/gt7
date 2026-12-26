@@ -53,6 +53,7 @@ article{display:flex;flex-direction:column;justify-content:space-between;padding
 #fuelPanel:active{background:#202931}
 #fuelPanel b{font-size:1.14em;white-space:nowrap;text-align:right}
 #fuelPanel .bar{grid-column:1/-1;height:.42em;margin-top:.15em}
+#strategyAction{grid-column:1/-1;color:#bdff43;text-align:center;white-space:nowrap;font-size:.8em}
 #fuelbar{background:var(--blue)}#range{color:var(--blue)}
 #fuelDetail{overflow:auto;overscroll-behavior:contain}
 #fuelDetail button{min-height:44px}
@@ -186,7 +187,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 <g fill="#65d6ff"><rect id="t0" x="9" y="24" width="10" height="29" rx="3"/><rect id="t1" x="81" y="24" width="10" height="29" rx="3"/><rect id="t2" x="9" y="105" width="10" height="29" rx="3"/><rect id="t3" x="81" y="105" width="10" height="29" rx="3"/></g></svg></div>
 <button id="fuelPanel" aria-label="Топливо и прогноз" aria-haspopup="dialog">
 <small>Топливо</small><b id="fuel"></b><small>Запас</small><b id="range"></b>
-<small>Финиш</small><b id="balance"></b><span class="bar"><i id="fuelbar"></i></span></button></article>
+<small>Финиш</small><b id="balance"></b><span id="fuelTrack" class="bar"><i id="fuelbar"></i></span><small id="strategyAction" hidden></small></button></article>
 </section>
 <footer><div id="arrow"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"><path id="dir"/></svg></div>
 <div id="prompt"><small id="zone"></small><div id="cue"></div></div>
@@ -416,22 +417,27 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
    refresh();
  }
  function showFuel(m,f,ok,age,status){
-   const valid=ok&&num(f.fuel),pct=m.litres!==true;
-   const p=m.plan;
+   const strategy=ok&&!f.finished&&age<=180?m.strategy:null;
+   const valid=ok&&num(f.fuel),pct=strategy?strategy.unit!=='l':m.litres!==true;
+   const p=m.strategy?null:m.plan;
    const plan=valid&&!f.finished&&p&&(p.sid==null||p.sid===f.sid)&&(p.lap==null||p.lap===f.lap)&&
      !(num(p.seq)&&num(f.seq)&&p.seq>f.seq)?p:null;
    const unit=pct?'%':' л';
    const fixed=n=>n>0&&n<.05?'<0,1':n.toFixed(1).replace('.',',');
    const amount=n=>num(n)?fixed(pct?n*100/f.capacity:n)+unit:'—';
-   const fuel=amount(f.fuel);
-   const range=num(plan?.range)&&plan.range>=0?fixed(plan.range)+' кр.':'—';
+   const fuel=strategy&&num(strategy.fuel)?fixed(strategy.fuel)+unit:amount(f.fuel);
+   const laps=(strategy||plan)?.range;
+   const range=num(laps)&&laps>=0?fixed(laps)+' кр.':'—';
    const field=pct?'balance_pct':'balance';
    const oldAdd=pct?plan?.add_pct:plan?.add;
    // Старые планы содержат лишь дефицит. Нулевой долив не доказывает нулевой баланс.
-   const balance=!plan||!(f.total>0)?null:field in plan?plan[field]:oldAdd>0?-oldAdd:null;
+   const balance=strategy?strategy.balance:!plan||!(f.total>0)?null:field in plan?plan[field]:oldAdd>0?-oldAdd:null;
    const sign=balance<0?'−':balance>0?'+':'';
    const finish=num(balance)?sign+fixed(Math.abs(balance))+unit:'—';
    put('fuel',fuel);put('range',range);put('balance',finish);
+   q('strategyAction').hidden=!strategy?.action;
+   q('fuelTrack').hidden=!!strategy?.action;
+   put('strategyAction',strategy?.action||'');
    q('balance').style.color=balance<0?'var(--red)':balance>0?'var(--green)':'';
    q('fuelbar').style.width=(valid?Math.min(100,f.fuel*100/f.capacity):0)+'%';
    if(q('fuelDetail').open){
@@ -459,7 +465,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
        if(plan.reason==='short'||plan.status==='save')details.push('Экономьте топливо');
        if(plan.warning)details.push(plan.warning);
      }
-     put('fuelPlan',details.join('\n'));
+     put('fuelPlan',strategy?.action||details.join('\n'));
    }
    return plan;
  }

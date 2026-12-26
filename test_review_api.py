@@ -39,3 +39,25 @@ class ReportPin(unittest.IsolatedAsyncioTestCase):
                         report = await (await c.get(url, headers=auth)).json()
                         self.assertEqual((report["input"], report["surface"]), ("gyro","wet"))
                     review.assert_called_once()
+
+    async def test_planner_access_and_savings(self):
+        with TemporaryDirectory() as d, patch.multiple(
+            server, source="live", data=Path(d), net=ipaddress.ip_network("127.0.0.0/8")
+        ):
+            Path(d, "sessions.json").write_text(json.dumps({"fixture": time.time()+60}))
+            app = server.make_app()
+            app.cleanup_ctx.clear()
+            payload = dict(config=dict(laps=5, fuel=24.5, capacity=41, reserve=1, rate=5, pace=100), live={})
+            async with TestClient(TestServer(app)) as c:
+                url = "/api/v1/strategy"
+                origin = str(c.make_url("/")).rstrip("/")
+                with patch.object(server, "origin", origin):
+                    self.assertEqual((await c.post(url, json=payload, headers={"Origin":origin})).status, 401)
+                    headers = {"Origin":origin, "Cookie":"hc=fixture"}
+                    res = await c.post(url, json=payload, headers=headers)
+                    self.assertEqual(res.status, 200)
+                    plan = await res.json()
+                    self.assertAlmostEqual(plan["target"], 4.7)
+                    self.assertAlmostEqual(plan["save"], .3)
+                    self.assertEqual((await c.post(url, json=[], headers=headers)).status, 400)
+                    self.assertEqual((await c.post(url, json={"config":{"laps":-1}}, headers=headers)).status, 400)

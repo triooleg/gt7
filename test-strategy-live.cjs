@@ -1,0 +1,136 @@
+'use strict';
+const assert=require('node:assert/strict');
+const StrategyLive=require('./web/strategy-live.js');
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+const plan=(lap,seconds=300,add=8)=>({stops:lap?[{lap,add,to:20}]:[],seconds,scenario:'laps',laps:8});
+const result=(...plans)=>({plans,ranked:true,range:4,balance:-9,rate:5,unit:'l'});
+function fixture(extra={},response=()=>result(plan(5))){
+  const config={laps:8,unit:'l',capacity:100,fuel:60,pace:10,reserve:1,rate:5,
+    front:'RH',rear:'RH',pitEntry:.8,...extra};
+  let settings=config,selected=null,last;
+  const view={config:()=>settings,selected:()=>selected,update(x,note){last={x,note}},
+    deactivate(){settings=null;view.onchange()}};
+  const requests=[],voices=[];
+  const live=StrategyLive.create(view,body=>{requests.push(body);return response(body)},
+    (key,f,valid)=>voices.push({key,valid}));
+  view.onchange();
+  let seq=0;
+  function tick(t,fields={},meta={},weather='dry',age=0){
+    const f={sid:'s',lap:Math.floor(t/10)+1,t:t%10,last:10000,mono:t,seq:seq++,
+      fuel:60-t*.5,capacity:100,...fields};
+    const m={source:'live',state:'running',f,fraction:f.t/10,...meta};
+    live.frame(m,age,weather);
+    return m;
+  }
+  return {tick,requests,voices,live,last:()=>last,select(p){selected=p;view.onchange()},
+    disable(){settings=null;view.onchange()},view};
+}
+(async()=>{
+  {
+    const h=fixture({multiplier:2});
+    assert.deepEqual(h.requests[0].live,{});
+    for(let i=0;i<=30;i++)h.tick(i);
+    await flush();
+    const data=h.requests.at(-1).live;
+    assert.equal(data.samples,3);
+    assert.equal(data.rate,5);
+    assert.equal(data.pace,10);
+    assert.equal(data.best_rate,5);
+    assert.deepEqual(h.last().x.observations.rate,[5,5]);
+    h.tick(31,{},{} ,'wet');
+    assert.equal(h.requests.at(-1).live.samples,0);
+    assert.equal(h.requests.at(-1).live.rate,null);
+    h.tick(32,{sid:'next'});
+    assert(!h.live.active());
+    assert.equal(h.view.config(),null);
+  }
+  {
+    for(const error of [{state:'pause'},{reversed:true},{pitStop:{active:true}},
+      {invalidReason:'jump'},{invalidReason:'gap'}]){
+      const h=fixture();
+      for(let i=0;i<=30;i++)h.tick(i,{},i===4?error:{});
+      assert.equal(h.requests.at(-1).live.samples,2);
+    }
+  }
+  {
+    const h=fixture({service:'change',open:1,close:4});
+    h.tick(0);
+    const stop={id:'p',lap:1,added:10,done:true};
+    h.tick(1,{fuel:70},{pitStop:stop,stint:{stop:'p',service:'unknown'}});
+    assert.equal(h.requests.at(-1).live.stops,0);
+    const service={pitStop:stop,stint:{stop:'p',service:'changed',setId:1,front:'RM',rear:'RM'}};
+    for(let i=2;i<=4;i++)h.tick(i,{fuel:70},service);
+    const s=h.requests.at(-1).live;
+    assert.equal(s.stops,1);
+    assert.equal(s.changed,true);
+    assert.deepEqual(s.used,['RH','RM']);
+    h.tick(5,{fuel:69},{pitStop:stop,stint:{stop:'p',service:'same',front:'RH',rear:'RH'}});
+    assert.equal(h.requests.at(-1).live.stops,0);
+  }
+  {
+    for(const amount of [8,8.4]){
+      const h=fixture({},()=>result(plan(1,100,amount)));
+      h.tick(0);
+      await flush();
+      const m=h.tick(1);
+      assert.equal(m.strategy.chosen.stops[0].lap,1);
+      assert.equal(h.voices[0].key,amount===8?'box8':'box');
+      assert(h.voices[0].valid());
+      for(let i=2;i<=8;i++)h.tick(i);
+      assert.equal(h.voices.length,1);
+      assert(!h.voices[0].valid());
+      assert(h.requests.at(-1).live.passed);
+      h.disable();
+      assert(!h.live.active());
+    }
+  }
+  {
+    const pending=[];
+    const h=fixture({},()=>new Promise(resolve=>pending.push(resolve)));
+    h.tick(0);h.tick(8);
+    pending.at(-1)(result(plan(3)));
+    pending[1](result(plan(1)));
+    pending[0](result(plan(1)));
+    await flush();
+    assert.equal(h.tick(9).strategy.chosen.stops[0].lap,3);
+    assert.equal(h.voices.length,0);
+  }
+  {
+    const h=fixture({},()=>result(plan(3)));
+    h.tick(0,{fuel:1});
+    assert.equal(h.voices[0].key,'fuelcritical');
+    h.tick(1,{fuel:.7});
+    assert.equal(h.voices.length,1);
+    h.tick(2,{fuel:40});
+    assert(!h.voices[0].valid());
+  }
+  {
+    const h=fixture({},body=>body.live.lap===1?result(plan(3)):result(plan(4),plan(3,300.5)));
+    h.tick(0);await flush();
+    for(let i=1;i<=10;i++)h.tick(i);
+    await flush();
+    assert.equal(h.last().x.chosen.stops[0].lap,3);
+    h.select(plan(4));
+    await flush();
+    assert.equal(h.last().x.chosen.stops[0].lap,4);
+  }
+  {
+    const h=fixture({unit:'%',duration:2400,remaining:2100,laps:null,capacity:100});
+    h.tick(0,{capacity:40,fuel:30});
+    assert.equal(h.requests.at(-1).live.fuel,75);
+    h.tick(1,{}, {state:'pause'});
+    h.tick(5);
+    h.tick(10);
+    assert.equal(h.requests.at(-1).live.remaining,2095);
+  }
+  {
+    const h=fixture({},()=>({...result(),no_stop_allowed:true,achieved:true,save:.3}));
+    for(let i=0;i<=30;i++)h.tick(i,{fuel:60-i*.46});
+    await flush();
+    h.tick(31,{fuel:45.74});
+    assert.deepEqual(h.voices.map(x=>x.key),['save3']);
+    h.tick(32,{fuel:45},{state:'pause'});
+    assert(!h.voices[0].valid());
+  }
+  console.log('Strategy samples, obligations, selection, late requests, fuel units and voice OK');
+})().catch(error=>{console.error(error);process.exitCode=1});

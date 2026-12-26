@@ -146,7 +146,7 @@ let lapReport=null;
 const raceUpdates=new Map();
 let fuelVersion=null;
 function outdated(e){
- return e?.kind==='fuel'&&'planVersion' in e&&e.planVersion!==fuelVersion;
+ return e?.kind==='fuel'&&(strategyLive.active()||('planVersion' in e&&e.planVersion!==fuelVersion))||e?.logKind==='strategy'&&!e.valid();
 }
 function queueUpdate(event){
  const old=raceUpdates.get(event.kind);
@@ -410,6 +410,11 @@ function frame(m){
  updateCoach(m,f,clock&&f.mono?age/1000:Infinity);
  identifyRace(m);
  playWeather(m,f,age);
+ m.reversed=!!trainer?.reversed;
+ if(trainer?.locked&&trainer.before&&guide?.length>0)m.fraction=trainer.before.s/guide.length;
+ strategyLive.frame(m,age,weather.surface);
+ primeFuel();
+ if(outdated(current))cancel(true,'session');
  raceView.frame(m,trainer,guide,age);
  reviewFrame(m,f,age);
  playAdvice(m,f,age);
@@ -824,6 +829,21 @@ function updateCoach(m,f,age){
 navigator.mediaDevices?.addEventListener('devicechange',()=>{if(enabled){cancel(true,'device');recover()}});
 
 const raceView=createRaceUI(false,()=>{if(guideSound)cancel(true,"stale");cornerView.update(null,trainer,"")});
+const strategyView=StrategyView.create(raceView,()=>openPanel('racePage'));
+async function requestPlan(body){
+ const response=await bounded(fetch(api+'strategy',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify(body)}),5000);
+ const data=await response.json();
+ if(!response.ok)throw Error(data.error||'Расчёт занят');
+ return data;
+}
+function announcePlan(key,f,valid){
+ const label=key==='fuelcritical'?'Критический остаток топлива':
+   key.startsWith('save')?'Экономия · '+(Number(key.slice(4))/10).toFixed(1)+' л/круг':
+   'В боксы на этом круге'+(key==='box'?'':' · долить '+key.slice(3)+' л');
+ enqueueAdvice(key,'strategy',label,f,valid,20000);
+}
+const strategyLive=StrategyLive.create(strategyView,requestPlan,announcePlan);
 const cornerView=CornerView.create(raceView,()=>openPanel('coachPage'));
 let reviewing=null;
 function reviewFrame(m,f,age){
@@ -859,14 +879,23 @@ function reviewFrame(m,f,age){
 }
 // Non-urgent clips wait for a clear straight. Only the server can supply audio.
 const adviceQueue=[];
+let criticalClip;
+function primeFuel(){
+ if(!enabled||!strategyView.config()||criticalClip?.query===voiceQuery())return;
+ const clip=criticalClip={query:voiceQuery()};
+ clip.audio=audioBuffer(api+'audio/cue-fuelcritical'+clip.query,8000)
+   .catch(()=>{if(criticalClip===clip)criticalClip=null;return null});
+}
 function enqueueAdvice(key,kind,text,f,valid,life=15000){
  if(!enabled||!f?.sid||state!=='running'||document.hidden)return;
  const item={id:key+'-'+Date.now(),logKind:kind,text,seq:f.seq,lap:f.lap,sid:f.sid,
    generation,query:voiceQuery(),valid,receivedAt:performance.now(),priority:2};
  item.deadline=item.receivedAt+life;
  if(adviceQueue.length>=6)adviceQueue.shift();
- adviceQueue.push(item);
- audioBuffer(api+'audio/cue-'+key+item.query,8000).then(b=>item.buffer=b).catch(()=>item.failed=true);
+ if(key==='fuelcritical'){item.urgent=true;item.priority=3;adviceQueue.unshift(item)}
+ else adviceQueue.push(item);
+ const clip=item.urgent&&criticalClip?.query===item.query?criticalClip.audio:audioBuffer(api+'audio/cue-'+key+item.query,8000);
+ clip.then(b=>{item.buffer=b;item.failed=!b}).catch(()=>item.failed=true);
 }
 function playAdvice(m,f,age){
  for(let i=adviceQueue.length-1;i>=0;i--){
@@ -877,8 +906,9 @@ function playAdvice(m,f,age){
  }
  const a=adviceQueue[0];
  if(a?.logKind==='corner'&&(!trainer?.locked||f.gas<65||a.buffer?.duration>5))return;
- if(!a?.buffer||priority||testing||blocked||trainer?.quiet||f.brake>5||f.gas<35||
-    f.speed<35||document.hidden||$('historyDialog').open||lapReport||raceUpdates.size)return;
+ if(!a?.buffer||priority||testing||blocked||trainer?.quiet||f.brake>5||
+    document.hidden||$('historyDialog').open)return;
+ if(!a.urgent&&(f.gas<35||f.speed<35||lapReport||raceUpdates.size))return;
  adviceQueue.shift();
  speak({...a,ttl:(a.deadline-performance.now())/1000});
 }

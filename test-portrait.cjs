@@ -264,6 +264,11 @@ async function run(engine){
    assert(await p.evaluate(()=>document.getElementById('speaker').textContent.includes('ДМИТРИЙ')));
   }
   await p.click('[aria-controls=racePage]');
+  assert.equal(await p.isChecked('#strategyEnabled'),false);
+  await p.click('#strategyEnabled');
+  assert(await p.isVisible('#strategyApply'));
+  if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-strategy.png')});
+  await p.click('#strategyEnabled');
   await p.locator('summary').filter({hasText:'Диагностика'}).last().click();
   await p.click('#rawList');
   await p.waitForSelector('#rawFiles button');

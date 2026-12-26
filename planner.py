@@ -1,0 +1,293 @@
+"""Bounded, side-effect-free race strategy calculation, outside the UDP loop."""
+
+from math import ceil, floor, isfinite
+from time import monotonic
+
+from stint import COMPOUNDS
+
+EPS = 1e-9
+MAX_STATES = 20000
+MAX_SECONDS = .12
+MAX_STOPS = 100
+MIN_ADD = .01  # smallest displayed increment, only for a mandatory fuel service
+
+
+def _number(d, name, lo, hi, default=None, integer=False):
+    value = d.get(name)
+    if value is None:
+        return default
+    if (type(value) not in (int, float) or not lo <= value <= hi or not isfinite(value)
+            or integer and type(value) is not int):
+        raise ValueError(name)
+    return value
+
+
+def _choice(d, key, allowed, default):
+    v = d.get(key, default)
+    if not isinstance(v, str) or v not in allowed:
+        raise ValueError(key)
+    return v
+
+
+def _codes(d, key):
+    values = d.get(key, [])
+    if (not isinstance(values, list) or len(values) > len(COMPOUNDS)
+            or any(not isinstance(v, str) or v not in COMPOUNDS or v == "unknown" for v in values)):
+        raise ValueError(key)
+    return set(values)
+
+
+class _Limit(Exception):
+    pass
+
+
+class _Race:
+    def __init__(self, c, live):
+        self.laps = _number(c, "laps", 1, 1000, integer=True)
+        duration = _number(c, "duration", 1, 86400)
+        if bool(self.laps) == bool(duration):
+            raise ValueError("laps/duration")
+        self.time = _number(live, "remaining", 0, duration or 86400,
+                            _number(c, "remaining", 0, duration or 86400, duration))
+        self.rule = _choice(c, "rule", ("line","extra","leader"), "line")
+        self.unit = _choice(c, "unit", ("l","%"), "l")
+        cap = _number(c, "capacity", .001, 10000, 100 if self.unit == "%" else None)
+        self.cap = _number(live, "capacity", .001, 10000, cap)
+        if not cap or self.cap != cap or self.unit == "%" and cap != 100:
+            raise ValueError("capacity")
+        self.fuel = _number(live, "fuel", 0, cap, _number(c, "fuel", 0, cap))
+        self.reserve = _number(c, "reserve", 0, cap)
+        if self.fuel is None or self.reserve is None:
+            raise ValueError("fuel/reserve")
+        self.lap = _number(live, "lap", 1, 1001, 1, True)
+        self.frac = _number(live, "fraction", 0, 1, 0)
+        self.previous = _number(live, "previous", 1, 1000, None, True)
+        self.age = _number(live, "age", 0, 10000, 0)
+        self.samples = _number(live, "samples", 0, 10000, 0, True)
+        self.best = _number(live, "best_rate", 0, 10000)
+        rate = _number(c, "rate", 0, 10000)
+        factor = _number(c, "multiplier", .001, 100, 1)
+        _number(c, "wear", .001, 100, 1)
+        _choice(c, "weather", ("dry","damp","wet","heavy"), "dry")
+        pace = _number(c, "pace", 1, 7200)
+        observed = _number(live, "rate", 0, 10000)
+        measured = _number(live, "pace", 1, 7200)
+        self.observed = self.samples >= 3 and observed is not None
+        self.rate = observed if self.observed else rate*factor if rate is not None else None
+        self.pace = measured if self.samples >= 3 and measured else pace
+        for data, keys in ((c, ("parallel","change","refuel")), (live, ("passed","changed"))):
+            for key in keys:
+                if key in data and type(data[key]) is not bool:
+                    raise ValueError(key)
+        self.flow = _number(c, "flow", .001, 1000)
+        if self.unit == "%":
+            self.flow = None
+        self.pit = _number(c, "pit", 0, 3600)
+        self.tyres = _number(c, "tyres", 0, 3600)
+        self.parallel, self.refuel = c.get("parallel",False), c.get("refuel",True)
+        self.service = _choice(c, "service", ("entry","tyres","change","refuel"), "entry")
+        self.change = c.get("change",False) and not live.get("changed")
+        minimum = _number(c, "min_stops", 0, 99, 0, True)
+        self.need = max(0, minimum-_number(live, "stops", 0, 1000, 0, True))
+        self.allowed = _codes(c, "allowed")
+        required = _codes(c, "required")
+        front, rear = (_choice(live, k, COMPOUNDS, _choice(c, k, COMPOUNDS, "unknown"))
+                       for k in ("front","rear"))
+        if (self.allowed and not (required | ({front,rear}-{"unknown"})) <= self.allowed
+                or self.service == "refuel" and minimum and not self.refuel
+                or (self.change or minimum and self.service=="change") and len(self.allowed)==1):
+            raise ValueError("rules")
+        self.compound = front if front == rear else "unknown"
+        self.axles = {front, rear}
+        self.missing = required - _codes(live, "used") - {self.compound}
+        if not self.allowed and (self.change or self.service=="change"):
+            self.allowed = {"RH","RM","RS"} | required
+        self.allowed = sorted(self.allowed or (required | {self.compound})-{"unknown"})
+        opening = _number(c, "open", 1, 1000, 1, True)
+        self.close = _number(c, "close", 1, 1000, max(1,self.laps-1) if self.laps else 1000, True)
+        _number(c, "pitEntry", .01, 1)
+        if (opening > self.close or minimum > self.close-opening+1 or self.laps and
+                (minimum >= self.laps or self.laps > 1 and self.close >= self.laps)):
+            raise ValueError("window")
+        self.passed = live.get("passed", False)
+        self.open = max(opening, self.lap+int(self.passed))
+        self.mandatory = max(self.need, len(self.missing), int(self.change))
+        self.states = 0
+        self.deadline = monotonic()+MAX_SECONDS
+
+    def check(self):
+        self.states += 1
+        if self.states > MAX_STATES or monotonic() > self.deadline:
+            raise _Limit
+
+    def schedules(self, first, finish, count, longest, reach):
+        """Enumerate only partitions whose remaining legs can still reach the line."""
+        self.check()
+        if not count:
+            if reach >= finish:
+                yield ()
+            return
+        lo = max(first, finish-count*longest)
+        hi = min(reach, finish-count, self.close-count+1)
+        for stop in range(hi, lo-1, -1):
+            for tail in self.schedules(stop+1, finish, count-1, longest, stop+longest):
+                yield (stop,) + tail
+
+    def choices(self, count, compound, missing, changes, replacements):
+        self.check()
+        if not count:
+            if not missing and not changes and not replacements:
+                yield ()
+            return
+        if count > max(len(missing), changes, replacements):
+            for tail in self.choices(count-1, compound, missing, changes, replacements):
+                yield (None,) + tail
+        choices = sorted(missing)
+        if changes:
+            choices += [c for c in self.allowed if c not in missing and c != compound]
+        elif replacements and compound not in missing:
+            choices.append(compound if compound != "unknown" else next(iter(self.allowed), "unknown"))
+        for tyre in dict.fromkeys(choices):
+            changed = (tyre != compound if compound != "unknown" else
+                       "unknown" not in self.axles and tyre not in self.axles)
+            for tail in self.choices(count-1, tyre, missing-{tyre}, max(0,changes-int(changed)),
+                                     max(0,replacements-1)):
+                yield (tyre,) + tail
+
+    def cost(self, stops, tyres, finish, scenario):
+        fuel, age, previous = self.fuel, self.age, self.lap-1+self.frac
+        actions = []
+        filled = 0
+        for i, (stop, tyre) in enumerate(zip(stops, tyres)):
+            age += stop-previous
+            fuel -= self.rate*(stop-previous)
+            previous = stop
+            nxt = stops[i+1] if i+1 < len(stops) else finish
+            if fuel < self.reserve-EPS:
+                return
+            amount = max(0, self.reserve+(nxt-stop)*self.rate-fuel)
+            if self.service == "refuel" and filled < self.need:
+                amount = max(amount, MIN_ADD)
+            if amount < EPS:
+                amount = 0
+            if fuel+amount > self.cap+EPS or amount and not self.refuel:
+                return
+            fuel += amount
+            filled += int(amount > 0)
+            refuel = amount/self.flow if self.flow else None if amount else 0
+            change = self.tyres if tyre else 0
+            cost = None
+            if None not in (self.pit, change, refuel):
+                cost = self.pit + (max(change, refuel) if self.parallel else change+refuel)
+            actions.append(dict(lap=stop, add=round(amount,6), to=round(fuel,6),
+                                compound=tyre, loss=cost, age=round(age,3)))
+            if tyre:
+                age = 0
+        if self.service=="refuel" and filled < self.need:
+            return
+        known = all(a["loss"] is not None for a in actions)
+        loss = sum(a["loss"] for a in actions) if known else None
+        seconds = (finish-self.lap+1-self.frac)*self.pace+loss if known and self.pace else None
+        if scenario != "laps" and known:
+            # The clock may expire during a pit visit. Include the service in
+            # the corresponding crossing and compare both sides of expiry.
+            line = finish-int(scenario=="extra")
+            def crossing(n):
+                return (n-self.lap+1-self.frac)*self.pace+sum(a["loss"] for a in actions if a["lap"] <= n)
+            if crossing(line) < self.time-EPS or crossing(line-1) >= self.time-EPS:
+                return
+        return dict(stops=actions, seconds=seconds, loss=loss, laps=finish, scenario=scenario,
+                    confidence="low" if seconds is None else "observed" if self.observed else "estimate")
+
+    def solve(self, finish, scenario, best, window):
+        distance = finish-self.lap+1-self.frac
+        usable = self.cap-self.reserve
+        short = distance*self.rate+self.reserve-self.fuel
+        if short > EPS and (not self.refuel or usable < EPS):
+            return
+        if self.fuel < self.reserve-EPS:
+            return
+        longest = floor(min(finish, usable/self.rate)+EPS) if self.rate else finish
+        reach = (self.lap-1+floor(min(finish, (self.fuel-self.reserve)/self.rate)+self.frac+EPS)
+                 if self.rate else finish)
+        minimum = max(self.mandatory, ceil((short-EPS)/usable) if usable > EPS else 0)
+        if minimum > MAX_STOPS:
+            raise _Limit
+        changes = max(int(self.change), self.need if self.service=="change" else 0)
+        replacements = self.need if self.service=="tyres" else 0
+        for count in range(minimum, min(finish-self.lap, MAX_STOPS)+1):
+            if scenario != "laps" and self.pit is not None:
+                extra = int(scenario=="extra")
+                earliest = (distance-1-extra)*self.pace+max(0,count-extra)*self.pit
+                if earliest >= self.time-EPS:
+                    break
+            found = False
+            for stops in self.schedules(self.open, finish, count, longest, reach):
+                for tyres in self.choices(count, self.compound, self.missing, changes, replacements):
+                    plan = self.cost(stops, tyres, finish, scenario)
+                    if plan is None:
+                        continue
+                    found = True
+                    if stops:
+                        window.add(stops[0])
+                    best.append(plan)
+                    best.sort(key=lambda p: (p["seconds"] if p["seconds"] is not None else 0,
+                              bool(p["stops"] and p["stops"][0]["lap"] != self.previous)))
+                    del best[3:]
+            if found:
+                # Same mandatory services and fuel demand. Extra pit transits
+                # cannot improve the sequential plan.
+                return
+
+
+def calculate(body):
+    if not isinstance(body,dict) or not isinstance(body.get("config"),dict) or not isinstance(body.get("live",{}),dict):
+        raise ValueError("config/live")
+    race = _Race(body["config"],body.get("live",{}))
+    rate = race.rate
+    result = dict(plans=[], save=None, target=None, range=None, balance=None, window=None,
+                  complete=True, ranked=False, urgent=False, reason=None, rate=rate, pace=race.pace,
+                  samples=race.samples, unit=race.unit, achieved=None, no_stop_allowed=not race.mandatory)
+    if race.laps and race.lap > race.laps or not race.laps and race.time <= 0:
+        return dict(result, reason="finished")
+    if rate is None:
+        return dict(result, reason="fuel", urgent=race.fuel <= 0)
+    available = race.fuel-race.reserve
+    reach = max(0,available)/rate if rate else None
+    result.update(range=round(reach, 6) if reach is not None and isfinite(reach) else None,
+                  urgent=available+EPS < (1-race.frac)*rate)
+    if not race.laps and not race.pace:
+        return dict(result, reason="pace")
+    scenarios = ("laps",) if race.laps else ("line","extra") if race.rule=="leader" else (race.rule,)
+    window, groups = set(), []
+    nominal = race.laps or race.lap-1+ceil(race.time/race.pace+race.frac-EPS)
+    distance = nominal-race.lap+1-race.frac+int("extra" in scenarios)
+    if race.passed:
+        result["urgent"] = available+EPS < min(distance, 2-race.frac)*rate
+    if distance > 0:
+        target = max(0.,available)/distance
+        result.update(target=round(target,6), save=round(max(0.,rate-target),6),
+                      balance=round(available-rate*distance,6),
+                      achieved=race.best <= target+EPS if race.best is not None and race.samples >= 3 else None)
+    try:
+        for scenario in scenarios:
+            best = []
+            groups.append(best)
+            end = nominal+int(scenario=="extra")
+            if end > 1000:
+                raise _Limit
+            for finish in range(end, (end-1 if race.laps else race.lap-1), -1):
+                race.solve(finish, scenario, best, window)
+                if best:
+                    break
+    except _Limit:
+        result.update(complete=False, reason="limit")
+    plans = [g[i] for i in range(3) for g in groups if i<len(g)][:3]
+    result.update(plans=plans, window=[min(window),max(window)] if window else None,
+                  ranked=bool(plans) and result["complete"] and all(p["seconds"] is not None for p in plans))
+    if not result["reason"]:
+        if not plans:
+            result["reason"] = "rules" if race.mandatory else "fuel"
+        elif not result["ranked"]:
+            result["reason"] = "timing"
+    return result

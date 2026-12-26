@@ -8,7 +8,7 @@ from adapter import Decoder
 from capture import Recorder
 import diagnostics
 from grip import Grip
-import corners, corner_advice
+import corners, corner_advice, planner
 from radio import LINES
 from pitstop import PitStop
 from stint import Stint
@@ -30,7 +30,7 @@ stale = float(env.get("STALE_MS", "750")) / 1000
 
 VOICE_PHASES = frozenset("queued start end skip cancel error resume ready off".split())
 VOICE_FIELDS = {
-    "kind": frozenset("coach lap engineer test system position fuel weather pit_stop pit_entry tyre_life heat corner".split()),
+    "kind": frozenset("coach lap engineer test system position fuel weather pit_stop pit_entry tyre_life heat corner strategy".split()),
     "reason": frozenset((
         "stale late busy off hidden history important duplicate quiet expired superseded "
         "pause disconnect device suspended blocked network decode missing timeout car "
@@ -406,6 +406,7 @@ class Race(asyncio.DatagramProtocol):
             stats=self.stats,
             clients=len(self.clients),
             free=round(self.db.free / 2**30, 1),
+            invalidReason=getattr(self.engine, 'reason', None) or None,
             plan=self.engine.plan,
             fuelMetrics=self.fuel_metrics(state),
             pitStop=self.pit_stop,
@@ -962,6 +963,25 @@ def make_app():
                                       variants=variants, pending=pending, ideal=ideal),
                                  headers={"Cache-Control": "no-store"})
 
+    plan_lock = asyncio.Lock()
+
+    async def strategy(r):
+        if plan_lock.locked():
+            raise web.HTTPTooManyRequests()
+        try:
+            if not r.content_length or r.content_length > 16384:
+                raise ValueError("Проверьте размер настроек")
+            payload = await r.json()
+            if not isinstance(payload, dict) or not isinstance(payload.get("config"), dict):
+                raise ValueError("Нужны параметры стратегии")
+            async with plan_lock:
+                result = await asyncio.to_thread(planner.calculate, payload)
+                return web.json_response(result, headers={"Cache-Control": "no-store"},
+                                         dumps=lambda obj: json.dumps(obj, allow_nan=False))
+        except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, RecursionError) as exc:
+            message = str(exc) if type(exc) is ValueError else "Проверьте параметры расчёта"
+            return web.json_response({"error": message[:180]}, status=400)
+
     async def tyres(r):
         try:
             req = await r.json()
@@ -1030,11 +1050,12 @@ def make_app():
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|corner-view|heat|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|strategy-view|strategy-live|corner-view|heat|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/compare", compare),
             web.post("/api/v1/reference", reference),
             web.post("/api/v1/tyres", tyres),
             web.get("/api/v1/guide", guide),
+            web.post("/api/v1/strategy", strategy),
             web.get("/api/v1/corners", review),
             web.get("/api/v1/training", training),
             web.get("/healthz", health),
