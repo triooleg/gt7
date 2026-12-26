@@ -5,7 +5,7 @@ window.StrategyView=(()=>{
   const names={RH:'RH',RM:'RM',RS:'RS',IM:'IM',W:'W',CH:'CH',CM:'CM',CS:'CS',SH:'SH',SM:'SM',SS:'SS',
     dirt:'Грязевые',snow:'Снег',road:'Дорожные',sport:'Спортивные'};
   const codes={unknown:'Не указан',...names};
-  const reasons={fuel:'Нужен расход топлива',pace:'Нужен темп круга',rules:'Проверьте обязательные условия',
+  const reasons={selection:'Выбранный план недоступен. Выберите другой или пересчитайте.',fuel:'Нужен расход топлива',pace:'Нужен темп круга',rules:'Проверьте обязательные условия',
     window:'Нет доступного окна въезда',infeasible:'Не найден выполнимый план',timing:'Недостаточно данных о времени',
     limit:'Поиск ограничен',finished:'Заезд завершён'};
   const scenarios={laps:'По кругам',line:'До пересечения линии',extra:'С дополнительным кругом'};
@@ -197,7 +197,7 @@ window.StrategyView=(()=>{
     raceView.q('fuelDetail').appendChild(popup);
     function update(next,note=''){
       result=next;
-      if(next&&selected)selected=next.chosen||null;
+      if(next?.chosen&&selected)selected=next.chosen;
       const html=config?output(next,note,selected):'';
       extra.innerHTML=q('Output').innerHTML=html;
     }
@@ -206,7 +206,16 @@ window.StrategyView=(()=>{
       api.onchange?.();
     }
     function deactivate(){q('Enabled').checked=false;reset();notice('Подтвердите параметры нового заезда')}
-    const api={config:()=>config,selected:()=>selected,update,deactivate};
+    function serviced(lap){
+      if(selected?.stops[0]?.lap===lap)selected={...selected,stops:selected.stops.slice(1)};
+    }
+    function pending(){
+      if(!result)return update(null,'Пересчёт…');
+      // Keep the buttons available during A → B → C, but retire the old call.
+      const html=output({...result,action:null},'Пересчёт…',selected);
+      extra.innerHTML=q('Output').innerHTML=html;
+    }
+    const api={config:()=>config,selected:()=>selected,update,deactivate,serviced,pending};
     q('Enabled').onchange=reset;
     q('Output').onclick=extra.onclick=e=>{
       const plan=result?.plans?.[e.target.dataset.plan];

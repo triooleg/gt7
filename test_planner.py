@@ -21,6 +21,21 @@ class PlannerTests(unittest.TestCase):
         self.assertTrue(calculate(dict(best_rate=4.6, samples=3))["achieved"])
         self.assertEqual(calculate(fuel=26)["plans"][0]["stops"], [])
 
+    def test_scenario_ids_and_revision(self):
+        cfg = dict(laps=8, capacity=41, fuel=41, rate=5, reserve=1, pace=100, pit=22,
+                   flow=2, tyres=5, front="RM", rear="RM", min_stops=2,
+                   required=["RH"], allowed=["RM", "RH"])
+        live = dict(sid="sample", revision=4, source_seq=175, lap=1)
+        r = planner.calculate(dict(config=cfg, live=live))
+        self.assertEqual([p["plan_id"] for p in r["plans"]], list("ABC"))
+        self.assertEqual(r["pit_window"], r["window"])
+        self.assertEqual((r["sid"], r["revision"], r["source_seq"]), ("sample",4,175))
+        for plan in r["plans"]:
+            self.assertEqual(len(plan["stops"]), 2)
+            self.assertIn("RH", [s["compound"] for s in plan["stops"]])
+        with self.assertRaises(ValueError):
+            planner.calculate(dict(config=cfg, live=dict(live, source_seq=-1)))
+
     def test_parallel_service(self):
         for parallel, seconds in ((False, 37), (True, 31)):
             plan = calculate(fuel=18, min_stops=1, service="tyres", parallel=parallel)["plans"][0]

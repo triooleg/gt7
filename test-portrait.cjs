@@ -153,6 +153,52 @@ async function run(engine){
    assert(await p.evaluate(()=>!trainer&&enabled&&!panel.open));
    await p.click('#raceVoice');
    assert(await p.evaluate(()=>logs.some(e=>e.phase==='ready')&&logs.some(e=>e.phase==='off')));
+   // Synthetic playback audit for one controlling tab and reordered responses.
+   await p.click('#raceVoice');
+   await p.evaluate(async()=>{
+    cancel();
+    const original=strategyView.onchange,queued=[];
+    const driver=StrategyLive.create(strategyView,()=>new Promise(resolve=>queued.push(resolve)),announcePlan);
+    const options={unit:'l',plans:['RH','RM','RS'].map((compound,i)=>({scenario:'laps',laps:8,
+     stops:[{lap:4,compound,add:4+i,to:16},{lap:6,compound:'RH',add:8,to:20}]}))};
+    const tick=seq=>driver.frame({state:'running',source:'live',f:{...sample.f,seq,mono:seq},fraction:.2},0,'dry');
+    $('strategyEnabled').click();
+    for(const [k,v] of Object.entries({unit:'l',laps:8,rate:5,pace:100}))
+      document.querySelector('#strategyView [name="'+k+'"]').value=v;
+    tick(10);$('strategyApply').click();
+    queued.at(-1)(options);await Promise.resolve();
+    tick(11);
+    for(const i of [0,1,2])$('strategyOutput').querySelector('[data-plan="'+i+'"]').click();
+    const [a,b,c]=queued.slice(-3);
+    c(options);a(options);b(options);await Promise.resolve();
+    sample.f.straight=true;
+    tick(12);
+    window.audit={driver,original,expected:driver.snapshot(),events:[],log:logVoice};
+    logVoice=(e,phase,reason,extra)=>{
+     if(e.logKind==='strategy')audit.events.push({phase,reason,at:performance.now(),seq:e.seq,
+      revision:e.meta.revision,plan:e.meta.plan_id,card:$('strategyOutput').querySelector('.active')?.innerText,
+      key:e.id.split('-')[0]});
+     audit.log(e,phase,reason,extra);
+    };
+   });
+   await p.waitForFunction(()=>audit.events.some(e=>e.phase==='start'));
+   await p.evaluate(()=>node?.stop());
+   await p.waitForFunction(()=>audit.events.some(e=>e.phase==='end'));
+   const auditLog=await p.evaluate(()=>{
+    const {events,expected,original,log}=audit;
+    logVoice=log;
+    $('strategyEnabled').click();strategyView.onchange=original;
+    return {events,expected};
+   });
+   const starts=auditLog.events.filter(e=>e.phase==='start');
+   assert.equal(starts.length,1);
+   assert(auditLog.events.some(e=>e.plan==='A'&&e.phase==='skip'&&e.reason==='superseded'));
+   assert(auditLog.events.some(e=>e.plan==='C'&&e.phase==='end'&&e.at>=starts[0].at));
+   assert.equal(starts[0].revision,auditLog.expected.revision);
+   assert.equal(starts[0].plan,'C');
+   assert.equal(starts[0].key,'box6');
+   assert.match(starts[0].card,/План C[\s\S]*Долить 6/);
+   await p.click('#raceVoice');
    // Engine-only mode. A position change and a fuel estimate survive a lap report.
    await p.click('#raceVoice');
    await p.evaluate(()=>{

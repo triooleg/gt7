@@ -14,26 +14,28 @@ const StrategyLive=(()=>{
     const plans=result.plans,first=plans[0];
     const matching=p=>p&&plans.find(q=>signature(q)===signature(p));
     const manual=matching(selected),same=matching(previous);
-    if(manual)return manual;
+    if(selected)return manual||null;
     if(same&&same.laps===first.laps&&(!result.ranked||same.seconds-first.seconds<=noise))return same;
     return first||null;
   }
 
   function create(view,request,announce){
+    let revision=0,distance,serviceId,connection=0;
     let config,session,current,report,lastQuery,pending,version=0,choice;
     let raceStart,pausedAt,elapsedPause,condition,line,lastFuel,lastTime,lastSeq;
     let samples,services,initial,front,rear,passed,decision,critical,announced,failedAt;
     function invalidate(){
-      version++;
+      version++;revision++;
       pending=lastQuery=report=null;
     }
     function reset(){
-      invalidate();
+      invalidate();connection++;
       session=condition=line=lastFuel=lastTime=lastSeq=pausedAt=raceStart=failedAt=null;
+      distance=serviceId=null;
       elapsedPause=0;
       samples=[];
       services=new Map();
-      announced=new Set();
+      announced=new Map();
       initial=front=rear=choice=null;
       critical=decision=passed=false;
     }
@@ -68,6 +70,7 @@ const StrategyLive=(()=>{
       const invalid=pit||refuel||m.reversed||f.gear==='R'||!!m.invalidReason||
         (lastTime!==null&&f.mono-lastTime>1.5);
       if(!line||line.lap!==f.lap){
+        announced.clear();
         if(line&&!line.bad&&!invalid&&f.lap===line.lap+1){
           const pace=f.last>0?f.last/1000:f.mono-line.time,rate=line.fuel-fuel;
           if(pace>5&&rate>0&&Math.abs(f.mono-line.time-pace)<Math.max(2,pace*.05)){
@@ -121,11 +124,19 @@ const StrategyLive=(()=>{
       try{
         const result=await request({config,live});
         if(version!==id)return;
+        if(live.sid&&((result.sid!=null&&result.sid!==live.sid)||
+           (result.revision!=null&&result.revision!==revision)||
+           (result.source_seq!=null&&result.source_seq!==live.source_seq)))throw Error('Пересчёт…');
         const spread=observations?.pace;
         const chosen=choose(result,view.selected(),previous,
           spread?Math.max(1,(spread[1]-spread[0])/2):1);
         choice=chosen;
-        report={...result,chosen,observations,action:action(result,chosen)};
+        const plan_id=chosen?'ABC'[result.plans.indexOf(chosen)]:null;
+        const missing=!!view.selected()&&!chosen;
+        report={...result,chosen,observations,sid:live.sid,revision,source_seq:live.source_seq,
+          lap:live.lap,plan_id,scenario:chosen?.scenario??null,pit_window:result.window??null,
+          reason:missing?'selection':result.reason,validity:chosen?'valid':'unavailable',
+          action:missing?'Проверь план':action(result,chosen)};
         view.update(report);
         failedAt=null;
       }catch(error){
@@ -139,15 +150,19 @@ const StrategyLive=(()=>{
     }
 
     function voice(key,f,tag){
-      const token=f.lap+'/'+tag;
+      const danger=tag==='danger';
+      const token=danger?f.lap+'/danger':[f.lap,revision,tag,report?.plan_id,key].join('/');
       if(announced.has(token))return;
-      const sid=session,lap=f.lap,id=version;
-      const valid=()=>!!(session===sid&&line?.lap===lap&&current?.fresh&&config&&
-        (tag==='danger'?critical||report?.urgent:id===version&&!critical&&
-          (tag!=='box'||current.canEnter)));
+      const sid=session,lap=f.lap,rev=revision,card=report,epoch=connection;
+      const valid=()=>!!(connection===epoch&&session===sid&&line?.lap===lap&&current?.fresh&&config&&
+        (danger?critical||report?.urgent:rev===revision&&!pending&&!critical&&!report?.urgent&&
+          card?.plan_id===report?.plan_id&&card?.sid===report?.sid&&
+          (tag!=='box'||current.canEnter&&card.chosen.stops[0].add===report.chosen?.stops[0]?.add)));
       if(valid()){
-        announced.add(token);
-        announce(key,f,valid);
+        const record={revision:rev,source_seq:f.seq,plan_id:danger?null:card.plan_id,
+          release:()=>{if(announced.get(token)===record)announced.delete(token)}};
+        announced.set(token,record);
+        if(announce(key,f,valid,record)===false)record.release();
       }
     }
 
@@ -190,6 +205,7 @@ const StrategyLive=(()=>{
       }
       const capacity=config.unit==='%'?100:config.capacity;
       const fuel=f.fuel*(capacity/f.capacity);
+      const lastCondition=condition;
       const {pit,refuel}=observe(m,f,fuel,surface);
       if(pit){
         current.fresh=false;
@@ -211,7 +227,12 @@ const StrategyLive=(()=>{
       }
       current.canEnter=!passed&&!m.reversed&&f.gear!=='R'&&fraction!==null&&
         entry-fraction>(pace>0?4/pace:.12);
-      critical=fuel<=0||rate>0&&fraction!==null&&fuel+1e-6<rate*(1-fraction);
+      critical=!!m.plan?.urgent||fuel<=0||rate>0&&fraction!==null&&fuel+1e-6<rate*(1-fraction);
+      const served=m.pitStop?.done&&m.pitStop.id&&serviceId!==m.pitStop.id;
+      if(served){
+        serviceId=m.pitStop.id;
+        view.serviced?.(m.pitStop.lap);
+      }
       const state=obligations();
       const change=[condition,state.stops,state.used.join(','),state.changed].join(':');
       const remaining=config.duration?Math.max(0,(config.remaining??config.duration)-(f.mono-raceStart-elapsedPause)):null;
@@ -221,25 +242,33 @@ const StrategyLive=(()=>{
         passed,remaining,previous:(view.selected()||choice)?.stops[0]?.lap??null};
       const deviation=lastQuery&&lastQuery.fraction!=null&&fraction!==null&&rate>0&&
         Math.abs(lastQuery.fuel-fuel-rate*(fraction-lastQuery.fraction))>Math.max(.2,rate*.12);
-      const transition=lastQuery?.lap!==f.lap||change!==line.change||before!==decision||
+      const distanceChanged=distance!==f.total;
+      distance=f.total;
+      const material=lastCondition!==condition||served||distanceChanged||refuel||
+        (line.change&&change!==line.change);
+      if(material)revision++;
+      const transition=material||lastQuery?.lap!==f.lap||change!==line.change||before!==decision||
         wasPassed!==passed||refuel||critical!==wasCritical;
       const now=f.mono;
       if(transition||(!pending&&now-line.queryTime>=3&&(deviation||failedAt!==null))){
-        if(lastQuery?.lap!==f.lap||change!==line.change||passed||refuel||critical!==wasCritical){
+        if(material||lastQuery?.lap!==f.lap||change!==line.change||passed||refuel||critical!==wasCritical){
           report=null;
-          view.update(null,'Пересчёт…');
+          if(view.selected()&&view.pending)view.pending();else view.update(null,'Пересчёт…');
         }
         line.change=change;
         line.queryTime=now;
-        calculate(liveData,observations);
+        calculate({...liveData,sid:session,revision,source_seq:f.seq},observations);
       }
       if(critical||report?.urgent)voice('fuelcritical',f,'danger');
-      if(pending||critical)m.strategy={unit:config.unit,fuel,action:critical?'Мало топлива':'Расчёт…'};
-      if(!report)return;
+      if(pending||critical||failedAt!==null)m.strategy={unit:config.unit,fuel,capacity,sid:session,
+        revision,lap:f.lap,source_seq:f.seq,validity:pending?'pending':'unavailable',
+        action:critical?'Мало топлива':pending?'Расчёт…':'Проверь план'};
+      if(!report||pending)return;
       const stop=report.chosen?.stops[0];
       if(stop&&(stop.lap<f.lap||stop.lap===f.lap&&passed))return;
       m.strategy={...report,action:action(report,report.chosen),fuel,capacity,
         range:report.rate>0?Math.max(0,(fuel-config.reserve)/report.rate):report.range};
+      if(report.reason==='selection')return;
       if(pending||critical||report.urgent||m.reversed||f.gear==='R')return;
       if(stop?.lap===f.lap&&current.canEnter){
         const litres=stop.add;
@@ -255,8 +284,7 @@ const StrategyLive=(()=>{
       const next=view.config();
       if(!next||!session)reset();
       else {
-        // Reapplying a template must not forget an already completed service
-        // or announce the same pit call a second time on this lap.
+        // Keep the service history while retiring the previous plan.
         invalidate();
         choice=null;
         if(config!==next){
@@ -267,9 +295,17 @@ const StrategyLive=(()=>{
       config=next;
       if(!config){view.update(null);return}
       if(current?.fresh)frame(current.m,current.age,current.surface);
-      else calculate({},{rate:null,pace:null});
+      else if(!session)calculate({},{rate:null,pace:null});
     };
-    return {frame,active:()=>!!(config&&session&&(report||pending||critical))};
+    function disconnect(){
+      if(current)current.fresh=false;
+      if(line)line.bad=true;
+      lastSeq=null;connection++;
+      invalidate();
+      if(config)view.update(null,'Пересчёт…');
+    }
+    const snapshot=()=>current?.fresh&&current.m.strategy?.revision===revision?current.m.strategy:null;
+    return {frame,disconnect,snapshot,active:()=>!!(config&&session)};
   }
   return {create};
 })();

@@ -240,7 +240,7 @@ class _Race:
                 return
 
 
-def calculate(body):
+def _calculate(body):
     if not isinstance(body,dict) or not isinstance(body.get("config"),dict) or not isinstance(body.get("live",{}),dict):
         raise ValueError("config/live")
     race = _Race(body["config"],body.get("live",{}))
@@ -290,4 +290,21 @@ def calculate(body):
             result["reason"] = "rules" if race.mandatory else "fuel"
         elif not result["ranked"]:
             result["reason"] = "timing"
+    return result
+
+
+def calculate(body):
+    # The solver has no mutable selection. Each tab chooses from its own result.
+    result = _calculate(body)
+    live = body.get("live", {})
+    for plan_id, plan in zip("ABC", result["plans"]):
+        plan["plan_id"] = plan_id
+    result.update(lap=live.get("lap", 1), pit_window=result["window"],
+                  validity="valid" if result["plans"] else "unavailable",
+                  revision=_number(live, "revision", 0, 2**53-1, 0, True),
+                  source_seq=_number(live, "source_seq", 0, 2**32-1, None, True))
+    sid = live.get("sid")
+    if sid is not None and (not isinstance(sid, str) or not 1 <= len(sid) <= 64 or not sid.isalnum()):
+        raise ValueError("sid")
+    result["sid"] = sid
     return result

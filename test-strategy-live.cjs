@@ -132,5 +132,40 @@ function fixture(extra={},response=()=>result(plan(5))){
     h.tick(32,{fuel:45},{state:'pause'});
     assert(!h.voices[0].valid());
   }
+  {
+    // A queued on this lap, then the driver chooses B and C. Neither the
+    // pending clip nor a late response may supersede the visible C card.
+    const variants=['RH','RM','RS'].map((compound,i)=>({...plan(1),stops:[
+      {lap:1,compound,add:4+i,to:20},{lap:6,compound:'RH',add:2,to:16}]}));
+    const pending=[], h=fixture({},()=>new Promise(resolve=>pending.push(resolve)));
+    h.tick(0);
+    pending.at(-1)(result(...variants));
+    await flush();h.tick(.1);
+    assert.equal(h.voices[0].key,'box4');
+    for(const v of variants)h.select(v);
+    const [a,b,c]=pending.slice(-3);
+    c(result(...variants));await flush();
+    a(result(...variants));b(result(...variants));await flush();
+    const m=h.tick(.2);
+    const active=h.voices.filter(x=>x.valid());
+    assert.deepEqual(active.map(x=>x.key),['box6']);
+    assert.equal(m.strategy.plan_id,'C');
+    assert.equal(h.live.snapshot().revision,m.strategy.revision);
+    assert.equal(h.last().x.source_seq,m.strategy.source_seq);
+    assert.equal(m.strategy.chosen.stops[1].lap,6);
+    h.tick(.3);assert.equal(h.voices.length,2);
+    const other=fixture({},()=>result(...variants));
+    other.tick(0);await flush();other.tick(.1);
+    assert.equal(other.live.snapshot().plan_id,'A');
+    h.live.disconnect();
+    assert(!active[0].valid());
+    assert.equal(h.live.snapshot(),null);
+    assert(other.voices[0].valid());
+    other.tick(.2,{},{plan:{urgent:true}});
+    assert(!other.voices[0].valid());
+    assert.equal(other.voices.at(-1).key,'fuelcritical');
+    other.tick(.3,{},{plan:{urgent:true}});
+    assert.equal(other.voices.length,2);
+  }
   console.log('Strategy samples, obligations, selection, late requests, fuel units and voice OK');
 })().catch(error=>{console.error(error);process.exitCode=1});

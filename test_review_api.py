@@ -64,6 +64,8 @@ class ReportPin(unittest.IsolatedAsyncioTestCase):
         ):
             Path(d, "sessions.json").write_text(json.dumps({"fixture": time.time()+60}))
             app = server.make_app()
+            engine = app.cleanup_ctx[0].__self__.engine
+            engine.sid = "race"
             app.cleanup_ctx.clear()
             payload = dict(config=dict(laps=5, fuel=24.5, capacity=41, reserve=1, rate=5, pace=100), live={})
             async with TestClient(TestServer(app)) as c:
@@ -77,5 +79,11 @@ class ReportPin(unittest.IsolatedAsyncioTestCase):
                     plan = await res.json()
                     self.assertAlmostEqual(plan["target"], 4.7)
                     self.assertAlmostEqual(plan["save"], .3)
+                    for revision in [3,1,2]:
+                        body = dict(payload,live=dict(sid="race",revision=revision,source_seq=17))
+                        report = await (await c.post(url,json=body,headers=headers)).json()
+                        self.assertEqual(report["revision"],revision)
+                    body["live"]["sid"]="foreign"
+                    self.assertEqual((await c.post(url,json=body,headers=headers)).status,403)
                     self.assertEqual((await c.post(url, json=[], headers=headers)).status, 400)
                     self.assertEqual((await c.post(url, json={"config":{"laps":-1}}, headers=headers)).status, 400)

@@ -31,6 +31,7 @@ stale = float(env.get("STALE_MS", "750")) / 1000
 
 VOICE_PHASES = frozenset("queued start end skip cancel error resume ready off".split())
 VOICE_FIELDS = {
+    "plan_id": frozenset("ABC"),
     "tip": frozenset("brake_earlier brake_later gas_earlier gas_smooth release_smooth long short soft gradual".split()),
     "kind": frozenset("coach lap engineer test system position fuel weather pit_stop pit_entry tyre_life heat corner strategy".split()),
     "reason": frozenset((
@@ -44,7 +45,7 @@ VOICE_FIELDS = {
     ) | {f"in{i}" for i in range(1, 33)} | set(adaptive.WEATHER)
       | {f"{p}{i}" for p in ("win", "lost") for i in range(1, 10)},
 }
-VOICE_LIMITS = dict(parts=7, turn_ms=300000, delta_ms=300000,
+VOICE_LIMITS = dict(revision=2**53-1, parts=7, turn_ms=300000, delta_ms=300000,
     lap=65535, zone=255, seq=2**32 - 1, age_ms=3600000, wait_ms=60000, lead_ms=60000,
     queue_ms=3600000, api_ms=3600000, offset_ms=3600000, target_ms=86400000, elapsed_ms=86400000,
 )
@@ -1024,18 +1025,32 @@ def make_app():
     plan_lock = asyncio.Lock()
 
     async def strategy(r):
-        if plan_lock.locked():
-            raise web.HTTPTooManyRequests()
         try:
             if not r.content_length or r.content_length > 16384:
                 raise ValueError("Проверьте размер настроек")
             payload = await r.json()
             if not isinstance(payload, dict) or not isinstance(payload.get("config"), dict):
                 raise ValueError("Нужны параметры стратегии")
-            async with plan_lock:
+            live = payload.get("live", {})
+            if not isinstance(live, dict):
+                raise ValueError("live")
+            sid = live.get("sid")
+            if sid is not None and (source != "live" or sid != race.engine.sid):
+                raise web.HTTPForbidden()
+            # Briefly queue rapid plan changes and independent tabs. Keep the
+            # solver serial and bound waiting instead of dropping the newest.
+            try:
+                await asyncio.wait_for(plan_lock.acquire(), timeout=.75)
+            except asyncio.TimeoutError:
+                raise web.HTTPTooManyRequests()
+            try:
                 result = await asyncio.to_thread(planner.calculate, payload)
+                if sid is not None and sid != race.engine.sid:
+                    raise web.HTTPForbidden()
                 return web.json_response(result, headers={"Cache-Control": "no-store"},
                                          dumps=lambda obj: json.dumps(obj, allow_nan=False))
+            finally:
+                plan_lock.release()
         except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, RecursionError) as exc:
             message = str(exc) if type(exc) is ValueError else "Проверьте параметры расчёта"
             return web.json_response({"error": message[:180]}, status=400)
