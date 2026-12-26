@@ -40,6 +40,7 @@ function pit(id,target,fuel=12,extras={},settings=cfg,age=0){
  return guide.frame({source:'live',state:'running',f,pitStop:stop,refuelIntent},age,settings);
 }
 assert.equal(pit('one',35).add,23);
+assert(Object.isFrozen(guide.snapshot()));assert.equal(guide.snapshot().id,'one');assert.equal(guide.snapshot().add,23);
 assert.equal(calls[0].code,'fillL');assert.equal(calls[0].plan_id,'B');assert.equal(calls[0].revision,9);
 assert(calls[0].valid());
 pit('one',39);
@@ -50,7 +51,7 @@ const final=pit('one',45,34,{active:false,done:true,added:22,finalLevel:34});
 assert.equal(final.target,35);assert.equal(final.deviation,-1);assert.equal(final.added,22);
 assert.match(pit('large',60).text,/ёмкост/);
 pit('enough',35,36);assert.equal(calls.length,1);
-pit('stale',35,12,{},cfg,181);assert.equal(calls.length,1);
+pit('stale',35,12,{},cfg,181);assert.equal(guide.snapshot(),null);assert.equal(calls.length,1);
 pit('service',35,12,{added:1});assert.equal(calls.length,1);
 const pct={...cfg,unit:'%',capacity:100};
 const second=pit('two',70,12,{},pct);

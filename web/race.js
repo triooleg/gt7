@@ -162,11 +162,11 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 </style>
 <main>
 <header><div class="row logo"><svg viewBox="0 0 44 36" fill="none" stroke-width="3"><path d="M3 4L14 10Q22 7 30 10L41 4L39 23Q22 43 5 23Z M10 17L18 20M34 17L26 20M20 25H24"/></svg><div>HOMECAT <em>80</em></div></div>
-<div class="title"><button id="quickCoach" hidden aria-pressed="false" aria-label="Включить тренера">▶ Тренер</button><button id="restoreSound" hidden>Вернуть звук</button><div class="names"><b id="name"></b><div id="vehicle"></div></div></div><span class="chip" id="link"></span><div class="row"><small>Круг</small><b id="lap" style="font-size:1.3em"></b></div>
+<div class="title"><button id="quickCoach" hidden aria-pressed="false" aria-label="Включить тренера">▶ Тренер</button><button id="restoreSound" hidden>Вернуть звук</button><div class="names"><b id="name"></b><div id="vehicle"></div></div></div><span class="chip" id="link"></span><div class="row"><b hidden id="place31"></b><small>Круг</small><b id="lap" style="font-size:1.3em"></b></div>
 <button id="toggle" aria-label="Пауза"></button>
 <button id="raceVoice" hidden aria-label="Включить голос" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3Z"/><path id="waves" d="M17 9L23 15M23 9L17 15"/></svg></button>
 <button id="full" aria-label="Полный экран"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
-<button id="menu" aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H21"/></svg></button></header>
+<button id="menu" aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H21"/></svg></button><button id="ask31" hidden aria-label="Спросить инженера">?</button></header>
 <section>
 <article><div class="between"><small>К эталону · с</small><small id="result"></small></div>
 <div id="delta"></div>
@@ -174,7 +174,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 <div class="times"><div class="between"><small>Текущий ≈</small><b id="now"></b></div><div class="between"><small>Прошлый</small><b id="last"></b></div><div class="between"><small id="refLabel">Эталон</small><b class="plus" id="ref"></b></div></div>
 </article>
 <article class="core"><div class="between"><div><b id="rev"></b> <small>об/мин</small></div><small id="pace"></small><small>км/ч</small></div><div id="rpmbar"></div>
-<div class="speed"><div id="gear"></div><div id="km"></div></div>
+<div class="speed"><div id="gear"></div><div id="km"></div><small hidden id="speedUnit31">км/ч</small></div>
 <div class="meter"><small>Газ</small><div class="bar"><i id="go"></i></div><b id="gas"></b></div>
 <div class="meter"><small>Тормоз</small><div class="bar"><i id="stop"></i></div><b id="brake"></b></div></article>
 <article><div class="between"><small>Шины · <span id="rubber">°C</span></small><small style="color:var(--blue)" id="temp"></small></div>
@@ -187,14 +187,16 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 <g fill="#65d6ff"><rect id="t0" x="9" y="24" width="10" height="29" rx="3"/><rect id="t1" x="81" y="24" width="10" height="29" rx="3"/><rect id="t2" x="9" y="105" width="10" height="29" rx="3"/><rect id="t3" x="81" y="105" width="10" height="29" rx="3"/></g></svg></div>
 <button id="fuelPanel" aria-label="Топливо и прогноз" aria-haspopup="dialog">
 <small>Топливо</small><b id="fuel"></b><small>Запас</small><b id="range"></b>
-<small>Финиш</small><b id="balance"></b><span id="fuelTrack" class="bar"><i id="fuelbar"></i></span><small id="strategyAction" hidden></small></button></article>
+<small>Финиш</small><b id="balance"></b><span id="fuelTrack" class="bar"><i id="fuelbar"></i></span><small id="strategyAction" hidden></small><small hidden id="cost31"></small></button></article>
 </section>
 <footer><div id="arrow"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"><path id="dir"/></svg></div>
 <div id="prompt"><small id="zone"></small><div id="cue"></div></div>
 <div class="target"><small id="mark"></small><div><b id="distance"></b> <small id="unit"></small></div></div>
-<div class="target"><small id="target"></small><div><b id="entry"></b> <small id="units"></small></div></div><div id="progress"></div></footer>
+<div class="target"><small id="target"></small><div><b id="entry"></b> <small id="units"></small></div></div><div id="progress"></div><div id="note31" hidden></div></footer>
+<div id="wait31" hidden><small id="waitSource31"></small><strong id="waitTitle31"></strong><span id="waitInfo31"></span><button id="waitAction31"></button></div>
+<dialog id="more31"><p id="moreText31"></p><form method="dialog"><button>Закрыть</button></form></dialog>
 </main>
-<dialog><div class="between"><h2>Homecat 80 · Экран гонки</h2><button id="close">Закрыть</button></div><div id="tools"></div>
+<dialog id="toolsDialog"><div class="between"><h2>Homecat 80 · Экран гонки</h2><button id="close">Закрыть</button></div><div id="tools"></div>
 <p>Минус — выигрыш к эталону. График показывает последние 12 секунд, выше — быстрее. Температуры показаны по колёсам, Δ — разница между самым горячим и холодным.</p>
 <p>Голубое число сверху — разница скоростей в одной точке трассы, км/ч. Вход — скорость в точке поворота на эталонном круге. Расстояние по эталону приблизительное. Полоска оборотов показывает долю от наблюдаемого максимума за сессию.</p></dialog>
 <dialog id="detail" aria-labelledby="tyreTitle"><div class="between"><h2 id="tyreTitle">Шины</h2><small>↑ По ходу</small><button id="back">Закрыть</button></div>
@@ -346,18 +348,59 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  q('back').onclick=()=>q('detail').close();
  q('fuelPanel').onclick=()=>{q('fuelDetail').showModal();refresh()};
  q('fuelBack').onclick=()=>q('fuelDetail').close();
- const modal=root.querySelector('dialog'),bars=Array.from({length:28},()=>q('rpmbar').appendChild(document.createElement('i')));
+ const modal=q('toolsDialog'),bars=Array.from({length:28},()=>q('rpmbar').appendChild(document.createElement('i')));
  q('close').onclick=()=>modal.close();q('menu').onclick=()=>modal.showModal();
  q('full').hidden=!document.fullscreenEnabled;
  q('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{q('full').hidden=true}};
  let history=[],key,session,max=0,spoken,received=0,expiry=0,scheduled;
+ let frameId=0,visual,shift,context,model,raf=0,revealTimer,dashboard;
  let latestFrame={state:'waiting'},trainer,guide,expired=false;
- const refresh=()=>{if(!host.hidden)render(latestFrame,trainer,guide)};
+ function project(now){
+   const m=latestFrame,age=demo?0:Math.max(0,now-received);
+   const active=visual&&visual.start<=now&&now<visual.end?visual:null;
+   model=deriveRaceModel(m,trainer,guide,age,{demo,active,frameId,hidden:!demo&&document.hidden,
+     coachOn:!!trainer&&q('quickCoach').ariaPressed!=='false'});
+   if(!model.locked||visual&&now>=visual.end)visual=null;
+   context=stepContext(context,model,now);
+ }
+ function draw(){
+   raf=0;
+   if(host.hidden)return;
+   const now=performance.now();
+   if(!model||model.fresh&&now-received>180&&!demo||model.ok&&now-received>=750&&!demo||
+      context.expiresAt&&now>=context.expiresAt)project(now);
+   render(latestFrame,trainer,guide);
+ }
+ function refresh(){
+   if(host.hidden)return;
+   project(performance.now());
+   if(!dashboard?.enabled())draw();
+   else if(!raf)raf=requestAnimationFrame(draw);
+ }
+ function observeCue(m,coach,profile){
+   const f=m.f;
+   if(!f||!coach?.locked||coach.reversed||f.finished||f.pitActive||m.pitStop?.active||
+      latestFrame.source!==m.source||session!==f.sid||key!==f.lid||guide!==profile||trainer!==coach||latestFrame.direction!==m.direction||latestFrame.trackId!==m.trackId){
+     visual=null;clearTimeout(revealTimer);
+   }
+   const a=m.visualCue;
+   if(!a||!coach?.locked||!num(a.wait)||a.wait<0)return;
+   const start=performance.now()+a.wait*1000;
+   const pending=visual={action:a,start,end:start+(a.priority===4?1050:2400)};
+   clearTimeout(revealTimer);
+   function reveal(){
+     if(pending!==visual)return;
+     const left=start-performance.now();
+     if(left>0)revealTimer=setTimeout(reveal,Math.ceil(left));
+     else refresh();
+   }
+   if(a.wait)revealTimer=setTimeout(reveal,Math.ceil(a.wait*1000));
+ }
  function clear(){
    if(!spoken)return;
    spoken=null;
    if(!demo)clearTimeout(scheduled);
-   put('cue','');
+   if(!dashboard?.enabled())put('cue','');
  }
  function cue(text,wait=0,priority=1,action){
    clear();
@@ -398,6 +441,16 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  q('head').setAttribute('fill',c);q('head').setAttribute('cx',points.at(-1)?.[0]??-20);q('head').setAttribute('cy',points.at(-1)?.[1]??0);
  }
  function frame(m,coach,profile,lag=0){
+   frameId++;
+   const current=m.f,prev=latestFrame.f;
+   if(current&&prev&&m.state==='running'&&latestFrame.state==='running'&&m.source===latestFrame.source&&
+      current.sid===prev.sid&&current.car===prev.car&&current.lid===prev.lid&&
+      Number.isInteger(prev.seq)&&Number.isInteger(current.seq)&&((current.seq-prev.seq)>>>0)>=0x80000000)return;
+   observeCue(m,coach,profile);
+   if(!current||m.state!=='running'||current.sid!==prev?.sid||current.gear!==prev?.gear||current.brake>=2||
+      current.gas<85||current.pitActive||m.pitStop?.active||current.finished)shift=null;
+   if(m.shiftNow)shift=performance.now()+350;
+   if(latestFrame.source!==m.source||session!==m.f?.sid||guide!==profile)history=[];
    received=performance.now()-Math.max(m.age||0,lag||0);
    latestFrame=m;trainer=coach;guide=profile;
    readHeat(m,performance.now()-received,true);
@@ -405,7 +458,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
    expiry=f?received+750:0;
    expired=false;
    if(f&&session!==f.sid){session=f.sid;max=0}
-   if(f)max=Math.max(max,f.rpm||0,demo?m.demoMax||0:0);
+   if(f)max=Math.max(max,num(f.rpm)?f.rpm:0,demo?m.demoMax||0:0);
    if(key!==f?.lid){
      if(!demo){history=[];clear()}
      key=f?.lid;
@@ -417,7 +470,8 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
    refresh();
  }
  function showFuel(m,f,ok,age,status){
-   const strategy=ok&&!f.finished&&age<=180?m.strategy:null;
+   const strategy=ok&&!f.finished&&age<=180&&m.strategy&&
+     (m.strategy.sid==null||m.strategy.sid===f.sid)&&(m.strategy.lap==null||m.strategy.lap===f.lap)?m.strategy:null;
    const valid=ok&&num(f.fuel),pct=strategy?strategy.unit!=='l':m.litres!==true;
    const p=m.strategy?null:m.plan;
    const plan=valid&&!f.finished&&p&&(p.sid==null||p.sid===f.sid)&&(p.lap==null||p.lap===f.lap)&&
@@ -470,16 +524,9 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
    return plan;
  }
  function render(m,coach,profile){
- const now=performance.now(),age=demo?0:now-received,ok=m.state==='running'&&m.f&&age<750;
- const fresh=ok&&!m.f.finished&&age<=180;
- const locked=fresh&&coach?.locked&&profile&&(demo||(
-   m.source==='live'&&['sugo107376','learned1'].includes(profile.version)&&m.f.car===profile.car&&m.f.lid===coach.lid));
- const pt=locked?profile.path[coach.index]:null;
- const f=ok?{...m.f}:{};
- if(!pt)f.delta=null;
- if(!num(f.fuel)||f.fuel<0||!num(f.capacity)||f.capacity<=0||f.fuel>f.capacity)f.fuel=null;
+ const now=performance.now();
+ const {age,ok,fresh,pt,f,change,z,mark,gap,stationTime}=model;
  if(history.length&&history.at(-1)[0]>f.t)history=[];
- const change=pt&&num(f.speed)&&num(pt[5])?Math.round(f.speed-pt[5]):null;
  put('pace',change===null?'':'К эталону '+(change>0?'+':'')+change);
  q('pace').style.color='#65d6ff';
  const status=({pause:'Пауза',menu:'Меню GT7',waiting:'Ожидание',unconfirmed:'Нет данных',offline:'Нет связи'})[m.state]||'Данные устарели';
@@ -494,7 +541,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  q('name').title=q('name').textContent;
  put('lap',f.finished?'Финиш':f.lap>0?f.lap+(f.total?' / '+f.total:''):'—');
  put('now',fmt(f.t*1000));put('last',fmt(f.last));put('refLabel',pt?'Эталон':'Лучший');put('ref',fmt(pt?profile.times?.[0]?.[1]:f.best));
- put('km',num(f.speed)?Math.round(f.speed):'—');put('gear',f.gear??'—');put('rev',f.rpm??'—');
+ put('km',num(f.speed)&&f.speed<999.5?Math.round(f.speed):'—');put('gear',f.gear??'—');put('rev',f.rpm??'—');
  bars.forEach((el,i)=>el.style.background=i<28*f.rpm/max?'#bdff43':'#344048');
  put('delta',num(f.delta)?(f.delta>0?'+':f.delta<0?'−':'')+(Math.abs(f.delta)/1000).toFixed(3):'—');
  put('result',!num(f.delta)?'':f.delta>0?'потеря':f.delta<0?'выигрыш':'ровно');plot(f);
@@ -519,25 +566,18 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  put('rubber',ok&&m.compound?m.compound:'°C');
  put('temp',fresh&&num(m.checkIn)?'≈ '+m.checkIn+' кр.':temps.length===4&&temps.every(num)?'Δ '+Math.round(hot-cold)+'°':'');
  paint(temps,fresh,m);
- const plan=showFuel(m,f,ok,age,status);
- if(!fresh||(!pt&&(spoken?.action||spoken?.priority===4)))clear();
+ const plan=showFuel(context.stalePlan||!fresh?{...m,strategy:null,plan:null}:m,f,ok,age,status);
+ if(!fresh||model.pit||(!pt&&(spoken?.action||spoken?.priority===4)))clear();
  const active=spoken&&now>=spoken.start&&now<spoken.end?spoken:null;
  const action=active?.action;
- const next=pt&&profile.zones.find(a=>a.marks.at(-1).t>=pt[3]);
- const wrap=pt&&!next&&(!f.total||f.lap<f.total)&&pt[3]>profile.duration-10;
- const pinned=pt&&action&&(action.priority===4||action.priority===2)&&profile.zones.find(a=>a.n===action.zone);
- const zone=pinned||next||(wrap&&profile.zones[0]);
- const z=coach?.driver?.plans[zone?.n]||zone;
- const stationTime=pt&&(wrap?pt[3]-profile.duration:pt[3]);
- const mark=z&&z.marks.find(a=>a.t>=stationTime);
  const right=z?.side==='Правый';
  q('dir').setAttribute('d',z?'M10 42V23Q10 13 20 13H40M29 2L40 13 29 24':pt?'M24 44V5M8 21L24 5 40 21':'');
  q('dir').setAttribute('transform',z&&!right?'translate(48 0) scale(-1 1)':'');
  q('arrow').classList.toggle('idle',!pt);
  const words=({brake:'До торможения',soft:'До замедления',release:'До отпускания',gas:'До газа',full:'До полного газа'})[mark?.key];
- const gap=mark?Math.max(0,mark.s-pt[4]+(wrap?profile.length:0)):null;
+
  q('distance').style.color=mark&&gap<=50&&['brake','soft'].includes(mark.key)?'#ffca66':'';
- const urgent=active?.priority===4,accent=urgent&&/тормоз|тормози/i.test(active.text)?'#ff766b':'#bdff43';
+ const urgent=active?.priority===4,accent=urgent&&['brake','soft'].includes(action?.key)?'#ff766b':'#bdff43';
  q('cue').style.color=urgent?accent:'#f6f9fb';q('arrow').style.color=q('zone').style.color=accent;
  put('zone',!ok?'Состояние':m.turnTime&&!urgent?m.turnTime:z?'Зона '+z.n+' / '+profile.zones.length+' · '+z.side+(z.gain?' · −'+(z.gain/1000).toFixed(2)+' с':''):'Гоночный инженер');
  let line=!ok?status:f.finished?'Финиш':!fresh?'Синхронизация':active?.text||m.err||m.approach||(z?z.side+' поворот':pt?'Прямая':coachOn?(coachMessage||'Поиск позиции'):m.reference?'Сравнение с эталоном':'Заезд без тренера');
@@ -551,6 +591,11 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  q('entry').classList.toggle('time',!pt);
  put('target',z&&stationTime<=z.entry?'Вход':pt?'Эталон сейчас':'Лучший круг');
  put('entry',z&&stationTime<=z.entry?Math.round(z.v):pt?Math.round(pt[5]):fmt(f.best));put('units',pt?'км/ч':'');
+ if(dashboard?.enabled()){
+   q('gear').dataset.shift=fresh&&shift>now?'yes':'no';
+   try{dashboard.paint(m,model,context,{line,plan,title,coachOn,coachMessage,status,active})}
+   catch{dashboard.fallback()}
+ }
  q('progress').style.width=pt&&profile.length>0?Math.min(100,pt[4]/profile.length*100)+'%':'0%';
  }
  if(!demo)setInterval(()=>{
@@ -560,8 +605,13 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
      expired=true;clear();history=[];onStale();refresh();
    }
    if(now>=expiry)frame({state:'stale'});
+   else if(context?.expiresAt&&now>=context.expiresAt||context?.summary&&now>=context.summaryUntil)refresh();
  },25);
- const view={host,frame,refresh,clear,cue,icon,q,modal,history:a=>history=a,
+ if(!demo&&typeof createDashboard==='function'&&document.getElementById('panelMode31')){
+   try{dashboard=createDashboard({root,q,put,refresh,fmt})}
+   catch{console.warn('Homecat 80 · классическая панель')}
+ }
+ const view={position:e=>dashboard?.position(e),host,frame,refresh,clear,cue,icon,q,modal,history:a=>history=a,
    heatValid:indices=>!!(heat&&q('heatVoice').checked&&!document.hidden&&performance.now()-received<=180&&heat.valid(indices))};
  return view;
 }

@@ -211,6 +211,7 @@ const DriverProfile=(()=>{
    if(!Number.isInteger(top)||top<2||top>10)return;
    const delay=Math.min(.5,Math.max(0,+q('delay').value/1000))+age/1000;
    if(detect(f,target,top,delay)){
+    m.shiftNow=true;
     const id=epoch;
     tone(f,()=>id===epoch&&current.active&&last.gear===f.gear&&!last.pitActive&&last.brake<2&&last.gas>=85);
    }

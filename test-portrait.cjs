@@ -13,20 +13,7 @@ const profile={
  path:[[0,0,0,3,100,188]],
  zones:[{n:1,side:'Правый',entry:5,v:103,marks:['brake','release','gas','full'].map((key,i)=>({key,s:150+i*50,t:4+i}))}]
 };
-async function run(engine){
- const browser=await engine.launch();
- try{
-  const p=await (await browser.newContext({isMobile:true,hasTouch:true,viewport:{width:390,height:844}})).newPage();
-  p.setDefaultTimeout(4000);
-  const errors=[];
-  p.on('pageerror',err=>errors.push(err.message));
-  for(const hash of ['brake','battle']){
-   await p.goto(demo+'#'+hash);await p.reload();
-   assert.equal(await p.locator('#wheels').isVisible(),true);
-   assert.equal(await p.getByText('Впереди',{exact:true}).isVisible(),hash==='battle');
-   assert.equal(await p.locator('#temp').innerText(),'Δ 37°');
-   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-'+hash+'.png')});
-  }
+async function setupPortrait(p,initialPair=false){
   await p.context().addInitScript(()=>{
    window.sockets=[];window.logs=[];
    window.WebSocket=class {
@@ -36,7 +23,7 @@ async function run(engine){
    };
    window.confirm=()=>{throw Error('Unexpected confirmation')};
   });
-  let paired=false;
+  let paired=initialPair;
   await p.context().route('http://localhost/**',async route=>{
    const url=new URL(route.request().url()),file=url.pathname.slice(1)||'index.html';
    if(file==='api/v1/status')return route.fulfill({status:paired?200:401,json:{voices:{denis:'Денис',irina:'Ирина',dmitri:'Дмитрий',
@@ -73,6 +60,22 @@ async function run(engine){
    if(!/^[\w.-]+$/.test(file)||!fs.existsSync('web/'+file))return route.abort();
    return route.fulfill({path:'web/'+file});
   });
+}
+async function run(engine){
+ const browser=await engine.launch();
+ try{
+  const p=await (await browser.newContext({isMobile:true,hasTouch:true,viewport:{width:390,height:844}})).newPage();
+  p.setDefaultTimeout(4000);
+  const errors=[];
+  p.on('pageerror',err=>errors.push(err.message));
+  for(const hash of ['brake','battle']){
+   await p.goto(demo+'#'+hash);await p.reload();
+   assert.equal(await p.locator('#wheels').isVisible(),true);
+   assert.equal(await p.getByText('Впереди',{exact:true}).isVisible(),hash==='battle');
+   assert.equal(await p.locator('#temp').innerText(),'Δ 37°');
+   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-'+hash+'.png')});
+  }
+  await setupPortrait(p);
   await p.goto('http://localhost/');
   await p.waitForSelector('#pair');
   assert.equal(await p.locator('#openRace').isVisible(),false);
@@ -638,8 +641,12 @@ async function run(engine){
    await p.evaluate(()=>{ctx.resume=resumeFn});
    await p.click('#restoreSound');
    await p.waitForFunction(()=>!blocked&&!!trainer&&ctx.state==='running');
+   // Muting the speaker keeps the visual coach active, including after device changes.
+   await p.evaluate(()=>{window.mutedCoach=trainer});
    await p.click('#raceVoice');
    await p.evaluate(()=>navigator.mediaDevices?.dispatchEvent(new Event('devicechange')));
+   assert(await p.evaluate(()=>!enabled&&trainer===mutedCoach&&!node));
+   await p.click('#quickCoach');
    assert(await p.evaluate(()=>!enabled&&!trainer));
   }
   // Registered viewer and driver tabs share cookies but never mutate each other's UI.
@@ -701,4 +708,5 @@ async function run(engine){
   console.log(engine.name(),'PASS',sizes);
  } finally{await browser.close()}
 }
-(async()=>{for(const engine of [webkit,chromium])await run(engine)})().catch(e=>{console.error(e);process.exitCode=1});
+module.exports={setupPortrait,profile};
+if(require.main===module)(async()=>{for(const engine of [webkit,chromium])await run(engine)})().catch(e=>{console.error(e);process.exitCode=1});

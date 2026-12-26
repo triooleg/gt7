@@ -249,11 +249,12 @@ function createFillEstimator(){
 }
 
 function createRefuelGuide(roots,announce){
-  let frozen=null,current=null,shown='';
+  let frozen=null,current=null,latest=null,shown='';
   const finite=Number.isFinite;
   const round=v=>Math.round(v*10)/10;
   const format=v=>String(round(v)).replace('.',',');
   function show(row){
+    latest=row&&frozen?Object.freeze({sid:frozen.sid,id:frozen.id,...row}):null;
     const text=row?.text||'';
     if(text!==shown){
       shown=text;
@@ -271,7 +272,7 @@ function createRefuelGuide(roots,announce){
       if(!plan||!config?.refuel_guide||!config.refuel||!stop?.id||m.source!=='live'||f?.finished||f?.sid!==stop.sid)return;
     }
     if(frozen&&frozen.id!==stop.id)disconnect();
-    if(!f?.sid||m.state!=='running'||!(age>=0&&Math.max(age,m.age||0)<=180))return;
+    if(!f?.sid||m.state!=='running'||!(age>=0&&Math.max(age,m.age||0)<=180))return show(null);
     if(!frozen&&stop.active&&f.pitActive&&plan?.sid===f.sid&&plan.lap===stop.lap&&
        ['A','B','C'].includes(plan.plan_id)&&Number.isSafeInteger(plan.revision)&&
        ['l','%'].includes(config.unit)&&plan.unit===config.unit&&finite(plan.target)&&plan.target>0&&
@@ -283,10 +284,10 @@ function createRefuelGuide(roots,announce){
     if(!frozen||frozen.sid!==f.sid||frozen.native!==stop.capacity||f.capacity!==stop.capacity)return show(null);
     const x=frozen,base={target:x.target,unit:x.unit,revision:x.revision,plan_id:x.plan_id};
     const goal='План '+x.plan_id+' · до '+format(x.target)+x.units;
-    if(x.target>x.capacity)return show({...base,text:'Цель выше ёмкости бака. Пересчитай план.'});
+    if(x.target>x.capacity)return show({...base,reason:'capacity',text:'Цель выше ёмкости бака. Пересчитай план.'});
     if(stop.done){
       if(!finite(stop.added)||stop.added<0||stop.added>x.native||!finite(stop.finalLevel)||
-         stop.finalLevel<0||stop.finalLevel>x.native)return show({...base,text:goal+' · нет замера топлива'});
+         stop.finalLevel<0||stop.finalLevel>x.native)return show({...base,reason:'measurement',text:goal+' · нет замера топлива'});
       const added=stop.added*x.scale,deviation=stop.finalLevel*x.scale-x.target;
       return show({...base,added,deviation,text:goal+' · добавлено '+format(added)+x.deltaUnits+
         ' · отклонение от цели '+(round(deviation)>0?'+':'')+format(deviation)+x.deltaUnits});
@@ -304,7 +305,7 @@ function createRefuelGuide(roots,announce){
     }
     return show({...base,text,add});
   }
-  return {frame,disconnect,handles:e=>!!(frozen?.queued&&frozen.sid===e.sid&&e.id.endsWith('entry-'+frozen.id))};
+  return {frame,disconnect,snapshot:()=>latest,handles:e=>!!(frozen?.queued&&frozen.sid===e.sid&&e.id.endsWith('entry-'+frozen.id))};
 }
 if (typeof module !== 'undefined') module.exports = {createPitPanel,createEconomyCoach,createFillEstimator,createRefuelGuide};
 

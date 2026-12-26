@@ -376,7 +376,7 @@ function setVoice(on,preview=true){
   if(preview)check();
   keepAwake();
  }else{
-  pilotQuestions.reset();disableCoach();cancel(false,'off');blocked=false;
+  pilotQuestions.reset();if(loading)disableCoach();cancel(false,'off');blocked=false;
   wake?.release().catch(()=>{});wake=null;
   systemLog('off','off');txt('speaker','ГОЛОС ВЫКЛЮЧЕН');txt('line','Озвучивание остановлено');
  }
@@ -508,7 +508,10 @@ function frame(m){
   m.lossZone=reviewing?.lossZone;
  m.economy=economyCoach.snapshot();
  pilotQuestions.frame(m,age);
- m.approach=approach.frame(m,cornerView.enabled()?trainer:null,age,cornerView.focus(),activeDrill(m,f));
+ m.visualDrill=activeDrill(m,f);
+ m.visualFocus=cornerView.enabled()?cornerView.focus():null;
+ m.refuel=refuelGuide.snapshot();
+ m.approach=approach.frame(m,cornerView.enabled()?trainer:null,age,m.visualFocus,m.visualDrill);
  cockpit?.frame(m,age);
  raceView.frame(m,trainer,guide,age);
  playAdvice(m,f,age);
@@ -540,6 +543,7 @@ function connect(){
   m.receivedAt=performance.now();
   if(m.voice&&m.voice!==selector.value){logVoice(m,'skip','change');return}
 
+  if(m.kind==='position'||m.kind==='grid')raceView.position(m);
   if(enabled&&(m.kind==='straight'||m.kind==='grid'||m.kind==='position'||m.kind==='fuel'||m.kind==='pit_stop'||m.kind==='pit_entry'||m.kind==='tyre_life')){queueUpdate(m);return}
   if(m.kind==='lap_result'&&enabled){
    if(m.id===lapReport?.event.id||m.id===seen){logVoice(m,'skip','duplicate');return}
@@ -957,6 +961,9 @@ function updateCoach(m,f,age){
  if(cue&&drill?.n===cue.zone){
    if(drill.mode==='silent'||cue.priority===1&&drill.detail!=='detail'||
       cue.priority===2&&drill.detail==='minimal')return;
+ }
+ if(cue&&[2,4].includes(cue.priority))m.visualCue=cue;
+ if(cue&&drill?.n===cue.zone){
    if(drill.mode==='tones'&&braking(cue)&&trainer.pulseReady(f,cue.zone,age)){
      const pulse={zone:cue.zone,step:3};
      speak({text:'Сигнал торможения',id:f.lid+cue.id,buffer:pulseBuffer(3),mono:f.mono,priority:4,ttl:.18,
@@ -1226,8 +1233,18 @@ $('panelClassic').onclick=()=>{dismissPanel();closeRace()};
 raceView.q('quickCoach').onclick=startCoach;
 raceView.q('toggle').onclick=()=>openPanel('audioPage');
 raceView.q('menu').onclick=()=>openPanel('racePage');
+raceView.q('ask31').onclick=()=>{
+ openPanel('racePage');
+ $('askPanel').open=true;
+ $('askPanel').querySelector('summary').focus();
+ $('askPanel').scrollIntoView({block:'center'});
+};
+raceView.q('waitAction31').onclick=()=>{
+ if(raceView.q('wait31').dataset.finish==='yes')$('history').onclick();
+ else openPanel('racePage');
+};
 raceView.host.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&!panel.open&&!raceView.modal.open&&!raceView.q('detail').open)closeRace();
+ if(e.key==='Escape'&&!panel.open&&!raceView.modal.open&&!raceView.q('detail').open&&!raceView.q('fuelDetail').open&&!raceView.q('more31').open)closeRace();
 });
 openRace.onclick=()=>{
  if($('live').hidden||!raceView.host.hidden)return;
@@ -1261,7 +1278,7 @@ $('diagnostics').appendChild(versionLabel.cloneNode(true));
 HomecatLocale.start(raceView.host.shadowRoot);
 cockpit=Cockpit.create({
  view:raceView,telemetry,reasonNames:reasons,test:check,
- quiet:()=>{pilotQuestions.stop();if(enabled)setVoice(false)},
+ quiet:()=>{pilotQuestions.stop();disableCoach();if(enabled)setVoice(false)},
  state:()=>({online:ws?.readyState===1,
    running:['running','pause','stale'].includes(state)&&radioFrame?.lap>0&&!radioFrame.finished,
    audio:!enabled&&!testing?'off':blocked?'blocked':ctx?.state||'off'})

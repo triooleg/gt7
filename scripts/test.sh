@@ -7,7 +7,7 @@ case "${1:-all}" in
     for test in test*.cjs test*.js; do
       [ -f "$test" ] || continue
       case "$test" in
-        test-portrait.cjs) continue ;;
+        test-portrait.cjs|test-dashboard-browser.cjs) continue ;;
         test_guide.js)
           if [ ! -f runtime/sugo107376/guide.json ]; then
             echo "SKIP $test (private replay unavailable)"
@@ -18,7 +18,7 @@ case "${1:-all}" in
       node "$test"
     done
     exit 0 ;;
-  --portrait) exec node test-portrait.cjs ;;
+  --portrait) node test-portrait.cjs && node test-dashboard-browser.cjs ;;
   all) ;;
   *) echo 'Usage: sh scripts/test.sh [--python|--node|--portrait]' >&2; exit 2 ;;
 esac
