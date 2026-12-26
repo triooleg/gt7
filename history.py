@@ -9,7 +9,7 @@ from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from math import sqrt
-from statistics import mean
+from statistics import mean, median
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 UTC = timezone.utc
@@ -177,7 +177,52 @@ def _choices(db):
     return {key:sorted(v,key=str) for key,v in values.items()}
 
 
+def _recent(db, query):
+    """Last compatible sessions, counting an error at most once per session."""
+    size = int(query["trend"])
+    if size not in (3, 5, 10):
+        raise ValueError
+    anchor = db.execute("SELECT "+COLUMNS+JOIN+"WHERE l.id=? AND l.sid=? AND "+VALID,
+                        (query.get("anchor"), query.get("sid"))).fetchone()
+    if not anchor:
+        raise KeyError
+    anchor = dict(anchor)
+    if not compatible(anchor, anchor):
+        raise ValueError
+    # SQL fragments are fixed, values always bound. Do not read samples or events.
+    fields = ("s.car","m.config","m.direction","m.weather","m.front","m.rear","m.input")
+    filters = " AND ".join(f+" IS ?" for f in fields)
+    args = [anchor[k.split(".")[1]] for k in fields]
+    where = " WHERE "+VALID+" AND "+filters
+    sessions = list(db.execute("SELECT l.sid,min(l.ms),avg(l.ms),count(*)"+JOIN+where+
+        " GROUP BY l.sid ORDER BY max(julianday("+WHEN+")) DESC,max(l.rowid) DESC LIMIT ?",[*args,size]))
+    runs = [dict(best_ms=best,avg_ms=round(avg),count=n) for _,best,avg,n in sessions]
+    base = db.execute("SELECT summary FROM lap_reviews WHERE lid=?", (query["anchor"],)).fetchone()
+    if not base:
+        return dict(runs=runs,errors=[])
+    config,ref,rows = json.loads(base[0])
+    bounds = [p[:3] for p in rows]
+    if not config or not ref or not bounds:
+        return dict(runs=runs,errors=[])
+    failures = defaultdict(lambda:defaultdict(list))
+    sql = ("SELECT l.sid,r.summary"+JOIN+"JOIN lap_reviews r ON r.lid=l.id"+where+
+           " AND l.sid IN ("+",".join("?" for _ in sessions)+")")
+    for sid, raw in db.execute(sql, [*args, *(r[0] for r in sessions)]):
+        version, reference, splits = json.loads(raw)
+        if config != version or ref != reference or bounds != [p[:3] for p in splits]:
+            continue
+        for zone, _, _, _, loss, error in splits:
+            if zone and error and type(loss) is int and loss > 0:
+                failures[zone][sid].append(loss)
+    errors = [dict(n=n,count=len(values),median_ms=median(median(v) for v in values.values()))
+              for n, values in failures.items() if len(values)>=2]
+    return dict(runs=runs,errors=sorted(errors,key=lambda v:(-v["count"],-v["median_ms"],v["n"]))[:3])
+
+
 def page(db_path, query):
+    if "trend" in query:
+        with closing(_connect(db_path)) as db:
+            return _recent(db,query)
     number, limit = int(query.get("page",1)), int(query.get("limit",25))
     if not 1 <= number <= 10_000_000 or not 1 <= limit <= 100:
         raise ValueError("Номер или размер страницы")

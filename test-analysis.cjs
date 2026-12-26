@@ -2,7 +2,7 @@ const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/st
 const elements={},q=k=>elements[k]??={value:'',hidden:true,dataset:{},scrollIntoView(){},querySelectorAll(){return []},setAttribute(k,v){this[k]=v}};
 const dialog={querySelector:()=>({before(){}}),addEventListener(type,fn){this[type]=fn}};
 const document={getElementById:()=>dialog,createElement:()=>({querySelector:key=>q(key.slice('#analysis'.length))})};
-const ctx={document,window:{},URLSearchParams};
+const ctx={document,window:{},URLSearchParams,TextEncoder,crypto:require('node:crypto').webcrypto};
 vm.runInNewContext(fs.readFileSync('web/analysis.js','utf8'),ctx);
 const a={lid:'a',valid:true,ms:90000,lap:1,track:'<bad>',config:'cfg',direction:'f',car:1};
 const b={...a,lid:'b',ms:92000,lap:2};
@@ -21,6 +21,38 @@ ctx.window.Analysis.create(async url=>{
   return {points,warnings:['Разные шины','Разные условия покрытия']};
 });
 (async()=>{
+  const lib=ctx.window.Analysis.library;
+  const lap={...a,ms:10000,weather:'dry',front:'RH',rear:'RH',events:[{voice:'private'}],
+    samples:Array.from({length:101},(_,i)=>({s:2*i,pos:[Math.abs(i-50),0,0],seq:i,t:i/10,speed:72,gas:80,brake:0}))};
+  const pack=await lib.pack(lap),raw=JSON.stringify(pack);
+  assert(!raw.includes('private'));
+  assert.notEqual(pack.source_id,lap.lid);
+  const safe=JSON.stringify(lib.report({points:[{s:1,local_ms:'=private'}]},{runs:[{best_ms:'token'}]}));
+  assert(!safe.includes('private')&&!safe.includes('token'));
+  assert.equal((await lib.preview(raw,lap)).checksum,pack.checksum);
+  const other={...lap,ms:10400};
+  const compared=lib.align(other,pack);
+  assert.equal(compared.points.reduce((tot,r)=>tot+r.local_ms,0),400);
+  assert.equal(compared.points[3].a.gear,null);
+  assert(!JSON.stringify(lib.report(compared)).includes('source_id'));
+  const db=new Map();lib.insert(db,pack);lib.insert(db,pack);assert.equal(db.size,1);
+  for(const patch of [{direction:'reverse'},{config:'wrong'},{weather:'wet'},{car:2}]){
+    await assert.rejects(lib.preview(raw,{...lap,...patch}));
+  }
+  await assert.rejects(lib.preview(raw.replace('10000','10001'),lap));
+  await assert.rejects(lib.preview(' '.repeat(6*1024*1024+1),lap));
+  const poisoned={...pack,secret:'out-of-schema'};
+  await assert.rejects(lib.preview(JSON.stringify(poisoned),lap));
+  const unrelated=structuredClone(lap);
+  for(const p of unrelated.samples)p.pos[0]+=900;
+  await assert.rejects(lib.preview(raw,unrelated));
+  const stale={...lap,car:3};
+  assert.throws(()=>lib.align(stale,pack));
+  await assert.rejects(lib.preview(raw.replace('10000','NaN'),lap));
+  for(const patch of [{s:0,t:0},{s:100,t:-1},{pos:[450,0,0]},{speed:undefined}]){
+    const invalid=structuredClone(lap);Object.assign(invalid.samples[50],patch);
+    await assert.rejects(async()=>lib.preview(JSON.stringify(await lib.pack(invalid)),lap));
+  }
   q('Period').value='7';
   assert.equal(calls.length,0);
   await q('Open').onclick();

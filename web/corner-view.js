@@ -311,6 +311,14 @@ window.CornerView=(()=>{
         hud('target')+' '+hud('entry')+' '+hud('units'),'Δ '+hud('delta')].join(' · '):'Нет привязки';
       if(q('Live').textContent!==line)q('Live').textContent=line;
     }
+    function train(zone,reference){
+      if(!enabled()||!Number.isInteger(zone)||guide?.reference!==reference||
+         !guide?.zones?.some(z=>z.n===zone&&z.marks?.length))return false;
+      if(q('Practice')?.checked)q('Practice').click();
+      selected=zone;
+      changed();
+      return true;
+    }
     function show(next){
       if(!enabled()||(next?.input&&next.input!==input()))return;
       if((report?.config&&next?.config&&report.config!==next.config)||
@@ -319,7 +327,7 @@ window.CornerView=(()=>{
       render();
     }
     clear();
-    return {update,show,enabled,focus,input,clear,practice};
+    return {update,show,enabled,focus,input,clear,practice,train};
   }
   return {create};
 })();

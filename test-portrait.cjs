@@ -55,6 +55,10 @@ async function run(engine){
    if(file==='api/v1/sessions/s/identity')return route.fulfill({json:{id:'s',car:3659,carName:'Toyota Prius Z Plug-in Hybrid',trackName:'SUGO International Racing Course'}});
    if(file==='api/v1/analysis')return route.fulfill({json:{items:[1,2].map(i=>({lid:'lap'+i,day:'2026-01-01',lap:i,ms:107376+i,valid:true,track:'SUGO',car:3659})),
      total:2,page:1,limit:25,stats:{count:2,best_ms:107377,avg5_ms:107377.5,std_ms:.5,sectors:[],zones:[]}}});
+   if(file==='api/v1/analysis/lap1.json')return route.fulfill({json:{valid:true,ms:10000,lid:'lap1',
+    config:'SUGO',direction:'forward',car:3659,weather:'dry',report:{reference:'personal',rows:[
+      {kind:'corner',n:1,start_m:90,end_m:140,source:'base',advice:'Сверь скорость'}]},
+    samples:Array.from({length:101},(_,i)=>({s:2*i,pos:[i,0,0],seq:i,t:i/10,speed:72,gas:80,brake:0,gear:'3'}))}});
    if(file==='api/v1/overlay')return route.fulfill({json:{points:Array.from({length:100},(_,i)=>{
      const a={x:Math.cos(i/16),z:Math.sin(i/16),speed:130+45*Math.sin(i/7),gas:i%100,brake:0};
      return {s:i*10,a,b:{...a,speed:a.speed+5},delta_ms:i}})}});
@@ -477,6 +481,21 @@ async function run(engine){
   await p.click('#analysisRows [data-slot=b][data-index="1"]');
   await p.click('#analysisCompare');
   await p.waitForSelector('#analysisCursor');
+  await p.click('#analysisLibrary summary');
+  await p.click('#analysisSave');
+  await p.click('#analysisConfirm');
+  await p.waitForFunction(()=>document.querySelectorAll('#analysisRefs option').length===1);
+  await p.click('#analysisUse');
+  await p.click('#analysisZones [data-zone="0"]');
+  assert.equal(await p.inputValue('#analysisCursor'),'45');
+  await p.locator('#analysisCharts [data-station="57"]').dispatchEvent('click');
+  assert.equal(await p.inputValue('#analysisCursor'),'57');
+  assert.match(await p.textContent('#analysisTip'),/base/);
+  await p.click('#analysisUndo');
+  await p.click('#analysisDelete');
+  await p.waitForFunction(()=>document.querySelectorAll('#analysisRefs option').length===0);
+  await p.click('#analysisLibrary summary');
+  await p.click('#analysisCompare');
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-analysis.png')});
   await p.locator('#historyDialog #close').click();
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-race-menu.png')});

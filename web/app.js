@@ -587,7 +587,13 @@ document.querySelector('form').onsubmit=async e=>{
  if(r.ok){$('pin').value='';start()}else txt('error',r.status===429?'Повторите через минуту':'Неверный или просроченный код')
 };
 $('settings').onclick=()=>{$('config').open=true;$('config').scrollIntoView({block:'start'})};
-Analysis.create(get);
+Analysis.create(get,(zone,lap,reference)=>{
+ if(!trainer||!trainer.locked||guide?.car!==lap.car||guide?.reference!==reference||
+    !cornerView.train(zone,reference))return false;
+ $('historyDialog').close();
+ if(panel.open)section('coachPage');else openPanel('coachPage');
+ return true;
+});
 $('close').onclick=()=>$('historyDialog').close();
 $('history').onclick=async()=>{
  cancel();const box=$('list');box.replaceChildren();$('historyDialog').showModal();

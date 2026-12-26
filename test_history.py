@@ -30,6 +30,27 @@ class HistoryTests(unittest.TestCase):
             storage.write_meta(self.db, dict(data, **kw))
         return lid
 
+    def test_recent_sessions_match_profile(self):
+        for i in range(1, 9):
+            self.lap(i, 90000+i, direction="reverse" if i==8 else "forward",
+                     weather="wet" if i == 7 else "dry")
+            with self.db:
+                self.db.execute("INSERT INTO sessions VALUES(?,42,NULL,'2026-01-01',NULL)",(f"s{i}",))
+                self.db.execute("UPDATE laps SET sid=? WHERE id=?",(f"s{i}",f"lap{i}"))
+                storage.write_review(self.db,dict(lid=f"lap{i}", config="same", reference="ref",
+                    rows=[dict(n=1,start_m=0,end_m=300,ms=90000+i,loss_ms=400,code="gas_smooth")]))
+        q=dict(trend=3,anchor="lap1",sid="s1")
+        result=history.page(self.path,q)
+        self.assertEqual([row["best_ms"] for row in result["runs"]], [90006,90005,90004])
+        self.assertEqual(result["errors"], [dict(n=1,count=3,median_ms=400)])
+        self.assertNotIn("lid",json.dumps(result))
+        for size,count in [(5,5),(10,6)]:
+            self.assertEqual(len(history.page(self.path,dict(q,trend=size))["runs"]),count)
+        with self.assertRaises(KeyError):
+            history.page(self.path,dict(q,sid="other"))
+        with self.assertRaises(ValueError):
+            history.page(self.path,dict(q,trend=4))
+
     def test_population_summary(self):
         self.lap(1,90000)
         self.assertIsNone(history.page(self.path,{})["stats"]["std_ms"])
