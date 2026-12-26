@@ -1,0 +1,13 @@
+#dataUsage {font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+#dataUsage [role=status] {color:#ffce85}
+#dataUsage [role=status]:empty {display:none}
+#dataUsage h3 {font-size:16px;margin:18px 0 8px}
+#dataUsage .usageRow {display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #303940}
+#dataUsage .usageRow strong {flex:none;color:var(--lime);font-variant-numeric:tabular-nums}
+#dataUsage .usageCard {padding:12px;background:#0d1419;border:1px solid #313c43;border-radius:12px;margin:10px 0}
+#dataUsage button {min-height:44px;width:100%}
+#dataUsage button:disabled {opacity:.52}
+#dataUsage #usageRefresh {background:var(--lime);color:#10150a}
+#dataUsage .usageConfirm {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#dataUsage .usageConfirm p {grid-column:1/-1;color:#ffc294;margin:0}
+#dataUsage .usageConfirm button:last-child {background:#80282b;color:#fff}

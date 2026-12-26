@@ -1,5 +1,8 @@
 """Authenticated controls for private captures and a separate, silent replay."""
 import asyncio
+import sqlite3
+
+import data_usage
 
 from aiohttp import web, WSMsgType
 from adapter import Decoder
@@ -10,6 +13,38 @@ from replay import Replay
 def routes(race):
     lock = asyncio.Lock()
     players = set()
+
+    def busy():
+        return bool(not race.recorder or players or race.recorder.active or
+                    race.state() in ("running", "pause", "stale"))
+
+    async def usage(r):
+        if lock.locked():
+            raise web.HTTPConflict()
+        async with lock:
+            try:
+                if r.method == "POST":
+                    if r.content_type != "application/json":
+                        raise web.HTTPBadRequest()
+                    msg = await r.json()
+                    if (not isinstance(msg, dict) or msg.get("confirm") is not True or
+                            msg.get("category") not in ("voice", "telemetry", "captures")):
+                        raise web.HTTPBadRequest()
+                    if busy():
+                        raise web.HTTPConflict()
+                    result = await asyncio.to_thread(data_usage.cleanup, race.db.path,
+                                                     race.recorder, msg["category"], busy=busy)
+                    if msg["category"] == "voice":
+                        race.voice_log.clear()
+                else:
+                    result = await asyncio.to_thread(data_usage.usage, race.db.path, race.recorder)
+            except ValueError:
+                raise web.HTTPBadRequest()
+            except RuntimeError:
+                raise web.HTTPConflict()
+            except (sqlite3.Error, OSError):
+                raise web.HTTPServiceUnavailable()
+            return web.json_response(dict(result, busy=busy()), headers={"Cache-Control": "no-store"})
 
     async def captures(r):
         rec = race.recorder
@@ -45,7 +80,7 @@ def routes(race):
                                      headers={"Cache-Control": "no-store"})
 
     async def play(r):
-        if not race.recorder or players:
+        if not race.recorder or players or lock.locked():
             raise web.HTTPConflict(text="Повтор недоступен или уже открыт")
         ws = web.WebSocketResponse(heartbeat=15, max_msg_size=256)
         players.add(ws)
@@ -93,5 +128,6 @@ def routes(race):
         for ws in list(players):
             await ws.close(code=1001)
 
-    return shutdown, [web.get("/api/v1/captures", captures), web.post("/api/v1/captures", captures),
+    return shutdown, [web.get("/api/v1/data-usage", usage), web.post("/api/v1/data-usage", usage),
+                      web.get("/api/v1/captures", captures), web.post("/api/v1/captures", captures),
                       web.get("/api/v1/replay/{id}/live", play)]

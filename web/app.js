@@ -1327,3 +1327,5 @@ $('importPrefs').onchange=async e=>{
    location.reload();
  }catch{txt('prefsNote','Импорт недоступен. Выйдите из заезда и проверьте файл.')}
 };
+
+HomecatDataUsage.mount($('dataUsage'), {recent, busy:()=>['running','pause','stale'].includes(state)});
