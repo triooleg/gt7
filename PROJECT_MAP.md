@@ -2,6 +2,10 @@
 
 Голосовой помощник для Gran Turismo 7. PS5 передаёт состояние машины, минисервер записывает заезд и готовит голос, телефон определяет момент воспроизведения подсказок персонального тренера. Управление остаётся у пилота.
 
+## GT7 Vision · прототип 1.16.0
+
+web/vision.js калибрует области локально. vision_lab.py запускает изолированный синтетический эксперимент, vision.py фильтрует события без передачи в голос. Проверки в test-vision.cjs, test_vision.py, test_vision_lab.py и test_journey.py. Результаты и ограничения в REPORT-1.16.0.md.
+
 ## История и анализ 1.15.0
 
 storage.py добавляет lap_meta и lap_reviews в SQLite v2 без замены кругов. history.py, overlay.py и web/analysis.js обслуживают сводку, экспорт и синхронные графики. vault.py работает только с локальными снимками. Проверки в test_history.py, test_overlay.py, test_vault.py, test-analysis.cjs, history_bench.py и loadtest.py с HISTORY_BENCH=1.

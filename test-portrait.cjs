@@ -275,6 +275,9 @@ async function run(engine){
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-strategy.png')});
   await p.click('#strategyEnabled');
   await p.locator('summary').filter({hasText:'Диагностика'}).last().click();
+  await p.click('#vision > summary');
+  assert(await p.isVisible('#visionFile'));
+  await p.click('#vision > summary');
   await p.click('#rawList');
   await p.waitForSelector('#rawFiles button');
   await p.setViewportSize({width:360,height:740});

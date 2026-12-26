@@ -967,8 +967,14 @@ function openPanel(id){
  syncRaceVoice();
  section(id);
  panel.showModal();
+ openVision();
+}
+let vision=null;
+function openVision(){
+ if(!vision&&window.Vision)vision=Vision.create();
 }
 function restorePanel(){
+ vision?.stop();
  telemetry.close();
  if(!moved.length)return;
  for(const [control,slot] of moved.reverse())slot.replaceWith(control);
@@ -1031,7 +1037,7 @@ $('diagnostics').appendChild(versionLabel.cloneNode(true));
 start();
 
 // Settings travel separately from server data. Never copy cookies or pairing.
-const prefKey=/^(engineerVoice|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|strategy\.templates)\.v1[\w.-]*)$/;
+const prefKey=/^(engineerVoice|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|vision\.profile|strategy\.templates)\.v1[\w.-]*)$/;
 $('exportPrefs').onclick=()=>{
  const items=Object.fromEntries(Object.keys(localStorage).filter(k=>prefKey.test(k)).map(k=>[k,prefs.getItem(k)]));
  const link=document.createElement('a');
