@@ -92,6 +92,22 @@ async function run(engine){
    window.push=()=>sockets.at(-1).onmessage({data:JSON.stringify(sample)});
    push();window.pump=setInterval(push,50)
   });
+  await p.evaluate(()=>{
+   $('queries').click();push();
+   $('question').value='Температура шин';
+   $('askForm').requestSubmit();
+   if(!$('answer').textContent.includes('101'))throw Error('question snapshot');
+   let aborted=0;
+   const fake=class{start(){} abort(){aborted++}};
+   Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:fake});
+   $('askMic').click();
+   if(!aborted)throw Error('cloud permission');
+   $('askNetwork').click();$('askMic').click();
+   pilotQuestions.stop();
+   if(aborted!==2)throw Error('self listening');
+   delete window.SpeechRecognition;
+   $('queries').click();$('askNetwork').click();
+  });
   const audio=await p.evaluate(()=>!!(window.AudioContext||window.webkitAudioContext));
   assert.equal(await p.locator('#calibration,#tapGas,#tapBrake').count(),0);
   if(audio){

@@ -1,0 +1,179 @@
+'use strict';
+// Intent parsing never sees telemetry. Answers only use a single client snapshot.
+const PilotQuestions=(()=>{
+ const patterns={
+  why:/(?=.*(?:план|стратег|варіант|вариант))(?:.*)(?:почему|чому|навіщо|зачем|причин)/,
+  to:/заправ\S* до|зал\S* до|дол\S* до|до ск[іо]льк|до якого|целев\S* уровень|цільов\S* рівень/,
+  add:/дол[иь]|зал(?:ить|ити|ей|ий)|добав|додат|заправит|заправитись|заправля|ще пального|ще залити/,
+  loss:/потер|втрат|проигр|програ|теря|втрача|слаб\S* (зон|повор)/,
+  heat:/температур|нагрів|нагрел|градус|нагрі|перегр/,
+  target:/эконом|економ|цел[ьи]|ціл[ьи]|ліміт|лимит|норм[ау] расход/,
+  range:/хватит|вистач|запас|круг\S* (остал|проед)|кіл (залиш|прої)|ск[оі]льк\S* (круг|кіл)|на ск[оі]льк/,
+  pit:/(?:^| )п[иі]т|бокс|остановк|зупин|когда заправ|коли заправ/,
+  position:/позиц|мест[ое]|місц|каким иду|яким їду|я котор|який я/,
+  best:/лучш|найкращ|рекорд/,
+  last:/прошл|предыдущ|последн|попередн|останн|мину[лв]/,
+  delta:/дель[т]|дельт|разниц|різниц|отстав|відстав|опереж/,
+  fuel:/топлив|бензин|пальн|палив|бак[еу]?|остаток|залишок/,
+  clarify:/сколько осталось|скільки лишил|скільки залиш/
+ };
+ function parse(s){
+  const q=s.toLowerCase().replace(/[^а-яёіїєґ0-9]+/gu,' ').trim();
+  if(!q||/измен|змін|включ|выключ|вимк|увімк|поменя|поставь|зміни/.test(q))return null;
+  return Object.keys(patterns).find(k=>patterns[k].test(q))||null;
+ }
+ const ok=Number.isFinite;
+ function answer(k,m){
+  const f=m.f||{},p=m.strategy, plan=p&&p.sid===f.sid&&p.lap===f.lap&&p.validity==='valid'?p:null;
+  const stop=plan?.chosen?.stops?.[0], metrics=m.fuelMetrics;
+  const val=(key,v)=>ok(v)&&v>=0?[key,Math.round(v*10)/10]:['missing'];
+  const withUnit=(key,v,u)=>['l','%'].includes(u)?val(key+(u==='l'?'L':'P'),v):['missing'];
+  const clean=['clean'];
+  switch(k){
+   case 'clarify':return [k];
+   case 'fuel':return withUnit(k,metrics?.level?.value,metrics?.level?.unit);
+   case 'range':{
+    const r=p?plan?.range:metrics?.range?.value;
+    return ok(r)?val(k,r):clean;
+   }
+   case 'target':return ok(m.economy?.target)?withUnit(k,m.economy.target,m.economy.unit):withUnit(k,plan?.target,plan?.unit);
+   case 'pit':return stop?val(k,stop.lap):plan?.chosen?['nonstop']:['missing'];
+   case 'to':case 'add':return withUnit(k,stop?.[k],plan?.unit);
+   case 'why':return !plan?['missing']:plan.chosen?.stops?.length===0?['nonstop']:
+    plan.ranked&&plan.plan_id==='A'?['fastest']:['choice'];
+   case 'position':return f.gridPosition>0?val(k,f.gridPosition):['missing'];
+   case 'best':case 'last':return f[k]>0?val(k,f[k]/1000):clean;
+   case 'delta':return ok(f.delta)?val(f.delta<0?'gain':'behind',Math.abs(f.delta)/1000):['missing'];
+   case 'heat':return f.tyres?.length===4&&f.tyres.every(ok)?val(k,Math.max(...f.tyres)):['missing'];
+   case 'loss':return m.lossZone>0?val(k,m.lossZone):clean;
+   default:return ['unknown'];
+  }
+ }
+ function dialogue(){
+  let until=0,sid;
+  return (text,id,t)=>{
+   let k=parse(text);
+   if(sid===id&&until>t){
+    until=0;
+    if(/круг|кіл|кола/i.test(text))return 'range';
+    if(k==='clarify')return null;
+   }
+   sid=id;until=k==='clarify'?t+8000:0;
+   return k;
+  };
+ }
+ return {parse,answer,dialogue};
+})();
+if(typeof module!=='undefined')module.exports=PilotQuestions;
+// One press, one result. The optional browser service requires separate consent.
+function pilotRecognizer(accept,end){
+ let rec=null,timeout;
+ function stop(){
+  clearTimeout(timeout);
+  const old=rec;rec=null;
+  if(old){old.onresult=old.onerror=old.onend=null;try{old.abort()}catch{}}
+ }
+ function start(lang,network){
+  stop();
+  const API=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!API||!isSecureContext)return end('unsupported');
+  const r=rec=new API();
+  if(!network){
+   if(!('processLocally' in r)){stop();return end('unsupported')}
+   try{r.processLocally=true;if(r.processLocally!==true)throw Error()}catch{stop();return end('unsupported')}
+  }
+  r.lang=lang;r.continuous=false;r.interimResults=false;r.maxAlternatives=1;
+  r.onresult=e=>{
+   if(rec!==r)return;
+   const text=e.results[0][0].transcript;
+   stop();accept(text);
+  };
+  r.onerror=()=>{stop();end('error')};
+  r.onend=()=>{stop();end('empty')};
+  timeout=setTimeout(()=>{stop();end('empty')},8000);
+  try{r.start()}catch{stop();end('error')}
+ }
+ return {stop,start,active:()=>!!rec};
+}
+
+function createPilotQuestions(){
+ const root=$('askPanel'),labels={
+  fuel:['Остаток','Залишок'],range:['Запас кругов','Запас кіл'],target:['Цель экономии','Ціль економії'],
+  pit:['Пит-окно','Вікно піт-стопу'],add:['Долить','Долити'],to:['До уровня','До рівня'],
+  why:['Почему этот план','Чому цей план'],position:['Позиция','Позиція'],last:['Прошлый круг','Минуле коло'],
+  best:['Лучший круг','Найкраще коло'],delta:['Дельта','Дельта'],heat:['Температура шин','Температура шин'],
+  loss:['Главная потеря','Головна втрата']
+ };
+ const uk=()=>Number(document.documentElement.lang==='uk');
+ const messages={
+  unsupported:['Локальная диктовка недоступна. Введите вопрос текстом.','Локальне диктування недоступне. Введіть запитання текстом.'],
+  error:['Микрофон недоступен. Введите вопрос.','Мікрофон недоступний. Введіть запитання.'],
+  empty:['Не расслышал.','Не розчув.'],busy:['Дождитесь конца фразы.','Дочекайтеся кінця фрази.'],
+  listening:['Слушаю…','Слухаю…'],offline:['Нет свежих данных.','Немає свіжих даних.']
+ };
+ let snapshot=null,at=0,revision=0,pending=null,parse=PilotQuestions.dialogue();
+ const show=k=>$('answer').textContent=messages[k][uk()];
+ const rec=pilotRecognizer(text=>ask(parse(text,snapshot?.f.sid,performance.now())),show);
+ const active=()=>$('queries').checked&&!document.hidden;
+ function reset(){
+  rec.stop();parse=PilotQuestions.dialogue();snapshot=pending=null;revision++;
+  $('answer').textContent='';
+ }
+ function present(){
+  const index=uk();
+  root.querySelectorAll('[data-ru]').forEach(el=>el.textContent=index?el.dataset.uk:el.dataset.ru);
+  root.querySelectorAll('[data-question]').forEach(el=>el.textContent=labels[el.dataset.question][index]);
+ }
+ function ask(k){
+  rec.stop();
+  if(!active()||!snapshot||performance.now()-at>180)return show('offline');
+  const id=++revision,{f}=snapshot,plan=snapshot.strategy?.revision;
+  const [key,n]=PilotQuestions.answer(k,snapshot);
+  const text=PilotAnswers[key][uk()].replace('{n}',String(n).replace('.',','));
+  $('answer').textContent=text;
+  if(!enabled)return;
+  const signature=JSON.stringify([key,n]);
+  const valid=()=>id===revision&&active()&&snapshot?.f.sid===f.sid&&snapshot.f.lid===f.lid&&
+    snapshot.strategy?.revision===plan&&performance.now()-at<=180&&
+    signature===JSON.stringify([...PilotQuestions.answer(k,snapshot),undefined].slice(0,2));
+  const deadline=pending?.until??performance.now()+12000;
+  pending={k,valid,until:deadline,id,f,plan,retry:performance.now()+1000};
+  const url=api+'audio/answer'+voiceQuery()+'&'+new URLSearchParams({sid:f.sid,code:key,n:n??0});
+  enqueueAdvice('ask'+id,'question',text,f,valid,deadline-performance.now(),null,
+    {load:()=>audioBuffer(url,6000),started:()=>{if(pending?.id===id)pending=null}});
+ }
+ function frame(m,age){
+  if(!active()||m.source!=='live'||m.state!=='running'||!m.f?.sid||m.f.finished){
+   if(snapshot||rec.active())reset();
+   return;
+  }
+  if(snapshot&&snapshot.f.sid!==m.f.sid)reset();
+  if(age>180){at=-Infinity;return}
+  snapshot=m;at=performance.now()-age;
+  const p=pending;
+  if(p){
+   if(performance.now()>=p.until||p.f.lid!==m.f.lid||p.plan!==m.strategy?.revision){pending=null;revision++}
+   else if(at>=p.retry&&!p.valid())ask(p.k);
+  }
+ }
+ for(const k of Object.keys(labels)){
+  const b=document.createElement('button');b.dataset.question=k;
+  b.onclick=()=>{pending=null;ask(k)};$('fastQuestions').append(b);
+ }
+ $('askForm').onsubmit=e=>{e.preventDefault();pending=null;ask(parse($('question').value,snapshot?.f.sid,performance.now()));$('question').value=''};
+ $('askMic').onclick=()=>{
+  if(rec.active()){rec.stop();show('empty');return}
+  if(!active()||!snapshot)return show('offline');
+  if(current||priority)return show('busy');
+  pending=null;revision++;show('listening');
+  rec.start(uk()?'uk-UA':'ru-RU',$('askNetwork').checked);
+ };
+ $('queries').onchange=()=>{$('askBody').hidden=!active();reset()};
+ $('askNetwork').onchange=()=>rec.stop();
+ root.ontoggle=()=>{if(!root.open)rec.stop()};
+ $('raceSettings').addEventListener('close',()=>rec.stop());
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)reset()});
+ new MutationObserver(present).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ present();
+ return {frame,reset,stop:()=>{if(rec.active()){rec.stop();show('busy')}}};
+}

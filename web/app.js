@@ -335,7 +335,9 @@ async function speak(e,test=false){
   if(report){lapReport.buffer=buffer;lapReport.start=ctx.currentTime}
   current.audioStart=ctx.currentTime+wait;
   current.audioEnd=current.audioStart+(buffer.duration-offset)/node.playbackRate.value;
+  pilotQuestions.stop();
   node.start(current.audioStart,offset);
+  if(e.logKind==="question")e.meta?.started();
   if(e.kind==='straight'&&!offset)lastRadio=performance.now();
   const timing=telemetry.audio(e,start,wait);
   current.began=performance.now();
@@ -492,6 +494,10 @@ function frame(m){
  primeFuel();
  if(outdated(current))cancel(true,'session');
  reviewFrame(m,f,age);
+ if(reviewing?.lid===f.lid&&reviewing?.surface===weather.surface&&reviewing?.ref===guide?.reference)
+  m.lossZone=reviewing?.lossZone;
+ m.economy=economyCoach.snapshot();
+ pilotQuestions.frame(m,age);
  m.approach=approach.frame(m,cornerView.enabled()?trainer:null,age,cornerView.focus());
  raceView.frame(m,trainer,guide,age);
  playAdvice(m,f,age);
@@ -540,7 +546,7 @@ function connect(){
   if(enabled)speak(m);else{logVoice(m,'skip','off');txt('line',m.text)}
  };
  const socket=ws;
- ws.onclose=()=>{if(socket!==ws)return;strategyLive.disconnect();economyCoach.disconnect();trainer?.reset();raceView.frame({state:'offline'});if(!testing)cancel(false,'disconnect');txt('link','Нет связи с сервером');timer=setTimeout(connect,retry*1000);retry=Math.min(15,retry*2)}
+ ws.onclose=()=>{if(socket!==ws)return;pilotQuestions.reset();strategyLive.disconnect();economyCoach.disconnect();trainer?.reset();raceView.frame({state:'offline'});if(!testing)cancel(false,'disconnect');txt('link','Нет связи с сервером');timer=setTimeout(connect,retry*1000);retry=Math.min(15,retry*2)}
 }
 setInterval(()=>{if(state==='running'&&performance.now()-last>(guideSound?250:750)){if(!testing)cancel(guideSound,'stale');$('dash').style.opacity=.35;txt('link','Данные устарели');if(performance.now()-last>3000)frame({state:'offline',stats:{},hz:0,err:'Проверьте соединение'})}},150);
 function returnToRace(){
@@ -933,6 +939,7 @@ function announcePlan(key,f,valid,meta){
 }
 const strategyLive=StrategyLive.create(strategyView,requestPlan,announcePlan);
 const cornerView=CornerView.create(raceView,()=>openPanel('coachPage'));
+const pilotQuestions=createPilotQuestions();
 const approach=Approach.create(enqueueAdvice);
 const economyCoach=createEconomyCoach([pitPanel.economy,...strategyView.economyPanels],
   (key,label,f,valid)=>enqueueAdvice(key,'strategy',label,f,valid,65000),
@@ -961,6 +968,9 @@ function reviewFrame(m,f,age){
      if(r.input!==cornerView.input())return;
      cornerView.show(r);
      if(lap.end||r.surface!==weather.surface||r.mode!==lap.mode||r.reference!==guide.reference)return;
+     const worst=r.rows?.filter(row=>row.kind==='corner'&&row.loss_ms>0&&!row.reason&&row.quality>=.6&&!r.reason&&r.quality>=.6&&row.ms>0&&row.ref_ms>0)
+       .sort((a,b)=>b.loss_ms-a.loss_ms)[0];
+     Object.assign(lap,{lossZone:worst?.n,ref:r.reference,surface:r.surface});
      approach.load(r,lap,()=>valid()&&r.input===cornerView.input()&&r.surface===weather.surface&&guide.reference===r.reference);
    }catch{if(attempt<3)setTimeout(()=>request(attempt+1),1400)}
  }
@@ -1001,7 +1011,7 @@ function enqueueAdvice(key,kind,text,f,valid,life=15000,ready,meta){
  }
  if(key==='fuelcritical'){item.urgent=true;item.priority=3;adviceQueue.unshift(item)}
  else adviceQueue.push(item);
- const load=k=>item.urgent&&criticalClip?.query===item.query?criticalClip.audio:
+ const load=k=>meta?.load?meta.load():item.urgent&&criticalClip?.query===item.query?criticalClip.audio:
    clips[k]&&kind==='corner'?Promise.resolve(clips[k]):audioBuffer(api+'audio/cue-'+k+item.query,8000);
  const pieces=new Map();
  const choices=meta?.options||[{keys}];
@@ -1034,7 +1044,7 @@ function playAdvice(m,f,age){
    if((mask&3)!==3&&a.meta?.waitForFull?.())continue;
    const seconds=buffer.duration/(+$('rate').value);
 
-   const longRadio=!a.urgent&&(corner||a.logKind==='strategy'||seconds>2);
+   const longRadio=!a.urgent&&(corner||a.logKind==='question'||a.logKind==='strategy'||seconds>2);
    if(longRadio&&!clearStraight(f,seconds))continue;
    if(a.ready&&!a.ready(seconds,mask))continue;
    adviceQueue.splice(adviceQueue.indexOf(a),1);

@@ -11,6 +11,8 @@ from grip import Grip
 import corners, corner_advice, planner
 import history, overlay
 from radio import LINES
+from answers import phrase as answer_phrase
+from speech import UK_NAMES
 from pitstop import PitStop
 from stint import Stint
 from engineer import Engineer, plural
@@ -33,7 +35,7 @@ VOICE_PHASES = frozenset("queued start end skip cancel error resume ready off".s
 VOICE_FIELDS = {
     "plan_id": frozenset("ABC"),
     "tip": frozenset("brake_earlier brake_later gas_earlier gas_smooth release_smooth long short soft gradual".split()),
-    "kind": frozenset("coach lap engineer test system position fuel weather pit_stop pit_entry tyre_life heat corner strategy".split()),
+    "kind": frozenset("coach lap engineer test system position fuel weather pit_stop pit_entry tyre_life heat corner strategy question".split()),
     "reason": frozenset((
         "stale late busy off hidden history important duplicate quiet expired superseded "
         "pause disconnect device suspended blocked network decode missing timeout car "
@@ -1066,11 +1068,28 @@ def make_app():
             raise web.HTTPConflict()
         return web.json_response(race.stint.snapshot())
 
+    answer_lock = asyncio.Lock()
+
     async def audio(r):
         key = r.match_info["key"]
         name = r.query.get("voice", "denis")
         if name not in race.voices:
             raise web.HTTPNotFound()
+        if key == "answer":
+            sid = r.query.get("sid")
+            if source != "live" or not sid or sid != race.engine.sid:
+                raise web.HTTPForbidden()
+            try:
+                text = answer_phrase(r.query["code"], r.query.get("n"), name in UK_NAMES)
+            except (ValueError, KeyError, TypeError):
+                raise web.HTTPBadRequest()
+            if answer_lock.locked():
+                raise web.HTTPTooManyRequests()
+            async with answer_lock:
+                wav = await asyncio.to_thread(race.voices[name].wav, text)
+            if race.engine.sid != sid:
+                raise web.HTTPConflict()
+            return web.Response(body=wav, content_type="audio/wav", headers={"Cache-Control":"no-store"})
         if key == "test" and name != "denis":
             b = await asyncio.to_thread(race.voices[name].wav, TEST)
             return web.Response(body=b, content_type="audio/wav", headers={"Cache-Control":"no-store"})
@@ -1124,7 +1143,7 @@ def make_app():
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|road|approach|locale|uk|vision|analysis|strategy-view|strategy-live|corner-view|heat|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|questions|answers|road|approach|locale|uk|vision|analysis|strategy-view|strategy-live|corner-view|heat|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/compare", compare),
             web.post("/api/v1/reference", reference),
             web.post("/api/v1/tyres", tyres),
