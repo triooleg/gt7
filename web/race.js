@@ -45,7 +45,16 @@ article{display:flex;flex-direction:column;justify-content:space-between;padding
 #stop{background:var(--red)}.car{display:grid;grid-template-columns:1fr 42% 1fr;grid-template-rows:1fr 1fr;place-items:center;height:68%;min-height:0}
 .car svg{width:100%;height:100%;grid-column:2;grid-row:1/3}
 .car b{font-size:1.57em;letter-spacing:-.05em}.car b:nth-of-type(even){justify-self:end}.car b:nth-of-type(odd){justify-self:start}
-#fuelbar{background:var(--blue)}.fuel{display:grid;gap:.36em}.fuel b{font-size:1.14em}
+#fuelPanel{display:grid;grid-template-columns:auto 1fr;gap:.18em .4em;align-items:center;
+ min-height:44px;flex:none;background:transparent;border:none;border-top:1px solid #323b42;
+ border-radius:0;padding:.38em 0 0;text-align:left;line-height:1.12}
+#fuelPanel:active{background:#202931}
+#fuelPanel b{font-size:1.14em;white-space:nowrap;text-align:right}
+#fuelPanel .bar{grid-column:1/-1;height:.42em;margin-top:.15em}
+#fuelbar{background:var(--blue)}#range{color:var(--blue)}
+#fuelDetail{overflow:auto;overscroll-behavior:contain}
+#fuelDetail button{min-height:44px}
+#fuelDetail p{white-space:pre-line}
 footer{padding:0 1.3em;gap:1.3em;position:relative;background:linear-gradient(105deg,#22301c,#121a19 42%,#10161b);border-color:#364832}
 #arrow{height:70%;aspect-ratio:1;color:var(--green);background:#b5ff4213;border-radius:20%;display:grid;place-items:center}#arrow svg{width:76%}
 #cue{font-size:2.07em;letter-spacing:-.038em;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -70,7 +79,7 @@ article{padding:1em .92em}.core{grid-area:2/1/3/3;padding:1em 1.25em}
 article:first-child{grid-area:4/1}article:last-child{grid-area:4/2}
 #delta{font-size:2.95em;font-weight:700}#result{letter-spacing:.02em;font-size:.68em}article:not(.core) small{font-size:.71em;letter-spacing:.04em}
 .times b{font-size:1em}.times{gap:.48em}#graph{height:29%}
-.car{grid-template-columns:1fr 46% 1fr;height:62%}.car b{font-size:1.28em}.fuel .between{display:grid;grid-template-columns:1fr 1fr;gap:.3em}.fuel small{grid-column:1/3}.fuel b{font-size:1.06em}#range{text-align:right;white-space:nowrap}
+.car{grid-template-columns:1fr 46% 1fr;height:62%}.car b{font-size:1.28em}
 footer{grid-area:3/1/4/3;display:grid;grid-template-columns:21% 34% 1fr;grid-template-rows:54% 46%;padding:.6em 1.12em .8em;gap:0}
 #arrow{height:auto;width:82%;max-height:100%}#prompt{grid-area:1/2/2/4}#cue{font-size:min(1.8em,var(--size,1.8em))!important}#zone{font-size:.76em}.target{padding-left:1.1em;align-self:center}
 .target:nth-of-type(3){grid-area:2/1/3/3;padding-left:0;border:0}
@@ -90,7 +99,6 @@ dialog h2{font-size:1.1em}
 #arrow svg{height:76%}
 #arrow{min-width:0}
 #arrow.idle{background:transparent}
-#range{white-space:nowrap}
 #detail{overflow:auto;overscroll-behavior:contain}
 #detail input{font-size:max(16px,1em)}
 #detail label{flex-wrap:wrap}
@@ -101,8 +109,7 @@ dialog h2{font-size:1.1em}
  .target{min-width:0}
  #entry{font-size:1.65em}
  #entry.time{font-size:1.24em}
- #range,#fuel{font-size:1.22em}
- .fuel{padding-top:.55em;border-top:1px solid #323b42}
+ #fuelPanel b{font-size:1.14em;letter-spacing:-.02em}
  .times{gap:.76em}
  .times b{font-size:1.08em}
  #cue{font-weight:700}
@@ -152,7 +159,9 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 <path d="M27 47Q50 36 73 47L65 67Q50 61 35 67ZM27 56L33 74 32 101 27 109ZM73 56L67 74 68 101 73 109ZM33 107Q50 114 67 107L72 126Q50 135 28 126Z" fill="#10181f" stroke="#314253"/>
 <path d="M25 135H40M60 135H75" stroke="#ff715f" stroke-width="4"/><path d="M18 144H82V151H18Z" stroke="#819098" fill="#20272c"/>
 <g fill="#65d6ff"><rect id="t0" x="9" y="24" width="10" height="29" rx="3"/><rect id="t1" x="81" y="24" width="10" height="29" rx="3"/><rect id="t2" x="9" y="105" width="10" height="29" rx="3"/><rect id="t3" x="81" y="105" width="10" height="29" rx="3"/></g></svg></div>
-<div class="fuel"><div class="between"><small>Топливо</small><b id="fuel"></b><b id="range" style="color:var(--blue)"></b></div><div class="bar"><i id="fuelbar"></i></div></div></article>
+<button id="fuelPanel" aria-label="Топливо и прогноз" aria-haspopup="dialog">
+<small>Топливо</small><b id="fuel"></b><small>Запас</small><b id="range"></b>
+<small>Финиш</small><b id="balance"></b><span class="bar"><i id="fuelbar"></i></span></button></article>
 </section>
 <footer><div id="arrow"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"><path id="dir"/></svg></div>
 <div id="prompt"><small id="zone"></small><div id="cue"></div></div>
@@ -167,7 +176,12 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 <p>Условный диапазон прогрева · °C. Настрой под свои шины. Это ориентир, а не официальные пороги GT7.</p>
 <form id="limits" class="row"><label>От <input required type="number" min="0" max="200" step="0.1" id="low"></label><label>До <input required type="number" min="0" max="200" step="0.1" id="high"></label><button>Сохранить</button></form>
 <p id="notice" role="status"></p>
-<p>Скорость по окружности шины · Δ к скорости машины. В поворотах скорости колёс могут различаться. Прочерк означает, что данных нет.</p></dialog>`;
+<p>Скорость по окружности шины · Δ к скорости машины. В поворотах скорости колёс могут различаться. Прочерк означает, что данных нет.</p></dialog>
+<dialog id="fuelDetail" aria-labelledby="fuelHeading">
+<div class="between"><h2 id="fuelHeading">Топливо и прогноз</h2><button id="fuelBack">Закрыть</button></div>
+<p id="fuelInfo"></p><p id="fuelPlan"></p>
+<p>Баланс на финише учитывает резерв. Минус показывает, сколько не хватает до финиша, плюс — остаток сверх резерва. Проценты считаются от полного бака.</p>
+</dialog>`;
  const ids=Object.fromEntries([...root.querySelectorAll('[id]')].map(el=>[el.id,el])),q=k=>ids[k],put=(k,v)=>{if(q(k).textContent!==String(v))q(k).textContent=v},num=Number.isFinite;
  const fmt=n=>num(n)&&n>0?Math.floor(n/60000)+':'+(n%60000/1000).toFixed(3).padStart(6,'0'):'—';
  let lo=70,hi=95,latest=[];
@@ -199,6 +213,8 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  const el=document.createElement('div');el.style.cssText='background:#0c1116;padding:.8em;border-radius:.6em;line-height:1.6';el.innerHTML='<small style="letter-spacing:0;font-size:.71em">'+label+'</small><div style="font-size:1.65em;font-weight:bold;color:#bdff43"></div><div></div><div style="color:#65d6ff"></div>';const wear=document.createElement('div');wear.style.color='#d3dce4';wear.hidden=true;el.appendChild(wear);q('wheelGrid').appendChild(el);return el});
  q('wheels').onclick=()=>q('detail').showModal();q('wheels').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();q('wheels').click()}};
  q('back').onclick=()=>q('detail').close();
+ q('fuelPanel').onclick=()=>{q('fuelDetail').showModal();refresh()};
+ q('fuelBack').onclick=()=>q('fuelDetail').close();
  const modal=root.querySelector('dialog'),bars=Array.from({length:28},()=>q('rpmbar').appendChild(document.createElement('i')));
  q('close').onclick=()=>modal.close();q('menu').onclick=()=>modal.showModal();
  q('full').hidden=!document.fullscreenEnabled;
@@ -268,6 +284,54 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
    }
    refresh();
  }
+ function showFuel(m,f,ok,age,status){
+   const valid=ok&&num(f.fuel),pct=m.litres!==true;
+   const p=m.plan;
+   const plan=valid&&!f.finished&&p&&(p.sid==null||p.sid===f.sid)&&(p.lap==null||p.lap===f.lap)&&
+     !(num(p.seq)&&num(f.seq)&&p.seq>f.seq)?p:null;
+   const unit=pct?'%':' л';
+   const fixed=n=>n>0&&n<.05?'<0,1':n.toFixed(1).replace('.',',');
+   const amount=n=>num(n)?fixed(pct?n*100/f.capacity:n)+unit:'—';
+   const fuel=amount(f.fuel);
+   const range=num(plan?.range)&&plan.range>=0?fixed(plan.range)+' кр.':'—';
+   const field=pct?'balance_pct':'balance';
+   const oldAdd=pct?plan?.add_pct:plan?.add;
+   // Старые планы содержат лишь дефицит. Нулевой долив не доказывает нулевой баланс.
+   const balance=!plan||!(f.total>0)?null:field in plan?plan[field]:oldAdd>0?-oldAdd:null;
+   const sign=balance<0?'−':balance>0?'+':'';
+   const finish=num(balance)?sign+fixed(Math.abs(balance))+unit:'—';
+   put('fuel',fuel);put('range',range);put('balance',finish);
+   q('balance').style.color=balance<0?'var(--red)':balance>0?'var(--green)':'';
+   q('fuelbar').style.width=(valid?Math.min(100,f.fuel*100/f.capacity):0)+'%';
+   if(q('fuelDetail').open){
+     const source=demo||m.source==='demo'?'ДЕМО':'GT7';
+     const reason=!ok?status:!valid?'Нет данных бака':f.finished?'Заезд завершён':'Недостаточно данных о расходе';
+     const info=[
+       'В баке · '+fuel+' · '+(valid?source+' · '+Math.round(age)+' мс':reason),
+       'Запас · '+range+' · '+(range==='—'?reason:'расчёт с резервом'),
+       'Баланс на финише · '+finish+' · '+(num(balance)?'расчёт':valid&&!f.finished&&!(f.total>0)?'финиш неизвестен':reason)
+     ];
+     put('fuelInfo',info.join('\n'));
+     const details=[];
+     if(plan){
+       const where=({line:'на линии старта',distance:'по дистанции',profile:'по расходу эталона',
+         service:'после обслуживания',threat:'при риске нехватки топлива'})[plan.source];
+       const seconds=num(f.mono)&&num(plan.stamp)?Math.max(0,Math.round(f.mono-plan.stamp+age/1000)):null;
+       details.push('Прогноз'+(where?' '+where:'')+(seconds!==null?' · '+seconds+' с назад':''));
+       if(num(plan.rate))details.push('На круг · '+amount(plan.rate));
+       if(num(plan.reserve))details.push('Резерв · '+amount(plan.reserve));
+       if(plan.pit_lap>0){
+         details.push('В боксы в конце круга '+plan.pit_lap,
+           'При въезде · '+amount(plan.entry_fuel),'Долить · '+amount(plan.fill),'После заправки · '+amount(plan.target));
+       }
+       if(plan.reason==='multiple')details.push('Потребуется несколько остановок');
+       if(plan.reason==='short'||plan.status==='save')details.push('Экономьте топливо');
+       if(plan.warning)details.push(plan.warning);
+     }
+     put('fuelPlan',details.join('\n'));
+   }
+   return plan;
+ }
  function render(m,coach,profile){
  const now=performance.now(),age=demo?0:now-received,ok=m.state==='running'&&m.f&&age<750;
  const fresh=ok&&!m.f.finished&&age<=180;
@@ -276,7 +340,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  const pt=locked?profile.path[coach.index]:null;
  const f=ok?{...m.f}:{};
  if(!pt)f.delta=null;
- if(!num(f.fuel)||f.fuel<0||!num(f.capacity)||f.capacity<=0)f.fuel=null;
+ if(!num(f.fuel)||f.fuel<0||!num(f.capacity)||f.capacity<=0||f.fuel>f.capacity)f.fuel=null;
  if(history.length&&history.at(-1)[0]>f.t)history=[];
  const change=pt&&num(f.speed)&&num(pt[5])?Math.round(f.speed-pt[5]):null;
  put('pace',change===null?'':'К эталону '+(change>0?'+':'')+change);
@@ -287,15 +351,17 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  const coachOn=q('quickCoach').ariaPressed==='true';
  const coachMessage=q('quickCoach').dataset.status||(coachOn&&!pt&&ok&&!f.lid?'Жду заезд':'');
  put('vehicle',ok?m.carName||'':'');
- put('name',(ok&&m.trackName&&m.trackName!=='Трасса не определена'?m.trackName:'')||coachMessage||(pt&&trackTitle(profile)?(coachOn?'':'Тренер · ')+trackTitle(profile):
-  coachOn?(ok?'Поиск позиции':'Жду заезд'):'Гоночный инженер'));
+ const track=ok&&(m.trackName??(pt&&trackTitle(profile)));
+ const title=track&&track!=='Трасса не определена'&&track!=='Мой круг'?track:'';
+ put('name',coachOn?'Тренер · '+(title||'ищу трассу'):title||coachMessage||'Гоночный инженер');
+ q('name').title=q('name').textContent;
  put('lap',f.finished?'Финиш':f.lap>0?f.lap+(f.total?' / '+f.total:''):'—');
  put('now',fmt(f.t*1000));put('last',fmt(f.last));put('refLabel',pt?'Эталон':'Лучший');put('ref',fmt(pt?profile.times?.[0]?.[1]:f.best));
  put('km',num(f.speed)?Math.round(f.speed):'—');put('gear',f.gear??'—');put('rev',f.rpm??'—');
  bars.forEach((el,i)=>el.style.background=i<28*f.rpm/max?'#bdff43':'#344048');
  put('delta',num(f.delta)?(f.delta>0?'+':f.delta<0?'−':'')+(Math.abs(f.delta)/1000).toFixed(3):'—');
  put('result',!num(f.delta)?'':f.delta>0?'потеря':f.delta<0?'выигрыш':'ровно');plot(f);
- for(const [id,bar,n] of [['gas','go',f.gas],['brake','stop',f.brake],['fuel','fuelbar',num(f.fuel)&&f.capacity>0?f.fuel/f.capacity*100:null]]){
+ for(const [id,bar,n] of [['gas','go',f.gas],['brake','stop',f.brake]]){
  put(id,num(n)?Math.round(n)+'%':'—');q(bar).style.width=(num(n)?Math.min(100,Math.max(0,n)):0)+'%'}
  const temps=f.tyres||[],hot=Math.max(...temps),cold=Math.min(...temps);
  put('wheelInfo',(ok&&m.serviceSummary?m.serviceSummary+' · ':'')+(ok&&m.carName?m.carName+' · ':'')+(demo||m.source==='demo'?'ДЕМО · ':'')+(ok&&num(f.speed)?'Машина '+Math.round(f.speed)+' км/ч':'Нет свежих данных'));
@@ -315,14 +381,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  put('rubber',ok&&m.compound?m.compound:'°C');
  put('temp',fresh&&num(m.checkIn)?'≈ '+m.checkIn+' кр.':temps.length===4&&temps.every(num)?'Δ '+Math.round(hot-cold)+'°':'');
  paint(temps);
- const deficit=ok&&num(f.fuel)&&m.litres===true&&num(m.plan?.add)&&m.plan.add>0;
- const shortage=ok&&num(f.fuel)&&m.litres!==true&&num(m.plan?.add_pct)&&m.plan.add_pct>0;
- put('range',ok&&num(f.fuel)&&num(m.plan?.range)?m.plan.range.toFixed(1)+' кр.':'—');
- if(deficit){
- put('range','−'+Math.ceil(m.plan.add)+' л');q('range').style.color='#ff786d'
- }else if(shortage){
- put('range','−'+Math.ceil(m.plan.add_pct)+'%');q('range').style.color='#ff786d'
- }else q('range').style.color='#65d6ff';
+ const plan=showFuel(m,f,ok,age,status);
  if(!fresh||(!pt&&(spoken?.action||spoken?.priority===4)))clear();
  const active=spoken&&now>=spoken.start&&now<spoken.end?spoken:null;
  const action=active?.action;
@@ -345,7 +404,10 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  put('zone',!ok?'Состояние':z?'Зона '+z.n+' / '+profile.zones.length+' · '+z.side+(z.gain?' · −'+(z.gain/1000).toFixed(2)+' с':''):'Гоночный инженер');
  let line=!ok?status:f.finished?'Финиш':!fresh?'Синхронизация':active?.text||m.err||(z?z.side+' поворот':pt?'Прямая':coachOn?(coachMessage||'Поиск позиции'):m.reference?'Сравнение с эталоном':'Заезд без тренера');
  if(fresh&&m.pitStop?.active&&!active)line=m.serviceSummary||'Пит-стоп';
- if(!active&&fresh&&deficit&&!mark&&!m.pitStop?.active)line='Не хватает '+Math.ceil(m.plan.add)+' л';
+ if(!active&&fresh&&!mark&&!m.pitStop?.active){
+   if(plan?.status==='pit'&&plan.pit_lap>=f.lap)line='Боксы в конце круга '+plan.pit_lap;
+   if(plan?.status==='save')line='Экономьте топливо';
+ }
  put('cue',line);q('cue').title=line;q('cue').style.setProperty('--size',line.length>23?'1.02em':line.length>17?'1.34em':'1.8em');q('cue').style.fontSize=line.length>24?'1.15em':line.length>17?'1.55em':'2em';
  put('mark',mark?words||'До отметки':'Запас');put('distance',mark?'≈ '+Math.round(gap):ok&&num(f.fuel)&&f.capacity>0?Math.round(f.fuel*100/f.capacity):'—');put('unit',mark?'м':num(f.fuel)&&f.capacity>0?'%':'');
  q('entry').classList.toggle('time',!pt);

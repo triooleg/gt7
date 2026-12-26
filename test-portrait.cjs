@@ -4,7 +4,7 @@ const {pathToFileURL}=require('node:url');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const sizes=[[360,720],[390,844],[430,932],[360,560],[844,390]];
+const sizes=[[360,740],[360,720],[390,844],[430,932],[360,560],[844,390]];
 const capture=process.env.PORTRAIT_SHOTS;
 const demo=pathToFileURL(path.resolve('portrait.html')).href;
 const profile={
@@ -83,16 +83,20 @@ async function run(engine){
    await p.evaluate(()=>{
     clearInterval(pump);
     const f=sample.f;
-    guide.path[0][3]=3.50;
+    guide.path=Array.from({length:150},(_,i)=>[2*i,0,0,i*.05,2*i,144]);
+    attachGuide(guide);
     for(let i=0;i<8;i++){
      const now=performance.now();
      offsets=[{at:now,rtt:2,offset:0}];
-     Object.assign(f,{seq:i+1,t:3+i*.05,pos:[0,0,0],mono:(now-15)/1000});
+     Object.assign(f,{seq:i+1,speed:144,t:3.15+i*.05,pos:[126+2*i,0,0],mono:(now-15)/1000});
      push();
     }
    });
    assert(await p.evaluate(()=>trainer.locked&&logs.some(e=>e.key==='brake'&&e.lead_ms===480&&e.phase==='start')));
    await p.evaluate(()=>{
+    Object.assign(sample.f,{t:3.55,pos:[138,0,0],seq:9,mono:(performance.now()-15)/1000});push();
+    if(!trainer.reversed||trainer.locked||guideSound||!logs.some(e=>e.reason==='reverse'))throw Error('reverse');
+    sample.f.speed=182;sample.f.delta=-137;
     delete sample.f.pos;delete sample.f.mono;
     window.pump=setInterval(push,50);
     sample.f.car=99;push()
@@ -110,6 +114,11 @@ async function run(engine){
    await p.waitForFunction(()=>guide.version==='learned1'&&!!clips.r103);
    await p.evaluate(()=>{sample.f.car=3659;sample.f.lid='l';push()});
    await p.waitForFunction(()=>guide.reference==='personal'&&confirmed==='l');
+   assert(await p.evaluate(()=>{
+    Object.assign(sample.f,{sid:'second',lid:'new'});push();
+    const reset=!confirmed&&!trainer.locked&&raceView.q('name').textContent==='Тренер · ищу трассу'&&!$('targets').textContent;
+    Object.assign(sample.f,{sid:'s',lid:'l'});push();return reset;
+   }));
    await p.click('#quickCoach');
    assert(await p.evaluate(()=>!trainer&&enabled&&!panel.open));
    await p.click('#raceVoice');
@@ -118,6 +127,11 @@ async function run(engine){
    await p.click('#raceVoice');
    await p.evaluate(()=>{
     cancel();
+    sample.plan={version:2};
+    queueUpdate({kind:'fuel',id:'old',sid:'s',lap:4,planVersion:1,ttl:18,voice:selector.value});
+    push();
+    if(raceUpdates.has('fuel')||current?.id==='old')throw Error('stale plan');
+    delete sample.plan;
     sample.f.gridPosition=3;
     for(const [kind,id] of [['lap_result','lap-test'],['fuel','fuel-test'],['position','pass-test']]){
      ws.onmessage({data:JSON.stringify({kind,id,type:'event',text:id,priority:2,ttl:18,sid:'s',
@@ -235,6 +249,10 @@ async function run(engine){
   await p.evaluate(()=>{
    clearInterval(pump);
    window.view=(m=sample,age=0)=>{last=performance.now();raceView.frame(m,{locked:true,index:0,lid:'l'},guide,age)};
+   sample.litres=true;sample.f.fuel=24.8;
+   sample.plan={range:3.2,balance:-6.4,fill:6.4,target:9,status:'pit',pit_lap:5,source:'line'};
+   const style=raceView.q('km').getRootNode().querySelector('style');
+   style.textContent=style.textContent.replaceAll('env(safe-area-inset-top)','24px').replaceAll('env(safe-area-inset-bottom)','18px');
    guide.trackName='Длинное название трассы для проверки переноса текста в шапке';
    window.runView=()=>{view();raceView.cue('Отпускай тормоз',0,4,{zone:1,priority:4});view()};
    runView();window.renderTimer=setInterval(()=>view(),45)
@@ -245,7 +263,7 @@ async function run(engine){
    const geometry=await p.evaluate(()=>{
     const q=raceView.q,box=k=>q(k).getBoundingClientRect();
     const main=q('km').closest('main');
-    const clipped=[...main.querySelectorAll('article,header,footer,.times,.car,.target')].filter(e=>e.scrollHeight>e.clientHeight+2||e.scrollWidth>e.clientWidth+2);
+    const clipped=[...main.querySelectorAll('article,header,footer,.times,.car,.target,#fuelPanel')].filter(e=>e.scrollHeight>e.clientHeight+2||e.scrollWidth>e.clientWidth+2);
     return [main.scrollWidth<=main.clientWidth+1,box('name').right<=box('lap').left,box('cue').right<=innerWidth,
      q('cue').textContent,q('pace').textContent,q('delta').textContent,clipped.map(e=>e.className||e.tagName)]
    });
@@ -253,6 +271,10 @@ async function run(engine){
    if(capture)await p.screenshot({path:path.join(capture,engine.name()+width+'x'+height+'.png')});
   }
   await p.setViewportSize({width:390,height:844});
+  assert.deepEqual(await p.evaluate(()=>['fuel','range','balance'].map(k=>raceView.q(k).textContent)),['24,8 л','3,2 кр.','−6,4 л']);
+  await p.locator('#fuelPanel').click();
+  if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-fuel.png')});
+  await p.locator('#fuelBack').click();
   await p.getByLabel('Данные четырёх колёс').click();
   await p.evaluate(()=>compounds.frame({stint:{sid:'s',front:'RM',rear:'RH',stop:null,laps:4,loss:6,remaining:2}}));
   assert.match(await p.locator('#stint output').textContent(),/RM \/ RH.*2 кр/);

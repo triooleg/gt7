@@ -23,11 +23,12 @@ const profile={version:'sugo107376',car:3659,name:'Track · Car',length:3551,dur
 Object.assign(f,{lap:1,total:2,car:3659,speed:182,delta:-137,fuel:25,capacity:50});
 m.plan={range:5.8,add:2.5};
 const show=()=>ui.frame(m,coach,profile);
-show();assert.equal(ids.range.textContent,'5.8 кр.');assert.equal(ids.distance.textContent,'≈ 50');
+show();assert.equal(ids.range.textContent,'5,8 кр.');assert.equal(ids.distance.textContent,'≈ 50');
 assert.equal(ids.distance.style.color,'#ffca66');assert.equal(ids.pace.textContent,'К эталону -6');
 assert.equal(ids.delta.textContent,'−0.137');assert.equal(ids.entry.textContent,103);
 m.litres=true;ui.cue('Тормози',0,4);show();
-assert.equal(ids.range.textContent,'−3 л');assert.equal(ids.cue.textContent,'Тормози');
+assert.equal(ids.range.textContent,'5,8 кр.');assert.equal(ids.cue.textContent,'Тормози');
+assert.equal(ids.balance.textContent,'−2,5 л');
 ui.clear();profile.path[0][3]=106;profile.path[0][4]=3541;show();
 assert.equal(ids.distance.textContent,'≈ 70');f.total=1;show();assert.equal(ids.mark.textContent,'Запас');
 f.car=1;show();assert.equal(ids.dir.d,'');assert.equal(ids.delta.textContent,'—');
@@ -43,3 +44,29 @@ m.age=181;show();assert(c.every(e=>e.children[4].hidden&&e.children[4].textConte
 m.age=0;delete f.tyreWearPct;m.raceContext={position:1,fieldSize:10,gapAheadMs:100,source:'unverified'};
 show();assert(!ids.battle);assert(!ids.wearInfo.textContent.includes('%'));
 console.log('wear requires valid direct data, unverified battle hidden PASS');
+
+const fuel=(...expected)=>{show();assert.deepEqual(['fuel','range','balance'].map(k=>ids[k].textContent),expected)};
+Object.assign(f,{fuel:24.8,capacity:50,total:8,mono:140});
+m.plan={range:3.2,balance:-6.4,balance_pct:-12.8,add:3,stamp:125,pit_lap:5,fill:29.5,target:31,status:'pit'};
+fuel('24,8 л','3,2 кр.','−6,4 л');
+ids.fuelPanel.onclick();assert(ids.fuelDetail.open);
+assert.match(ids.fuelPlan.textContent,/круга 5\n.*\nДолить · 29,5 л\nПосле заправки · 31,0 л/);
+m.litres=false;fuel('49,6%','3,2 кр.','−12,8%');
+assert.match(ids.fuelPlan.textContent,/Долить · 59,0%\nПосле заправки · 62,0%/);
+m.plan.balance_pct=8;fuel('49,6%','3,2 кр.','+8,0%');
+m.litres=true;m.plan.balance=2;fuel('24,8 л','3,2 кр.','+2,0 л');
+m.plan.balance=0;f.fuel=0;m.plan.range=0;fuel('0,0 л','0,0 кр.','0,0 л');
+f.total=0;fuel('0,0 л','0,0 кр.','—');assert.match(ids.fuelInfo.textContent,/финиш/i);
+f.total=8;m.plan.balance=null;fuel('0,0 л','0,0 кр.','—');
+f.seq=123;
+for(const binding of [{sid:'prev'},{lap:2},{seq:124}]) {
+ m.plan={range:7,balance:9,...binding};fuel('0,0 л','—','—');
+}
+delete m.plan;fuel('0,0 л','—','—');
+m.age=750;fuel('—','—','—');assert.match(ids.fuelInfo.textContent,/устарел/i);
+m.age=0;ids.fuelBack.onclick();assert(!ids.fuelDetail.open);
+ids.quickCoach.ariaPressed='true';m.trackName='Трасса не определена';show();
+assert.equal(ids.name.textContent,'Тренер · ищу трассу');
+m.trackName='Спа';show();assert.equal(ids.name.textContent,'Тренер · Спа');
+delete m.trackName;coach.locked=false;show();assert.equal(ids.name.textContent,'Тренер · ищу трассу');
+console.log('independent fuel, range, signed finish, details, stale and coach title PASS');
