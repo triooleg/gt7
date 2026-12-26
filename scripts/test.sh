@@ -18,7 +18,7 @@ case "${1:-all}" in
       node "$test"
     done
     exit 0 ;;
-  --portrait) node test-portrait.cjs && node test-dashboard-browser.cjs ;;
+  --portrait) node test-portrait.cjs; exec node test-dashboard-browser.cjs ;;
   all) ;;
   *) echo 'Usage: sh scripts/test.sh [--python|--node|--portrait]' >&2; exit 2 ;;
 esac
