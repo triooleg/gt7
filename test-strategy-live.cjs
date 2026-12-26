@@ -167,5 +167,28 @@ function fixture(extra={},response=()=>result(plan(5))){
     other.tick(.3,{},{plan:{urgent:true}});
     assert.equal(other.voices.length,2);
   }
+  {
+    const chosen={...plan(6),costs:{gain:12,uncertainty:1}};
+    const h=fixture({pace_model:true},()=>({...result(chosen),complete:true}));
+    const key={front:'RH',rear:'RH',surface:'dry',wear_x:1,fuel_x:1};
+    const sources=Array.from({length:8},(_,i)=>({sid:'s',stint:Math.floor(i/4),age:i%4,pace:99+i%4,
+      rate:4.5,started:i+1,excluded:i===3}));
+    const meta={driveProfile:{key,sources,pace:{count:7,median:100},rate:{count:7,median:4.5}},stint:{setLap:1}};
+    for(let i=0;i<=19;i++){h.tick(i,{},meta);await flush()}
+    assert.equal(h.requests.at(-1).live.history.rows.length,7);
+    assert(!h.voices.some(v=>v.key==='paceeco'));
+    for(let i=20;i<=32;i++){h.tick(i,{},meta);await flush()}
+    assert.equal(h.voices.filter(v=>v.key==='paceeco').length,1);
+    h.tick(32.1,{},{...meta,plan:{urgent:true}});
+    assert.equal(h.voices.at(-1).key,'fuelcritical');
+    h.tick(32.2,{},{...meta,stint:{setLap:1,confirm:true}});
+    assert(!h.requests.at(-1).live.history);
+    h.tick(32.3,{},meta);
+    assert(h.requests.at(-1).live.history);
+    h.tick(32.4,{},{...meta,stint:{setLap:1,assessment:{replace:true}}});
+    assert(!h.requests.at(-1).live.history);
+    h.tick(32.5,{},meta,'wet');
+    assert(!h.requests.at(-1).live.history);
+  }
   console.log('Strategy samples, obligations, selection, late requests, fuel units and voice OK');
 })().catch(error=>{console.error(error);process.exitCode=1});

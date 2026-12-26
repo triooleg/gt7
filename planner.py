@@ -4,6 +4,7 @@ from math import ceil, floor, isfinite
 from time import monotonic
 
 from stint import COMPOUNDS
+from pace_cost import PaceCost, compare
 
 EPS = 1e-9
 MAX_STATES = 20000
@@ -75,7 +76,7 @@ class _Race:
         self.observed = self.samples >= 3 and observed is not None
         self.rate = observed if self.observed else rate*factor if rate is not None else None
         self.pace = measured if self.samples >= 3 and measured else pace
-        for data, keys in ((c, ("parallel","change","refuel")), (live, ("passed","changed"))):
+        for data, keys in ((c, ("parallel","change","refuel","pace_model")), (live, ("passed","changed"))):
             for key in keys:
                 if key in data and type(data[key]) is not bool:
                     raise ValueError(key)
@@ -114,6 +115,13 @@ class _Race:
         self.mandatory = max(self.need, len(self.missing), int(self.change))
         self.states = 0
         self.deadline = monotonic()+MAX_SECONDS
+        self.model = None
+        self.fastest = self.pace
+        if c.get("pace_model") and self.pace:
+            weather = _choice(live, "weather", ("dry","damp","wet","heavy"), c.get("weather", "dry"))
+            self.model = PaceCost(live.get("history"), self.compound, weather, self.rate, live.get("age"))
+            if self.model.fit:
+                self.fastest = min(self.fastest, self.model.minimum)
 
     def check(self):
         self.states += 1
@@ -187,17 +195,54 @@ class _Race:
             return
         known = all(a["loss"] is not None for a in actions)
         loss = sum(a["loss"] for a in actions) if known else None
-        seconds = (finish-self.lap+1-self.frac)*self.pace+loss if known and self.pace else None
+        distance = finish-self.lap+1-self.frac
+        projection = self.model and self.model.projection(self.age, self.lap, self.frac, finish, actions)
+        def running(n):
+            if projection and n >= self.lap-1:
+                return projection[n-self.lap+1]
+            return (n-self.lap+1-self.frac)*self.pace
+        seconds = running(finish)+loss if known and self.pace else None
         if scenario != "laps" and known:
             # The clock may expire during a pit visit. Include the service in
             # the corresponding crossing and compare both sides of expiry.
             line = finish-int(scenario=="extra")
             def crossing(n):
-                return (n-self.lap+1-self.frac)*self.pace+sum(a["loss"] for a in actions if a["lap"] <= n)
+                return running(n)+sum(a["loss"] for a in actions if a["lap"] <= n)
             if crossing(line) < self.time-EPS or crossing(line-1) >= self.time-EPS:
                 return
-        return dict(stops=actions, seconds=seconds, loss=loss, laps=finish, scenario=scenario,
+        plan = dict(stops=actions, seconds=seconds, loss=loss, laps=finish, scenario=scenario,
                     confidence="low" if seconds is None else "observed" if self.observed else "estimate")
+
+        if self.model:
+            base = distance*self.pace
+            uncertainty = distance*self.model.uncertainty if projection else None
+            interval = ([seconds-uncertainty, seconds+uncertainty]
+                        if projection and seconds is not None else None)
+            costs = plan["costs"] = dict(model="observed" if projection else "constant",
+                base=base, drift=running(finish)-base, interval=interval, close=False,
+                threshold=None, saving=None, gain=None, uncertainty=uncertainty)
+            # A no-stop counterfactual is comparable only when permitted and
+            # the extra stop is exclusively for fuel on this same set.
+            if (known and distance > 0 and not self.mandatory and len(actions) == 1
+                    and actions[0]["add"] > 0 and not actions[0]["compound"]):
+                target = (self.fuel-self.reserve)/distance
+                def same_finish(cost):
+                    if scenario == "laps":
+                        return True
+                    # A slower lap instead of a stop must cross expiry on
+                    # the same lap, under the same line/extra rule.
+                    def saved(n):
+                        return running(n)+(n-self.lap+1-self.frac)*cost
+                    return saved(line-1) < self.time-EPS <= saved(line)
+                if same_finish(loss/distance):
+                    costs["threshold"] = loss/distance
+                price = self.model.saving_price(target) if projection else None
+                if price and costs["threshold"] is not None:
+                    cost, spread = price
+                    if same_finish(cost):
+                        costs.update(saving=cost*distance, gain=loss-cost*distance,
+                                     uncertainty=uncertainty+spread*distance)
+        return plan
 
     def solve(self, finish, scenario, best, window):
         distance = finish-self.lap+1-self.frac
@@ -218,7 +263,7 @@ class _Race:
         for count in range(minimum, min(finish-self.lap, MAX_STOPS)+1):
             if scenario != "laps" and self.pit is not None:
                 extra = int(scenario=="extra")
-                earliest = (distance-1-extra)*self.pace+max(0,count-extra)*self.pit
+                earliest = (distance-1-extra)*self.fastest+max(0,count-extra)*self.pit
                 if earliest >= self.time-EPS:
                     break
             found = False
@@ -274,6 +319,8 @@ def _calculate(body):
             best = []
             groups.append(best)
             end = nominal+int(scenario=="extra")
+            if not race.laps and race.fastest < race.pace:
+                end = race.lap-1+ceil(race.time/race.fastest+race.frac-EPS)+int(scenario=="extra")
             if end > 1000:
                 raise _Limit
             for finish in range(end, (end-1 if race.laps else race.lap-1), -1):
@@ -283,6 +330,9 @@ def _calculate(body):
     except _Limit:
         result.update(complete=False, reason="limit")
     plans = [g[i] for i in range(3) for g in groups if i<len(g)][:3]
+    if race.model:
+        result["validation"] = race.model.validation
+        compare(plans)
     result.update(plans=plans, window=[min(window),max(window)] if window else None,
                   ranked=bool(plans) and result["complete"] and all(p["seconds"] is not None for p in plans))
     if not result["reason"]:

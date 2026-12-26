@@ -95,3 +95,81 @@ class PlannerTests(unittest.TestCase):
                 calculate(**kwargs)
         with patch("planner.MAX_STATES", 1):
             self.assertFalse(calculate()["complete"])
+
+
+def history(cost=None, count=10, slope=.4, last_slope=None):
+    rows = [[segment, age, 100 + age * (last_slope if segment == 2 and last_slope is not None else slope), 5]
+            for segment in (0, 1, 2) for age in range(count)]
+    if cost is not None:
+        rows.extend([[3, age, 100 + age*slope + cost, 4] for age in range(count)])
+    return dict(compound="RM", weather="dry", rows=rows)
+
+
+class PaceCostTests(unittest.TestCase):
+    def track(self, data=None, **kw):
+        live = dict(age=0, weather="dry", history=data)
+        return calculate(live, laps=10, fuel=41, flow=10, pit=19, pace_model=True, **kw)
+
+    def test_ten_laps_and_saving_price(self):
+        for cost, gain in ((.8, 12), (2.5, -5)):
+            r = self.track(history(cost))
+            p = r["plans"][0]
+            self.assertEqual(p["loss"], 20)
+            self.assertAlmostEqual(p["costs"]["gain"], gain)
+            self.assertAlmostEqual(p["costs"]["saving"], 10*cost)
+            self.assertEqual(p["costs"]["threshold"], 2)
+            self.assertAlmostEqual(p["seconds"], 1038)
+            self.assertEqual(p["costs"]["model"], "observed")
+            self.assertTrue(p["costs"]["close"])
+            self.assertLess(r["validation"]["error"], r["validation"]["baseline"])
+
+    def test_baseline_and_cost_limit(self):
+        r = self.track()
+        p = r["plans"][0]
+        self.assertEqual(p["seconds"], 1020)
+        self.assertEqual(p["costs"]["model"], "constant")
+        self.assertEqual(p["costs"]["threshold"], 2)
+        self.assertIsNone(p["costs"]["saving"])
+        self.assertIsNone(p["costs"]["gain"])
+        self.assertNotIn("costs", calculate()["plans"][0])
+        self.assertIsNone(self.track(history(.8), min_stops=1)["plans"][0]["costs"]["gain"])
+        with patch("planner.MAX_STATES", 1):
+            self.assertFalse(self.track(history(.8))["complete"])
+
+    def test_held_out_and_extrapolation(self):
+        short = self.track(history(count=6))
+        self.assertEqual(short["plans"][0]["costs"]["model"], "constant")
+        bad = self.track(history(last_slope=0))
+        self.assertGreater(bad["validation"]["error"], bad["validation"]["baseline"])
+        self.assertEqual(bad["plans"][0]["seconds"], 1020)
+        for data in [dict(history(), weather="wet"), dict(history(), compound="RH"),
+                     history(count=1), dict(history(), rows=history()["rows"][:10])]:
+            self.assertEqual(self.track(data)["plans"][0]["seconds"], 1020)
+        r = calculate(dict(age=0, weather="dry", history=history(count=3)), laps=3, fuel=50, pace_model=True)
+        self.assertEqual(r["plans"][0]["costs"]["model"], "observed")
+
+    def test_two_stints_and_speech_languages(self):
+        from radio import LINES
+        from ukrainian import translate
+        h = history(count=3)
+        h["rows"] = h["rows"][:6]
+        r = calculate(dict(age=0, weather="dry", history=h), laps=3, fuel=30, pace_model=True)
+        self.assertEqual(r["validation"]["stints"], 2)
+        self.assertEqual(r["validation"]["held"], 3)
+        self.assertEqual(r["plans"][0]["costs"]["model"], "observed")
+        h["rows"].pop()
+        short = calculate(dict(age=0, weather="dry", history=h), laps=3, fuel=30, pace_model=True)
+        self.assertEqual(short["plans"][0]["costs"]["model"], "constant")
+        for key in ("paceeco","pacepit"):
+            self.assertTrue(translate(LINES[key]).startswith("За прогнозом"))
+
+    def test_no_reset_without_replacement(self):
+        r = self.track(history())
+        self.assertTrue(all(abs(p["costs"]["drift"]-18)<1e-6 for p in r["plans"]))
+        self.assertTrue(all(p["stops"][0]["compound"] is None for p in r["plans"]))
+        changed = self.track(history(), min_stops=1, service="tyres")
+        self.assertLess(changed["plans"][0]["costs"]["drift"], 18)
+        self.assertEqual(changed["plans"][0]["loss"], 26)
+        timed = calculate(dict(age=0, weather="dry", history=history()), laps=None,
+                          duration=250, rule="leader", fuel=100, pace_model=True)
+        self.assertFalse(any(p["costs"]["close"] for p in timed["plans"]))

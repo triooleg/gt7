@@ -38,7 +38,7 @@ window.StrategyView=(()=>{
     const remaining=timed&&raw.remaining!==''?minutes('remaining'):null;
     const allowed=Object.keys(names).filter(k=>raw['allowed_'+k]);
     const required=Object.keys(names).filter(k=>raw['required_'+k]);
-    const cfg={unit,capacity,rule:raw.rule,remaining,allowed,required,
+    const cfg={unit,capacity,rule:raw.rule,remaining,allowed,required,pace_model:!!raw.pace_model,
       fuel:number('fuel',0,capacity),reserve:number('reserve',0,capacity),
       rate:number('rate',0,10000,true),pace:number('pace',1,7200,true),
       refuel:raw.refuel,flow:raw.refuel?number('flow',.001,1000,true):null,
@@ -82,6 +82,25 @@ window.StrategyView=(()=>{
     return reason+(ranked&&finite(p.seconds)&&finite(a.seconds)?
       '<br>Разница с A · '+(delta>0?'+':'')+amount(delta,' с'):'');
   }
+  function costDetails(c){
+    if(!c)return '';
+    const sec=v=>amount(v,' с');
+    const rows=['Базовое время · '+sec(c.base)];
+    if(c.model==='observed'){
+      rows.push('Поправка темпа · '+sec(c.drift));
+      if(c.interval)rows.push('Диапазон прогноза · '+amount(c.interval[0])+'–'+sec(c.interval[1]));
+      if(c.close)rows.push('Близкие планы');
+    }else rows.push('Постоянный темп. Нет проверенного прогноза для этого отрезка.');
+    if(finite(c.threshold)){
+      rows.push('Порог окупаемости экономии · '+sec(c.threshold)+' на круг');
+      if(finite(c.saving)){
+        rows.push('Цена экономии · '+sec(c.saving));
+        rows.push((c.gain>=0?'Выгода экономии':'Выгода остановки')+' · '+sec(Math.abs(c.gain)));
+        if(Math.abs(c.gain)<=c.uncertainty)rows.push('Близкие планы');
+      }else rows.push('Цена экономии не измерена для этой цели.');
+    }
+    return '<div class="line">'+rows.join('<br>')+'</div>';
+  }
   function output(result,note,selected){
     if(!result)return escape(note||'Нет расчёта');
     const r=result,unit=r.unit==='l'?' л':'%',fuel=v=>amount(v,unit);
@@ -89,6 +108,8 @@ window.StrategyView=(()=>{
     if(note)parts.push(escape(note));
     if(r.action)parts.push('<strong>'+escape(r.action)+'</strong>');
     if(r.reason)parts.push(r.reason==='fuel'&&finite(r.rate)?'Не хватает топлива при текущем расходе':reasons[r.reason]||'Проверьте параметры');
+    if(r.validation)parts.push('Ошибка прогноза на контрольном отрезке · '+amount(r.validation.error,' с')+
+      ' · постоянный темп · '+amount(r.validation.baseline,' с'));
     if(r.complete===false)parts.push('Перебрана только часть вариантов.');
     if(!r.ranked)parts.push('Без рейтинга по времени.');
     if(r.window?.length===2)parts.push('Окно въезда · круги '+amount(r.window[0])+'–'+amount(r.window[1]));
@@ -109,6 +130,7 @@ window.StrategyView=(()=>{
         '<div class="line">'+compare(p,r.plans[0],r.ranked)+'</div>'+
         (scenarios[p.scenario]||'Дистанция')+' · '+amount(p.laps)+' кр. · '+(confidence[p.confidence]||'доверие неизвестно')+
         '<div class="line">'+(schedule||'Без остановок')+'</div>Время · '+amount(p.seconds,' с')+' · потери '+amount(p.loss,' с')+
+        costDetails(p.costs)+
         '<button type="button" data-plan="'+i+'">'+(p===selected?'Вернуть автовыбор':'Выбрать план '+'ABC'[i])+'</button></div>';
     });
     return parts.map(t=>'<div class="line">'+t+'</div>').join('')+plans.join('');
@@ -149,6 +171,8 @@ window.StrategyView=(()=>{
      ${select('unit','Топливо и расход',{'%':'% полного бака',l:'Литры'})}
      <div class="pairs">${field('capacity','Ёмкость',100)+field('fuel','В начале',100)+field('reserve','Резерв',1)+field('rate','Расход на круг')}</div>
      ${field('pace','Темп круга, с')}
+     ${check('pace_model','Учитывать темп по возрасту шин и цену экономии')}
+     <p>Для прогноза нужны два отрезка на одном составе в активном профиле. Экономия сравнивается с одной дополнительной заправкой.</p>
      <details><summary>Пит-лейн и обслуживание</summary>
       ${check('refuel','Разрешена дозаправка',true)+field('flow','Подтверждённая скорость, л/с')}
       <p>В режиме процентов время дозаправки без известной ёмкости в литрах недоступно.</p>

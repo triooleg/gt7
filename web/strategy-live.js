@@ -19,13 +19,33 @@ const StrategyLive=(()=>{
     return first||null;
   }
 
+  // Keep the authenticated strategy payload compact. Segment numbers are
+  // chronological within this request, never session or lap identifiers.
+  function paceHistory(profile,front,rear,surface,capacity){
+    const k=profile?.key;
+    if(!k||front==='unknown'||front!==rear||k.front!==front||k.rear!==rear||
+       k.surface!==surface||!(k.fuel_x>0&&k.wear_x>0)||!Array.isArray(profile.sources))return;
+    const rows=[],ids=new Map();
+    const sources=profile.sources.filter(r=>!r.excluded&&r.sid&&r.started!=null&&
+      Number.isInteger(r.stint)&&Number.isInteger(r.age)&&finite(r.pace)&&r.pace>5)
+      .sort((a,b)=>a.started<b.started?-1:a.started>b.started?1:a.lap-b.lap).slice(-48);
+    for(const r of sources){
+      const id=r.sid+'/'+r.stint;
+      if(!ids.has(id))ids.set(id,ids.size);
+      rows.push([ids.get(id),r.age,+r.pace.toFixed(3),r.rate>0&&finite(r.rate)?+(r.rate*capacity/100).toFixed(5):null]);
+    }
+    return {weather:surface,compound:front,rows};
+  }
+
   function create(view,request,announce){
+    let cleanLap,paceState,profileSource;
     let revision=0,distance,serviceId,connection=0;
     let config,session,current,report,lastQuery,pending,version=0,choice;
     let raceStart,pausedAt,elapsedPause,condition,line,lastFuel,lastTime,lastSeq;
     let samples,services,initial,front,rear,passed,decision,critical,announced,failedAt;
     function invalidate(){
       version++;revision++;
+      paceState=cleanLap=profileSource=null;
       pending=lastQuery=report=null;
     }
     function reset(){
@@ -71,10 +91,12 @@ const StrategyLive=(()=>{
         (lastTime!==null&&f.mono-lastTime>1.5);
       if(!line||line.lap!==f.lap){
         announced.clear();
+        cleanLap=null;
         if(line&&!line.bad&&!invalid&&f.lap===line.lap+1){
           const pace=f.last>0?f.last/1000:f.mono-line.time,rate=line.fuel-fuel;
           if(pace>5&&rate>0&&Math.abs(f.mono-line.time-pace)<Math.max(2,pace*.05)){
             samples.push({pace,rate});
+            cleanLap=line.lap;
             if(samples.length>9)samples.shift();
           }
         }
@@ -163,6 +185,7 @@ const StrategyLive=(()=>{
       const valid=()=>!!(connection===epoch&&session===sid&&line?.lap===lap&&current?.fresh&&config&&
         (danger?critical||report?.urgent:rev===revision&&!pending&&!critical&&!report?.urgent&&
           card?.plan_id===report?.plan_id&&card?.sid===report?.sid&&
+          (tag!=='pace'||paceState?.key===key&&paceState.confirmed)&&
           (tag!=='box'||current.canEnter&&card.chosen.stops[0].add===report.chosen?.stops[0]?.add)));
       if(valid()){
         const record={revision:rev,source_seq:f.seq,plan_id:danger?null:card.plan_id,
@@ -170,6 +193,27 @@ const StrategyLive=(()=>{
         announced.set(token,record);
         if(announce(key,f,valid,record)===false)record.release();
       }
+    }
+
+    function comparePace(f){
+      const costs=report.chosen?.costs;
+      if(!config.pace_model||!report.complete||!finite(costs?.gain)||!finite(costs.uncertainty)||
+         Math.abs(costs.gain)<=Math.max(.1,costs.uncertainty)||line.bad||cleanLap!==f.lap-1){
+        paceState=null;
+        return;
+      }
+      const key=costs.gain>0?'paceeco':'pacepit';
+      const group=[revision,report.scenario,report.chosen.laps,signature(report.chosen)].join('/');
+      if(paceState?.group!==group||paceState.key!==key){
+        paceState={group,key,lap:cleanLap,confirmed:false};
+        return;
+      }
+      if(paceState.lap===cleanLap)return;
+      if(!paceState.confirmed&&paceState.lap+1===cleanLap){
+        paceState.confirmed=true;
+        voice(key,f,'pace');
+      }
+      paceState.lap=cleanLap;
     }
 
     function frame(m,age=0,surface){
@@ -254,11 +298,16 @@ const StrategyLive=(()=>{
         passed,remaining,previous:(view.selected()||choice)?.stops[0]?.lap??null};
       const deviation=lastQuery&&lastQuery.fraction!=null&&fraction!==null&&rate>0&&
         Math.abs(lastQuery.fuel-fuel-rate*(fraction-lastQuery.fraction))>Math.max(.2,rate*.12);
-      const distanceChanged=distance!==f.total;
+      // An unconfirmed change or a replacement alert from TyreLife makes
+      // extrapolating the previous set unsafe, even after a fuel-only stop.
+      const activeProfile=config.pace_model&&!m.stint?.confirm&&!m.stint?.assessment?.replace?
+        m.driveProfile:null;
+      const distanceChanged=distance!==f.total||profileSource!==activeProfile;
+      profileSource=activeProfile;
       distance=f.total;
       const material=lastCondition!==condition||served||distanceChanged||refuel||
         (line.change&&change!==line.change);
-      if(material)revision++;
+      if(material){revision++;paceState=null}
       const transition=material||lastQuery?.lap!==f.lap||change!==line.change||before!==decision||
         wasPassed!==passed||refuel||critical!==wasCritical;
       const now=f.mono;
@@ -269,6 +318,7 @@ const StrategyLive=(()=>{
         }
         line.change=change;
         line.queryTime=now;
+        if(activeProfile)liveData.history=paceHistory(activeProfile,front,rear,surface,capacity);
         calculate({...liveData,sid:session,revision,source_seq:f.seq},observations);
       }
       if(critical||report?.urgent)voice('fuelcritical',f,'danger');
@@ -282,6 +332,7 @@ const StrategyLive=(()=>{
         range:report.rate>0?Math.max(0,(fuel-config.reserve)/report.rate):report.range};
       if(report.reason==='selection')return;
       if(pending||critical||report.urgent||m.reversed||f.gear==='R')return;
+      if(config.pace_model&&stop?.lap!==f.lap)comparePace(f);
       if(stop?.lap===f.lap&&current.canEnter){
         const litres=stop.add;
         voice(config.unit==='l'&&Number.isInteger(litres)&&litres>0&&litres<=200?'box'+litres:'box',f,'box');

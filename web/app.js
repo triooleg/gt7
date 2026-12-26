@@ -981,7 +981,9 @@ async function requestPlan(body){
  return data;
 }
 function announcePlan(key,f,valid,meta){
- const label=key==='fuelcritical'?'Критический остаток топлива':
+ const label=key==='paceeco'?'По прогнозу экономить быстрее.':
+   key==='pacepit'?'По прогнозу остановка быстрее.':
+   key==='fuelcritical'?'Критический остаток топлива':
    key.startsWith('save')?'Экономия · '+(Number(key.slice(4))/10).toFixed(1)+' л/круг':
    'В боксы на этом круге'+(key==='box'?'':' · долить '+key.slice(3)+' л');
  return enqueueAdvice(key,'strategy',label,f,valid,20000,undefined,meta);

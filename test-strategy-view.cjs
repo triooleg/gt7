@@ -57,6 +57,10 @@ view.update({...report,plans:[{...plan,seconds:null,loss:null,stops:[{...stop,lo
 assert.match(output.innerHTML,/часть вариантов.*Без рейтинга.*2–4.*Долить 8%.*Потеря · —/);
 assert.match(output.innerHTML,/сменить шины, состав не указан/);
 assert.doesNotMatch(output.innerHTML,/undefined|NaN/);
+view.update({...report,plans:[{...plan,costs:{model:'observed',base:500,drift:4,
+  interval:[535,542],close:true,threshold:2,gain:12,saving:8}}]});
+assert.match(output.innerHTML,/Поправка темпа.*4 с.*535–542 с.*Близкие планы/);
+assert.match(output.innerHTML,/Порог.*2 с.*12 с/);
 view.deactivate();assert.equal(view.config(),null);assert.equal(view.selected(),null);
 assert.equal(output.innerHTML,'');assert(changes>=5);
 console.log('Strategy input, templates, timing, validation, estimates, plan choice and reset PASS');
