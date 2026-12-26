@@ -168,6 +168,19 @@ class Race(asyncio.DatagramProtocol):
         if self.voice_task is None or self.voice_task.done():
             self.voice_task = asyncio.create_task(self.voice_loop())
 
+    def current_plan(self, event):
+        if not event or event.get("kind") != "fuel" or "planVersion" not in event:
+            return True
+        return (event["sid"] == self.engine.sid and event["lap"] == self.engine.lap
+                and event["planVersion"] == (self.engine.plan or {}).get("version"))
+
+    def discard_old_plan(self):
+        item = self.updates.get("fuel")
+        if item and not self.current_plan(item[0]):
+            del self.updates["fuel"]
+        if not self.current_plan(self.event):
+            self.event = None
+
     async def voice_loop(self):
         while self.pending or self.lap_pending or self.updates:
             if self.pending and self.pending[0]["priority"] >= 3:
@@ -182,7 +195,7 @@ class Race(asyncio.DatagramProtocol):
             else:
                 e, generation, stamp = self.pending
                 self.pending = None
-            if self.generation == generation and clock() - stamp < e["ttl"]:
+            if self.current_plan(e) and self.generation == generation and clock() - stamp < e["ttl"]:
                 await self.render(e, generation, stamp)
 
     async def render(self, e, generation, since):
@@ -203,6 +216,7 @@ class Race(asyncio.DatagramProtocol):
         self.stats["tts_ms"] = round(age * 1000)
         if (
             generation != self.generation
+            or not self.current_plan(e)
             or age >= e["ttl"]
             or self.state() != "running"
         ):
@@ -296,7 +310,29 @@ class Race(asyncio.DatagramProtocol):
             if notice:
                 self.emit(dict(id=secrets.token_hex(16), kind="tyre_life", sid=sid, text=notice,
                                lap=f["lap"], priority=2, ttl=50))
+        self.discard_old_plan()
         self.processing.append(round((clock() - now) * 1000, 3))
+
+    def fuel_metrics(self, state):
+        f, p = self.frame or {}, self.engine.plan or {}
+        litres = self.engine.profile.get("litres") is True
+        capacity, level = f.get("capacity"), f.get("fuel")
+        if not capacity or level is None or not 0 <= level <= capacity:
+            level = None
+        elif not litres:
+            level = 100 * level / capacity
+
+        def metric(value, unit, source_name, stamp):
+            age = max(0, round((clock()-stamp)*1000)) if stamp is not None else None
+            status = "missing" if value is None else "available" if state == "running" else "stale"
+            return dict(value=value, unit=unit, source=source_name, age_ms=age, state=status)
+
+        unit = "l" if litres else "%"
+        return dict(sid=f.get("sid"), lap=f.get("lap"), seq=f.get("seq"),
+                    level=metric(level, unit, source, self.last if f else None),
+                    range=metric(p.get("range"), "lap", "estimate", self.last if p else None),
+                    balance=metric(p.get("balance" if litres else "balance_pct"),
+                                   unit, "estimate", p.get("stamp")))
 
     def snapshot(self):
         state = self.state()
@@ -316,6 +352,7 @@ class Race(asyncio.DatagramProtocol):
             clients=len(self.clients),
             free=round(self.db.free / 2**30, 1),
             plan=self.engine.plan,
+            fuelMetrics=self.fuel_metrics(state),
             pitStop=self.pit_stop,
             stint=self.stint.snapshot() if self.engine.sid else None,
             litres=self.engine.profile.get("litres") is True,
@@ -427,7 +464,7 @@ class Race(asyncio.DatagramProtocol):
                 if not q.empty():
                     event, generation, expires = q.get_nowait()
                     if (
-                        event["voice"] == q.voice and expires > clock()
+                        self.current_plan(event) and event["voice"] == q.voice and expires > clock()
                         and generation == self.generation
                         and self.state() == "running"
                     ):

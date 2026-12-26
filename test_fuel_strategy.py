@@ -1,0 +1,79 @@
+import unittest
+
+from engineer import Engineer
+from strategy import pit_window
+
+
+class FuelStrategyTests(unittest.TestCase):
+    def setUp(self):
+        self.calls = []
+        e = self.e = Engineer(self.calls.append, lambda *_: None, {"litres": True})
+        e.sid, e.lap, e.now, e.tank = "race", 4, 0, 100
+        e.burn.extend([10]*3)
+        self.f = dict(total=8, capacity=100, fuel=21.5, speed=130, brake=0)
+        e.prepare_fuel(self.f)
+
+    def update(self, now=15, fuel=20, **kwargs):
+        self.e.now = now
+        self.e.fuel_update(dict(self.f, t=now, fuel=fuel, **kwargs))
+        return self.e.plan
+
+    def test_one_instruction(self):
+        self.e.lap_length = 4000
+        p = self.update(s=600)
+        self.assertEqual(len(self.calls), 1)
+        self.assertNotIn("на этом круге", self.calls[0]["text"])
+        self.assertIn("Боксы на следующем круге", self.calls[0]["text"])
+        self.assertEqual(self.calls[0]["planVersion"], p["version"])
+        self.assertEqual(p["source"], "distance")
+        self.assertEqual((p["pit_lap"], p["target"], p["fill"]), (5, 31, 29.5))
+        self.assertEqual((p["entry_fuel"], p["deficit"], p["balance"]), (1.5, 29.5, -29.5))
+
+    def test_line_and_confirmed_threat(self):
+        p = self.update()
+        self.assertEqual((p["source"], p["stamp"], p["pit_lap"]), ("line", 0, 5))
+        self.assertNotIn("на этом круге", self.calls[0]["text"])
+        self.update(16, 9)
+        changed = self.update(17, 9)
+        self.assertGreater(changed["version"], p["version"])
+        self.assertEqual(changed["pit_lap"], 4)
+
+    def test_profile(self):
+        self.e.reference = [dict(s=i*100, fuel=40-i*.5) for i in range(11)]
+        self.e.lap_length = 1000
+        p = self.update(match=155, s=160, fuel=19.95)
+        self.assertEqual(p["source"], "profile")
+        self.assertAlmostEqual(p["deficit"], 29.5)
+
+    def test_service(self):
+        old = self.e.plan["version"]
+        self.e.reason = "refuel"
+        self.assertIsNone(self.update(15, 50))
+        p = self.update(16, 60)
+        self.assertIsNone(p)
+        p = self.update(17, 60)
+        self.assertGreater(p["version"], old)
+        self.assertEqual(p["balance"], 9)
+        self.assertIsNone(p["pit_lap"])
+
+    def test_percent(self):
+        self.e.profile.clear()
+        self.e.tank = self.f["capacity"] = 50
+        self.e.prepare_fuel(self.f)
+        p = self.update()
+        self.assertEqual(p["balance_pct"], -58)
+        self.assertNotIn("литр", self.calls[0]["text"])
+
+    def test_boundaries(self):
+        def plan(laps, fuel, rate=10):
+            return pit_window(laps, fuel, rate, 100, 1, {}, lap=4)
+        self.assertEqual(plan(1, 0)["status"], "save")
+        self.assertIsNone(plan(1, 0)["pit_lap"])
+        self.assertTrue(plan(2, 0)["urgent"])
+        self.assertEqual(plan(2, 21)["balance"], 0)
+        self.assertIsNone(plan(2, 21)["pit_lap"])
+        self.assertIsNone(plan(2, 10, 0))
+        self.assertEqual(plan(15, 21)["target"], 100)
+        self.assertEqual(plan(15, 21)["fill"], 99)
+        self.assertEqual(plan(15, 21)["reason"], "multiple")
+        self.assertIsNone(plan(None, 7)["balance"])

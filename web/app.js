@@ -130,6 +130,10 @@ async function recover(gesture=false){
 }
 let lapReport=null;
 const raceUpdates=new Map();
+let fuelVersion=null;
+function outdated(e){
+ return e?.kind==='fuel'&&'planVersion' in e&&e.planVersion!==fuelVersion;
+}
 function queueUpdate(event){
  const old=raceUpdates.get(event.kind);
  if(old)logVoice(old.event,'skip','superseded');
@@ -141,7 +145,7 @@ function playUpdate(f){
   const item=raceUpdates.get(kind);
   if(!item)continue;
   const {event,expires}=item,ttl=(expires-performance.now())/1000;
-  const stale=ttl<=0||!enabled||event.voice!==selector.value||event.sid!==f.sid||
+  const stale=outdated(event)||ttl<=0||!enabled||event.voice!==selector.value||event.sid!==f.sid||
     (kind==='pit_entry'?!f.pitActive:kind==='pit_stop'?f.lap>event.lap+1:event.lap!==f.lap)||f.finished||(kind==='position'&&event.position!==f.gridPosition);
   if(stale){
    logVoice(event,'skip',ttl<=0?'expired':'session');raceUpdates.delete(kind);continue;
@@ -230,7 +234,7 @@ async function speak(e,test=false){
    }
   }
   if(token!==epoch)return;
-  if(!test&&(performance.now()-start>e.ttl*1000||state!=='running'||
+  if(!test&&(outdated(e)||performance.now()-start>e.ttl*1000||state!=='running'||
      (e.cue&&(backlog>180||performance.now()-last>180||ctx.currentTime-(e.when??ctx.currentTime)>.08)))){
    cancel(!report,'late');return
   }
@@ -363,6 +367,8 @@ function frame(m){
 
  if((state!==m.state||generation!==m.generation)&&!testing)cancel(false,'session');
  state=m.state;generation=m.generation;
+ fuelVersion=m.plan?.version??null;
+ if(outdated(current))cancel(true,'session');
  txt('link',(m.source==='demo'?'ДЕМО · ':'')+labels[state]+' · '+m.hz+' Гц');
  const f=m.f||{};
  const now=performance.now();

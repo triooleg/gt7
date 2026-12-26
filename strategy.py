@@ -32,37 +32,58 @@ def tyre_tip(remaining, pace):
         return "Темп упал. Проверь шины"
 
 
-def pit_window(laps, fuel, rate, capacity, reserve, profile):
-    """One-stop forecast, at lap start. Stops counted at end of lap k."""
-    if not rate or not 0 < fuel <= capacity or laps <= 1:
+def pit_window(laps, fuel, rate, capacity, reserve, profile, *, lap=1, fraction=0.,
+               source="line", stamp=0., version=1):
+    """Single decision in gauge units. Fraction is the share of lap burn already used."""
+    if (not rate or rate <= 0 or not 0 <= fuel <= capacity or capacity <= 0
+            or not 0 <= fraction <= 1 or not 0 <= reserve <= capacity):
         return None
-    accessible = int(max(0, fuel - reserve) / rate)
-    if not accessible:
-        return dict(warning="Проверь запас до боксов")
-    if accessible >= laps and not profile.get("mandatory"):
-        return None
-    options = []
-    for k in range(1, min(laps - 1, accessible) + 1):
-        goal = (laps - k) * rate + reserve
-        if goal > capacity:
-            continue
-        add = max(0, goal - (fuel - k * rate))
-        # No lap time estimate unless explicitly supplied.
-        times = profile.get("scenarios", {})
-        score = times.get(str(k))
-        options.append((score, k, add, goal))
-    if not options:
-        return dict(warning="Потребуется несколько остановок")
-    ranked = all(o[0] is not None for o in options)
-    best = min(options) if ranked else options[-1]
-    if (
-        ranked
-        and len(options) > 1
-        and sorted(options)[1][0] - best[0] <= profile.get("uncertainty", 1)
-    ):
-        return dict(warning="Несколько вариантов остановки близки по времени")
-    score, k, add, goal = best
-    return dict(in_laps=k, add=round(add, 2), target=round(goal, 2), ranked=ranked)
+    plan = dict(status="unknown", pit_lap=None, urgent=False, entry_fuel=None,
+                deficit=None, target=None, fill=None, reason="unknown_finish",
+                version=version, source=source, stamp=stamp, remaining=laps,
+                balance=None, balance_pct=None, add=None, add_pct=None,
+                percent_per_lap=100*rate/capacity, rate=rate, reserve=reserve,
+                range=round(max(0, fuel-reserve)/rate, 2))
+    if not laps or laps < 1:
+        return plan
+    balance = fuel - ((laps-fraction)*rate + reserve)
+    if abs(balance) < 1e-9:
+        balance = 0.
+    deficit = max(0., -balance)
+    plan.update(balance=balance, balance_pct=100*balance/capacity, deficit=deficit,
+                add=deficit, add_pct=100*deficit/capacity)
+    if not deficit and (not profile.get("mandatory") or laps == 1):
+        plan.update(status="finish", reason="sufficient")
+        return plan
+    if laps == 1:
+        plan.update(status="save", urgent=True, reason="last_lap")
+        return plan
+
+    accessible = int(max(0, (fuel-reserve)/rate + fraction + 1e-9))
+    k = min(laps-1, max(1, accessible))
+    reason = "latest" if accessible else "short"
+    ranked = False
+    times = profile.get("scenarios")
+    if times and accessible:
+        options = [(times.get(str(i)), i) for i in range(1, k+1)
+                   if (laps-i)*rate + reserve <= capacity]
+        if options and all(score is not None for score, _ in options):
+            options.sort()
+            if len(options) > 1 and options[1][0]-options[0][0] <= profile.get("uncertainty", 1):
+                plan.update(status="review", reason="tie",
+                            warning="Несколько вариантов остановки близки по времени")
+                return plan
+            k = options[0][1]
+            reason, ranked = "ranked", True
+    entry = fuel - (k-fraction)*rate
+    goal = (laps-k)*rate + reserve
+    if goal > capacity and accessible:
+        reason = "multiple"
+    target = min(capacity, max(goal, entry))
+    plan.update(status="pit", pit_lap=lap+k-1, in_laps=k, urgent=k == 1,
+                entry_fuel=max(0., entry), fill=target-max(0., entry),
+                target=target, reason=reason, ranked=ranked)
+    return plan
 
 
 def crossing(reference, s):
