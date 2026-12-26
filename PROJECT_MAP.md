@@ -2,6 +2,13 @@
 
 Голосовой помощник для Gran Turismo 7. PS5 передаёт состояние машины, минисервер записывает заезд и готовит голос, телефон определяет момент воспроизведения подсказок персонального тренера. Управление остаётся у пилота.
 
+## План остановки и направление движения 1.9.1
+
+- strategy.py вычисляет pit_window. engineer.py выбирает долю расхода по профилю, дистанции или сохраняет план на линии. Значения fill, target, balance и entry_fuel в единицах датчика, balance_pct в процентах полного бака. В литры переводить только при подтверждённом режиме litres.
+- server.py передаёт plan и fuelMetrics с единицами, состоянием, источником и возрастом в мс. server.py и web/app.js сверяют planVersion, сессию и круг при выдаче речи. web/race.js показывает три значения и детали. Проверки в test_fuel_strategy.py, test_plan_queue.py и test-wheels.cjs.
+- adaptive.py и web/coach.js проверяют направление по касательной и перемещению вдоль траектории. Регрессии в test_direction.py, test-direction.cjs и test-portrait.cjs.
+- scripts/copy-src.sh собирает исходники для deploy/install.sh и scripts/test.sh. В .github/workflows/tests.yml три независимые проверки без моделей и личных заездов.
+
 ## Цель тренировки 1.9.0
 
 - web/app.js хранит coachProgress на телефоне. Запрос /api/v1/training получает mode=speed или mode=stable. Смена режима отменяет применение устаревших ответов.
@@ -104,7 +111,7 @@ Engineer.confirm_lap и report_lap в engineer.py подтверждают вр�
 |---|---|---|
 | Windows, корень проекта | `.venv\Scripts\python -m unittest test_homecat test_position` | проверки состояния гонки и стратегии |
 | Node.js | `node test-wheels.cjs` | шины, отсутствие износа, дистанция, топливо, финиш и потеря привязки |
-| Node.js с playwright-core 1.63 и браузерами | `node test-portrait.cjs` | тестовые кадры в Chromium и WebKit, пять размеров, блокировка хранилища, повторное подключение |
+| Node.js с playwright-core 1.63 и браузерами | `node test-portrait.cjs` | тестовые кадры в Chromium и WebKit, шесть размеров, блокировка хранилища, повторное подключение |
 | Node.js, локальный архив | `node test_guide.js` | воспроизведение эталона с разными задержками |
 | Linux, подготовленный каталог сервера | `sh scripts/test.sh` | тесты, нагрузка 36 000 кадров, голос и WebSocket в изоляции |
 | Локальная история | `git log --oneline --decorate -10` | коммиты и теги выпусков |
