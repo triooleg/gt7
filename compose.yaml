@@ -13,6 +13,7 @@ services:
     mem_limit: 900m
     cpus: 2
     environment:
+      GT7_FORMAT: ${GT7_FORMAT:-A}
       GT7_PS5_IP: ${GT7_PS5_IP:?PS5}
       HTTP_BIND: ${HTTP_BIND:?LAN address}
       HTTP_PORT: ${HTTP_PORT:-8787}

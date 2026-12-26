@@ -1,9 +1,16 @@
-import logging, math
+import logging, math, time
 from gt_telem import TurismoClient
 from gt_telem.net.crypto import PDEncyption
 from race_position import grid_pair
 
 WHEELS = ("fl", "fr", "rl", "rr")
+ADAPTER_VERSION = "gt-telem/1.2.1+homecat.2"
+PACKET_BYTES = {"A": 296, "B": 316, "~": 344}
+AUTO_FORMATS = ("A",)  # Manual capture of B and ~ does not validate extra channels.
+PROBE_FRAMES = 10
+PROBE_SECONDS = 3.0
+MAX_STEP_SECONDS = .18
+LOSS_SECONDS = .75
 
 
 def _reading(t, field):
@@ -27,19 +34,111 @@ class Decoder(TurismoClient):
 
     telemetry = None
 
-    def __init__(self):
+    def __init__(self, mode="A"):
         self.logger = logging.getLogger("GT7")
-        self.heartbeat_type = "A"
-        self._crypto = PDEncyption(True, "A")
+        mode = mode.strip().upper()
+        self.requested = "Auto" if mode == "AUTO" else mode
+        self.generation = 0
+        self._fallback = None
+        if self.requested == "Auto":
+            self._select(AUTO_FORMATS[0], True)
+        elif mode in PACKET_BYTES:
+            self._select(mode, mode != "A")
+        else:
+            self._fallback = "unsupported"
+            self._select("A", False)
 
-    def decode(self, packet):
-        if len(packet) != 296:
-            raise ValueError("size")
+    def _select(self, mode, probing):
+        self.heartbeat_type = mode
+        self.heartbeat = mode.encode("ascii")
+        self._crypto = PDEncyption(True, mode)
+        self._probing = probing
+        self._started = self._last = self._seq = self._error = None
+        self._streak = 0
+        self._lost = False
         self.telemetry = None
-        self._handle_data(packet)
-        t = self.telemetry
-        if t is None:
-            raise ValueError("packet")
+
+    def status(self):
+        if self._lost:
+            state = "lost"
+        elif self._fallback:
+            state = "unsupported" if self._fallback == "unsupported" else "fallback"
+        elif self._probing:
+            state = "probing"
+        else:
+            state = "ready" if self._last is not None else "waiting"
+        return dict(requested=self.requested, selected=self.heartbeat_type,
+                    actual=self.heartbeat_type if self._last is not None else None,
+                    status=state, reason="lost" if self._lost else self._fallback or self._error,
+                    streak=self._streak)
+
+    def _restore(self, reason):
+        self.generation += 1
+        self._fallback = reason
+        self._select("A", False)
+
+    def tick(self, now, racing=False):
+        """Use the receiver's monotonic clock, including during UDP silence."""
+        if self._probing:
+            if self._started is None:
+                if racing:
+                    self._restore("racing")
+                    return
+                self._started = now
+            if now - self._started >= PROBE_SECONDS:
+                self._restore(self._error or "timeout")
+        elif self._last is not None and now - self._last >= LOSS_SECONDS:
+            self._restore(self._fallback if self.heartbeat_type == "A" else "lost")
+            self._lost = True
+
+    def decode(self, packet, now=None):
+        now = time.monotonic() if now is None else now
+        self.tick(now)
+        self.telemetry = None
+        try:
+            if len(packet) != PACKET_BYTES[self.heartbeat_type]:
+                raise ValueError("size")
+            try:
+                self._handle_data(packet)
+            except Exception:
+                raise ValueError("packet") from None
+            if self.telemetry is None:
+                raise ValueError("packet")
+            f = self._base(self.telemetry)
+        except ValueError as exc:
+            self.telemetry = None
+            self._streak = 0
+            self._error = str(exc)
+            raise
+        # Maintain the format probe independently of Race.receive, which
+        # owns duplicate/late packet rejection and loss statistics for all sources.
+        if self._seq is not None:
+            step = (f["seq"] - self._seq) & 0xffffffff
+            if not step or step >= 0x80000000 or now < self._last:
+                self._streak = 0
+                self._error = "sequence"
+                return f
+            if step != 1 or now - self._last > MAX_STEP_SECONDS:
+                self._streak = 0
+                self._error = "gap"
+        self._last, self._seq = now, f["seq"]
+        self._lost = False
+        self._streak = min(PROBE_FRAMES, self._streak + 1)
+        if self._streak == PROBE_FRAMES:
+            self._probing = False
+            self._error = None
+        elif not self._probing:
+            self._error = None
+        return f
+
+    @staticmethod
+    def _base(t):
+        # Do not attach experimental fields to frames consumed by the coach.
+        if not (0 <= t.speed_mps < 1500 / 3.6 and 0 <= t.engine_rpm <= 100000
+                and 0 <= t.throttle <= 255 and 0 <= t.brake <= 255
+                and 0 <= t.fuel_capacity <= 10000 and 0 <= t.fuel_level <= 10000
+                and all(math.isfinite(x) for x in (t.position_x, t.position_y, t.position_z))):
+            raise ValueError("range")
         gear = t.current_gear
         # gt-telem 1.2.1 calls this channel race_start_pos. Never relabel it
         # as a live race position or confuse it with the car's XYZ coordinates.
@@ -79,22 +178,20 @@ class Decoder(TurismoClient):
                 )
             ),
         )
-        if not 0 <= f["speed"] < 1500 or not all(
-            map(math.isfinite, [*f["pos"], f["fuel"], f["capacity"]])
-        ):
+        if f["speed"] >= 1500:
             raise ValueError("range")
         return f
 
 
 if __name__ == "__main__":
-    import socket, time, sys
+    import socket, sys
 
     ip = sys.argv[1]
-    d = Decoder()
+    d = Decoder(sys.argv[2] if len(sys.argv) > 2 else "A")
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.bind(("", 33740))
         s.settimeout(3)
-        s.sendto(b"A", (ip, 33739))
+        s.sendto(d.heartbeat, (ip, 33739))
         start = time.monotonic()
         for i in range(120):
             packet, addr = s.recvfrom(1024)
