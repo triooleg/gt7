@@ -5,7 +5,14 @@ from dataclasses import dataclass
 from math import dist, ceil, atan2
 from statistics import median
 from uuid import uuid4
+from race_position import PositionTracker
 from strategy import pit_window, tyre_tip, crossing, target_speed, line_tip
+
+
+def plural(n, one, few, many):
+    if 11 <= n % 100 <= 14:
+        return many
+    return one if n % 10 == 1 else few if n % 10 in (2, 3, 4) else many
 
 
 def spoken_time(ms):
@@ -130,6 +137,9 @@ class Engineer:
         self.last_hint = 0
         self.lap_tip = None
         self.burn = deque(maxlen=5)
+        self.constant_fuel = False
+        self.constant_reported = False
+        self.positions = PositionTracker()
         self.last_voice = -100
         self.plan = None
         self.reason = ""
@@ -173,16 +183,113 @@ class Engineer:
         self.idx = 0
         self.announced = False
         self.fuel0 = f["fuel"]
+        self.tank = f["capacity"]
+        self.prepare_fuel(f)
         self.done = set()
         self.warned = set()
         self.save("lap", (self.lid, self.sid, self.lap))
 
+    def prepare_fuel(self, f):
+        """Forecast at the line. Ratios work without assuming the raw unit is litres."""
+        self.fuel_reported = False
+        self.plan = None
+        capacity, fuel = f["capacity"], f["fuel"]
+        if not self.burn or not 0 <= fuel <= capacity or capacity <= 0:
+            return
+        rate = median(self.burn)
+        remaining = f["total"] - self.lap + 1 if f["total"] >= self.lap else None
+        litres = self.profile.get("litres") is True
+        reserve = self.profile.get("reserve", 1) if litres else capacity * .01
+        self.plan = dict(rate=rate, reserve=reserve, remaining=remaining,
+                         percent_per_lap=round(100 * rate / capacity, 2),
+                         samples=len(self.burn), range=round(max(0, fuel-reserve) / rate, 2))
+        if remaining:
+            self.plan.update(fuel_plan(fuel, rate, remaining, reserve))
+            deficit = max(0, rate * remaining + reserve - fuel)
+            self.plan["add_pct"] = ceil(10000 * deficit / capacity) / 100
+            self.plan["add"] = ceil(100 * deficit) / 100
+            if litres and len(self.burn) >= 3:
+                self.pit = pit_window(remaining, fuel, rate, capacity, reserve, self.profile)
+
+    def fuel_update(self, f):
+        fuel, capacity = f["fuel"], f["capacity"]
+        if not 0 <= fuel <= capacity or capacity <= 0 or capacity != self.tank:
+            self.plan = None
+            self.burn.clear()
+            self.fuel_reported = True
+            return
+        if self.reason == "refuel":
+            self.plan = None
+            self.fuel_reported = True
+            return
+        p = self.plan
+        if p:
+            p["range"] = round(max(0, fuel-p["reserve"]) / p["rate"], 2)
+        if self.fuel_reported or f["t"] < 12 or f["speed"] < 25 or f["brake"] > 5:
+            return
+        explain_static = self.constant_fuel and not self.constant_reported
+        if not p and not explain_static and (not f["total"] or self.lap > 1) and fuel > .15 * capacity:
+            return
+        if self.now - self.last_voice < 8:
+            return
+        self.fuel_reported = True
+        percent = int(100 * fuel / capacity)
+        text = f"Топливо. {percent} {plural(percent, 'процент', 'процента', 'процентов')}."
+        urgent = False
+        if p:
+            if len(self.burn) == 1 or self.lap % 3 == 0:
+                tenths = round(p["percent_per_lap"] * 10)
+                n, fraction = divmod(tenths, 10)
+                if fraction:
+                    decimal = {1: "одна десятая", 2: "две десятых"}.get(fraction, f"{fraction} десятых")
+                    whole = f"{n} и " if n else ""
+                    text += f" За круг примерно {whole}{decimal} процента."
+                elif n:
+                    text += f" За круг около {n} {plural(n, 'процент', 'процента', 'процентов')}."
+            if p["remaining"] and p["add_pct"] <= 0:
+                text += " По расчёту до финиша хватит."
+            else:
+                n = int(p["range"])
+                text += (f" Запас на {n} {plural(n, 'круг', 'круга', 'кругов')}."
+                         if n else " Запас меньше круга.")
+                if p["remaining"]:
+                    urgent = n < 2
+                    if self.profile.get("litres") is True:
+                        text += f" До финиша с резервом не хватает литров: {ceil(p['add'])}."
+                    else:
+                        amount = ceil(p["add_pct"])
+                        text += f" С резервом не хватает {amount} {plural(amount, 'процента', 'процентов', 'процентов')} бака."
+                    if urgent and p["remaining"] > 1:
+                        text += " В боксы на этом круге."
+                    elif p["remaining"] == 1:
+                        text += " Экономь топливо."
+            if self.pit:
+                if "warning" in self.pit:
+                    text += ". " + self.pit["warning"]
+                elif self.pit["in_laps"] == 2:
+                    text += " Боксы на следующем круге."
+                elif self.pit["in_laps"] == 1 and not urgent:
+                    text += " В боксы на этом круге."
+        elif explain_static:
+            text += " За круг уровень не изменился."
+            self.constant_reported = True
+        elif percent <= 15:
+            text += " Проверь запас топлива."
+        self.last_voice = self.now
+        self.emit(dict(id=uuid4().hex, sid=self.sid, lap=self.lap, kind="fuel",
+                       text=text, priority=3 if urgent else 2, ttl=20, percent=percent))
+
     def report_lap(self, lap, ms, include_finish=False):
         result = None
-        # A recording may begin midway through the first lap. Compare it only
-        # when the observed interval covers the official lap to within 250 ms.
+        # GT7 can start timing before a standing start is visible in telemetry.
+        # Only widen the tolerance if GT7 independently confirms its best time.
         comparable = lap.valid or (
-            lap.opening_ms is not None and abs(lap.opening_ms - ms) <= 250
+            lap.opening_ms is not None and (
+                abs(lap.opening_ms - ms) <= 250 or (
+                    self.frame.get("total", 0) > 0 and self.frame.get("best") == ms
+                    and 0 <= ms - lap.opening_ms <= 6000
+                )
+            )
         )
         if comparable:
             if self.best_ms is None:
@@ -196,10 +303,12 @@ class Engineer:
             text += " Это твой лучший круг." if result == "best" else " Это твой худший круг."
         if self.best_ms and self.best_ms != ms:
             text += f" Лучший — {spoken_time(self.best_ms)}."
+        if lap.finished and self.worst_ms and self.worst_ms not in (ms, self.best_ms):
+            text += f" Худший — {spoken_time(self.worst_ms)}."
         self.last_voice = self.now
         self.emit(dict(
             id=uuid4().hex, kind="lap_result", sid=lap.sid, lap=lap.lap, lid=lap.lid,
-            last_ms=ms, best_ms=self.best_ms, result=result, finished=lap.finished,
+            last_ms=ms, best_ms=self.best_ms, worst_ms=self.worst_ms, result=result, finished=lap.finished,
             comparable=comparable, text=text, priority=3 if lap.finished else 2, ttl=25,
         ))
 
@@ -251,14 +360,25 @@ class Engineer:
                 self.lid,
             ),
         )
+        used = self.fuel0 - f["fuel"]
+        self.constant_fuel = False
+        if self.tank != f["capacity"] or not 0 <= f["fuel"] <= self.tank:
+            self.burn.clear()
+        elif (valid or (
+            self.reason == "partial" and self.lap == 1 and self.s > 100
+            and duration > 5 and abs((f.get("last") or 0) - duration * 1000) <= 250
+        )) and 0 <= self.fuel0 <= self.tank:
+            if used >= max(0.005, self.tank * .0001):
+                self.burn.append(used)
+                self.constant_reported = False
+            elif used <= 0:
+                self.burn.clear()
+                self.constant_fuel = used == 0
         if not valid:
             return
         self.times.append(last / 1000 if last else duration)
         self.candidate = (self.lid, self.points)
         self.lap_tip = None
-        used = self.fuel0 - f["fuel"]
-        if 0 < used <= f["capacity"]:
-            self.burn.append(used)
         if not self.reference and self.profile.get("confirmed"):
             self.choose_reference(self.points)
         elif self.reference:
@@ -414,6 +534,8 @@ class Engineer:
     def feed(self, f, now):
         self.now = now
         self.frame = f
+        if f["state"] != "running" or f["lap"] < 1:
+            self.positions.reset()
         if self.finish_key == (f["car"], f["lap"]) and f["state"] in (
             "running",
             "pause",
@@ -497,6 +619,12 @@ class Engineer:
             sid=self.sid,
         )
         self.prev = f
+        change = self.positions.update(f, now)
+        if change:
+            self.last_voice = now
+            self.emit(dict(id=uuid4().hex, sid=self.sid, kind="position", lap=self.lap,
+                           priority=2, ttl=10, **change))
+        self.fuel_update(f)
         if (not self.points or self.s - self.points[-1]["s"] >= 1.8) and len(
             self.points
         ) < 20000:
@@ -508,36 +636,6 @@ class Engineer:
             f["delta"] = self.points[-1]["delta"]
         if not self.announced and f["speed"] > 15 and f["brake"] < 10:
             text = f"Круг {self.lap}" + (f" из {f['total']}" if f["total"] else "")
-            if (
-                len(self.burn) >= 3
-                and f["total"] >= self.lap
-                and self.profile.get("litres")
-            ):
-                self.plan = fuel_plan(
-                    f["fuel"],
-                    median(self.burn),
-                    f["total"] - self.lap + 1,
-                    self.profile.get("reserve", 1),
-                )
-                if self.plan["add"] > 0:
-                    text += f". До финиша не хватает литров: {ceil(self.plan['add'])}"
-                    if self.plan["range"] < 2:
-                        text += ". В боксы на этом круге"
-                self.pit = pit_window(
-                    f["total"] - self.lap + 1,
-                    f["fuel"],
-                    median(self.burn),
-                    f["capacity"],
-                    self.profile.get("reserve", 1),
-                    self.profile,
-                )
-                if self.pit:
-                    if "warning" in self.pit:
-                        text += ". " + self.pit["warning"]
-                    elif self.pit["in_laps"] == 2:
-                        text += ". Боксы на следующем круге"
-                    elif self.pit["in_laps"] == 1 and self.plan["range"] >= 2:
-                        text += ". Боксы на этом круге"
             tyre = tyre_tip(None, self.times)
             if tyre and not self.pit:
                 text += ". " + tyre
@@ -551,7 +649,7 @@ class Engineer:
             self.pit_spoken = self.say(
                 f"Заправь до отметки {ceil(self.pit['target'])} литров", 3
             )
-        if now - self.last_voice >= 25 and f["speed"] > 60 and f["gas"] > 85:
+        if now - self.last_voice >= 35 and f["speed"] > 60 and f["gas"] > 85:
             if "delta" in f:
                 d = round(f["delta"] / 100)
                 self.say(

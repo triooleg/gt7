@@ -55,6 +55,10 @@ flowchart LR
 
 logVoice ведёт локальный журнал и отправляет структурированные события voice-log через WebSocket. В server.py parse_voice_log проверяет поля, record_voice_log пишет события в SQLite, GET /api/v1/voice-log после сопряжения выдаёт до 80 записей в обратном порядке. cue_id связывает этапы команды, source_id связывает серверную фразу с исходным событием. Для проверки времени используйте seq, age_ms, wait_ms, lead_ms и target_ms. Запуск аудиобуфера не доказывает физическую слышимость.
 
+[race_position.py](race_position.py) проверяет данные gridPosition и totalCars. PositionTracker сравнивает два устойчивых значения при непрерывном движении и не считает постоянное стартовое место текущим. [test_position.py](test_position.py) проверяет пропуски, паузы, старт и смену позиций.
+
+В engineer.py prepare_fuel рассчитывает прогноз от линии старта, fuel_update обновляет запас в кругах и отправляет сводку. В server.py очередь updates хранит последнее сообщение каждого вида position и fuel. В web/app.js playUpdate проверяет актуальность перед воспроизведением.
+
 Engineer.confirm_lap и report_lap в engineer.py подтверждают время GT7 и сравнивают результаты в пределах заезда. В server.py событие lap_result ждёт синтеза отдельно от обычной сводки. В web/app.js функция playLapReport проверяет заезд, круг и срок действия и возвращается к прерванной записи после команд тренера.
 
 Параметр engineerVoice в localStorage сохраняет выбор телефона. Список доступных моделей приходит в status.voices. WebSocket получает выбор при подключении и через сообщение voice при смене голоса. Для одного события Race.render запускает синтез только для выбранных клиентами голосов. Готовые команды тренера хранятся отдельно по голосам. Для проверки на записи задайте GT7_TEST_VOICE равным denis, irina или dmitri перед запуском node test_guide.js.
@@ -78,7 +82,7 @@ Engineer.confirm_lap и report_lap в engineer.py подтверждают вр�
 
 | Среда | Команда | Ожидаемый результат |
 |---|---|---|
-| Windows, корень проекта | `.venv\Scripts\python test_homecat.py` | проверки состояния гонки и стратегии |
+| Windows, корень проекта | `.venv\Scripts\python -m unittest test_homecat test_position` | проверки состояния гонки и стратегии |
 | Node.js | `node test-wheels.cjs` | шины, отсутствие износа, дистанция, топливо, финиш и потеря привязки |
 | Node.js с playwright-core 1.63 и браузерами | `node test-portrait.cjs` | тестовые кадры в Chromium и WebKit, пять размеров, блокировка хранилища, повторное подключение |
 | Node.js, локальный архив | `node test_guide.js` | воспроизведение эталона с разными задержками |

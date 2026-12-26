@@ -93,6 +93,26 @@ async function run(engine){
    assert(await p.evaluate(()=>!trainer&&enabled&&!panel.open));
    await p.click('#raceVoice');
    assert(await p.evaluate(()=>logs.some(e=>e.phase==='ready')&&logs.some(e=>e.phase==='off')));
+   // Engine-only mode. A position change and a fuel estimate survive a lap report.
+   await p.click('#raceVoice');
+   await p.evaluate(()=>{
+    cancel();
+    sample.f.gridPosition=3;
+    for(const [kind,id] of [['lap_result','lap-test'],['fuel','fuel-test'],['position','pass-test']]){
+     ws.onmessage({data:JSON.stringify({kind,id,type:'event',text:id,priority:2,ttl:18,sid:'s',
+      position:3,voice:selector.value,lap:kind==='lap_result'?3:4,last_ms:107376})});
+    }
+    push();
+   });
+   await p.waitForFunction(()=>current?.id==='lap-test'&&!!node);
+   await p.evaluate(()=>node.stop());
+   await p.waitForFunction(()=>current?.id==='pass-test'&&!!node);
+   await p.evaluate(()=>node.stop());
+   await p.waitForFunction(()=>current?.id==='fuel-test'&&!!node);
+   await p.evaluate(()=>node.stop());
+   await p.waitForFunction(()=>!node&&raceUpdates.size===0&&outbox.length===0);
+   assert(await p.evaluate(()=>['lap-test','pass-test','fuel-test'].every(id=>logs.some(e=>e.id===id&&e.phase==='end'))));
+   await p.click('#raceVoice');
    // Wait for the first corner, then let a pedal command interrupt the lap report.
    await p.click('#raceVoice');
    await p.evaluate(()=>{

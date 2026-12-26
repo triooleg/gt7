@@ -92,7 +92,7 @@ async def smoke():
                                     "WAV",
                                     len(wav),
                                     "elapsed",
-                                    round(5 - event["ttl"], 3),
+                                    round(time.monotonic() - start, 3),
                                 )
                             break
                     else:

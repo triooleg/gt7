@@ -1,0 +1,105 @@
+import unittest
+from types import SimpleNamespace
+
+from adapter import Decoder
+from race_position import PositionTracker, grid_pair
+
+
+class GridTests(unittest.TestCase):
+    def test_validation(self):
+        self.assertEqual(grid_pair(1, 1), (1, 1))
+        self.assertEqual(grid_pair(16, 16), (16, 16))
+        for pair in ((None, 8), (4, None), (0, 8), (1, 0), (-1, -1), (9, 8),
+                     (1, 32767), (True, 3), (1, "3"), (3.2, 5)):
+            with self.subTest(pair=pair):
+                self.assertEqual(grid_pair(*pair), (None, None))
+
+    def test_decode_does_not_publish_live_position(self):
+        packet = SimpleNamespace(
+            current_gear=3, flags=1, packet_id=1, current_lap=1, total_laps=3,
+            speed_mps=25, engine_rpm=4450, throttle=100, brake=0, fuel_level=4,
+            fuel_capacity=50, position_x=1, position_y=2, position_z=3, car_code=10,
+            race_start_pos=6, total_cars=8, last_lap_time_ms=0, best_lap_time_ms=0,
+            is_paused=False, cars_on_track=True, is_loading=False,
+        )
+        decoder = Decoder()
+        decoder._handle_data = lambda _: setattr(decoder, "telemetry", packet)
+        f = decoder.decode(bytes(296))
+        self.assertEqual((f["gridPosition"], f["totalCars"]), (6, 8))
+        self.assertEqual(f["pos"], [1, 2, 3])
+        self.assertNotIn("position", f)
+        self.assertNotIn("raceContext", f)
+        del packet.total_cars
+        f = decoder.decode(bytes(296))
+        self.assertEqual((f["gridPosition"], f["totalCars"]), (None, None))
+
+
+class PositionTests(unittest.TestCase):
+    def setUp(self):
+        self.tracker = PositionTracker()
+        self.frame = dict(sid="a", lap=1, total=4, car=123, totalCars=16,
+                          state="running", speed=105)
+        self.seq = 0
+        self.now = 10
+
+    def feed(self, position, count=65, **overrides):
+        events = []
+        for _ in range(count):
+            self.seq = (self.seq + 1) % 2**32
+            self.now += 1 / 60
+            frame = dict(self.frame, gridPosition=position, seq=self.seq, **overrides)
+            result = self.tracker.update(frame, self.now)
+            if result:
+                events.append(result)
+        return events
+
+    def test_stable_changes_once_and_across_laps(self):
+        self.assertEqual(self.feed(5, 600), [])
+        self.assertEqual(self.feed(4, 30), [])
+        self.assertEqual(self.feed(4, 180), [
+            dict(text="Выиграли позицию. Место 4.", position=4, delta=1)
+        ])
+        self.assertEqual(self.feed(3, lap=2)[0]["delta"], 1)
+        self.assertEqual(self.feed(4, lap=2), [
+            dict(text="Потеряли позицию. Место 4.", position=4, delta=-1)
+        ])
+
+    def test_fluctuations_and_large_jumps_are_silent(self):
+        self.feed(8)
+        for _ in range(12):
+            self.assertEqual(self.feed(7, 12), [])
+            self.assertEqual(self.feed(8, 3), [])
+        self.assertEqual(self.feed(3), [])
+        self.assertEqual(self.feed(8), [])
+
+    def test_discontinuities_do_not_compare_across_a_gap(self):
+        for interruption in (
+            dict(state="pause"), dict(state="menu"), dict(sid="b"), dict(car=456),
+            dict(totalCars=9), dict(total=0), dict(lap=0), dict(lap=5),
+            dict(finished=True), dict(speed=0), dict(speed=float("nan")),
+        ):
+            with self.subTest(interruption=interruption):
+                self.feed(6)
+                self.assertEqual(self.feed(5, 1, **interruption), [])
+                self.assertEqual(self.feed(5), [])
+        for pos in (None, -1, 0, 17):
+            self.feed(6)
+            self.assertEqual(self.feed(pos, 1), [])
+            self.assertEqual(self.feed(5), [])
+        self.now += 1
+        self.assertEqual(self.feed(4), [])
+        self.seq += 1
+        self.assertEqual(self.feed(3), [])
+        self.seq -= 1
+        self.assertEqual(self.feed(2), [])
+
+    def test_clock_and_sequence_wrap(self):
+        self.seq = 2**32 - 85
+        self.feed(5)
+        self.assertEqual(self.feed(4)[0]["delta"], 1)
+        self.now -= 10
+        self.assertEqual(self.feed(3), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

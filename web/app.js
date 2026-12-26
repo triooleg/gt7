@@ -56,7 +56,7 @@ function flushLog(){
 }
 function logVoice(e,phase,reason,extra={}){
  const c=e.cue;
- const kind=e.logKind||(c?'coach':e.kind==='lap_result'?'lap':'engineer');
+ const kind=e.logKind||(e.kind==='position'||e.kind==='fuel'?e.kind:c?'coach':e.kind==='lap_result'?'lap':'engineer');
  const row={type:'voice-log',id:e.logId||e.id,kind,phase,reason,lap:c?.lap??e.lap,zone:c?.zone,key:c?.key,seq:e.seq,...extra};
  if(c)Object.assign(row,{age_ms:Math.round((e.age||0)*1000),lead_ms:Math.round(c.lead*1000),target_ms:Math.round(c.target*1000)});
  outbox.push(JSON.stringify(row));
@@ -129,12 +129,37 @@ async function recover(gesture=false){
  }finally{recovering=false}
 }
 let lapReport=null;
+const raceUpdates=new Map();
+function queueUpdate(event){
+ const old=raceUpdates.get(event.kind);
+ if(old)logVoice(old.event,'skip','superseded');
+ raceUpdates.set(event.kind,{event,expires:performance.now()+event.ttl*1000});
+ logVoice(event,'queued');
+}
+function playUpdate(f){
+ for(const kind of ['position','fuel']){
+  const item=raceUpdates.get(kind);
+  if(!item)continue;
+  const {event,expires}=item,ttl=(expires-performance.now())/1000;
+  const stale=ttl<=0||!enabled||event.voice!==selector.value||event.sid!==f.sid||
+    event.lap!==f.lap||f.finished||(kind==='position'&&event.position!==f.gridPosition);
+  if(stale){
+   logVoice(event,'skip',ttl<=0?'expired':'session');raceUpdates.delete(kind);continue;
+  }
+  if(blocked||priority||testing||document.hidden||$('historyDialog').open||state!=='running'||
+     performance.now()-last>750||trainer?.quiet||f.brake>15)continue;
+  raceUpdates.delete(kind);
+  speak({...event,ttl,queued:true});return;
+ }
+}
 function cancel(keepReport=false,reason='superseded'){
  if(current){
   logVoice(current,'cancel',reason,{elapsed_ms:Math.round(performance.now()-current.began)});
   current=null;
  }
  if(!keepReport){
+  for(const item of raceUpdates.values())logVoice(item.event,'skip',reason);
+  raceUpdates.clear();
   if(lapReport&&!lapReport.playing)logVoice(lapReport.event,'skip',reason);
   lapReport=null;
  }else if(lapReport?.playing){
@@ -163,7 +188,7 @@ async function speak(e,test=false){
  testing=test;priority=e.priority;
  const token=epoch,start=performance.now();
  current={...e,began:start};
- if(!report)logVoice(e,'queued');
+ if(!report&&!e.queued)logVoice(e,'queued');
  txt('line',e.text);
  try{
   if(ctx?.state!=='running')await resumeAudio();
@@ -283,6 +308,7 @@ function frame(m){
  updateCoach(m,f,clock&&f.mono?age/1000:Infinity);
  raceView.frame(m,trainer,guide,age);
  playLapReport(f);
+ playUpdate(f);
  $('dash').style.opacity=state==='stale'?.35:1;
  txt('lap',f.finished?'Финиш':f.lap>0?f.lap+(f.total?' / '+f.total:''): '—');txt('last',fmt(f.last));txt('speed',f.speed==null?'—':Math.round(f.speed));txt('gear',f.gear??'—');
  txt('delta',f.delta==null?'—':(f.delta>0?'+':'')+(f.delta/1000).toFixed(3));
@@ -307,12 +333,14 @@ function connect(){
   if(m.type!=='event'){frame(m);return}
   if(m.voice&&m.voice!==selector.value){logVoice(m,'skip','change');return}
 
+  if(enabled&&(m.kind==='position'||m.kind==='fuel')){queueUpdate(m);return}
   if(m.kind==='lap_result'&&enabled){
    if(lapReport||m.id===seen){logVoice(m,'skip','duplicate');return}
    logVoice(m,'queued');
    lapReport={event:m,expires:performance.now()+m.ttl*1000,offset:0,playing:false};
    return
   }
+  if(enabled&&m.priority<3&&(lapReport||raceUpdates.size)){logVoice(m,'skip','busy');return}
   if(trainer?.locked&&m.priority<3&&(trainer.quiet||m.priority===1||m.text.includes('Скорость'))){logVoice(m,'skip','quiet');return}
   if(enabled)speak(m);else{logVoice(m,'skip','off');txt('line',m.text)}
  };

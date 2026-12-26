@@ -88,6 +88,48 @@ class LapResultTests(unittest.TestCase):
         self.assertIsNone(self.e.worst_ms)
         self.assertNotEqual(old_sid, self.e.sid)
 
+    def test_race_start_and_finish_summary(self):
+        self.frames(0, 1800, 0, total=3)
+        self.frames(1800, 3600, 34000, total=3, best=34000)
+        self.frames(3600, 5400, 29000, total=3, best=29000)
+        self.frames(5400, 5430, 30000, total=3, best=29000)
+        self.assertEqual(self.results[1]["result"], "best")
+        self.assertIn("Худший — 34, ноль ноль 0", self.results[-1]["text"])
+        self.assertEqual(self.results[-1]["worst_ms"], 34000)
+
+    def test_fuel_without_litres_and_refuel(self):
+        self.frames(0, 1800, 0, total=4)
+        self.frames(1800, 3150, 30000, total=4)
+        self.assertEqual(self.e.plan["remaining"], 3)
+        self.assertEqual(self.e.plan["rate"], 3)
+        messages = [e for e in self.events if e.get("kind") == "fuel" and e["lap"] == 2]
+        self.assertEqual(len(messages), 1)
+        self.assertIn("до финиша хватит", messages[0]["text"])
+        self.assertNotIn("литр", messages[0]["text"])
+        self.frames(3150, 3168, 30000, total=4, fuel=60)
+        self.assertIsNone(self.e.plan)
+
+    def test_fuel_deficit_and_static_gauge(self):
+        for i in range(0, 3200, 6):
+            self.e.feed(dict(sample(i), fuel=7-i/600, capacity=50, total=4), 100+i/60)
+        warning = [e for e in self.events if e.get("kind") == "fuel"][-1]
+        self.assertIn("В боксы", warning["text"])
+        self.assertEqual(warning["priority"], 3)
+        self.assertEqual(self.e.plan["add_pct"], 11)
+        self.e.finish("restart")
+        self.frames(0, 1800, 0, fuel=100, capacity=100)
+        self.frames(1800, 3600, 30000, fuel=100, capacity=100)
+        self.assertIsNone(self.e.plan)
+        static = [e for e in self.events if "не изменился" in e.get("text", "")]
+        self.assertEqual(len(static), 1)
+
+    def test_change_of_position_in_race(self):
+        for i in range(300):
+            self.e.feed(dict(sample(i), gridPosition=4 if i < 100 else 3,
+                             totalCars=12), 100+i/60)
+        calls = [e for e in self.events if e.get("kind") == "position"]
+        self.assertEqual([e["position"] for e in calls], [3])
+
     def test_full_opening_lap_compared_with_second(self):
         self.frames(0, 1800, 0)
         self.frames(1800, 3600, 30100)
@@ -385,6 +427,21 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
         r.emit(dict(kind="pit", priority=3, ttl=5))
         await r.voice_task
         self.assertEqual(calls, ["pit", "lap_result"])
+
+    async def test_reports_do_not_overwrite_each_other(self):
+        r = server.Race()
+        r.save = lambda *args: None
+        r.clients["test"] = object()
+        output = []
+
+        async def render(event, *_):
+            output.append(event["kind"])
+
+        r.render = render
+        for kind in ("fuel", "lap_result", "position", "status"):
+            r.emit(dict(kind=kind, priority=2, ttl=15))
+        await r.voice_task
+        self.assertEqual(output, ["lap_result", "position", "fuel", "status"])
 
     async def test_voice_routing(self):
         import asyncio

@@ -22,7 +22,7 @@ stale = float(env.get("STALE_MS", "750")) / 1000
 
 VOICE_PHASES = frozenset("queued start end skip cancel error resume ready off".split())
 VOICE_FIELDS = {
-    "kind": frozenset("coach lap engineer test system".split()),
+    "kind": frozenset("coach lap engineer test system position fuel".split()),
     "reason": frozenset((
         "stale late busy off hidden history important duplicate quiet expired superseded "
         "pause disconnect device suspended blocked network decode missing timeout car "
@@ -94,6 +94,7 @@ class Race(asyncio.DatagramProtocol):
         self.voice_task = None
         self.pending = None
         self.lap_pending = None
+        self.updates = {}
         self.generation = 0
         self.event = None
         self.voice_log = collections.deque(maxlen=80)
@@ -106,7 +107,6 @@ class Race(asyncio.DatagramProtocol):
             else {}
         )
         self.engine = Engineer(self.emit, self.save, self.profile)
-        self.last_frame_at = 0
         self.enqueued = collections.deque(maxlen=2000)
         self.processing = collections.deque(maxlen=2000)
 
@@ -123,7 +123,9 @@ class Race(asyncio.DatagramProtocol):
         self.save("event", e)
         if not self.clients:
             return
-        if e.get("kind") == "lap_result":
+        if e.get("kind") in ("position", "fuel"):
+            self.updates[e["kind"]] = (e, self.generation, clock())
+        elif e.get("kind") == "lap_result":
             self.lap_pending = (e, self.generation, clock())
         else:
             if self.pending and self.pending[0]["priority"] > e["priority"]:
@@ -135,13 +137,19 @@ class Race(asyncio.DatagramProtocol):
             self.voice_task = asyncio.create_task(self.voice_loop())
 
     async def voice_loop(self):
-        while self.pending or self.lap_pending:
-            if self.pending and (not self.lap_pending or self.pending[0]["priority"] >= 3):
+        while self.pending or self.lap_pending or self.updates:
+            if self.pending and self.pending[0]["priority"] >= 3:
                 e, generation, stamp = self.pending
                 self.pending = None
-            else:
+            elif self.lap_pending:
                 e, generation, stamp = self.lap_pending
                 self.lap_pending = None
+            elif self.updates:
+                key = "position" if "position" in self.updates else "fuel"
+                e, generation, stamp = self.updates.pop(key)
+            else:
+                e, generation, stamp = self.pending
+                self.pending = None
             if self.generation == generation and clock() - stamp < e["ttl"]:
                 await self.render(e, generation, stamp)
 
@@ -154,7 +162,7 @@ class Race(asyncio.DatagramProtocol):
         try:
             audio = await asyncio.wait_for(
                 asyncio.to_thread(self.voices[name].wav, e["text"]),
-                12 if e.get("kind") == "lap_result" else 4,
+                12 if e.get("kind") in ("lap_result", "fuel", "position") else 4,
             )
         except Exception:
             logging.exception("TTS")
@@ -225,23 +233,6 @@ class Race(asyncio.DatagramProtocol):
         self.arrivals.append(now)
         self.stats["received"] += 1
         self.engine.feed(f, now)
-        if (
-            f.get("sid")
-            and f["state"] == "running"
-            and self.clients
-            and now - self.last_frame_at > 10
-        ):
-            self.last_frame_at = now
-            if (
-                self.engine.announced
-                and now - self.engine.last_voice > 10
-                and f["speed"] > 25
-                and f["brake"] < 5
-                and not self.engine.reference
-            ):
-                self.engine.say(
-                    f"Круг {f['lap']}. Скорость {round(f['speed'])}. Передача {f['gear']}"
-                )
         self.processing.append(round((clock() - now) * 1000, 3))
 
     def snapshot(self):
@@ -355,7 +346,7 @@ class Race(asyncio.DatagramProtocol):
     async def ws(self, r):
         ws = web.WebSocketResponse(heartbeat=12, max_msg_size=2048)
         await ws.prepare(r)
-        q = self.clients[ws] = asyncio.Queue(2)
+        q = self.clients[ws] = asyncio.Queue(5)
 
         q.voice = r.query.get("voice", "denis")
         if q.voice not in self.voices:

@@ -313,9 +313,12 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  put('temp',temps.length===4&&temps.every(num)?'Δ '+Math.round(hot-cold)+'°':'');
  paint(temps);
  const deficit=ok&&num(f.fuel)&&m.litres===true&&num(m.plan?.add)&&m.plan.add>0;
+ const shortage=ok&&num(f.fuel)&&m.litres!==true&&num(m.plan?.add_pct)&&m.plan.add_pct>0;
  put('range',ok&&num(f.fuel)&&num(m.plan?.range)?m.plan.range.toFixed(1)+' кр.':'—');
  if(deficit){
  put('range','−'+Math.ceil(m.plan.add)+' л');q('range').style.color='#ff786d'
+ }else if(shortage){
+ put('range','−'+Math.ceil(m.plan.add_pct)+'%');q('range').style.color='#ff786d'
  }else q('range').style.color='#65d6ff';
  if(!fresh||(!pt&&(spoken?.action||spoken?.priority===4)))clear();
  const active=spoken&&now>=spoken.start&&now<spoken.end?spoken:null;

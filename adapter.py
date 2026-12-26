@@ -1,6 +1,7 @@
 import logging, math
 from gt_telem import TurismoClient
 from gt_telem.net.crypto import PDEncyption
+from race_position import grid_pair
 
 WHEELS = ("fl", "fr", "rl", "rr")
 
@@ -40,6 +41,9 @@ class Decoder(TurismoClient):
         if t is None:
             raise ValueError("packet")
         gear = t.current_gear
+        # gt-telem 1.2.1 calls this channel race_start_pos. Never relabel it
+        # as a live race position or confuse it with the car's XYZ coordinates.
+        grid, cars = grid_pair(getattr(t, "race_start_pos", None), getattr(t, "total_cars", None))
         f = dict(
             flags=t.flags,
             seq=t.packet_id & 0xFFFFFFFF,
@@ -53,6 +57,8 @@ class Decoder(TurismoClient):
             fuel=round(t.fuel_level, 3),
             capacity=t.fuel_capacity,
             pos=[t.position_x, t.position_y, t.position_z],
+            gridPosition=grid,
+            totalCars=cars,
             car=t.car_code,
             # Compare temperatures to user thresholds before rounding in the UI.
             tyres=[_reading(t, f"tire_{w}_temp") for w in WHEELS],
