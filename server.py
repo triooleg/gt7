@@ -5,11 +5,13 @@ from pathlib import Path
 import re
 from aiohttp import web, WSMsgType
 from adapter import Decoder
+from capture import Recorder
+import diagnostics
 from pitstop import PitStop
 from stint import Stint
 from engineer import Engineer, plural
 from storage import Store
-from speech import Speech, TEST, VOICES, installed
+from speech import Speech, TEST, VOICES, UK_PAIRS, UK_NAMES, installed
 
 clock = time.monotonic
 root = Path(__file__).parent
@@ -39,7 +41,7 @@ VOICE_FIELDS = {
 }
 VOICE_LIMITS = dict(
     lap=65535, zone=255, seq=2**32 - 1, age_ms=3600000, wait_ms=60000, lead_ms=60000,
-    offset_ms=3600000, target_ms=86400000, elapsed_ms=86400000,
+    queue_ms=3600000, api_ms=3600000, offset_ms=3600000, target_ms=86400000, elapsed_ms=86400000,
 )
 
 
@@ -103,18 +105,34 @@ def service_text(stop, litres):
     return " ".join(parts)
 
 
+def percentiles(series):
+    values = sorted(series)
+    if not values:
+        return None
+    return [values[(p * len(values) - 1) // 100] for p in (50, 95, 99)]
+
+
 class Race(asyncio.DatagramProtocol):
-    def __init__(self):
-        self.decoder = Decoder()
+    def __init__(self, replay=False):
+        self.replay = replay
+        self.decoder = Decoder(env.get("GT7_FORMAT", "A") if not replay else "A")
+        self.format_generation = self.decoder.generation
+        self.request_due = True
+        self.recorder = Recorder(data / "captures") if not replay and source == "live" else None
+        self.voice_wait = collections.deque(maxlen=2000)
+        self.timing_at = -1.
+        self.timings = {}
         self.clients = {}
-        self.speech = Speech()
-        self.voices = {"denis": self.speech}
-        folder = data / "sugo107376"
-        guide = folder / "guide.json"
-        keys = json.loads(guide.read_text())["lines"] if guide.exists() else {}
-        for name in installed():
-            if name != "denis" and all((folder / name / f"cue-{k}.wav").is_file() for k in keys):
-                self.voices[name] = Speech(name)
+        self.voices = {}
+        if not replay:
+            self.speech = Speech()
+            self.voices = {"denis": self.speech}
+            folder = data / "sugo107376"
+            guide = folder / "guide.json"
+            keys = json.loads(guide.read_text())["lines"] if guide.exists() else {}
+            for name in installed():
+                if name != "denis" and all((folder / name / f"cue-{k}.wav").is_file() for k in keys):
+                    self.voices[name] = Speech(name)
         self.frame = None
         self.last = 0
         self.stats = collections.Counter()
@@ -132,7 +150,7 @@ class Race(asyncio.DatagramProtocol):
         self.log_budget = collections.deque()
         self.profile = (
             json.loads((data / "profile.json").read_text())
-            if (data / "profile.json").exists()
+            if not replay and (data / "profile.json").exists()
             else {}
         )
         self.stint = Stint()
@@ -143,10 +161,12 @@ class Race(asyncio.DatagramProtocol):
         self.processing = collections.deque(maxlen=2000)
 
     def save(self, k, v):
-        if source == "live":
+        if source == "live" and not self.replay:
             self.db.save(k, v)
 
     def emit(self, e):
+        if self.frame:
+            e.setdefault("seq", self.frame["seq"])
         self.event = e
         if e.get("id"):
             self.voice_origins[e["id"]] = e.get("sid")
@@ -199,6 +219,7 @@ class Race(asyncio.DatagramProtocol):
                 await self.render(e, generation, stamp)
 
     async def render(self, e, generation, since):
+        self.voice_wait.append(round((clock() - since) * 1000, 3))
         selected = {q.voice for q in self.clients.values()} or {"denis"}
         await asyncio.gather(*(self.render_voice(e, generation, since, name) for name in selected))
 
@@ -225,7 +246,8 @@ class Race(asyncio.DatagramProtocol):
             self.audio[key] = audio
             if len(self.audio) > 12:
                 self.audio.pop(next(k for k in self.audio if k != "test"))
-        msg = dict(e, id=key, voice=name, type="event", schema=1, audio=bool(audio), ttl=e["ttl"] - age)
+        msg = dict(e, id=key, voice=name, type="event", schema=1, audio=bool(audio),
+                   ttl=e["ttl"] - age, queuedMono=since)
         for q in list(self.clients.values()):
             if q.voice != name:
                 continue
@@ -243,16 +265,33 @@ class Race(asyncio.DatagramProtocol):
             return "stale"
         return self.frame["state"]
 
+    def sync_format(self):
+        if self.format_generation == self.decoder.generation:
+            return
+        self.format_generation = self.decoder.generation
+        self.generation += 1
+        self.pending = self.lap_pending = self.event = None
+        self.updates.clear()
+        self.request_due = True
+        self.stats["format_resets"] += 1
+
     def datagram_received(self, packet, addr):
         if addr[0] != ps5:
             self.stats["foreign"] += 1
             return
         now = clock()
         try:
-            f = self.decoder.decode(packet)
-        except Exception:
+            f = self.decoder.decode(packet, now=now)
+        except Exception as exc:
             self.stats["invalid"] += 1
+            self.sync_format()
+            if self.recorder:
+                reason = str(exc) if str(exc) in ("size", "range", "packet") else "invalid"
+                self.recorder.record(packet, now, result=reason, actual=self.decoder.heartbeat_type)
             return
+        self.sync_format()
+        if self.recorder:
+            self.recorder.record(packet, now, f["seq"], actual=self.decoder.heartbeat_type)
         self.receive(f, now)
 
     def receive(self, f, now):
@@ -285,7 +324,7 @@ class Race(asyncio.DatagramProtocol):
         self.last = now
         self.arrivals.append(now)
         self.stats["received"] += 1
-        stop = self.detector.update(f, now) if source == "live" else None
+        stop = self.detector.update(f, now) if source == "live" or self.replay else None
         if stop and (stop.get("active") or stop.get("done")):
             f["pitActive"] = True
         self.engine.feed(f, now)
@@ -311,7 +350,8 @@ class Race(asyncio.DatagramProtocol):
                 self.emit(dict(id=secrets.token_hex(16), kind="tyre_life", sid=sid, text=notice,
                                lap=f["lap"], priority=2, ttl=50))
         self.discard_old_plan()
-        self.processing.append(round((clock() - now) * 1000, 3))
+        if not self.replay:
+            self.processing.append(round((clock() - now) * 1000, 3))
 
     def fuel_metrics(self, state):
         f, p = self.frame or {}, self.engine.plan or {}
@@ -336,6 +376,10 @@ class Race(asyncio.DatagramProtocol):
 
     def snapshot(self):
         state = self.state()
+        if clock() - self.timing_at >= 1:
+            self.timing_at = clock()
+            self.timings = dict(process=percentiles(self.processing), send=percentiles(self.enqueued),
+                                voice=percentiles(self.voice_wait))
         return dict(
             type="frame",
             schema=1,
@@ -345,6 +389,9 @@ class Race(asyncio.DatagramProtocol):
             hz=sum(t >= clock() - 1 for t in self.arrivals),
             f=self.frame if state in ("running", "pause", "stale") else None,
             generation=self.generation,
+            format=self.decoder.status(),
+            capture=self.recorder.status() if self.recorder else None,
+            latency=self.timings,
             recorded=self.db.count,
             err=self.db.error,
             lost=self.db.lost,
@@ -388,6 +435,7 @@ class Race(asyncio.DatagramProtocol):
             self.demo.cancel()
         if source == "live":
             self.udp.close()
+            await asyncio.to_thread(self.recorder.stop)
         self.engine.finish("interrupted")
         self.db.close()
         for voice in self.voices.values():
@@ -397,9 +445,13 @@ class Race(asyncio.DatagramProtocol):
         last = -100
         while True:
             now = clock()
-            if source == "live" and now - last > 5:
-                self.udp.sendto(b"A", (ps5, 33739))
-                last = now
+            if source == "live":
+                self.decoder.tick(now, racing=self.state() in ("running", "pause"))
+                self.sync_format()
+                if self.request_due or now - last >= 1.5:
+                    self.udp.sendto(self.decoder.heartbeat, (ps5, 33739))
+                    self.request_due = False
+                    last = now
             if (
                 self.engine.sid
                 and now - self.engine.last_active > 120
@@ -457,6 +509,7 @@ class Race(asyncio.DatagramProtocol):
         async def sender():
             while not ws.closed:
                 snapshot = self.snapshot()
+                snapshot["sentMono"] = clock()
                 if self.last and self.last != getattr(ws, "last_timestamp", 0):
                     ws.last_timestamp = self.last
                     self.enqueued.append(round((clock() - self.last) * 1000, 3))
@@ -771,6 +824,8 @@ def make_app():
                 p95_ms=timings[int(0.95 * len(timings))] if timings else None,
                 voice="test" in race.audio,
                 voices={k: VOICES[k] for k in race.voices},
+                ukVoices=[k for k in race.voices if k in UK_NAMES],
+                ukrainian={k: v for k, v in UK_PAIRS.items() if v in race.voices},
                 profile=race.profile,
             )
         )
@@ -909,10 +964,13 @@ def make_app():
     app = web.Application(middlewares=[auth], client_max_size=4096)
     app.cleanup_ctx.append(race.run)
     app.on_shutdown.append(shutdown)
+    stop_replay, extra = diagnostics.routes(race)
+    app.on_shutdown.append(stop_replay)
+    app.add_routes(extra)
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|coach|install|sw|race|weather|pit)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/compare", compare),
             web.post("/api/v1/reference", reference),
             web.post("/api/v1/tyres", tyres),
