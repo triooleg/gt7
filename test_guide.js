@@ -10,7 +10,7 @@ const durations=Object.fromEntries(Object.keys(g.lines).map(k=>{
 const data=JSON.parse(fs.readFileSync('runtime/seen-'+g.reference+'.json','utf8'));
 let worst=0,count=0;
 function replay(frames,lead,phase,latency,ref){
- const guide=new TrackGuide(g),seen=new Set(),rows=[];
+ const guide=new TrackGuide(g,process.env.GT7_ADAPTIVE==='1'),seen=new Set(),rows=[];
  let busy=0;
  for(let i=phase;i<frames.length;i+=3){
   const f=frames[i],age=latency+.01*Math.sin(i),c=guide.process(f,lead,durations,1,age);

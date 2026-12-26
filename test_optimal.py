@@ -1,0 +1,132 @@
+"""Synthetic laps, no personal recordings or connection to the live service."""
+
+import json
+from math import cos, sin, tau
+from pathlib import Path
+import sqlite3
+import tempfile
+import unittest
+
+from optimal import build
+from storage import SCHEMA
+
+
+def lap(number, counts, car=3659):
+    """Drive the same loop in sections of 120 m at different speeds."""
+    rows = []
+    radius = 120 * len(counts) / tau
+    for section, frames in enumerate(counts):
+        for i in range(frames):
+            station = 120 * (section + i / frames)
+            angle = station / radius
+            t = 6 * i / frames
+            rows.append(dict(
+                seq=len(rows), t=len(rows)/60, lap=number, lid=f"lap{number}", sid="test",
+                car=car, state="running", speed=120 * 60 * 3.6 / frames,
+                pos=[radius*cos(angle), 0, radius*sin(angle)],
+                brake=70 if 1.5 <= t < 2.4 else 0,
+                gas=0 if t < 2.4 else 30 if t < 3.1 else 100,
+            ))
+    return rows
+
+
+def profile(n):
+    rows = lap(1, [360]*n)
+    zones = []
+    for j in range(n):
+        t = j * 6
+        marks = [dict(key=k, t=t+x, s=(t+x)*20)
+                 for k, x in (("brake", 1.5), ("gas", 2.4), ("full", 3.1))]
+        zones.append(dict(n=j+1, marks=marks, start=t+.8, entry=t+2, end=t+5.2, v=72))
+    return dict(
+        version="learned1", car=3659, reference="lap1", duration=rows[-1]["t"],
+        length=rows[-1]["t"]*20, times=[[1, 6000*n]], zones=zones,
+        path=[p["pos"] + [p["t"], p["t"]*20, p["speed"]] for p in rows[::5]],
+    )
+
+
+class OptimalTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "laps #1.sqlite"
+        self.db = sqlite3.connect(self.path)
+        self.addCleanup(self.db.close)
+        self.db.executescript(SCHEMA)
+        self.db.execute("INSERT INTO sessions(id,car) VALUES('test',3659)")
+        self.db.commit()
+
+    def insert(self, rows, reason="candidate", ms=None):
+        p = rows[0]
+        with self.db:
+            self.db.execute("INSERT INTO laps(id,sid,lap,ms,reason) VALUES(?,?,?,?,?)", (
+                p["lid"], p["sid"], p["lap"], ms or round(len(rows)*1000/60), reason,
+            ))
+            self.db.executemany("INSERT INTO samples(lid,seq,data) VALUES(?,?,?)", (
+                (p["lid"], row["seq"], json.dumps(row)) for row in rows
+            ))
+
+    def test_same_crossings_different_paces(self):
+        guide = profile(6)
+        before = json.dumps(guide)
+        self.insert(lap(1, [360]*6))
+        self.insert(lap(2, [330, 390, 360, 360, 360, 360]))
+        self.insert(lap(3, [390, 330, 360, 360, 360, 360]))
+        contents = self.path.read_bytes()
+        result = build(self.path, guide)
+        self.assertEqual(self.path.read_bytes(), contents)
+        self.assertEqual(json.dumps(guide), before)
+        self.assertEqual(result["laps"], 3)
+        self.assertEqual(result["total_ms"], 35000)
+        parts = result["sections"]
+        self.assertEqual(len(parts), 6)
+        self.assertEqual([p["lap"] for p in parts], [2, 3, 1, 1, 1, 1])
+        self.assertEqual(sum(p["reference_ms"] for p in parts), 36000)
+        self.assertEqual([parts[0]["start"], parts[-1]["end"]], [0, guide["duration"]])
+        self.assertEqual([p["start"] for p in parts[1:]], [p["end"] for p in parts[:-1]])
+        self.assertEqual(parts[1]["entry_kmh"], 79)
+        for key, value in (("brake_m", 150), ("gas_m", 168), ("full_m", 182)):
+            self.assertAlmostEqual(parts[1][key], value, delta=.4)
+
+    def test_skip_incomplete_or_unrelated_laps(self):
+        guide = profile(2)
+        self.insert(lap(1, [360]*2))
+        for i, reason in enumerate(["open", "pause", "partial", "gap", "jump", "refuel"], 2):
+            self.insert(lap(i, [330, 360]), reason=reason)
+        self.insert(lap(8, [330, 360], car=900))
+        self.insert(lap(9, [330, 360]), ms=9500)
+        broken = lap(10, [330, 360])
+        del broken[110]
+        self.insert(broken)
+        for number, replacement in enumerate([
+            dict(state="pause"), dict(pos=[110, 30, 12]), dict(speed=1400),
+            dict(seq=-1), dict(t=0), dict(finished=True),
+        ], 11):
+            rows = lap(number, [330, 360])
+            rows[40].update(replacement)
+            self.insert(rows)
+        shortcut = lap(17, [330, 360])
+        for p in shortcut:
+            p["pos"] = [x * .95 for x in p["pos"]]
+            p["speed"] *= .95
+        self.insert(shortcut)
+        result = build(self.path, guide)
+        self.assertEqual((result["laps"], result["total_ms"]), (1, 12000))
+
+    def test_fallback_without_candidates_and_unavailable_pedals(self):
+        guide = profile(1)
+        self.assertEqual(build(self.path, guide)["total_ms"], 6000)
+        self.assertEqual(build(self.path, profile(32))["total_ms"], 192000)
+        rows = lap(2, [330])
+        for row in rows:
+            row["brake"] = None
+        self.insert(rows)
+        best = build(self.path, guide)["sections"][0]
+        self.assertEqual(best["ms"], 5500)
+        self.assertIsNone(best["brake_m"])
+        self.assertIsNone(best["gas_m"])
+        self.assertIsNone(best["full_m"])
+
+
+if __name__ == "__main__":
+    unittest.main()

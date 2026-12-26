@@ -35,7 +35,7 @@ done
 done
 sha256sum -c deploy/checksums
 mkdir -p src
-if [ -f ./server.py ]; then cp -a ./*.py web src/; fi
+if [ -f ./server.py ]; then cp -a ./*.py cars.json CARS_NOTICE.md web src/; fi
 test -f src/server.py
 docker compose up -d --build --force-recreate
 echo "http://$bind:$port/"

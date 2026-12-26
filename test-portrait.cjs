@@ -8,7 +8,7 @@ const sizes=[[360,720],[390,844],[430,932],[360,560],[844,390]];
 const capture=process.env.PORTRAIT_SHOTS;
 const demo=pathToFileURL(path.resolve('portrait.html')).href;
 const profile={
- version:'sugo107376',car:3659,times:[[4,107376]],length:3551,duration:107,
+ version:'sugo107376',reference:'personal',car:3659,times:[[4,107376]],length:3551,duration:107,
  name:'SUGO · Prius',lines:{brake:'Тормози',gas:'Плавно газ'},
  path:[[0,0,0,3,100,188]],
  zones:[{n:1,side:'Правый',entry:5,v:103,marks:['brake','release','gas','full'].map((key,i)=>({key,s:150+i*50,t:4+i}))}]
@@ -41,7 +41,13 @@ async function run(engine){
    const url=new URL(route.request().url()),file=url.pathname.slice(1)||'index.html';
    if(file==='api/v1/status')return route.fulfill({status:paired?200:401,json:{voices:{denis:'Денис',irina:'Ирина',dmitri:'Дмитрий'}}});
    if(file==='api/v1/pair'){paired=true;return route.fulfill({json:{ok:true}})}
+   if(file==='api/v1/sessions/s/identity')return route.fulfill({json:{id:'s',car:3659,carName:'Toyota Prius Z Plug-in Hybrid',trackName:'SUGO International Racing Course'}});
    if(file==='api/v1/sessions')return route.fulfill({json:[]});
+   if(file==='api/v1/training'){
+    const lid=url.searchParams.get('lid');
+    const guide=lid==='other'?{...profile,car:99,reference:'auto',version:'learned1',name:'Мой круг'}:null;
+    return route.fulfill({json:{lid,guide,variants:guide?{r103:'Правый 103'}:{},learning:lid==='new'}});
+   }
    if(file==='api/v1/guide')return route.fulfill({json:profile});
    if(file.startsWith('api/v1/audio/'))return route.fulfill({path:'audio/0.wav',contentType:'audio/wav'});
    if(!/^[\w.-]+$/.test(file)||!fs.existsSync('web/'+file))return route.abort();
@@ -63,7 +69,7 @@ async function run(engine){
   assert.equal(await p.locator('#calibration,#tapGas,#tapBrake').count(),0);
   if(audio){
    await p.click('#quickCoach');
-   await p.waitForFunction(()=>!!trainer&&!loading);
+   await p.waitForFunction(()=>!!trainer&&!loading&&confirmed===sample.f.lid);
    assert(await p.evaluate(()=>enabled&&!panel.open&&sockets.length===1&&!node&&ctx.state==='running'));
    await p.waitForSelector('#quickCoach[aria-pressed=true]');
    assert(await p.evaluate(()=>raceView.q('cue').textContent!=='Заезд без тренера'));
@@ -88,7 +94,12 @@ async function run(engine){
     sample.f.car=99;push()
    });
    assert(await p.evaluate(()=>!!trainer&&!trainer.locked&&coachStatus==='Другая машина'));
-   await p.evaluate(()=>{sample.f.car=3659;push()});
+   await p.evaluate(()=>{sample.f.lid='new';push()});
+   await p.waitForFunction(()=>coachStatus==='Жду полный круг');
+   await p.evaluate(()=>{sample.f.lid='other';push()});
+   await p.waitForFunction(()=>guide.version==='learned1'&&!!clips.r103);
+   await p.evaluate(()=>{sample.f.car=3659;sample.f.lid='l';push()});
+   await p.waitForFunction(()=>guide.reference==='personal'&&confirmed==='l');
    await p.click('#quickCoach');
    assert(await p.evaluate(()=>!trainer&&enabled&&!panel.open));
    await p.click('#raceVoice');

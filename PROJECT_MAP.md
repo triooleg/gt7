@@ -2,6 +2,13 @@
 
 Голосовой помощник для Gran Turismo 7. PS5 передаёт состояние машины, минисервер записывает заезд и готовит голос, телефон определяет момент воспроизведения подсказок персонального тренера. Управление остаётся у пилота.
 
+## Адаптивный тренер 1.7.0
+
+- server.py обслуживает защищённые маршруты /api/v1/training и /api/v1/sessions/{id}/identity. adaptive.py выбирает запись по ID машины и координатам, learn_track.py строит зоны, optimal.py сравнивает участки в фоновом потоке. База заездов открывается для чтения.
+- web/coach.js рассчитывает опережение и точки педалей на телефоне. web/app.js загружает фразы и выбирает приоритет. web/weather.js ведёт ручной отсчёт по радару. Скольжение не меняет выбранное покрытие.
+- car_names.py читает cars.json, источники указаны в CARS_NOTICE.md. track_names.py использует ресурсы gt-telem и ориентиры SUGO. Правки названий на телефоне не меняют телеметрию.
+- Проверки включают python -m unittest test_adaptive test_optimal test_learn_track test_car_names test_track_names, node test-weather.cjs и node test-adaptive.cjs. Для повторения личного круга с адаптацией задайте GT7_ADAPTIVE=1 перед node test_guide.js.
+
 ## Путь данных
 
 ```mermaid

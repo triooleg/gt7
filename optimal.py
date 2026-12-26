@@ -1,0 +1,173 @@
+"""Best observed sections on the same reference line, without changing the guide."""
+
+from bisect import bisect_left
+from contextlib import closing
+import json
+from math import dist, isfinite
+from pathlib import Path
+import sqlite3
+
+from personal import first
+
+
+def _boundaries(guide):
+    zones = guide["zones"]
+    cuts = [0.0]
+    for a, b in zip(zones, zones[1:]):
+        # A learned zone may have a long tail. Prefer a split between pedal
+        # sequences and always keep both entry stations in their own section.
+        low = max([a["entry"]] + [p["t"] for p in a["marks"]])
+        high = min([b["entry"]] + [p["t"] for p in b["marks"]])
+        split = (a["end"] + b["start"]) / 2
+        if low < high:
+            split = max(low, min(high, split))
+        if not a["entry"] < split < b["entry"]:
+            split = (a["entry"] + b["entry"]) / 2
+        cuts.append(round(split, 6))
+    cuts.append(guide["duration"])
+    return cuts
+
+
+def _trace(db, guide, lid, sid, lap, ms):
+    """Project successive XYZ samples onto neighbouring line segments only."""
+    path = guide["path"]
+    i = 0
+    previous = None
+    length = 0.0
+    trace = []
+    rows = db.execute("SELECT seq,data FROM samples WHERE lid=? ORDER BY id", (lid,))
+    for seq, raw in rows:
+        f = json.loads(raw)
+        pos, speed, t = f["pos"], f["speed"], f["t"]
+        if (f["car"] != guide["car"] or f.get("state", "running") != "running"
+                or f.get("lap") != lap or f.get("sid") != sid or f.get("lid") != lid
+                or f["seq"] != seq or f.get("finished") or not 0 <= speed < 1500
+                or not isfinite(t) or len(pos) != 3 or not all(map(isfinite, pos))):
+            return None
+        if previous is None:
+            if not 0 <= t <= .05 or dist(pos, path[0][:3]) > 9:
+                return None
+        else:
+            step = dist(previous["pos"], pos)
+            if ((seq - previous["seq"]) % 2**32 != 1 or not 0 < t - previous["t"] <= .3
+                    or abs(step - speed / (60 * 3.6)) > .2):
+                return None
+            length += step
+        previous = f
+        x, y, z = pos
+        while True:
+            a, b = path[i], path[i + 1]
+            dx, dy, dz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+            norm = dx * dx + dy * dy + dz * dz
+            if not norm:
+                return None
+            u = ((x-a[0])*dx + (y-a[1])*dy + (z-a[2])*dz) / norm
+            if u <= 1 or i == len(path) - 2:
+                break
+            i += 1
+        u = min(1, max(0, u))
+        error = dist(pos, (a[0] + dx*u, a[1] + dy*u, a[2] + dz*u))
+        s = a[4] + (b[4] - a[4]) * u
+        ref = a[3] + (b[3] - a[3]) * u
+        if error > 9 or (trace and not 0 <= s - trace[-1]["s"] <= step * 2 + .3):
+            return None
+        trace.append(dict(s=s, ref=ref, speed=speed, gas=f.get("gas"), brake=f.get("brake"),
+                          distance=length, t=len(trace) / 60))
+    if (len(trace) < 2 or abs(len(trace) - ms * .06) > 3
+            or abs(previous["t"] - ms / 1000) > .4
+            or dist(previous["pos"], path[-1][:3]) > 9
+            or trace[0]["s"] > 3 or guide["length"] - trace[-1]["s"] > 4
+            or not .995 <= length / guide["length"] <= 1.02):
+        return None
+    return trace
+
+
+def _crossing(trace, times, at):
+    i = bisect_left(times, at)
+    if not 0 < i < len(trace):
+        raise ValueError("missing crossing")
+    a, b = trace[i-1], trace[i]
+    fraction = (at - a["ref"]) / (b["ref"] - a["ref"])
+    return i - 1 + fraction, round(a["speed"] + (b["speed"] - a["speed"]) * fraction)
+
+
+def _durations(trace, times, cuts, ms):
+    # A 60 Hz sequence is more stable than server packet arrival times.
+    # Round cumulative crossings, retaining the official lap time exactly.
+    crossings = [0] + [_crossing(trace, times, t)[0] for t in cuts[1:-1]] + [len(trace)]
+    elapsed = [round(index * ms / len(trace)) for index in crossings]
+    for start, end in zip(crossings, crossings[1:]):
+        a, b = trace[int(start)], trace[min(int(end), len(trace)-1)]
+        # Reject geometry shortcuts even if the rest of the lap was longer.
+        if b["distance"] - a["distance"] < .985 * (b["s"] - a["s"]) - 1:
+            raise ValueError("short section")
+    return [b-a for a, b in zip(elapsed, elapsed[1:])]
+
+
+def _actions(trace, times, zone, start, end):
+    entry = zone["entry"]
+    _, speed = _crossing(trace, times, entry)
+    points = trace[bisect_left(times, max(start, zone["start"] - .8)):
+                   bisect_left(times, min(end, zone["end"]))]
+    brake = gas = full = None
+    if all(type(p[k]) in (int, float) and 0 <= p[k] <= 100
+           for p in points for k in ("gas", "brake")):
+        brake = first((p for p in points if p["ref"] <= entry + .5),
+                      lambda p: p["brake"] > 10, .10)
+        if brake:
+            gas = first((p for p in points if p["ref"] >= entry - .5 and p["t"] >= brake["t"] + .3),
+                        lambda p: p["gas"] > 10 and p["brake"] < 15, .15)
+        if gas:
+            full = first((p for p in points if p["t"] >= gas["t"]), lambda p: p["gas"] >= 95, .35)
+    return dict(entry_kmh=speed, brake_m=brake and round(brake["s"], 2),
+                gas_m=gas and round(gas["s"], 2), full_m=full and round(full["s"], 2))
+
+
+def build(db_path, guide):
+    """Return a theoretical lap from verified candidates, never a new reference."""
+    zones = guide["zones"]
+    cuts = _boundaries(guide)
+    lap, ms = guide["times"][0]
+    elapsed = [round(t * ms / guide["duration"]) for t in cuts]
+    sections = []
+    for i, z in enumerate(zones):
+        marks = {m["key"]: m["s"] for m in z["marks"]}
+        duration = elapsed[i+1] - elapsed[i]
+        sections.append(dict(
+            n=z["n"], start=cuts[i], end=cuts[i+1], ms=duration, reference_ms=duration,
+            lap=lap, lap_ms=ms, entry_kmh=z["v"], brake_m=marks.get("brake", marks.get("soft")),
+            gas_m=marks.get("gas"), full_m=marks.get("full"),
+        ))
+    count = 0
+    uri = Path(db_path).resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True, timeout=1)) as db:
+        candidates = db.execute(
+            "SELECT l.id,l.sid,l.lap,l.ms FROM laps l JOIN sessions s ON s.id=l.sid "
+            "WHERE l.reason='candidate' AND l.ms>0 AND l.lap>0 AND s.car=? "
+            "AND abs((SELECT count(*) FROM samples x WHERE x.lid=l.id) - l.ms * .06) <= 3 "
+            "ORDER BY (l.id=?) DESC, l.ms, l.rowid",
+            (guide["car"], guide["reference"]),
+        ).fetchall()
+        for lid, sid, number, official in candidates:
+            try:
+                trace = _trace(db, guide, lid, sid, number, official)
+                if not trace:
+                    continue
+                times = [p["ref"] for p in trace]
+                durations = _durations(trace, times, cuts, official)
+                if lid == guide["reference"]:
+                    if official != ms or number != lap:
+                        continue
+                    for s, duration in zip(sections, durations):
+                        s.update(ms=duration, reference_ms=duration)
+                else:
+                    updates = [(s, duration, _actions(trace, times, z, s["start"], s["end"]))
+                               for s, duration, z in zip(sections, durations, zones)
+                               if duration < s["ms"]]
+                    for s, duration, actions in updates:
+                        s.update(ms=duration, lap=number, lap_ms=official, **actions)
+                count += 1
+            except (ValueError, KeyError, IndexError, TypeError, OverflowError):
+                # A damaged sample must not replace even one reference section.
+                continue
+    return dict(total_ms=sum(s["ms"] for s in sections), laps=count, sections=sections)

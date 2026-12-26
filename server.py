@@ -1,3 +1,4 @@
+import adaptive, optimal, car_names, track_names
 import asyncio, collections, contextlib, csv, io, ipaddress, json, logging, os, secrets, socket, time
 from hashlib import blake2s
 from pathlib import Path
@@ -22,7 +23,7 @@ stale = float(env.get("STALE_MS", "750")) / 1000
 
 VOICE_PHASES = frozenset("queued start end skip cancel error resume ready off".split())
 VOICE_FIELDS = {
-    "kind": frozenset("coach lap engineer test system position fuel".split()),
+    "kind": frozenset("coach lap engineer test system position fuel weather".split()),
     "reason": frozenset((
         "stale late busy off hidden history important duplicate quiet expired superseded "
         "pause disconnect device suspended blocked network decode missing timeout car "
@@ -31,7 +32,7 @@ VOICE_FIELDS = {
     ).split()),
     "key": frozenset(
         "test brake soft release short quick gas full gain loss same lift".split()
-    ) | {f"in{i}" for i in range(1, 7)}
+    ) | {f"in{i}" for i in range(1, 33)} | set(adaptive.WEATHER)
       | {f"{p}{i}" for p in ("win", "lost") for i in range(1, 10)},
 }
 VOICE_LIMITS = dict(
@@ -414,6 +415,17 @@ class Race(asyncio.DatagramProtocol):
             self.clients.pop(ws, None)
         return ws
 
+    def identify(self, row):
+        row["carName"] = car_names.identify(row["car"])
+        points = self.db.rows(
+            "WITH chosen AS (SELECT id FROM laps WHERE sid=? "
+            "ORDER BY (reason='candidate') DESC,rowid DESC LIMIT 1) "
+            "SELECT data FROM samples WHERE lid=(SELECT id FROM chosen) "
+            "AND (id-(SELECT min(id) FROM samples WHERE lid=(SELECT id FROM chosen)))%10=0 "
+            "ORDER BY id LIMIT 5500", (row["id"],))
+        row["trackName"] = track_names.identify([json.loads(p["data"])["pos"] for p in points])
+        return row
+
     async def history(self, r):
         key = r.match_info.get("id")
         path = r.path
@@ -445,6 +457,11 @@ class Race(asyncio.DatagramProtocol):
                 + " ORDER BY rowid DESC LIMIT 100",
                 params,
             )
+            for row in result:
+                row["carName"] = car_names.identify(row["car"])
+        elif path.endswith("/identity"):
+            row = (await asyncio.to_thread(rows, "SELECT id,car FROM sessions WHERE id=?", (key,)))[0]
+            result = await asyncio.to_thread(self.identify, row)
         elif path.endswith("/laps"):
             result = await asyncio.to_thread(
                 rows, "SELECT * FROM laps WHERE sid=? ORDER BY rowid", (key,)
@@ -651,6 +668,47 @@ def make_app():
     async def voice_log(r):
         return web.json_response(list(race.voice_log), headers={"Cache-Control": "no-store"})
 
+    db_path = data / "homecat.sqlite"
+    allowed = adaptive.WEATHER | adaptive.common_lines()
+    render_lock, profile_lock = asyncio.Lock(), asyncio.Lock()
+    profiles, analyses = {}, {}
+
+    async def training(r):
+        path = data / "sugo107376" / "guide.json"
+        if source != "live":
+            raise web.HTTPNotFound()
+        base = json.loads(path.read_text(encoding="utf8")) if path.is_file() else adaptive.starter()
+        engine = race.engine
+        points = getattr(engine, "points", [])[:60]
+        lid = getattr(engine, "lid", None)
+        if not r.query.get("lid"):
+            profile = base if base["car"] else None
+        elif lid != r.query["lid"] or len(points) < 18:
+            return web.json_response({"waiting": True})
+        else:
+            async with profile_lock:
+                if lid not in profiles:
+                    profiles.clear()
+                    profiles[lid] = await asyncio.to_thread(
+                        adaptive.choose, db_path, base, points[0]["car"], [p["pos"] for p in points])
+                profile = profiles[lid]
+        if not profile:
+            return web.json_response({"learning": True, "lid": lid})
+        learned = profile["version"] == "learned1"
+        variants = adaptive.turn_lines(profile, (0,) + adaptive.SHIFTS if learned else adaptive.SHIFTS)
+        allowed.update(variants)
+        key = profile["reference"], lid
+        if key not in analyses and not any(not task.done() for task in analyses.values()):
+            analyses.clear()
+            analyses[key] = asyncio.create_task(asyncio.to_thread(optimal.build, db_path, profile))
+            analyses[key].add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
+        task = analyses.get(key)
+        pending = not task or not task.done()
+        ideal = None if pending or task.exception() else task.result()
+        return web.json_response(dict(lid=lid, guide=profile if learned else None,
+                                      variants=variants, pending=pending, ideal=ideal),
+                                 headers={"Cache-Control": "no-store"})
+
     async def audio(r):
         key = r.match_info["key"]
         name = r.query.get("voice", "denis")
@@ -664,6 +722,9 @@ def make_app():
             if name != "denis":
                 folder = folder / name
             path = folder / (key + ".wav")
+            if not path.is_file() and key[4:] in allowed:
+                async with render_lock:
+                    await asyncio.to_thread(adaptive.render, race.voices[name], allowed[key[4:]], path)
             if not path.is_file():
                 raise web.HTTPNotFound()
             return web.FileResponse(
@@ -678,8 +739,10 @@ def make_app():
 
     async def guide(r):
         path = data / "sugo107376" / "guide.json"
-        if source != "live" or not path.is_file():
+        if source != "live":
             raise web.HTTPNotFound()
+        if not path.is_file():
+            return web.json_response(adaptive.starter(), headers={"Cache-Control": "no-store"})
         return web.FileResponse(path, headers={"Cache-Control": "no-store"})
 
     async def static(r):
@@ -701,10 +764,11 @@ def make_app():
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|coach|install|sw|race)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|coach|install|sw|race|weather)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/compare", compare),
             web.post("/api/v1/reference", reference),
             web.get("/api/v1/guide", guide),
+            web.get("/api/v1/training", training),
             web.get("/healthz", health),
             web.post("/api/v1/pair", pair),
             web.get("/api/v1/status", status),
@@ -713,6 +777,7 @@ def make_app():
             web.get("/api/v1/audio/{key}", audio),
             web.get("/api/v1/sessions", race.history),
             web.get("/api/v1/sessions/{id}/laps", race.history),
+            web.get("/api/v1/sessions/{id}/identity", race.history),
             web.get("/api/v1/laps/{id}/samples", race.history),
             web.get("/api/v1/sessions/{id}/export", race.history),
         ]

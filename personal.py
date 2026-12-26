@@ -30,21 +30,7 @@ def first(points, test, span):
     return None
 
 
-def profile(data):
-    if (
-        data[0]["lid"] != LID
-        or data[0]["car"] != 3659
-        or any(q["seq"] != p["seq"] + 1 for p, q in zip(data, data[1:]))
-        or abs(data[-1]["s"] - 3551) > 2
-    ):
-        raise ValueError("Wrong or incomplete reference")
-
-    def at(t):
-        return min(data, key=lambda p: abs(p["t"] - t))
-
-    def segment(a, b):
-        return [p for p in data if a <= p["t"] <= b]
-
+def common_lines():
     lines = dict(
         brake="Тормози",
         soft="Притормози",
@@ -75,6 +61,25 @@ def profile(data):
         if n:
             lines["win" + str(n)] = "Выиграл " + w
             lines["lost" + str(n)] = "Потерял " + w
+    return lines
+
+
+def profile(data):
+    if (
+        data[0]["lid"] != LID
+        or data[0]["car"] != 3659
+        or any(q["seq"] != p["seq"] + 1 for p, q in zip(data, data[1:]))
+        or abs(data[-1]["s"] - 3551) > 2
+    ):
+        raise ValueError("Wrong or incomplete reference")
+
+    def at(t):
+        return min(data, key=lambda p: abs(p["t"] - t))
+
+    def segment(a, b):
+        return [p for p in data if a <= p["t"] <= b]
+
+    lines = common_lines()
     zones = []
     for n, (start, entry, limit, end, out) in enumerate(WINDOWS, 1):
         braking = segment(start, limit)

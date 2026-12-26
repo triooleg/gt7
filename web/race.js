@@ -124,11 +124,12 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 #restoreSound{color:#ffcf87;font-size:.91em;font-weight:bold}#restoreSound:not([hidden])+#name{display:none}
 #raceVoice{color:#ffd285}
 #raceVoice[aria-pressed=true]{color:var(--green)}
+.names{min-width:0;line-height:1.05}.names b,#vehicle{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#vehicle{color:#b6c8da;font-size:.83em}#vehicle:empty,#restoreSound:not([hidden])+.names{display:none}
 #tools button{width:100%;margin:.5em 0}
 </style>
 <main>
 <header><div class="row logo"><svg viewBox="0 0 44 36" fill="none" stroke-width="3"><path d="M3 4L14 10Q22 7 30 10L41 4L39 23Q22 43 5 23Z M10 17L18 20M34 17L26 20M20 25H24"/></svg><div>HOMECAT <em>80</em></div></div>
-<div class="title"><button id="quickCoach" hidden aria-pressed="false" aria-label="Включить тренера">▶ Тренер</button><button id="restoreSound" hidden>Вернуть звук</button><b id="name"></b></div><span class="chip" id="link"></span><div class="row"><small>Круг</small><b id="lap" style="font-size:1.3em"></b></div>
+<div class="title"><button id="quickCoach" hidden aria-pressed="false" aria-label="Включить тренера">▶ Тренер</button><button id="restoreSound" hidden>Вернуть звук</button><div class="names"><b id="name"></b><div id="vehicle"></div></div></div><span class="chip" id="link"></span><div class="row"><small>Круг</small><b id="lap" style="font-size:1.3em"></b></div>
 <button id="toggle" aria-label="Пауза"></button>
 <button id="raceVoice" hidden aria-label="Включить голос" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3Z"/><path id="waves" d="M17 9L23 15M23 9L17 15"/></svg></button>
 <button id="full" aria-label="Полный экран"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
@@ -271,7 +272,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  const now=performance.now(),age=demo?0:now-received,ok=m.state==='running'&&m.f&&age<750;
  const fresh=ok&&!m.f.finished&&age<=180;
  const locked=fresh&&coach?.locked&&profile&&(demo||(
-   m.source==='live'&&profile.version==='sugo107376'&&m.f.car===profile.car&&m.f.lid===coach.lid));
+   m.source==='live'&&['sugo107376','learned1'].includes(profile.version)&&m.f.car===profile.car&&m.f.lid===coach.lid));
  const pt=locked?profile.path[coach.index]:null;
  const f=ok?{...m.f}:{};
  if(!pt)f.delta=null;
@@ -285,7 +286,8 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  q('link').style.color=!demo&&ok&&m.source==='live'?'#bdff43':'#ffd285';
  const coachOn=q('quickCoach').ariaPressed==='true';
  const coachMessage=q('quickCoach').dataset.status||(coachOn&&!pt&&ok&&!f.lid?'Жду заезд':'');
- put('name',coachMessage||(pt&&trackTitle(profile)?(coachOn?'':'Тренер · ')+trackTitle(profile):
+ put('vehicle',ok?m.carName||'':'');
+ put('name',(ok&&m.trackName&&m.trackName!=='Трасса не определена'?m.trackName:'')||coachMessage||(pt&&trackTitle(profile)?(coachOn?'':'Тренер · ')+trackTitle(profile):
   coachOn?(ok?'Поиск позиции':'Жду заезд'):'Гоночный инженер'));
  put('lap',f.finished?'Финиш':f.lap>0?f.lap+(f.total?' / '+f.total:''):'—');
  put('now',fmt(f.t*1000));put('last',fmt(f.last));put('refLabel',pt?'Эталон':'Лучший');put('ref',fmt(pt?profile.times?.[0]?.[1]:f.best));
@@ -296,7 +298,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  for(const [id,bar,n] of [['gas','go',f.gas],['brake','stop',f.brake],['fuel','fuelbar',num(f.fuel)&&f.capacity>0?f.fuel/f.capacity*100:null]]){
  put(id,num(n)?Math.round(n)+'%':'—');q(bar).style.width=(num(n)?Math.min(100,Math.max(0,n)):0)+'%'}
  const temps=f.tyres||[],hot=Math.max(...temps),cold=Math.min(...temps);
- put('wheelInfo',(demo||m.source==='demo'?'ДЕМО · ':'')+(ok&&num(f.speed)?'Машина '+Math.round(f.speed)+' км/ч':'Нет свежих данных'));
+ put('wheelInfo',(ok&&m.carName?m.carName+' · ':'')+(demo||m.source==='demo'?'ДЕМО · ':'')+(ok&&num(f.speed)?'Машина '+Math.round(f.speed)+' км/ч':'Нет свежих данных'));
  // Optional direct percentage worn, never inferred from heat or wheel speed.
  const wear=fresh&&m.source==='live'&&Array.isArray(f.tyreWearPct)&&f.tyreWearPct.length===4
    ?f.tyreWearPct.map(n=>num(n)&&n>=0&&n<=100?n:null):[];
@@ -326,7 +328,8 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  const next=pt&&profile.zones.find(a=>a.marks.at(-1).t>=pt[3]);
  const wrap=pt&&!next&&(!f.total||f.lap<f.total)&&pt[3]>profile.duration-10;
  const pinned=pt&&action&&(action.priority===4||action.priority===2)&&profile.zones.find(a=>a.n===action.zone);
- const z=pinned||next||(wrap&&profile.zones[0]);
+ const zone=pinned||next||(wrap&&profile.zones[0]);
+ const z=coach?.driver?.plans[zone?.n]||zone;
  const stationTime=pt&&(wrap?pt[3]-profile.duration:pt[3]);
  const mark=z&&z.marks.find(a=>a.t>=stationTime);
  const right=z?.side==='Правый';
