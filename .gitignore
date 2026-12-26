@@ -31,3 +31,4 @@ src/
 src-saved-*/
 *.tar
 *.tar.gz
+*.hc7
