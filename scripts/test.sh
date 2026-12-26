@@ -1,6 +1,38 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-for script in test_homecat.py loadtest.py smoke.py; do
- docker run --rm -v "$PWD/src:/app:ro" -v "$PWD/model:/model:ro" --network none -e HOME=/tmp homecat80:voice python "$script"
-done
+case "${1:-all}" in
+  --python) exec python -B -m unittest discover -v ;;
+  --node)
+    for test in test*.cjs test*.js; do
+      [ -f "$test" ] || continue
+      case "$test" in
+        test-portrait.cjs) continue ;;
+        test_guide.js)
+          if [ ! -f runtime/sugo107376/guide.json ]; then
+            echo "SKIP $test (private replay unavailable)"
+            continue
+          fi ;;
+      esac
+      echo "RUN $test"
+      node "$test"
+    done
+    exit 0 ;;
+  --portrait) exec node test-portrait.cjs ;;
+  all) ;;
+  *) echo 'Usage: sh scripts/test.sh [--python|--node|--portrait]' >&2; exit 2 ;;
+esac
+
+sh scripts/test.sh --node
+if [ "${SKIP_PORTRAIT:-0}" = 1 ]; then
+  echo "SKIP portrait (separate browser job)"
+else
+  sh scripts/test.sh --portrait
+fi
+# Use the same inputs as the installer, never the previously deployed src.
+fresh=$(mktemp -d "$PWD/.verify.XXXXXXXX")
+trap 'rm -rf "$fresh"' EXIT
+sh scripts/copy-src.sh "$fresh"
+docker run --rm --network none --cpus=1.5 --memory=850m \
+  -v "$fresh:/app:ro" -v "${MODEL_DIR:-$PWD/model}:/model:ro" -e HOME=/tmp \
+  homecat80:voice sh -ec 'python -B -m unittest discover -v; python -B loadtest.py; python -B smoke.py'

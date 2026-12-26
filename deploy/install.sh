@@ -19,7 +19,7 @@ umask 077
 mkdir -p model data
 if [ -d src ]; then
   python3 deploy/backup.py
-  cp -a src "src-prev-$(date +%s)"
+  previous="src-prev-$(date +%s)"
 elif ss -lntuH | awk '{print $5}' | grep -Eq ":(33740|$port)$"; then
   echo "Port occupied"; exit 1
 fi
@@ -34,9 +34,13 @@ for ext in onnx onnx.json; do
 done
 done
 sha256sum -c deploy/checksums
-mkdir -p src
-if [ -f ./server.py ]; then cp -a ./*.py cars.json CARS_NOTICE.md web src/; fi
-test -f src/server.py
+fresh=$(mktemp -d "$PWD/.install.XXXXXXXX")
+sh scripts/copy-src.sh "$fresh"
+if [ -d src ]; then
+  test ! -e "$previous"
+  mv src "$previous"
+fi
+mv "$fresh" src
 docker compose up -d --build --force-recreate
 echo "http://$bind:$port/"
 docker compose exec -T engineer python server.py --pair
