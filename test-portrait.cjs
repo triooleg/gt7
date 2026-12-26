@@ -39,7 +39,14 @@ async function run(engine){
   let paired=false;
   await p.route('http://localhost/**',async route=>{
    const url=new URL(route.request().url()),file=url.pathname.slice(1)||'index.html';
-   if(file==='api/v1/status')return route.fulfill({status:paired?200:401,json:{voices:{denis:'Денис',irina:'Ирина',dmitri:'Дмитрий'}}});
+   if(file==='api/v1/status')return route.fulfill({status:paired?200:401,json:{voices:{denis:'Денис',irina:'Ирина',dmitri:'Дмитрий',
+     denis_uk:'Денис',irina_uk:'Ірина',dmitri_uk:'Дмитро',mykyta:'Микита',lada:'Лада',tetiana:'Тетяна'},
+     ukrainian:{denis:'denis_uk',irina:'irina_uk',dmitri:'dmitri_uk'},
+     ukVoices:['denis_uk','irina_uk','dmitri_uk','mykyta','lada','tetiana']}});
+   if(file==='api/v1/captures'){
+    return route.fulfill({json:{capture:{active:false,count:60,bytes:19920,overflow:0},
+     format:{actual:'A',requested:'A',status:'ready'},files:[{id:'a',mode:'A',created:Date.UTC(2026,11,26,10,0)/1000,bytes:19920}]}});
+   }
    if(file==='api/v1/tyres'){
     const data=route.request().postDataJSON();
     return route.fulfill({json:{...data,laps:0,remaining:null,loss:null}});
@@ -64,7 +71,9 @@ async function run(engine){
   await p.waitForSelector('#training');
   await p.locator('#toggle').waitFor();
   await p.evaluate(()=>{
-   window.sample={state:'running',source:'live',hz:60,age:0,stats:{},f:{car:3659,lap:4,total:8,sid:'s',lid:'l',t:33.517,
+   window.sample={state:'running',source:'live',hz:60,age:0,stats:{},
+    capture:{active:false,count:0,bytes:0,overflow:0},format:{actual:'A',requested:'A',status:'ready'},
+    latency:{process:[.1,.2,.3],send:[3,4,5],voice:[0,1,3]},f:{car:3659,lap:4,total:8,sid:'s',lid:'l',t:33.517,
     speed:182,rpm:6079,gear:5,gas:96,brake:0,fuel:31,capacity:50,tyres:[82,101,64,81],wheelKmh:[181,180,186,182],last:108042,delta:-137}};
    window.push=()=>sockets.at(-1).onmessage({data:JSON.stringify(sample)});
    push();window.pump=setInterval(push,50)
@@ -210,6 +219,12 @@ async function run(engine){
    }),engine.name()+' settings '+width+'x'+height);
   }
   await p.setViewportSize({width:390,height:844});
+  await p.selectOption('#speechLanguage','uk');
+  assert.equal(await p.inputValue('#engineerVoice'),'denis_uk');
+  assert.equal(await p.locator('#engineerVoice option').count(),6);
+  if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-uk.png')});
+  await p.selectOption('#speechLanguage','ru');
+  assert.equal(await p.inputValue('#engineerVoice'),'denis');
   await p.click('[aria-controls=coachPage]');
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-coach.png')});
   assert(await p.isChecked('#coachProgress'));
@@ -237,6 +252,14 @@ async function run(engine){
    assert(await p.evaluate(()=>document.getElementById('speaker').textContent.includes('ДМИТРИЙ')));
   }
   await p.click('[aria-controls=racePage]');
+  await p.locator('summary').filter({hasText:'Диагностика'}).last().click();
+  await p.click('#rawList');
+  await p.waitForSelector('#rawFiles button');
+  await p.setViewportSize({width:360,height:740});
+  await p.evaluate(()=>$('telemetry').scrollIntoView());
+  assert(await p.evaluate(()=>$('panelBody').scrollWidth<=$('panelBody').clientWidth+1&&$('applyFormat').disabled));
+  if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-telemetry.png')});
+  await p.setViewportSize({width:390,height:844});
   await p.click('#panelTyres');
   await p.click('#back');
   await p.click('#panelHistory');
@@ -317,9 +340,12 @@ async function run(engine){
   await p.selectOption('#engineerVoice','irina');
   // Reloading during the voice switch aborts the in-flight WebKit audio requests.
   if(audio)await p.waitForFunction(()=>!!trainer&&!loading&&!!clips.gas&&!!clips.brake);
+  await p.selectOption('#speechLanguage','uk');
+  if(audio)await p.waitForFunction(()=>!!trainer&&!loading&&!!clips.gas&&!!clips.brake);
   await p.reload();
   await p.waitForSelector('#training');
-  assert.equal(await p.locator('#engineerVoice').inputValue(),'irina');
+  assert.equal(await p.locator('#engineerVoice').inputValue(),'irina_uk');
+  assert.equal(await p.inputValue('#speechLanguage'),'uk');
   assert.equal(await p.isChecked('#coachProgress'),false);
   await p.locator('#menu').click();
   await p.waitForSelector('#racePage');

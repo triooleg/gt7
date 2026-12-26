@@ -7,13 +7,27 @@ const prefs={
  getItem(key){try{return localStorage.getItem(key)}catch{return null}},
  setItem(key,value){try{localStorage.setItem(key,value);return true}catch{return false}}
 };
+const telemetry=createTelemetry($,txt,api);
 const selector=$('engineerVoice');
 const voiceQuery=()=>'?voice='+encodeURIComponent(selector.value);
 const voiceLabel=()=>selector.selectedOptions[0].textContent.toUpperCase();
-function configureVoices(names){
+function configureVoices(names,pairs={},ukVoices=Object.values(pairs)){
  const saved=prefs.getItem('engineerVoice');
- selector.replaceChildren(...Object.entries(names).map(([key,name])=>new Option(name,key)));
- selector.value=Object.hasOwn(names,saved)?saved:'denis';
+ const language=$('speechLanguage');
+ const pair=Object.entries(pairs).filter(([ru,uk])=>names[ru]&&names[uk]);
+ const available=uk=>Object.entries(names).filter(([id])=>ukVoices.includes(id)===uk);
+ function populate(uk,selected){
+  selector.replaceChildren(...available(uk).map(([key,name])=>new Option(name,key)));
+  if([...selector.options].some(o=>o.value===selected))selector.value=selected;
+ }
+ language.parentElement.hidden=!ukVoices.length;
+ language.value=ukVoices.includes(saved)?'uk':'ru';
+ populate(language.value==='uk',saved);
+ language.onchange=()=>{
+  const uk=language.value==='uk';
+  const current=pair.find(p=>p.includes(selector.value));
+  populate(uk,current?.[uk?1:0]);selector.onchange();
+ };
  $('directTest').href=api+'audio/test'+voiceQuery();
  txt('speaker','ИНЖЕНЕР　/　'+voiceLabel());
 }
@@ -255,13 +269,14 @@ async function speak(e,test=false){
   current.audioStart=ctx.currentTime+wait;
   current.audioEnd=current.audioStart+(buffer.duration-offset)/node.playbackRate.value;
   node.start(current.audioStart,offset);
+  const timing=telemetry.audio(e,start,wait);
   current.began=performance.now();
   if(e.cue){
    if(volume.gain.value>0)trainer?.driver?.heard(e.cue,e.mono+e.age+wait+(performance.now()-start)/1000);
    const c=e.cue,ms=x=>Math.round(x*1000);
    send(['cue',c.key,c.lap,c.zone,e.seq,ms(c.target),ms(c.lead),ms(e.age),ms(wait)].join(':'));
   }
-  logVoice(e,offset?'resume':'start',volume.gain.value===0?'muted':undefined,{wait_ms:Math.round(wait*1000),offset_ms:Math.round(offset*1000)});
+  logVoice(e,offset?'resume':'start',volume.gain.value===0?'muted':undefined,{...timing,wait_ms:Math.round(wait*1000),offset_ms:Math.round(offset*1000)});
   if(!test)raceView.cue(report?'Круг '+e.lap+' · '+fmt(e.last_ms):e.text,wait,e.priority,e.cue);
   txt('speaker','● ГОВОРИТ '+voiceLabel());
  }catch(err){
@@ -381,12 +396,13 @@ function frame(m){
  state=m.state;generation=m.generation;
  fuelVersion=m.plan?.version??null;
  if(outdated(current))cancel(true,'session');
- txt('link',(m.source==='demo'?'ДЕМО · ':'')+labels[state]+' · '+m.hz+' Гц');
+ txt('link',(m.capture?.active?'● ЗАПИСЬ · ':'')+(m.source==='demo'?'ДЕМО · ':'')+labels[state]+' · '+m.hz+' Гц');
  const f=m.f||{};
  const now=performance.now();
  const clock=offsets.filter(p=>now-p.at<12000).sort((a,b)=>a.rtt-b.rtt)[0];
  const elapsed=clock&&f.mono?performance.now()-clock.offset-f.mono*1000:0;
  const age=Math.max(m.age||0,backlog,elapsed);
+ telemetry.frame(m,clock,now);
  last=performance.now()-age;
  if(m.state==='running'&&age>180&&guideSound)cancel(true,'stale');
  compounds.frame(m);pitPanel.frame(m);m.serviceSummary=pitPanel.summary();
@@ -419,6 +435,7 @@ function connect(){
   const m=JSON.parse(msg.data);
   if(m.type==='pong'){sync(m);return}
   if(m.type!=='event'){frame(m);return}
+  m.receivedAt=performance.now();
   if(m.voice&&m.voice!==selector.value){logVoice(m,'skip','change');return}
 
   if(enabled&&(m.kind==='position'||m.kind==='fuel'||m.kind==='pit_stop'||m.kind==='pit_entry'||m.kind==='tyre_life')){queueUpdate(m);return}
@@ -454,7 +471,7 @@ setInterval(()=>{
 },2500);
 let launched=false;
 async function start(){
- try{const status=await get('status');configureVoices(status.voices||{denis:'Денис'});loadGuide();$('pair').hidden=true;$('live').hidden=false;connect();
+ try{const status=await get('status');configureVoices(status.voices||{denis:'Денис'},status.ukrainian,status.ukVoices);loadGuide();$('pair').hidden=true;$('live').hidden=false;connect();
   if(!launched){
    launched=true;
    const mode=new URLSearchParams(location.search).get('race');
@@ -842,7 +859,7 @@ function openPanel(id){
  configOpen=$('config').open;
  // Move the live controls, keeping their listeners, voice selection and timing.
  for(const [control,target] of [['config','audioPage'],['training','coachPage'],
-     ['candidate','referenceSlot'],['info','diagnostics'],['diag','diagnostics'],['voiceJournal','diagnostics'],['directTest','diagnostics']])
+     ['candidate','referenceSlot'],['info','diagnostics'],['diag','diagnostics'],['telemetry','diagnostics'],['voiceJournal','diagnostics'],['directTest','diagnostics']])
   moveControl(control,target);
  $('coachPage').prepend($('training'));
  $('config').open=true;
@@ -854,6 +871,7 @@ function openPanel(id){
  panel.showModal();
 }
 function restorePanel(){
+ telemetry.close();
  if(!moved.length)return;
  for(const [control,slot] of moved.reverse())slot.replaceWith(control);
  moved.length=0;

@@ -64,3 +64,19 @@
 #modeTitle{color:var(--lime)}
 #modeCard:has(input:not(:checked)) #modeTitle{color:#83ceff}
 #modeCard #modeHint{margin:5px 0 0;font-size:14px;line-height:1.4}
+
+#speechChoice:not([hidden]){display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px}
+#speechChoice[hidden],#telemetry[hidden],#rawPlayer[hidden]{display:none}
+#telemetry{font-size:14px;line-height:1.45;min-width:0;overflow-wrap:anywhere}
+#telemetry output{display:block;text-align:left;white-space:pre-line;color:#dce4eb;margin:8px 0;font-variant-numeric:tabular-nums}
+#telemetry h3{font-size:16px;margin:16px 0 4px}
+#telemetry small{display:block;color:#b3bfc9}
+#telemetry .teleRow{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#telemetry .teleRow>*{flex:1 1 auto;min-width:0}
+#telemetry :is(button,input,select),#speechLanguage{min-height:44px;font-size:15px;padding:6px 9px}
+#telemetry :is(input,select),#speechLanguage{border:1px solid #40505a;border-radius:9px;background:#12191e;color:white}
+#gameBuild{width:9.5em;max-width:60%}#rawLap{width:7em}
+#telemetry button:disabled{opacity:.48}
+#rawPlayer{border:1px solid #40505a;background:#101619;border-radius:12px;padding:12px}
+#rawPlayer strong,#telemetry #rawNotice{color:#ffd285}
+#telemetry #captureInfo{color:#c0fc45}

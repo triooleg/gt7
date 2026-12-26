@@ -350,7 +350,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  put('pace',change===null?'':'К эталону '+(change>0?'+':'')+change);
  q('pace').style.color='#65d6ff';
  const status=({pause:'Пауза',menu:'Меню GT7',waiting:'Ожидание',unconfirmed:'Нет данных',offline:'Нет связи'})[m.state]||'Данные устарели';
- put('link',demo?(m.paused?'ДЕМО':'ДЕМО'):m.source==='demo'?'ДЕМО':ok?(m.hz??'—')+' Гц':({unconfirmed:'Ожидание',stale:'Задержка'})[m.state]||status);
+ put('link',m.capture?.active?'● ЗАП':demo?(m.paused?'ДЕМО':'ДЕМО'):m.source==='demo'?'ДЕМО':ok?(m.hz??'—')+' Гц':({unconfirmed:'Ожидание',stale:'Задержка'})[m.state]||status);
  q('link').style.color=!demo&&ok&&m.source==='live'?'#bdff43':'#ffd285';
  const coachOn=q('quickCoach').ariaPressed==='true';
  const coachMessage=q('quickCoach').dataset.status||(coachOn&&!pt&&ok&&!f.lid?'Жду заезд':'');

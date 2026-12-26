@@ -8,8 +8,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<script defer src="/install.js?v=1.9.1"></script><meta name="app-version" content="1.9.1"><title>Homecat 80 · Инженер</title>
-<link rel="stylesheet" href="/style.css?v=1.9.1">
+<script defer src="/install.js?v=1.10.0"></script><meta name="app-version" content="1.10.0"><title>Homecat 80 · Инженер</title>
+<link rel="stylesheet" href="/style.css?v=1.10.0">
 <header><strong><svg viewBox="0 0 44 36" width="36" fill="none" stroke="currentColor" stroke-width="3"><path d="M3 4L14 10Q22 7 30 10L41 4L39 23Q22 43 5 23Z M10 17L18 20M34 17L26 20M20 25H24"/></svg> HOME<span>CAT 80</span></strong><div id="link">Подключение…</div></header>
 <main id="pair" hidden>
 <small>ЛОКАЛЬНАЯ СЕТЬ　/　PS5</small><h1>Гоночный инженер</h1>
@@ -42,7 +42,8 @@
 <label>Газ <input id="trimGas" type="range" min="-200" max="350" step="25" value="0"><output id="msGas"></output></label></details>
 <details><summary id="profileName">Мои ориентиры</summary><p id="targets"></p><p>Точки педалей взяты с круга <span id="profileTime"></span>. Вход определён по изменению направления. Для новой машины или трассы проедьте полный круг без пауз. Укажите покрытие вручную.</p></details></section>
 <footer id="info"></footer>
-<details id="config"><summary>Звук и диагностика · v1.9.1</summary>
+<details id="config"><summary>Звук и диагностика · v1.10.0</summary>
+<label id="speechChoice" hidden>Язык голоса <select id="speechLanguage"><option value="ru">Русский</option><option value="uk">Українська</option></select></label>
 <div class="voices"><label for="engineerVoice">Голос инженера</label>
 <select id="engineerVoice"><option value="denis">Денис</option></select>
 <button type="button" id="listenVoice">Прослушать</button></div>
@@ -51,7 +52,32 @@
 <label>Темп <input type="range" id="rate" min=".8" max="1.4" step=".05" value="1"><output id="rateLabel"></output></label>
 <label><input id="important" type="checkbox"> Только важное</label>
 <p>Держите вкладку открытой, а экран включённым. Проверьте громкость мультимедиа и подключённые наушники.</p>
-<a id="directTest" href="/api/v1/audio/test" target="_blank">Открыть проверочную запись отдельно</a><p id="diag"></p><section id="voiceJournal"><b>Журнал голоса</b><p>Последние 80 событий на этом устройстве. Запуск означает передачу в аудиосистему.</p><ol id="voiceLog"></ol></section></details>
+<a id="directTest" href="/api/v1/audio/test" target="_blank">Открыть проверочную запись отдельно</a><p id="diag"></p><section id="telemetry" hidden>
+<h3>Связь с PS5</h3>
+<output id="formatInfo"></output>
+<div class="teleRow"><select id="formatMode" aria-label="Формат телеметрии">
+<option>A</option><option>Auto</option><option value="B">B · опыт</option><option value="~">~ · опыт</option><option value="C">C · недоступен</option></select>
+<button id="applyFormat">Применить</button></div>
+<small>Выбор до старта, до перезапуска сервера. Auto проверяет только A. Дополнительные каналы отключены.</small>
+<h3>Запись пакетов</h3>
+<small>Отдельно от истории кругов. До 256 МиБ на запись и 2 ГиБ всего. Хранится на минисервере.</small>
+<label>Версия GT7 <input id="gameBuild" inputmode="decimal" maxlength="7" placeholder="Необязательно"></label>
+<output id="captureInfo"></output>
+<div class="teleRow"><button id="rawToggle">Начать запись</button><button id="rawList">Мои записи</button></div>
+<output id="rawNotice" role="status"></output>
+<div id="rawFiles"></div>
+<section id="rawPlayer" hidden>
+<strong>ПОВТОР · без звука</strong>
+<output id="rawFrame"></output><output id="rawEvent"></output>
+<div class="teleRow"><button id="rawPlay">Старт</button><button id="rawStep">Шаг</button>
+<select id="rawSpeed" aria-label="Скорость повтора"><option value=".5">0,5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
+<div class="teleRow"><input type="number" id="rawLap" min="1" max="32767" placeholder="Круг" aria-label="Номер круга"><button id="rawSeek">К кругу</button><button id="rawClose">Закрыть</button></div>
+</section>
+<h3>Задержки · мс</h3><small>p50 / p95 / p99 · последние измерения</small>
+<output id="latencyInfo"></output>
+<small>Старт API означает передачу звука браузеру. Физическая задержка динамика не измеряется.</small>
+</section>
+<section id="voiceJournal"><b>Журнал голоса</b><p>Последние 80 событий на этом устройстве. Запуск означает передачу в аудиосистему.</p><ol id="voiceLog"></ol></section></details>
 </main>
 <dialog id="historyDialog"><button id="close">Закрыть</button><h2>История заездов</h2><div id="replay" hidden><h3>Повтор · без голоса</h3><canvas id="plot" width="560" height="120" style="width:100%"></canvas><p id="sample"></p><input id="cursor" type="range" min="0" style="width:100%"><button id="pause">Старт / пауза</button> <select id="pace"><option value=".5">0,5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div><div id="list"></div></dialog>
 <dialog id="raceSettings" aria-labelledby="settingsTitle">
@@ -96,5 +122,5 @@
 <button type="button" id="installBtn" aria-expanded="false" aria-controls="installHelp">На экран «Домой»</button>
 <p id="installHelp" hidden></p>
 </aside>
-<script src="/coach.js?v=1.9.1"></script><script src="/race.js?v=1.9.1"></script><script src="/weather.js?v=1.9.1"></script><script src="/pit.js?v=1.9.1"></script><script src="/app.js?v=1.9.1"></script></html>
+<script src="/coach.js?v=1.10.0"></script><script src="/race.js?v=1.10.0"></script><script src="/weather.js?v=1.10.0"></script><script src="/pit.js?v=1.10.0"></script><script src="/telemetry.js?v=1.10.0"></script><script src="/app.js?v=1.10.0"></script></html>
 
