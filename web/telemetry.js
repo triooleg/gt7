@@ -119,5 +119,8 @@ function createTelemetry($,txt,api){
  $('applyFormat').onclick=()=>request('format',{mode:$('formatMode').value});
  $('rawToggle').onclick=()=>request(active?'stop':'start',{game:$('gameBuild').value.trim().replace(',','.')||null});
  $('rawList').onclick=()=>request();
- return {frame,audio,close};
+ function snapshot(){
+   return {receive:summary(series.receive),queue:summary(series.queue),api:summary(series.api)};
+ }
+ return {frame,audio,close,summary:snapshot};
 }

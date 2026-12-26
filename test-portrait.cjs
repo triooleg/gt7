@@ -16,7 +16,7 @@ const profile={
 async function run(engine){
  const browser=await engine.launch();
  try{
-  const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
+  const p=await (await browser.newContext({isMobile:true,hasTouch:true,viewport:{width:390,height:844}})).newPage();
   p.setDefaultTimeout(4000);
   const errors=[];
   p.on('pageerror',err=>errors.push(err.message));
@@ -27,7 +27,7 @@ async function run(engine){
    assert.equal(await p.locator('#temp').innerText(),'Δ 37°');
    if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-'+hash+'.png')});
   }
-  await p.addInitScript(()=>{
+  await p.context().addInitScript(()=>{
    window.sockets=[];window.logs=[];
    window.WebSocket=class {
     constructor(){this.readyState=1;sockets.push(this);setTimeout(()=>this.onopen(),0)}
@@ -37,7 +37,7 @@ async function run(engine){
    window.confirm=()=>{throw Error('Unexpected confirmation')};
   });
   let paired=false;
-  await p.route('http://localhost/**',async route=>{
+  await p.context().route('http://localhost/**',async route=>{
    const url=new URL(route.request().url()),file=url.pathname.slice(1)||'index.html';
    if(file==='api/v1/status')return route.fulfill({status:paired?200:401,json:{voices:{denis:'Денис',irina:'Ирина',dmitri:'Дмитрий',
      denis_uk:'Денис',irina_uk:'Ірина',dmitri_uk:'Дмитро',mykyta:'Микита',lada:'Лада',tetiana:'Тетяна'},
@@ -640,10 +640,58 @@ async function run(engine){
    await p.evaluate(()=>navigator.mediaDevices?.dispatchEvent(new Event('devicechange')));
    assert(await p.evaluate(()=>!enabled&&!trainer));
   }
+  // Registered viewer and driver tabs share cookies but never mutate each other's UI.
+  const spectator=await p.context().newPage();
+  spectator.on('pageerror',err=>errors.push(err.message));
+  await spectator.goto('http://localhost/?race=1');
+  await spectator.click('#toggle');await spectator.click('#cockpit summary');
+  await spectator.selectOption('#layout29','engineer');
+  await spectator.selectOption('#uiLanguage','uk');
+  assert(await spectator.evaluate(()=>!enabled&&!trainer));
+  await spectator.selectOption('#frequency29','120');
+  await spectator.reload();
+  await spectator.waitForSelector('#toggle');
+  assert(await spectator.evaluate(()=>$('layout29').value==='engineer'&&document.documentElement.lang==='uk'&&
+    $('frequency29').value==='120'&&!enabled&&!trainer));
+  await p.click('#toggle');await p.click('#cockpit summary');
+  for(const profile of ['training','endurance','engineer']){
+   await p.selectOption('#layout29',profile);
+   for(const lang of ['uk','ru']){
+    await p.selectOption('#uiLanguage',lang);
+    for(const [width,height] of sizes){
+     await p.setViewportSize({width,height});
+     assert(await p.evaluate(([profile,lang])=>{
+      const shell=$('cockpit');
+      return $('layout29').value===profile&&document.documentElement.lang===lang&&
+       shell.scrollWidth<=shell.clientWidth+2&&!enabled;
+     },[profile,lang]));
+    }
+   }
+  }
+  assert(await spectator.evaluate(()=>document.documentElement.lang==='uk'&&!enabled&&$('frequency29').value==='120'));
+  await spectator.close();
+  await p.setViewportSize({width:390,height:844});
+  await p.selectOption('#layout29','training');
+  await p.click('#cards29 button >> nth=1');
+  await p.click('#cards29 input >> nth=1');
+  await p.click('#reset29');
+  const coaching=await p.evaluate(()=>logs.filter(e=>e.kind==='coach'&&e.phase==='start').length);
+  await p.click('#demo29');
+  await p.waitForSelector('#showcase29[open]');
+  assert(await p.evaluate(previous=>!enabled&&!strategyLive.active()&&sockets.filter(s=>s.readyState===1).length===1&&
+     logs.filter(e=>e.kind==='coach'&&e.phase==='start').length===previous,coaching));
+  await p.click('#leave29');await p.waitForSelector('#showcase29',{state:'hidden'});
+  await p.evaluate(()=>ws.onmessage({data:JSON.stringify({source:'live',state:'menu',hz:60,stats:{}})}));
+  assert(await p.evaluate(()=>!$('showcase29').open&&!enabled&&!strategyLive.active()&&
+   !raceView.host.hidden&&sockets.filter(s=>s.readyState===1).length===1));
   await p.route('http://localhost/api/v1/guide',route=>route.fulfill({status:404,body:'missing'}));
   await p.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw Error('disabled')}}));
   await p.reload();await p.locator('#toggle').waitFor();
   assert(await p.evaluate(()=>!guide&&document.getElementById('training').hidden));
+  await p.click('#toggle');await p.click('#cockpit summary');
+  await p.selectOption('#layout29','endurance');
+  assert(await p.evaluate(()=>$('note29').textContent.length>0));
+  await p.click('#backToRace');
   await p.getByLabel('Данные четырёх колёс').click();
   await p.getByText('Сохранить',{exact:true}).click();
   assert.match(await p.locator('#notice').innerText(),/закрытия/);

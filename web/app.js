@@ -7,6 +7,7 @@ const prefs={
  getItem(key){try{return localStorage.getItem(key)}catch{return null}},
  setItem(key,value){try{localStorage.setItem(key,value);return true}catch{return false}}
 };
+let cockpit;
 const telemetry=createTelemetry($,txt,api);
 const selector=$('engineerVoice');
 const voiceQuery=()=>'?voice='+encodeURIComponent(selector.value);
@@ -85,6 +86,7 @@ function logVoice(e,phase,reason,extra={}){
   if(e.parts&4)row.tip=tip;
  }
  if(c)Object.assign(row,{age_ms:Math.round((e.age||0)*1000),lead_ms:Math.round(c.lead*1000),target_ms:Math.round(c.target*1000)});
+ cockpit?.record(row);
  outbox.push(JSON.stringify(row));
  if(outbox.length>60)outbox.shift();
  flushLog();
@@ -215,7 +217,10 @@ function playUpdate(f,onlyPit=false){
   const seconds=buffer?(buffer.duration-(event.resumeAt||0))/(+$('rate').value):2;
   const longRadio=event.priority<3&&(['fuel','tyre_life','straight','pit_stop'].includes(kind)||kind==='position'&&seconds>3.5);
   if(longRadio&&!clearStraight(f,seconds))continue;
-  if(kind==='straight'&&(lapReport||raceUpdates.has('fuel')||!event.resumeAt&&performance.now()-lastRadio<35000))continue;
+  if(kind==='straight'&&!cockpit.frequency()){
+   raceUpdates.delete(kind);logVoice(event,'skip','off');continue;
+  }
+  if(kind==='straight'&&(lapReport||raceUpdates.has('fuel')||!event.resumeAt&&performance.now()-lastRadio<cockpit.frequency()*1000))continue;
   if(kind==='pit_stop'&&trainer&&!trainer.locked)continue;
   raceUpdates.delete(kind);
   speak({...event,ttl,queued:true,expires,longRadio,buffer});return;
@@ -504,6 +509,7 @@ function frame(m){
  m.economy=economyCoach.snapshot();
  pilotQuestions.frame(m,age);
  m.approach=approach.frame(m,cornerView.enabled()?trainer:null,age,cornerView.focus(),activeDrill(m,f));
+ cockpit?.frame(m,age);
  raceView.frame(m,trainer,guide,age);
  playAdvice(m,f,age);
  if(raceUpdates.has("pit_stop"))playUpdate(f,true);
@@ -1253,6 +1259,13 @@ versionLabel.textContent='Homecat 80 · v'+document.querySelector('meta[name="ap
 raceView.q('tools').appendChild(versionLabel);
 $('diagnostics').appendChild(versionLabel.cloneNode(true));
 HomecatLocale.start(raceView.host.shadowRoot);
+cockpit=Cockpit.create({
+ view:raceView,telemetry,reasonNames:reasons,test:check,
+ quiet:()=>{pilotQuestions.stop();if(enabled)setVoice(false)},
+ state:()=>({online:ws?.readyState===1,
+   running:['running','pause','stale'].includes(state)&&radioFrame?.lap>0&&!radioFrame.finished,
+   audio:!enabled&&!testing?'off':blocked?'blocked':ctx?.state||'off'})
+});
 start();
 
 // Settings travel separately from server data. Never copy cookies or pairing.

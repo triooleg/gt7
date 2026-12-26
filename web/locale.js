@@ -117,5 +117,10 @@ window.HomecatLocale=(()=>{
    if(el.textContent!==text&&!(uk&&el.firstChild&&originals.get(el.firstChild)?.text?.source===text))
      el.textContent=text;
  }
- return {add,start,translate,write,alias};
+ function attach(root){
+   roots.push(root);
+   visit(root);
+   observe();
+ }
+ return {add,start,translate,write,alias,attach};
 })();
