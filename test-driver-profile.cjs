@@ -1,0 +1,16 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {detector}=require('./web/driver-profile.js');
+const pass=detector();
+const signal=(rpm,gear=3,more={})=>pass({sid:'s',gear,rpm,gas:100,brake:0,speed:120,...more},7000,4,.2);
+assert.equal(signal(6000),false);
+assert.equal(signal(6850),true);
+for(const n of [6920,7000,6950,7100,6820])assert(!signal(n));
+assert(!signal(7500,4));
+assert(!signal(6900,3,{pitActive:true}));
+assert(!signal(5200));
+assert(signal(7000));
+assert(!signal(7000,3,{brake:50}));
+assert(!signal(6200,3,{gas:5}));
+assert(!signal(7100,3,{gear:'N'}));
+console.log('Shift point hysteresis, delay, pit and top gear PASS');

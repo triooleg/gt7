@@ -489,6 +489,7 @@ function frame(m){
  playWeather(m,f,age);
  m.reversed=!!trainer?.reversed;
  if(trainer?.locked&&trainer.before&&guide?.length>0)m.fraction=trainer.before.s/guide.length;
+ drivePanel.frame(m,age,weather.surface,strategyView.config());
  strategyLive.frame(m,age,weather.surface);
  economyCoach.frame(m,age,strategyView.config());
  primeFuel();
@@ -960,6 +961,17 @@ function updateCoach(m,f,age){
 navigator.mediaDevices?.addEventListener('devicechange',()=>{if(enabled){cancel(true,'device');recover()}});
 
 const raceView=createRaceUI(false,()=>{if(guideSound)cancel(true,"stale");cornerView.update(null,trainer,"")});
+const drivePanel=DriverProfile.create(api,(f,valid)=>{
+ if(!enabled||testing||blocked||priority||trainer?.quiet||document.hidden||ctx?.state!=='running'||
+    $('historyDialog').open||performance.now()-last>180)return false;
+ const buffer=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.075),ctx.sampleRate);
+ const samples=buffer.getChannelData(0);
+ for(let i=0;i<samples.length;i++)
+  samples[i]=.25*Math.sin(2*Math.PI*1080*i/ctx.sampleRate)*Math.sin(Math.PI*i/samples.length);
+ speak({id:'shift-'+f.seq,text:'Передача ↑',logKind:'system',priority:1,ttl:.12,
+   sid:f.sid,lap:f.lap,seq:f.seq,buffer,valid});
+ return true;
+});
 const strategyView=StrategyView.create(raceView,()=>openPanel('racePage'));
 async function requestPlan(body){
  const response=await bounded(fetch(api+'strategy',{method:'POST',headers:{'Content-Type':'application/json'},

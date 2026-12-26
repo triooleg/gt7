@@ -21,6 +21,15 @@ CREATE TABLE IF NOT EXISTS lap_meta(
 CREATE TABLE IF NOT EXISTS lap_reviews(
     lid TEXT PRIMARY KEY REFERENCES laps(id), summary TEXT NOT NULL, data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS drive_sources(
+    profile TEXT NOT NULL, lid TEXT PRIMARY KEY REFERENCES laps(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL, data TEXT NOT NULL, excluded INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS drive_key ON drive_sources(profile,version);
+CREATE TRIGGER IF NOT EXISTS drive_cleanup AFTER DELETE ON laps
+BEGIN
+    DELETE FROM drive_sources WHERE lid=OLD.id;
+END;
 CREATE INDEX IF NOT EXISTS lap_eligible ON laps(reason, ms, sid);
 CREATE INDEX IF NOT EXISTS car_sessions ON sessions(car,id);
 CREATE INDEX IF NOT EXISTS session_events ON events(sid);

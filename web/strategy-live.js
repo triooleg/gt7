@@ -122,7 +122,13 @@ const StrategyLive=(()=>{
       lastQuery=live;
       const previous=view.selected()||choice;
       try{
-        const result=await request({config,live});
+        const inputs={...config};
+        if(inputs.pace==null&&live.profilePace>0)inputs.pace=live.profilePace;
+        if(inputs.rate==null&&live.profileRate>0){
+          inputs.rate=live.profileRate;
+          inputs.multiplier=1;
+        }
+        const result=await request({config:inputs,live});
         if(version!==id)return;
         if(live.sid&&((result.sid!=null&&result.sid!==live.sid)||
            (result.revision!=null&&result.revision!==revision)||
@@ -216,7 +222,12 @@ const StrategyLive=(()=>{
         return;
       }
       const {observations,...stats}=estimate();
-      const pace=stats.pace||config.pace,rate=stats.rate||config.rate*(config.multiplier||1);
+      const profile=m.driveProfile;
+      const trusted=profile?.pace?.count>=3&&profile.key.fuel_x!=null&&profile.key.wear_x!=null;
+      const profilePace=trusted?profile.pace.median:null;
+      const profileRate=trusted&&profile.rate.count>=3?profile.rate.median*capacity/100:null;
+      const pace=stats.pace||config.pace||profilePace;
+      const rate=stats.rate??(config.rate!=null?config.rate*(config.multiplier||1):profileRate);
       const fraction=finite(m.fraction)?Math.min(1,Math.max(0,m.fraction)):
         pace>0&&finite(f.t)?Math.max(0,Math.min(1,f.t/pace)):null;
       const entry=config.pitEntry??.8;
@@ -234,9 +245,10 @@ const StrategyLive=(()=>{
         view.serviced?.(m.pitStop.lap);
       }
       const state=obligations();
-      const change=[condition,state.stops,state.used.join(','),state.changed].join(':');
+      const change=[condition,profilePace,profileRate,state.stops,state.used.join(','),state.changed].join(':');
       const remaining=config.duration?Math.max(0,(config.remaining??config.duration)-(f.mono-raceStart-elapsedPause)):null;
       const liveData={...stats,...state,lap:f.lap,fraction,
+        profilePace,profileRate,
         fuel:fraction===null&&!line.bad?line.fuel:fuel,capacity,front,rear,weather:surface,
         age:finite(m.stint?.setLap)?Math.max(0,f.lap-m.stint.setLap):null,
         passed,remaining,previous:(view.selected()||choice)?.stops[0]?.lap??null};

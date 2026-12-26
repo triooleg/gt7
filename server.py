@@ -1025,6 +1025,27 @@ def make_app():
                 raise web.HTTPConflict()
             raise web.HTTPBadRequest()
 
+    drive_lock = asyncio.Lock()
+
+    async def drive_profile(r):
+        import driveprofiles
+        if not r.content_length or r.content_length > 4096:
+            raise web.HTTPBadRequest()
+        try:
+            payload = await r.json()
+            if (source != "live" or not isinstance(payload, dict) or not race.engine.sid
+                    or payload.get("sid") != race.engine.sid):
+                raise web.HTTPForbidden()
+            if drive_lock.locked():
+                raise web.HTTPTooManyRequests()
+            async with drive_lock:
+                result = await asyncio.to_thread(driveprofiles.calculate, db_path, payload)
+            if race.engine.sid != payload["sid"]:
+                raise web.HTTPForbidden()
+            return web.json_response(result, headers={"Cache-Control":"no-store"})
+        except (ValueError, KeyError, TypeError, IndexError, ArithmeticError, RecursionError):
+            raise web.HTTPBadRequest()
+
     plan_lock = asyncio.Lock()
 
     async def strategy(r):
@@ -1143,7 +1164,7 @@ def make_app():
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|questions|answers|road|approach|locale|uk|vision|analysis|strategy-view|strategy-live|corner-view|heat|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|questions|answers|road|approach|locale|uk|vision|analysis|strategy-view|driver-profile|strategy-live|corner-view|heat|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/compare", compare),
             web.post("/api/v1/reference", reference),
             web.post("/api/v1/tyres", tyres),
@@ -1152,6 +1173,7 @@ def make_app():
             web.get("/api/v1/analysis.csv", analysis),
             web.get("/api/v1/analysis/{lid}.json", analysis),
             web.get("/api/v1/overlay", analysis),
+            web.post("/api/v1/drive-profile", drive_profile),
             web.post("/api/v1/strategy", strategy),
             web.get("/api/v1/corners", review),
             web.get("/api/v1/training", training),
