@@ -98,6 +98,8 @@ async function run(engine){
   });
   await p.evaluate(()=>{
    $('queries').click();push();
+   $('keyword').click();
+   if($('keyword').checked||!$('micStatus').textContent.includes('включите голос')||$('askMic').disabled)throw Error('wake without voice');
    $('question').value='Температура шин';
    $('askForm').requestSubmit();
    if(!$('answer').textContent.includes('101'))throw Error('question snapshot');

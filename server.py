@@ -1094,6 +1094,14 @@ def make_app():
     async def audio(r):
         key = r.match_info["key"]
         name = r.query.get("voice", "denis")
+        if key in ("wake-lib", "wake-ru", "wake-uk"):
+            asset = {"wake-lib": "vosk.js", "wake-ru": "ru.tar.gz", "wake-uk": "uk.tar.gz"}[key]
+            path = data / "wake" / asset
+            if not path.is_file():
+                raise web.HTTPNotFound()
+            return web.FileResponse(path, headers={
+                "Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff",
+                "Content-Type": "application/javascript" if key == "wake-lib" else "application/octet-stream"})
         if name not in race.voices:
             raise web.HTTPNotFound()
         if key == "answer":
@@ -1164,7 +1172,7 @@ def make_app():
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|questions|answers|road|approach|locale|uk|vision|analysis|cockpit|strategy-view|driver-profile|strategy-live|corner-view|heat|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|questions|answers|wake|wake-input|road|approach|locale|uk|vision|analysis|cockpit|strategy-view|driver-profile|strategy-live|corner-view|heat|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/compare", compare),
             web.post("/api/v1/reference", reference),
             web.post("/api/v1/tyres", tyres),

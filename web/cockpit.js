@@ -265,7 +265,7 @@ const Cockpit=(()=>{
   }
   function refresh(){
    const s=state();
-   const mic=window.isSecureContext&&(window.SpeechRecognition||window.webkitSpeechRecognition);
+   const mic=window.isSecureContext&&(navigator.mediaDevices?.getUserMedia&&window.AudioWorkletNode||window.SpeechRecognition||window.webkitSpeechRecognition);
    const availability=!mic?'Нет распознавания':({granted:'Доступ разрешён',denied:'Нет доступа',
      prompt:'Нужно разрешение'})[permission?.state]||'Есть API';
    $('prep29').textContent='Связь с сервером · '+(s.online?'Подключено':'Отключено')+

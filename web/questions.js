@@ -114,9 +114,43 @@ function createPilotQuestions(){
  let snapshot=null,at=0,revision=0,pending=null,parse=PilotQuestions.dialogue();
  const show=k=>$('answer').textContent=messages[k][uk()];
  const rec=pilotRecognizer(text=>ask(parse(text,snapshot?.f.sid,performance.now())),show);
+ const lamp=document.createElement('span');
+ lamp.setAttribute('aria-live','polite');
+ lamp.style.cssText='position:fixed;right:6px;top:1px;font:600 11px Arial;padding:2px 7px;background:#192220;color:#c1ff53;border-radius:8px;z-index:11000;pointer-events:none';
+ lamp.hidden=true;document.body.append(lamp);
+ const labelsMic={
+  off:['Микрофон выключен','Мікрофон вимкнено'],
+  loading:['Загрузка модели…','Завантаження моделі…'],
+  ready:['🎙 Инженер','🎙 Інженере'],
+  armed:['🎙 Слушаю вопрос','🎙 Слухаю запитання'],
+  busy:['🎙 Пауза','🎙 Пауза'],
+  heard:['🎙 Принято','🎙 Прийнято'],
+  error:['Нет доступа к модели или микрофону. Проверьте разрешение и HTTPS.','Немає доступу до моделі або мікрофона. Перевірте дозвіл та HTTPS.'],
+  voice:['Сначала включите голос инженера.','Спочатку увімкніть голос інженера.']
+ };
+ function statusMic(key){
+  const on=!['off','error','voice'].includes(key);
+  $('keyword').checked=on;lamp.hidden=!on;
+  $('askNetwork').disabled=on;$('askMic').disabled=on;
+  const text=labelsMic[key][uk()];
+  if(lamp.textContent!==text)lamp.textContent=$('micStatus').textContent=text;
+ }
+ const wakeWord=PilotWake.create(text=>{
+  if(!active()||!enabled||current||priority)return;
+  if(!snapshot||performance.now()-at>180)return show('offline');
+  pending=null;ask(parse(text,snapshot.f.sid,performance.now()));
+ },()=>!!(priority||current||testing||blocked),statusMic);
+ $('keyword').onchange=()=>{
+  rec.stop();
+  if(!$('keyword').checked)return wakeWord.stop();
+  if(!enabled||!active())return statusMic('voice');
+  $('askNetwork').checked=false;
+  wakeWord.start(uk()?'uk':'ru');
+ };
+ window.addEventListener('pagehide',()=>wakeWord.stop());
  const active=()=>$('queries').checked&&!document.hidden;
  function reset(){
-  rec.stop();parse=PilotQuestions.dialogue();snapshot=pending=null;revision++;
+  wakeWord.stop();rec.stop();parse=PilotQuestions.dialogue();snapshot=pending=null;revision++;
   $('answer').textContent='';
  }
  function present(){
@@ -173,7 +207,7 @@ function createPilotQuestions(){
  root.ontoggle=()=>{if(!root.open)rec.stop()};
  $('raceSettings').addEventListener('close',()=>rec.stop());
  document.addEventListener('visibilitychange',()=>{if(document.hidden)reset()});
- new MutationObserver(present).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ new MutationObserver(()=>{wakeWord.stop();present()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  present();
- return {frame,reset,stop:()=>{if(rec.active()){rec.stop();show('busy')}}};
+ return {frame,reset,stop:()=>{wakeWord.mute();if(rec.active()){rec.stop();show('busy')}}};
 }

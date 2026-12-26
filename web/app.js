@@ -376,7 +376,7 @@ function setVoice(on,preview=true){
   if(preview)check();
   keepAwake();
  }else{
-  disableCoach();cancel(false,'off');blocked=false;
+  pilotQuestions.reset();disableCoach();cancel(false,'off');blocked=false;
   wake?.release().catch(()=>{});wake=null;
   systemLog('off','off');txt('speaker','ГОЛОС ВЫКЛЮЧЕН');txt('line','Озвучивание остановлено');
  }
