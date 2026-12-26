@@ -156,6 +156,7 @@ class TrackGuide {
   }
   reset(){
     this.driver?.reset();
+    this.pulseRun=null;
     this.anchor=null;
     this.checkpoint=null;
     this.index=null;
@@ -229,7 +230,33 @@ class TrackGuide {
     this.reversed=true;
     this.fromStart=null;
   }
-  process(f,lead,duration,rate,age){
+  canPulse(f,age){
+    return this.locked&&!this.wide&&!this.reversed&&!this.exiting&&f.gear!=='R'&&!f.pitActive&&
+      !(f.pitExit&&f.t<15)&&f.brake===0&&age>=0&&age<=.18&&this.driver?.surface==='dry'&&
+      !(this.driver.gripLoss>=4||f.mono<this.driver.coldUntil||f.t<this.driver.slipUntil);
+  }
+  pulseReady(f,zone,age){
+    const run=this.pulseRun;
+    return this.canPulse(f,age)&&run?.zone===zone&&run.lid===f.lid&&run.step===2;
+  }
+  // Positive left is time until the reaction-compensated brake cue.
+  // Mark missed pulses as consumed so a noisy ETA cannot replay them.
+  pulse(goal,f,zone,left,age){
+    if(goal?.mode!=='tones'||goal.n!==zone||!Number.isFinite(left))return;
+    if(!this.canPulse(f,age)){this.pulseRun=null;return}
+    for(const [step,offset] of [[1,1.2],[2,.6]]){
+      const id=f.lap+':pulse:'+zone+':'+step,wait=left-offset;
+      if(wait>.055||this.sent.has(id))continue;
+      this.sent.add(id);
+      if(wait<-.025||step===2&&!(this.pulseRun?.zone===zone&&this.pulseRun.lid===f.lid&&
+           this.pulseRun.step===1&&f.mono-this.pulseRun.mono>=.3))continue;
+      this.pulseRun={zone,step,lid:f.lid,mono:f.mono};
+      return {id,zone,step,wait:Math.max(0,wait)};
+    }
+  }
+  process(f,lead,duration,rate,age,practice){
+    this.nextPulse=null;
+    if(practice?.mode!=='tones')this.pulseRun=null;
     this.reversed=false;
     if(f?.pitActive)this.lastPit={sid:f.sid,lid:f.lid,mono:f.mono};
     const pit=this.lastPit;
@@ -287,7 +314,7 @@ class TrackGuide {
       if(ds<=0||dot<alignment*dist||elapsed<0||
          (merging&&(point.d>=prev.offset||Math.abs(ds-dist)>.2*dist+.25))||
          (timeJump&&!(this.locked&&elapsed<=.35&&this.follows(prev,f,point)))){
-        this.driver?.reset();this.locked=false;this.good=0;this.split=this.delta=null;this.quiet=false;
+        this.pulseRun=null;this.driver?.reset();this.locked=false;this.good=0;this.split=this.delta=null;this.quiet=false;
         if(this.travel>0)this.travel=0;
       }
     }
@@ -318,6 +345,7 @@ class TrackGuide {
         wrap?t-g.duration:t,duration,this.sent)||original;
       const [br,release,gas,full]=z.marks;
       const lap=f.lap+Number(wrap),left=eta(br.t+(wrap?g.duration:0))-lead.brake;
+      if(!wrap&&practice)this.nextPulse??=this.pulse(practice,f,z.n,left,age);
       const intro='in'+z.n,id=lap+':'+intro;
       const primary=g.version==='learned1'?(z.side==='Правый'?'r':'l')+original.v:intro;
       const audio=z.audio===undefined||z.audio===intro?primary:z.audio;

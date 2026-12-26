@@ -75,3 +75,25 @@ const restored=ctx.window.CornerView.create();
 assert.equal(restored.enabled(),false);
 assert.equal(restored.input(),'stick');
 console.log('Corner report, HUD, focus, exclusion, ordering, settings and session reset PASS');
+
+controls.Enabled.checked=true;controls.Enabled.onchange();
+controls.Practice.checked=true;controls.Practice.onchange();
+restored.update(f,trainer,'Трасса');
+const goal={n:1,lid:'one',median_ms:300,spread_ms:10,before_ms:5300,pair_ms:10400,
+  gear:3,speed:110,source:'base',code:'brake_earlier',advice:'Начни тормозить чуть раньше.'};
+const show=(lid,a=5300,b=5100)=>restored.show({lid,sid:'s',reference:'r',surface:'dry',mode:'stable',config:'a',practice:goal,
+  rows:[{kind:'corner',quality:1,n:1,source:'base',ms:a},{ms:b,quality:1}]});
+show('one');
+assert.match(controls.Result.textContent,/0.*3/);
+assert.equal(restored.practice({sid:'s'},'wet','stable','r')?.n,undefined);
+assert.equal(restored.practice({sid:'s'},'dry','stable','r').n,1);
+show('two',5000,5500);show('two',5000,5500);
+assert.match(controls.Result.textContent,/1.*3/);
+show('three',5000,5500);show('four',5000,5500);
+assert.match(controls.Result.textContent,/Компенсировано|потерян/);
+assert(!restored.practice({sid:'s'},'dry','stable','r'));
+assert(!controls.Repeat.hidden);
+controls.Repeat.onclick();
+assert.match(controls.Result.textContent,/0.*3/);
+restored.clear();assert(!restored.practice({sid:'s'},'dry','stable','r'));
+console.log('Three attempts, duplicates, wet, linked exit and reset PASS');

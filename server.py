@@ -34,7 +34,7 @@ stale = float(env.get("STALE_MS", "750")) / 1000
 VOICE_PHASES = frozenset("queued start end skip cancel error resume ready off".split())
 VOICE_FIELDS = {
     "plan_id": frozenset("ABC"),
-    "tip": frozenset("brake_earlier brake_later gas_earlier gas_smooth release_smooth long short soft gradual".split()),
+    "tip": frozenset("brake_earlier brake_later gas_earlier gas_smooth release_smooth apex early_lift long short soft gradual".split()),
     "kind": frozenset("coach lap engineer test system position fuel weather pit_stop pit_entry tyre_life heat corner strategy question".split()),
     "reason": frozenset((
         "stale late busy off hidden history important duplicate quiet expired superseded "

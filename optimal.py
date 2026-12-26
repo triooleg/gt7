@@ -98,7 +98,7 @@ def _trace(db, guide, lid, sid, lap, ms, *, details=False):
         if details:
             wheels = grip.update(f) if f.get("wheelKmh") else None
             slip = (None if not wheels or "unknown" in wheels["flags"] else "spin" in wheels["flags"])
-            trace[-1].update(index=index, gap=frames > 1, error=error, slip=slip,
+            trace[-1].update(index=index, gear=f.get("gear"), gap=frames > 1, error=error, slip=slip,
                              offset=(dx*(z-a[2])-dz*(x-a[0]))/max(.01, (dx*dx+dz*dz)**.5))
     if (len(trace) < 2 or min(abs(index+1 - ms * hz) for hz in (.06, .05994)) > 3
             or abs(previous["t"] - ms / 1000) > .4

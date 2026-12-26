@@ -125,6 +125,18 @@ window.CornerView=(()=>{
          <option value="gyro">DualSense · гироскоп</option><option value="wheel">Руль</option></select>
        <label><input type="checkbox" id="cornerSteering" disabled aria-describedby="cornerSteeringInfo">Анализ руления · недоступен</label>
        <p id="cornerSteeringInfo">В потоке A доступны газ и тормоз. Угол колёс и направление поворота в других форматах пока не подтверждены. Голосовые советы по рулению отключены.</p>
+       <label><input id="cornerPractice" type="checkbox">Персональная тренировка</label>
+       <div id="cornerDrill" hidden>
+        <label for="cornerMode">В выбранном повороте</label>
+        <select id="cornerMode"><option value="voice">Голос</option><option value="tones">Три сигнала</option>
+         <option value="silent">Без подсказок</option></select>
+        <p>Третий сигнал заменяет команду торможения. Поправка берётся из настройки тормоза. При плохом сцеплении остаётся голос.</p>
+        <label for="cornerDetail">Подробность</label>
+        <select id="cornerDetail"><option value="minimal">Минимум</option><option value="normal" selected>Обычный</option>
+         <option value="detail">Подробно</option></select>
+        <p id="cornerResult" aria-live="polite"></p>
+        <button id="cornerRepeat" type="button" hidden>Следующая серия</button>
+       </div>
        <button id="cornerReset" type="button" hidden></button>
        <p id="cornerTotals"></p>
        <div id="cornerData" hidden>
@@ -160,7 +172,61 @@ window.CornerView=(()=>{
     }
     const eligible=row=>Number.isInteger(row.n)&&!row.reason&&row.kind!=='fast'&&
       guide?.zones?.some(zone=>zone.n===row.n&&zone.marks?.length);
+    let series=null;
+    const active=()=>enabled()&&q('Practice').checked;
+    q('Mode').value='voice';q('Detail').value='normal';
+    const context=r=>JSON.stringify([r.sid,r.config,r.reference,r.mode,r.input,r.surface,r.tyres]);
+    const median=a=>a.slice().sort((x,y)=>x-y)[1];
+    function collect(r){
+      if(!active()||!r?.lid)return;
+      if(series&&context(r)!==series.key)series=null;
+      if(r.reason||r.quality<.6)return;
+      if(!series){
+        if(!r.practice||selected&&selected!==r.practice.n)return;
+        series={key:context(r),goal:r.practice,seen:new Set([r.lid]),times:[],pairs:[]};
+        return;
+      }
+      const {goal,seen,times,pairs}=series;
+      if(times.length>=3||seen.has(r.lid))return;
+      const i=r.rows.findIndex(row=>row.n===goal.n&&row.source===goal.source);
+      const valid=row=>row&&!row.reason&&row.quality>=.6&&num(row.ms)&&row.ms>0;
+      if(i<0||!valid(r.rows[i]))return;
+      seen.add(r.lid);
+      times.push(r.rows[i].ms);
+      if(valid(r.rows[i+1]))pairs.push(r.rows[i].ms+r.rows[i+1].ms);
+    }
+    function practice(f,surface,mode,reference,stint){
+      if(!active()||!series||series.times.length>=3||!report||f.sid!==report.sid||
+         surface!==report.surface||mode!==report.mode||reference!==report.reference||
+         (stint&&report.tyres&&(stint.front!==report.tyres[0]||stint.rear!==report.tyres[1])))return null;
+      return {...series.goal,mode:q('Mode').value,detail:q('Detail').value};
+    }
+    function renderSeries(){
+      q('Drill').hidden=!active();
+      q('Repeat').hidden=!series||series.times.length<3;
+      if(!active())return;
+      if(!series){
+        q('Result').textContent='Жду три чистых круга с повторяющейся потерей.';
+        return;
+      }
+      const {goal:g,times,pairs}=series;
+      const lines=['Зона '+g.n+' · '+times.length+' / 3',g.advice,
+        'Медиана потери · '+seconds(g.median_ms)+' · разброс '+seconds(g.spread_ms),
+        'Медиана до · '+decimal(g.before_ms/1000,3)+' с'];
+      if(g.gear&&num(g.speed))lines.push('Передача по эталону · '+g.gear+' · '+Math.round(g.speed)+' км/ч');
+      if(times.length===3){
+        const delta=median(times)-g.before_ms;
+        lines.push('Медиана после · '+decimal(median(times)/1000,3)+' с · Δ '+seconds(delta));
+        if(pairs.length===3&&num(g.pair_ms)){
+          const combined=median(pairs)-g.pair_ms;
+          lines.push('С выходом · '+seconds(combined));
+          if(delta<0&&combined>=0)lines.push('Выигрыш потерян на выходе.');
+        }else lines.push('Нет сравнения выхода.');
+      }
+      q('Result').textContent=lines.join('\n');
+    }
     function render(){
+      renderSeries();
       q('Body').hidden=!enabled();
       if(button){
         button.hidden=!enabled()||!report?.rows?.length;
@@ -198,7 +264,11 @@ window.CornerView=(()=>{
       }).join('');
     }
     const changed=()=>{render();document.dispatchEvent(new Event('cornerchange'))};
+    q('Practice').onchange=()=>{series=null;selected=null;collect(report);changed()};
+    q('Mode').onchange=q('Detail').onchange=changed;
+    q('Repeat').onclick=()=>{series=null;collect(report);changed()};
     controller.onchange=()=>{
+      series=null;
       try{localStorage.setItem(inputKey,input())}catch{}
       selected=report=null;
       changed();
@@ -208,15 +278,17 @@ window.CornerView=(()=>{
     rows.onclick=e=>{
       const row=report?.rows?.[e.target.dataset.row];
       if(!row||!eligible(row))return;
+      if(active()){q('Practice').checked=false;series=null}
       selected=selected===row.n?null:row.n;
       changed();reset.scrollIntoView({block:'nearest'});
     };
     toggle.onchange=()=>{
+      series=null;
       try{localStorage.setItem(storage,enabled()?'on':'off')}catch{}
       selected=report=null;changed();
     };
     function clear(){
-      selected=report=guide=session=null;
+      series=selected=report=guide=session=null;
       q('Track').textContent='Тренер · ищу трассу';
       q('Live').textContent='Нет привязки';
       render();
@@ -243,11 +315,11 @@ window.CornerView=(()=>{
       if(!enabled()||(next?.input&&next.input!==input()))return;
       if((report?.config&&next?.config&&report.config!==next.config)||
         (selected&&!next?.rows?.some(row=>row.n===selected&&eligible(row))))selected=null;
-      report=next;
+      report=next;collect(next);
       render();
     }
     clear();
-    return {update,show,enabled,focus,input,clear};
+    return {update,show,enabled,focus,input,clear,practice};
   }
   return {create};
 })();

@@ -5,6 +5,7 @@ const Approach = (() => {
     brake_earlier:'Начни тормозить чуть раньше.', brake_later:'Попробуй тормозить чуть позже.',
     gas_earlier:'Начни разгон чуть раньше.', gas_smooth:'Открывай газ плавнее.',
     release_smooth:'Отпускай тормоз плавнее.',
+    apex:'Сохраняй скорость в апексе.', early_lift:'Сверь точку сброса газа.',
     long:'Длинное торможение.', short:'Короткое торможение.',
     soft:'Лёгкое торможение.', gradual:'Плавный разгон.'
   };
@@ -96,7 +97,7 @@ const Approach = (() => {
       }
       report={r,lap:{lid:lap.lid,lap:lap.lap},rows,valid};
     }
-    function frame(m,trainer,age,focus){
+    function frame(m,trainer,age,focus,drill){
       const last=current||held;
       current=held=null;
       m.turnTime='';
@@ -119,7 +120,7 @@ const Approach = (() => {
       if(session!==f.lid){session=f.lid;queued.clear()}
       // Never skip over an intervening turn, even in single-zone practice.
       const z=g.zones.find(zone=>zone.marks[3].t>=t);
-      if(!z||focus&&focus!==z.n)return '';
+      if(!z||focus&&focus!==z.n||drill&&(drill.n!==z.n||drill.mode==='silent'))return '';
       const planned=d?.plans?.[z.n];
       const marks=planned?.lap===f.lap&&planned.surface===d.surface?planned.marks:z.marks;
       const referenceSpeed=g.path?.[trainer.index]?.[5];
@@ -141,7 +142,8 @@ const Approach = (() => {
         // brake or earlier throttle from a time loss alone.
         if(row.confirmations>=3&&Object.hasOwn(tips,row.code))tip=row.code;
       }
-      if((tip==='gas_earlier'||tip==='brake_later')&&
+      if(drill&&Object.hasOwn(tips,drill.code))tip=drill.code;
+      if((tip==='gas_earlier'||tip==='brake_later'||tip==='apex'||tip==='early_lift')&&
           (d.surface!=='dry'||d.gripLoss>=4||f.t<d.slipUntil||f.mono<d.coldUntil||
            f.speed>referenceSpeed+1||planned?.shift>0))tip='';
       if(!tip)tip=referenceTip(z.marks);
@@ -174,7 +176,13 @@ const Approach = (() => {
           const gap=performance.now()-point.at;
           return gap<=1000&&point.left-gap/1000>7.5;
         };
-        const options=parts(row,tip);
+        // One turn goal per lap. Short windows favour its instruction.
+        const options=parts(drill&&drill.detail!=='detail'?null:row,tip);
+        if(drill){
+          const cue=options.findIndex(o=>o.mask===4);
+          if(cue>1)options.splice(1,0,options.splice(cue,1)[0]);
+        }
+        if(!options.length)return caption;
         const paired=options.some(o=>o.mask===3);
         const waitForFull=()=>paired&&valid()&&current.left>11&&performance.now()-now<450;
         const ready=(seconds,mask)=>{

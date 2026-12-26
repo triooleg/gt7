@@ -174,3 +174,12 @@ for(const change of [q=>q.trainer.reversed=true,q=>q.f.gear='R',q=>q.m.state='pa
   assert.equal(a.meta.deltaMs,-263);
 }
 console.log('Approach timing, alternatives, dropout recovery, preloading, cancellation and HUD checks passed.');
+
+{
+ const q=fixture();q.load();q.trainer.before.time=8;
+ const goal={mode:'voice',detail:'normal',n:1,code:'apex'};
+ q.view.frame(q.m,q.trainer,0,null,{...goal,mode:'silent'});
+ assert.equal(q.calls.length,0);
+ q.view.frame(q.m,q.trainer,0,null,goal);
+ assert.deepEqual(q.calls[0].keys,['tipapex']);
+}

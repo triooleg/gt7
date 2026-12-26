@@ -6,6 +6,8 @@ from statistics import median
 
 
 LINES = {
+    "apex": "Сохраняй скорость в апексе.",
+    "early_lift": "Сверь точку сброса газа.",
     "brake_earlier": "Начни тормозить чуть раньше.",
     "brake_later": "Попробуй тормозить чуть позже.",
     "gas_earlier": "Начни разгон чуть раньше.",
@@ -146,6 +148,65 @@ def _goal(history, row):
     return score, code, target
 
 
+def _practice_signal(row):
+    if row["loss_ms"] <= 0:
+        return None
+    code = _signal(row)
+    if code:
+        return code
+    a, b = row["actual"], row["ref"]
+    lift_a, lift_b = ((record.get("pad") or {}).get("lift_m") for record in (a, b))
+    if _number(lift_a) and _number(lift_b) and lift_a < lift_b - POINT_M:
+        return "early_lift"
+    # A low minimum alone does not locate it at the apex.
+    if (all(_number(record.get(key)) for record in (a, b) for key in ("min_m", "min_kmh"))
+            and abs(a["min_m"]-b["min_m"]) <= POINT_M
+            and a["min_kmh"] < b["min_kmh"] - SPEED_KMH):
+        return "apex"
+
+
+def _practice(history):
+    """Compare only matching sections, including the following exit interval."""
+    latest = history[-1]
+    best, score = None, 0
+    if not _usable(latest):
+        return None
+    following = {}
+    for report in history:
+        for left, right in zip(report["rows"], report["rows"][1:]):
+            if _usable(right) and _number(right.get("ms")):
+                following[id(left)] = right["ms"]
+    for row in latest["rows"]:
+        if row.get("kind") != "corner" or not row.get("n"):
+            continue
+        rows = [r for r, _ in islice(_passes(history, row), WINDOW)
+                if _number(r.get("ms")) and r["ms"] > 0]
+        if len(rows) < PASSES or rows[0] is not row:
+            continue
+        loss = median(r["loss_ms"] for r in rows)
+        spread = median(abs(r["loss_ms"]-loss) for r in rows)
+        pairs = [r["ms"]+following[id(r)] for r in rows if id(r) in following]
+        stats = row["practice_stats"] = dict(median_ms=loss, spread_ms=spread,
+            before_ms=median(r["ms"] for r in rows), pair_ms=median(pairs) if len(pairs)>=PASSES else None,
+            count=len(rows))
+        code = _practice_signal(row)
+        if not code or any(_practice_signal(r) != code for r in rows[:PASSES]):
+            continue
+        if code in ("brake_later", "gas_earlier") and row.get("code") != code:
+            continue
+        robust = loss - spread
+        if robust <= score:
+            continue
+        score = robust
+        gear = row["ref"].get("entry_gear")
+        speed = row["ref"].get("entry_kmh")
+        if type(gear) is not int or not 1 <= gear <= 10 or not _number(speed) or speed <= 0:
+            gear = speed = None
+        best = dict(stats, n=row["n"], code=code, advice=LINES[code], gear=gear, speed=speed,
+                    lid=latest.get("lid"), source=row.get("source"))
+    return best
+
+
 def advise(history):
     """Annotate only the newest report. Return up to two rows in voice order."""
     if not history:
@@ -171,4 +232,5 @@ def advise(history):
             row["target_m"] = target
             row["advice"] += f" Ориентир по эталону — {target} м от старта."
         selected.append(row)
+    latest["practice"] = _practice(history)
     return selected

@@ -123,7 +123,10 @@ def measure(points):
                 armed, since = not armed, None
         else:
             since = None
-    return dict(release_ms=release_ms, rise_ms=rise_ms, release_rate=release_rate,
+    # Observe a real transition before braking, not a low initial throttle.
+    lift = next((b for a, b in _intervals(times, gas, 60)
+                 if b-a >= HOLD_SECONDS and start is not None and b < start), None)
+    return dict(lift_m=_station(times, positions, lift), release_ms=release_ms, rise_ms=rise_ms, release_rate=release_rate,
                 rise_rate=rise_rate, lifts=lifts, overlap_ms=round(overlap*1000),
                 delay_ms=delay_ms, brake_m=_station(times, positions, start),
                 gas_m=_station(times, positions, onset), trace=_trace(positions, gas, brake))

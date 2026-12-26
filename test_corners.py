@@ -14,6 +14,14 @@ class CornerTests(unittest.TestCase):
         self.guide = fixture.profile(3)
         self.insert(fixture.lap(1, [360]*3))
 
+    def test_entry_gear_is_measured_not_interpolated(self):
+        for i, gear in enumerate(["3", "N", 0, 12], 2):
+            self.insert([dict(p,gear=gear) for p in fixture.lap(i,[360]*3)])
+            rows = review(self.path, f"lap{i}", self.guide)["rows"]
+            row = next(r for r in rows if r["n"] == 1)
+            self.assertIsNone(row["ref"]["entry_gear"])
+            self.assertEqual(row["actual"]["entry_gear"], 3 if gear == "3" else None)
+
     def test_constant_and_changing_delta(self):
         self.assertEqual(loss_ms(200, 524), 324)
         self.assertEqual(loss_ms(810, 810), 0)

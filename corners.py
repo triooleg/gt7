@@ -113,7 +113,12 @@ def _metrics(run, points, entry, apex, end, apex_ms, zone=None):
             measured = [p["slip"] for p in exit_points if p.get("slip") is not None]
             if any(measured) or len(measured) >= .6*len(exit_points):
                 slip = any(measured)
-    return dict(pad=pedals.measure(points), brake_m=None if brake is None else round(brake, 2),
+    # Gears are discrete. Require a stable reading at the entry station,
+    # never interpolate through neutral or the middle of a shift.
+    near = [str(p.get("gear")) for p in points if abs(p["s"] - entry) <= 2]
+    gear = int(near[0]) if (len(near) >= 2 and len(set(near)) == 1
+                             and near[0] in {str(i) for i in range(1, 11)}) else None
+    return dict(entry_gear=gear, pad=pedals.measure(points), brake_m=None if brake is None else round(brake, 2),
                 entry_kmh=round(run.at(entry, "speed"), 1),
                 min_kmh=round(slow["speed"], 1), min_m=round(slow["s"], 2),
                 gas_m=None if gas is None else round(gas, 2),

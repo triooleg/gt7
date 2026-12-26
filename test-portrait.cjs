@@ -115,11 +115,16 @@ async function run(engine){
    await p.waitForFunction(()=>!!trainer&&!loading&&confirmed===sample.f.lid);
    assert(await p.evaluate(()=>enabled&&!panel.open&&sockets.length===1&&!node&&ctx.state==='running'));
    await p.waitForSelector('#quickCoach[aria-pressed=true]');
-   await p.evaluate(()=>{window.runningCoach=trainer});
+   await p.evaluate(()=>{
+    window.runningCoach=trainer;
+    const pcm=pulseBuffer(3).getChannelData(0);
+    if(Math.max(...pcm)<.2||pcm[0]!==0||pcm[pcm.length-1]!==0)throw Error('brake pulse');
+   });
    await p.click('#toggle');
    await p.selectOption('#uiLanguage','uk');
    assert(await p.evaluate(()=>trainer===runningCoach&&ctx.state==='running'&&enabled&&sockets.length===1));
    assert.equal(await p.getAttribute('#quickCoach','aria-label'),'Вимкнути тренера');
+   assert.equal(await p.textContent('#cornerMode option[value=tones]'),'Три сигнали');
    await p.selectOption('#uiLanguage','ru');
    await p.click('#backToRace');
    assert(await p.evaluate(()=>raceView.q('cue').textContent!=='Заезд без тренера'));

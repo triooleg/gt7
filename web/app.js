@@ -498,7 +498,7 @@ function frame(m){
   m.lossZone=reviewing?.lossZone;
  m.economy=economyCoach.snapshot();
  pilotQuestions.frame(m,age);
- m.approach=approach.frame(m,cornerView.enabled()?trainer:null,age,cornerView.focus());
+ m.approach=approach.frame(m,cornerView.enabled()?trainer:null,age,cornerView.focus(),activeDrill(m,f));
  raceView.frame(m,trainer,guide,age);
  playAdvice(m,f,age);
  if(raceUpdates.has("pit_stop"))playUpdate(f,true);
@@ -822,7 +822,7 @@ function disableCoach(){
  retryCoach=false;
  if(trainer||loading)systemLog('off','off','Тренер');
  job++;trainer=null;loading=false;coachStatus='';
- if(guideSound||current?.cue)cancel(true,'off');
+ if(guideSound||current?.cue||current?.pulse)cancel(true,'off');
  raceView.clear();
  txt('trainingState','Тренер выключен');syncCoach();
 }
@@ -870,8 +870,27 @@ async function startCoach(){
  }
 }
 $('coachStart').onclick=startCoach;
+function activeDrill(m,f){
+ return trainer&&cornerView.practice(f,weather.surface,progressSwitch.checked?'speed':'stable',guide.reference,m.stint);
+}
+const practiceSounds=new WeakMap();
+function pulseBuffer(step){
+ let clips=practiceSounds.get(ctx);
+ if(!clips)practiceSounds.set(ctx,clips=[]);
+ if(clips[step])return clips[step];
+ const hz=ctx.sampleRate,buffer=ctx.createBuffer(1,Math.round(hz*(step===3?.115:.075)),hz);
+ const pcm=buffer.getChannelData(0);
+ for(let i=0;i<pcm.length;i++){
+  const fade=Math.min(1,i/(hz*.008),(pcm.length-i-1)/(hz*.014));
+  pcm[i]=.32*fade*Math.sin(2*Math.PI*(step===3?1040:700)*i/hz);
+ }
+ return clips[step]=buffer;
+}
 function updateCoach(m,f,age){
  if(!trainer)return;
+ const drill=activeDrill(m,f);
+ if(current?.pulse&&(drill?.mode!=='tones'||drill.n!==current.pulse.zone||
+    current.lid!==f.lid||m.pitStop?.active||f.finished||!trainer.canPulse(f,age)))cancel(true,'change');
  if(f.lid&&m.source==='live'&&m.state==='running'&&!f.finished&&baseGuide.reference){
    if(activeLap!==f.lid){
      const continuous=confirmed===activeLap&&trainer.sid===f.sid&&trainer.lap+1===f.lap&&guide.car===f.car;
@@ -902,7 +921,8 @@ function updateCoach(m,f,age){
  }
  const base=ctx.currentTime;
  if(m.pitStop?.exitLap===f.lap)f.pitExit=true;
- const cue=trainer.process(f,lead,duration,+$('rate').value,age);
+ const cue=trainer.process(f,lead,duration,+$('rate').value,age,drill);
+ if(current?.pulse&&!trainer.canPulse(f,age))cancel(true,'change');
  if(trainer.locked!==wasLocked)systemLog(trainer.locked?'ready':'off',trainer.locked?'locked':'lost','Привязка');
  statusCoach(!trainer.locked&&m.pitStop?.exitLap===f.lap?'Выезд из боксов':'');
  if(trainer.reversed&&guideSound)cancel(true,'reverse');
@@ -917,6 +937,23 @@ function updateCoach(m,f,age){
  // pending lap result or pit report. Pedals and introductions bypass this.
  if(cue?.priority===1&&(lapReport||raceUpdates.has('pit_stop'))&&clearStraight(f,1))return;
  if(cue&&cornerView.enabled()&&cornerView.focus()&&cue.zone!==cornerView.focus())return;
+ if(cue&&drill?.n===cue.zone){
+   if(drill.mode==='silent'||cue.priority===1&&drill.detail!=='detail'||
+      cue.priority===2&&drill.detail==='minimal')return;
+   if(drill.mode==='tones'&&braking(cue)&&trainer.pulseReady(f,cue.zone,age)){
+     const pulse={zone:cue.zone,step:3};
+     speak({text:'Сигнал торможения',id:f.lid+cue.id,buffer:pulseBuffer(3),mono:f.mono,priority:4,ttl:.18,
+       when:base+cue.wait,cue,age,pulse,lid:f.lid,seq:f.seq});
+     return;
+   }
+ }
+ const pulse=trainer.nextPulse;
+ if(pulse&&(cue||priority))trainer.pulseRun=null;
+ if(!cue&&pulse&&!priority){
+   speak({text:'До торможения · '+(pulse.step===1?'1,2':'0,6')+' с',id:f.lid+pulse.id,
+     priority:3,ttl:.12,when:base+pulse.wait,buffer:pulseBuffer(pulse.step),logKind:'coach',seq:f.seq,
+     pulse,lid:f.lid,lap:f.lap,valid:()=>trainer?.locked&&trainer.lid===f.lid&&performance.now()-last<=180});
+ }
  if(cue&&clips[key])speak({text:guide.lines[key],id:f.lid+cue.id,buffer:clips[key],mono:f.mono,priority:cue.priority,ttl:.18,
    when:base+cue.wait,cue,age,seq:f.seq});
 }
@@ -941,6 +978,11 @@ const strategyLive=StrategyLive.create(strategyView,requestPlan,announcePlan);
 const cornerView=CornerView.create(raceView,()=>openPanel('coachPage'));
 const pilotQuestions=createPilotQuestions();
 const approach=Approach.create(enqueueAdvice);
+document.addEventListener('cornerchange',()=>{
+ if(trainer)trainer.pulseRun=null;
+ if(current?.pulse||current?.logKind==='corner')cancel(true,'change');
+ for(let i=adviceQueue.length-1;i>=0;i--)if(adviceQueue[i].logKind==='corner')adviceQueue.splice(i,1);
+});
 const economyCoach=createEconomyCoach([pitPanel.economy,...strategyView.economyPanels],
   (key,label,f,valid)=>enqueueAdvice(key,'strategy',label,f,valid,65000),
   (cfg,plan)=>strategyView.config()===cfg&&(!cfg||strategyLive.snapshot()?.revision===plan.revision));
