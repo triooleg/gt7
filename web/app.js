@@ -493,6 +493,7 @@ document.querySelector('form').onsubmit=async e=>{
  if(r.ok){$('pin').value='';start()}else txt('error',r.status===429?'Повторите через минуту':'Неверный или просроченный код')
 };
 $('settings').onclick=()=>{$('config').open=true;$('config').scrollIntoView({block:'start'})};
+Analysis.create(get);
 $('close').onclick=()=>$('historyDialog').close();
 $('history').onclick=async()=>{
  cancel();const box=$('list');box.replaceChildren();$('historyDialog').showModal();
@@ -624,7 +625,7 @@ async function refreshTraining(f){
  const valid=()=>token===job&&revision===modeRevision&&activeLap===lap&&!!trainer;
  fetching=true;nextAttempt=performance.now()+1800;
  try{
-  const data=await bounded(get('training?lid='+encodeURIComponent(lap)+'&mode='+(speed?'speed':'stable')+'&input='+cornerView.input()+'&surface='+weather.surface),10000);
+  const data=await bounded(get('training?lid='+encodeURIComponent(lap)+'&mode='+(speed?'speed':'stable')+'&input='+cornerView.input()+'&surface='+weather.surface+'&reaction='+Number(autoReaction.checked)),10000);
   if(!valid()||data.waiting||data.lid!==lap)return;
   if(data.learning){
    nextAttempt=performance.now()+5000;
@@ -1028,3 +1029,30 @@ versionLabel.textContent='Homecat 80 · v'+document.querySelector('meta[name="ap
 raceView.q('tools').appendChild(versionLabel);
 $('diagnostics').appendChild(versionLabel.cloneNode(true));
 start();
+
+// Settings travel separately from server data. Never copy cookies or pairing.
+const prefKey=/^(engineerVoice|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|strategy\.templates)\.v1[\w.-]*)$/;
+$('exportPrefs').onclick=()=>{
+ const items=Object.fromEntries(Object.keys(localStorage).filter(k=>prefKey.test(k)).map(k=>[k,prefs.getItem(k)]));
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([JSON.stringify({format:'homecat-1',items})],{type:'application/json'}));
+ link.download='homecat-settings.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+};
+$('loadPrefs').onclick=()=>$('importPrefs').click();
+$('importPrefs').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ e.target.value='';
+ try{
+   if(file.size>512000||state==='running')throw Error();
+   const {format,items}=JSON.parse(await file.text());
+   if(format!=='homecat-1'||!items||Array.isArray(items)||typeof items!=='object')throw Error();
+   const entries=Object.entries(items);
+   for(const [k,v] of entries){
+     if(!prefKey.test(k)||typeof v!=='string')throw Error();
+     if(k==='hc80.strategy.templates.v1'&&!Array.isArray(JSON.parse(v)))throw Error();
+   }
+   if(!confirm('Заменить настройки из файла и перезапустить приложение?'))return;
+   for(const [k,v] of entries)localStorage.setItem(k,v);
+   location.reload();
+ }catch{txt('prefsNote','Импорт недоступен. Выйдите из заезда и проверьте файл.')}
+};

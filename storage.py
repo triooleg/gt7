@@ -1,18 +1,76 @@
 import sqlite3, json, queue, threading, shutil, time
+from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 
+VERSION = 2
 SCHEMA = """
 PRAGMA journal_mode=WAL;
+BEGIN IMMEDIATE;
 CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, car INTEGER, profile TEXT, started TEXT DEFAULT CURRENT_TIMESTAMP, ended TEXT);
 CREATE TABLE IF NOT EXISTS laps(id TEXT PRIMARY KEY, sid TEXT, lap INT, ms INT, estimate INT, reason TEXT DEFAULT 'open');
 CREATE INDEX IF NOT EXISTS lap_session ON laps(sid,lap);
 CREATE TABLE IF NOT EXISTS samples(id INTEGER PRIMARY KEY, lid TEXT, seq INTEGER, data TEXT);
 CREATE INDEX IF NOT EXISTS sample_lap ON samples(lid,id);
 CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,sid TEXT, data TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS lap_meta(
+    lid TEXT PRIMARY KEY REFERENCES laps(id), started TEXT, track TEXT, config TEXT,
+    direction TEXT, version TEXT, input TEXT, front TEXT, rear TEXT, weather TEXT,
+    kind TEXT, stint INTEGER, settings TEXT, source TEXT, reference TEXT
+);
+CREATE TABLE IF NOT EXISTS lap_reviews(
+    lid TEXT PRIMARY KEY REFERENCES laps(id), summary TEXT NOT NULL, data TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS lap_eligible ON laps(reason, ms, sid);
+CREATE INDEX IF NOT EXISTS car_sessions ON sessions(car,id);
+CREATE INDEX IF NOT EXISTS session_events ON events(sid);
+CREATE INDEX IF NOT EXISTS meta_time ON lap_meta(started DESC);
+CREATE INDEX IF NOT EXISTS meta_layout ON lap_meta(config,direction,started DESC);
+CREATE INDEX IF NOT EXISTS meta_track ON lap_meta(track,started DESC);
+CREATE INDEX IF NOT EXISTS meta_controls ON lap_meta(input,weather,kind);
+CREATE INDEX IF NOT EXISTS meta_front ON lap_meta(front);
+CREATE INDEX IF NOT EXISTS meta_rear ON lap_meta(rear);
 UPDATE laps SET reason='interrupted' WHERE reason='open';
 UPDATE sessions SET ended=CURRENT_TIMESTAMP WHERE ended IS NULL;
-PRAGMA user_version=1;
+PRAGMA user_version=2;
+COMMIT;
 """
+
+
+def migrate(db):
+    if db.execute("PRAGMA user_version").fetchone()[0] > VERSION:
+        raise ValueError("Неизвестная версия базы")
+    db.executescript(SCHEMA)
+
+
+META = ("started", "track", "config", "direction", "version", "input", "front",
+        "rear", "weather", "kind", "stint", "settings", "source", "reference")
+
+
+def write_meta(db, data):
+    """Patch fields explicitly supplied by recorder, profile or driver."""
+    fields = [k for k in META if k in data]
+    if not fields:
+        return
+    values = [json.dumps(data[k], ensure_ascii=False) if k == "settings" else data[k]
+              for k in fields]
+    db.execute("INSERT INTO lap_meta(lid," + ",".join(fields) + ") VALUES(?"
+               + ",?"*len(fields) + ") ON CONFLICT(lid) DO UPDATE SET "
+               + ",".join(f"{k}=excluded.{k}" for k in fields), [data["lid"], *values])
+
+
+def write_review(db, data):
+    # The summary is deliberately separate from the much larger pedal traces.
+    rows = data.get("rows", [])
+    usable = (rows and not data.get("reason") and (data.get("quality", 1) or 0) >= .6
+              and all(not r.get("reason") and (r.get("quality", 1) or 0) >= .6 for r in rows))
+    sectors = [[r.get("n"), r.get("start_m"), r.get("end_m"), r.get("ms"),
+                r.get("loss_ms"), int(bool(r.get("code")) or (r.get("confirmations") or 0) >= 3)]
+               for r in rows] if usable else []
+    summary = json.dumps([data.get("config"), data.get("reference"), sectors], separators=(",", ":"))
+    db.execute("INSERT INTO lap_reviews(lid,summary,data) VALUES(?,?,?) "
+               "ON CONFLICT(lid) DO UPDATE SET summary=excluded.summary,data=excluded.data",
+               (data["lid"], summary, json.dumps(data, ensure_ascii=False, separators=(",", ":"))))
 SQL = {
     "finished": "UPDATE sessions SET ended=CURRENT_TIMESTAMP WHERE id=?",
     "session": "INSERT INTO sessions(id,car,profile) VALUES(?,?,?)",
@@ -35,12 +93,15 @@ class Store:
         self.lost = 0
         self.count = 0
         self.free = 0
-        with sqlite3.connect(self.path) as con:
-            con.executescript(SCHEMA)
+        with closing(sqlite3.connect(self.path)) as con:
+            migrate(con)
         self.thread = threading.Thread(target=self.writer, daemon=True)
         self.thread.start()
 
     def save(self, k, data):
+        if k == "lap":
+            # Stamp at the timing line, not when the SQLite batch is flushed.
+            data = (data, datetime.now(timezone.utc).isoformat(timespec="milliseconds"))
         try:
             self.q.put_nowait((k, data))
         except queue.Full:
@@ -75,6 +136,18 @@ class Store:
                     raise OSError("Недостаточно места для записи")
                 with db:
                     for k, data in batch:
+                        if k == "lap":
+                            data, started = data
+                            db.execute(SQL[k], data)
+                            db.execute("INSERT OR IGNORE INTO lap_meta(lid,started) VALUES(?,?)",
+                                       (data[0], started))
+                            continue
+                        if k == "meta":
+                            write_meta(db, data)
+                            continue
+                        if k == "review":
+                            write_review(db, data)
+                            continue
                         if k == "end":
                             sid, lid, reason = data
                             db.execute(

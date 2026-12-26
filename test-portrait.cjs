@@ -53,6 +53,11 @@ async function run(engine){
    }
    if(file==='api/v1/pair'){paired=true;return route.fulfill({json:{ok:true}})}
    if(file==='api/v1/sessions/s/identity')return route.fulfill({json:{id:'s',car:3659,carName:'Toyota Prius Z Plug-in Hybrid',trackName:'SUGO International Racing Course'}});
+   if(file==='api/v1/analysis')return route.fulfill({json:{items:[1,2].map(i=>({lid:'lap'+i,day:'2026-01-01',lap:i,ms:107376+i,valid:true,track:'SUGO',car:3659})),
+     total:2,page:1,limit:25,stats:{count:2,best_ms:107377,avg5_ms:107377.5,std_ms:.5,sectors:[],zones:[]}}});
+   if(file==='api/v1/overlay')return route.fulfill({json:{points:Array.from({length:100},(_,i)=>{
+     const a={x:Math.cos(i/16),z:Math.sin(i/16),speed:130+45*Math.sin(i/7),gas:i%100,brake:0};
+     return {s:i*10,a,b:{...a,speed:a.speed+5},delta_ms:i}})}});
    if(file==='api/v1/sessions')return route.fulfill({json:[]});
    if(file==='api/v1/training'){
     const lid=url.searchParams.get('lid');
@@ -281,6 +286,12 @@ async function run(engine){
   await p.click('#back');
   await p.click('#panelHistory');
   await p.waitForSelector('#historyDialog[open]');
+  await p.click('#analysisOpen');
+  await p.click('#analysisRows [data-slot=a][data-index="0"]');
+  await p.click('#analysisRows [data-slot=b][data-index="1"]');
+  await p.click('#analysisCompare');
+  await p.waitForSelector('#analysisCursor');
+  if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-analysis.png')});
   await p.locator('#historyDialog #close').click();
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-race-menu.png')});
   await p.click('#panelClassic');

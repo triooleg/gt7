@@ -29,6 +29,8 @@ class ReportPin(unittest.IsolatedAsyncioTestCase):
                         patch.object(server.adaptive, "choose", return_value=profile), \
                         patch.object(server.corners, "review", return_value=dict(rows=[], lid="one")) as review:
                     url = "/api/v1/corners?mode=stable&lid=one"
+                    for name in ("analysis", "analysis.csv", "analysis/one.json", "overlay"):
+                        self.assertEqual((await c.get("/api/v1/"+name)).status, 401)
                     self.assertEqual((await c.get(url)).status, 401)
                     for control in ("gyro","wheel"):
                         res = await c.get("/api/v1/training?lid=one&mode=stable&surface=wet&input="+control, headers=auth)

@@ -9,6 +9,7 @@ from capture import Recorder
 import diagnostics
 from grip import Grip
 import corners, corner_advice, planner
+import history, overlay
 from radio import LINES
 from pitstop import PitStop
 from stint import Stint
@@ -168,6 +169,11 @@ class Race(asyncio.DatagramProtocol):
     def save(self, k, v):
         if source == "live" and not self.replay:
             self.db.save(k, v)
+            if k == "close" and v[2] == "candidate":
+                # One pass over every tenth position, once per full lap.
+                layout = overlay.identity(self.engine.points)
+                if layout:
+                    self.db.save("meta", dict(lid=v[3], **layout))
 
     def emit(self, e):
         if self.frame:
@@ -353,6 +359,12 @@ class Race(asyncio.DatagramProtocol):
             if self.engine.reference and not self.engine.partial and not self.engine.reason:
                 f["projectionOK"] = "match" in f
             notice = self.stint.update(f, self.pit_stop)
+            if hasattr(self, "db") and f.get("lid") and getattr(self, "meta_lid", None) != f["lid"]:
+                self.meta_lid = f["lid"]
+                self.save("meta", dict(lid=f["lid"], source=source,
+                                       kind="Гонка" if f.get("total", 0)>0 else "Без лимита кругов",
+                                       front=self.stint.front, rear=self.stint.rear, stint=self.stint.set_id,
+                                       weather=self.stint.surface))
             self.wheel_report = self.grip.update(f, self.pit_stop, self.stint.snapshot())
             if notice:
                 self.emit(dict(id=secrets.token_hex(16), kind="tyre_life", sid=sid, text=notice,
@@ -865,6 +877,11 @@ def make_app():
         if surface not in ("dry", "damp", "wet", "heavy"):
             surface = "unknown"
         tyres = race.stint.front, race.stint.rear
+        if (lid, stable) not in pins and hasattr(race, "db"):
+            race.save("meta", dict(lid=lid, reference=profile["reference"], version=profile["version"],
+                                  input=control, weather=surface, front=tyres[0], rear=tyres[1],
+                                  settings=dict(mode="stable" if stable else "speed",
+                                                reaction=r.query.get("reaction") == "1")))
         pins.setdefault((lid, stable), (profile, analysis, race.engine.sid, control, surface, tyres))
         while len(pins) > 8:
             old = next(iter(pins))
@@ -892,6 +909,8 @@ def make_app():
                 if len(histories) > 6:
                     histories.pop(next(iter(histories)))
                 corner_advice.advise(history)
+                if hasattr(race, 'db'):
+                    race.save('review', result)
                 reports[key] = result
             return web.json_response(reports[key], headers={"Cache-Control": "no-store"})
 
@@ -962,6 +981,35 @@ def make_app():
         return web.json_response(dict(lid=lid, guide=profile if learned else None,
                                       variants=variants, pending=pending, ideal=ideal),
                                  headers={"Cache-Control": "no-store"})
+
+    async def analysis(r):
+        query = dict(r.query)
+        headers = {"Cache-Control": "no-store"}
+
+        def calculate():
+            if r.path.endswith(".csv"):
+                headers["Content-Disposition"] = "attachment; filename=homecat.csv"
+                return web.Response(text="\ufeff"+history.export_csv(db_path, query),
+                                    content_type="text/csv", headers=headers)
+            if r.path.endswith(".json"):
+                headers["Content-Disposition"] = "attachment; filename=lap.json"
+                result = history.detail(db_path, r.match_info["lid"])
+            elif r.path.endswith("/overlay"):
+                if not query.get("a") or not query.get("b"):
+                    raise web.HTTPBadRequest()
+                result = overlay.compare(*(history.detail(db_path, query[key]) for key in ("a", "b")))
+            else:
+                result = history.page(db_path, query)
+            return web.json_response(result, headers=headers)
+
+        try:
+            return await asyncio.to_thread(calculate)
+        except KeyError:
+            raise web.HTTPNotFound()
+        except (ValueError, IndexError, ArithmeticError, TypeError):
+            if r.path.endswith("/overlay"):
+                raise web.HTTPConflict()
+            raise web.HTTPBadRequest()
 
     plan_lock = asyncio.Lock()
 
@@ -1050,11 +1098,15 @@ def make_app():
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|strategy-view|strategy-live|corner-view|heat|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|analysis|strategy-view|strategy-live|corner-view|heat|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/compare", compare),
             web.post("/api/v1/reference", reference),
             web.post("/api/v1/tyres", tyres),
             web.get("/api/v1/guide", guide),
+            web.get("/api/v1/analysis", analysis),
+            web.get("/api/v1/analysis.csv", analysis),
+            web.get("/api/v1/analysis/{lid}.json", analysis),
+            web.get("/api/v1/overlay", analysis),
             web.post("/api/v1/strategy", strategy),
             web.get("/api/v1/corners", review),
             web.get("/api/v1/training", training),
