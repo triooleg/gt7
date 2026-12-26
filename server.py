@@ -186,7 +186,7 @@ class Race(asyncio.DatagramProtocol):
         self.save("event", e)
         if not self.clients:
             return
-        if e.get("kind") in ("position", "fuel", "pit_stop", "pit_entry", "tyre_life"):
+        if e.get("kind") in ("grid", "position", "fuel", "pit_stop", "pit_entry", "tyre_life"):
             self.updates[e["kind"]] = (e, self.generation, clock())
         elif e.get("kind") == "lap_result":
             self.lap_pending = (e, self.generation, clock())
@@ -221,7 +221,7 @@ class Race(asyncio.DatagramProtocol):
                 e, generation, stamp = self.lap_pending
                 self.lap_pending = None
             elif self.updates:
-                key = next(k for k in ("pit_stop", "pit_entry", "position", "fuel", "tyre_life") if k in self.updates)
+                key = next(k for k in ("grid", "pit_stop", "pit_entry", "position", "fuel", "tyre_life") if k in self.updates)
                 e, generation, stamp = self.updates.pop(key)
             else:
                 e, generation, stamp = self.pending

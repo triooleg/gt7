@@ -123,6 +123,25 @@ class LapResultTests(unittest.TestCase):
         static = [e for e in self.events if "не изменился" in e.get("text", "")]
         self.assertEqual(len(static), 1)
 
+    def test_grid_and_straight(self):
+        for i in range(0, 2700, 6):
+            f = dict(sample(i), lap=1, gridPosition=7, totalCars=16, gas=95,
+                     pos=[i*.8, 0, 0], speed=172, brake=0, last=0)
+            self.e.feed(f, 100+i/60)
+        self.assertEqual([e["text"] for e in self.events if e.get("kind")=="grid"],
+                         ["Стартовая позиция 7 из 16."])
+        reports = [e for e in self.events if e.get("kind")=="straight"]
+        self.assertEqual(len(reports), 1)
+        self.assertIn("Остаток", reports[0]["text"])
+        self.assertTrue(f["straight"])
+        self.assertFalse(self.e.straight(dict(f,gas=35)))
+        self.assertFalse(self.e.straight(dict(f,brake=5)))
+
+    def test_no_grid_or_stats_in_solo_bends(self):
+        for i in range(0, 2700, 6):
+            self.e.feed(dict(sample(i), gridPosition=1, totalCars=1, gas=95, brake=0), 100+i/60)
+        self.assertFalse(any(e.get("kind") in ("grid","straight") for e in self.events))
+
     def test_change_of_position_in_race(self):
         for i in range(300):
             self.e.feed(dict(sample(i), gridPosition=4 if i < 100 else 3,

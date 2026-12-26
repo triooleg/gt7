@@ -68,6 +68,20 @@ window.StrategyView=(()=>{
    .plans button{display:block;width:100%;min-height:44px;margin-top:6px;font:inherit}
    .plans strong{color:#c0fc45;display:block;font:700 15px Arial;letter-spacing:normal;white-space:normal}
   </style>`;
+  const planHelp='<details class="strategyHelp"><summary>Чем отличаются планы A, B и C?</summary><p>A — базовый план. При полном расчёте времени это самый быстрый вариант для его сценария финиша.</p><p>B — второй вариант. Проверьте круг заезда в боксы. Если финиш зависит от лидера, B может учитывать ещё один круг.</p><p>C — третий вариант, если он возможен. Сравните остановки, шины и дозаправку с A.</p><p>Буквы могут меняться после пересчёта. Зелёная рамка показывает действующий план. Без рейтинга по времени порядок не указывает на скорость.</p></details>';
+  function compare(p,a,ranked){
+    if(p===a)return 'Базовый вариант';
+    if(p.scenario!==a.scenario)return 'Другой сценарий финиша';
+    if(p.laps!==a.laps)return 'Другая дистанция';
+    const n=p.stops.length-a.stops.length;
+    const lap=p.stops[0]?.lap-a.stops[0]?.lap;
+    const reason=n<0?'Меньше остановок, чем в A':n>0?'Больше остановок, чем в A':
+      lap<0?'Первый пит раньше, чем в A':lap>0?'Первый пит позже, чем в A':
+      p.stops.some((s,i)=>s.compound!==a.stops[i].compound)?'Другие шины':'Другой график остановок';
+    const delta=p.seconds-a.seconds;
+    return reason+(ranked&&finite(p.seconds)&&finite(a.seconds)?
+      '<br>Разница с A · '+(delta>0?'+':'')+amount(delta,' с'):'');
+  }
   function output(result,note,selected){
     if(!result)return escape(note||'Нет расчёта');
     const r=result,unit=r.unit==='l'?' л':'%',fuel=v=>amount(v,unit);
@@ -91,10 +105,11 @@ window.StrategyView=(()=>{
       const active=p===(selected||r.chosen);
       const schedule=p.stops.map(s=>'Круг '+amount(s.lap)+' · '+(s.compound==='unknown'?'сменить шины, состав не указан':names[s.compound]||'без смены шин')+
         '<br>Долить '+fuel(s.add)+' · до '+fuel(s.to)+'<br>Потеря · '+amount(s.loss,' с')).join('<hr>');
-      return '<div class="plan'+(active?' active':'')+'"><strong>План '+(i+1)+(active?' · выбран':'')+'</strong>'+
+      return '<div class="plan'+(active?' active':'')+'"><strong>План '+'ABC'[i]+(active?' · выбран':'')+'</strong>'+
+        '<div class="line">'+compare(p,r.plans[0],r.ranked)+'</div>'+
         (scenarios[p.scenario]||'Дистанция')+' · '+amount(p.laps)+' кр. · '+(confidence[p.confidence]||'доверие неизвестно')+
         '<div class="line">'+(schedule||'Без остановок')+'</div>Время · '+amount(p.seconds,' с')+' · потери '+amount(p.loss,' с')+
-        '<button type="button" data-plan="'+i+'">'+(p===selected?'Вернуть автовыбор':'Выбрать план '+(i+1))+'</button></div>';
+        '<button type="button" data-plan="'+i+'">'+(p===selected?'Вернуть автовыбор':'Выбрать план '+'ABC'[i])+'</button></div>';
     });
     return parts.map(t=>'<div class="line">'+t+'</div>').join('')+plans.join('');
   }
@@ -114,6 +129,7 @@ window.StrategyView=(()=>{
      #strategyView #strategyNotice{color:#ffd88f}
     </style>${cardStyle}
     <label class="check"><input type="checkbox" id="strategyEnabled">Расширенная стратегия</label>
+    ${planHelp}
     <div id="strategyBody" hidden>
      <div id="strategyOutput" class="plans"></div>
      <p id="strategyNotice" role="status"></p>
@@ -173,7 +189,7 @@ window.StrategyView=(()=>{
       controls.flow.disabled=!controls.refuel.checked;
     }
     const popup=document.createElement('div');
-    popup.innerHTML=cardStyle+'<div class="plans"></div><button type="button">Настроить стратегию</button>';
+    popup.innerHTML=cardStyle+'<div class="plans"></div>'+planHelp+'<button type="button">Настроить стратегию</button>';
     const extra=popup.querySelector('.plans');
     popup.querySelector('button').onclick=()=>{
       raceView.q('fuelDetail').close();openPanel();root.scrollIntoView({block:'start'});

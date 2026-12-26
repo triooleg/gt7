@@ -154,8 +154,32 @@ function queueUpdate(event){
  raceUpdates.set(event.kind,{event,expires:performance.now()+event.ttl*1000});
  logVoice(event,'queued');
 }
+// Reserve the approach, entry and exit for the coach. On an unknown track
+// rely on the observed straight and cut radio as soon as conditions change.
+let radioFrame=null;
+function clearStraight(f,seconds=2){
+ if(!f?.straight||f.pitActive||f.finished||f.brake>2||f.gas<80||performance.now()-last>180)return false;
+ if(!trainer)return true;
+ if(trainer.quiet||trainer.reversed)return false;
+ if(!trainer.locked)return !trainer.before;
+ const g=trainer.g,t=trainer.before?.time,i=trainer.index;
+ if(!g?.path?.[i]||!Number.isFinite(t))return false;
+ const a=g.path[i],end=t+(seconds+.5)*Math.max(1,f.speed/Math.max(1,a[5]));
+ if(end>g.duration||g.zones.some(z=>t<=z.marks[3].t+.6&&end>=Math.min(z.start-1,z.marks[0].t-6.5)))return false;
+ let prev=a,axis=null;
+ for(let j=i+1;j<g.path.length;j++){
+  const b=g.path[j],x=b[0]-prev[0],z=b[2]-prev[2];
+  if(Math.hypot(x,z)<8)continue;
+  if(!axis)axis=[x,z];
+  const dot=x*axis[0]+z*axis[1];
+  if(dot<=0||Math.abs(x*axis[1]-z*axis[0])>.10*dot)return false;
+  if(b[3]>=end)return true;
+  prev=b;
+ }
+ return false;
+}
 function playUpdate(f){
- for(const kind of ['pit_entry','pit_stop','tyre_life','position','fuel']){
+ for(const kind of ['grid','pit_entry','pit_stop','tyre_life','position','fuel']){
   const item=raceUpdates.get(kind);
   if(!item)continue;
   const {event,expires}=item,ttl=(expires-performance.now())/1000;
@@ -165,9 +189,11 @@ function playUpdate(f){
    logVoice(event,'skip',ttl<=0?'expired':'session');raceUpdates.delete(kind);continue;
   }
   if(blocked||priority||testing||document.hidden||$('historyDialog').open||state!=='running'||
-     performance.now()-last>750||trainer?.quiet||f.brake>15)continue;
+     performance.now()-last>750||trainer?.quiet||(kind!=='grid'&&f.brake>15))continue;
+  const longRadio=kind==='fuel'&&event.priority<3||kind==='tyre_life';
+  if(longRadio&&!clearStraight(f))continue;
   raceUpdates.delete(kind);
-  speak({...event,ttl,queued:true,expires});return;
+  speak({...event,ttl,queued:true,expires,longRadio});return;
  }
 }
 function braking(cue){return cue?.key==='brake'||cue?.key==='soft'}
@@ -222,7 +248,7 @@ async function speak(e,test=false){
  if(!test){
   const reason=$('historyDialog').open?'history':!enabled?'off':document.hidden?'hidden':
    state!=='running'?'pause':blocked?'blocked':testing&&e.priority!==4?'busy':
-   !report&&e.id===seen?'duplicate':$('important').checked&&e.priority<2?'important':
+   !report&&e.resumeAt==null&&e.id===seen?'duplicate':$('important').checked&&e.priority<2?'important':
    priority>=e.priority&&e.priority!==4&&!(lapReport?.playing&&e.cue&&e.priority===2)?'busy':null;
   if(reason){logVoice(e,'skip',reason);return}
   seen=e.id;
@@ -251,6 +277,9 @@ async function speak(e,test=false){
   if(!test&&((e.valid&&!e.valid())||outdated(e)||performance.now()-start>e.ttl*1000||state!=='running'||
      (e.cue&&(backlog>180||performance.now()-last>180||ctx.currentTime-(e.when??ctx.currentTime)>.08)))){
    cancel(!report,'late');return
+  }
+  if(e.longRadio&&!clearStraight(radioFrame,e.kind==='straight'?buffer.duration/(+$('rate').value):1)){
+   cancel(true,'superseded');return
   }
   node=ctx.createBufferSource();node.buffer=buffer;node.playbackRate.value=+$('rate').value;node.connect(volume);
   node.onended=()=>{
@@ -333,7 +362,8 @@ function playLapReport(f){
  if(r.playing||blocked||priority||testing||document.hidden||$('historyDialog').open||
     state!=='running'||performance.now()-last>750||
     (trainer&&(trainer.quiet||(!trainer.locked&&f.t<8))))return;
- speak({...r.event,ttl});
+ if(!r.event.finished&&!clearStraight(f))return;
+ speak({...r.event,ttl,longRadio:!r.event.finished});
 }
 let identity=null,identityDue=0,identityBusy=false;
 function displayNames(s){
@@ -407,7 +437,10 @@ function frame(m){
  if(m.state==='running'&&age>180&&guideSound)cancel(true,'stale');
  compounds.frame(m);pitPanel.frame(m);m.serviceSummary=pitPanel.summary();
  if(guideSound&&(m.pitStop?.active||f.finished||f.car!==guide?.car))cancel(true,'session');
+ radioFrame=f;
  updateCoach(m,f,clock&&f.mono?age/1000:Infinity);
+ if(current?.longRadio&&(!clearStraight(f,0)||age>180||current.sid&&current.sid!==f.sid))
+   cancel(true,'superseded');
  identifyRace(m);
  playWeather(m,f,age);
  m.reversed=!!trainer?.reversed;
@@ -445,7 +478,7 @@ function connect(){
   m.receivedAt=performance.now();
   if(m.voice&&m.voice!==selector.value){logVoice(m,'skip','change');return}
 
-  if(enabled&&(m.kind==='position'||m.kind==='fuel'||m.kind==='pit_stop'||m.kind==='pit_entry'||m.kind==='tyre_life')){queueUpdate(m);return}
+  if(enabled&&(m.kind==='grid'||m.kind==='position'||m.kind==='fuel'||m.kind==='pit_stop'||m.kind==='pit_entry'||m.kind==='tyre_life')){queueUpdate(m);return}
   if(m.kind==='lap_result'&&enabled){
    if(lapReport||m.id===seen){logVoice(m,'skip','duplicate');return}
    logVoice(m,'queued');
@@ -453,6 +486,10 @@ function connect(){
    return
   }
   if(enabled&&m.priority<3&&(lapReport||raceUpdates.size)){logVoice(m,'skip','busy');return}
+  if(enabled&&m.kind==='straight'){
+   if(m.sid!==radioFrame?.sid||m.lap!==radioFrame?.lap||!clearStraight(radioFrame)){logVoice(m,'skip','quiet');return}
+   speak({...m,longRadio:true});return
+  }
   if(trainer?.locked&&m.priority<3&&(trainer.quiet||m.priority===1||m.text.includes('Скорость'))){logVoice(m,'skip','quiet');return}
   if(enabled)speak(m);else{logVoice(m,'skip','off');txt('line',m.text)}
  };
@@ -910,8 +947,10 @@ function playAdvice(m,f,age){
  if(!a?.buffer||priority||testing||blocked||trainer?.quiet||f.brake>5||
     document.hidden||$('historyDialog').open)return;
  if(!a.urgent&&(f.gas<35||f.speed<35||lapReport||raceUpdates.size))return;
+ const longRadio=!a.urgent&&(a.logKind==='corner'||a.buffer.duration>2);
+ if(longRadio&&!clearStraight(f,a.buffer.duration/(+$('rate').value)))return;
  adviceQueue.shift();
- speak({...a,ttl:(a.deadline-performance.now())/1000});
+ speak({...a,longRadio,ttl:(a.deadline-performance.now())/1000});
 }
 raceView.onHeat=(indices,f)=>{
  const mask=indices.reduce((bits,i)=>bits|(1<<i),0);

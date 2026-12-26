@@ -128,6 +128,8 @@ def _tenths(n, accusative=False):
 
 
 def _sentence(s):
+    if match := re.fullmatch(r"Стартовая позиция (\d+) из (\d+)", s):
+        return f"Стартова позиція {match[1]} з {match[2]}"
     if m := re.fullmatch(r"Долить (\d+) литр(?:а|ов)?", s):
         n = int(m[1])
         return f"Долити {n} {_form(n, 'літр', 'літри', 'літрів')}"

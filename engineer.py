@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from math import dist, ceil, atan2
 from statistics import median
 from uuid import uuid4
-from race_position import PositionTracker
+from race_position import PositionTracker, grid_pair
 from strategy import pit_window, tyre_tip, crossing, target_speed, line_tip
 
 
@@ -147,6 +147,10 @@ class Engineer:
         self.burn = deque(maxlen=5)
         self.constant_fuel = False
         self.constant_reported = False
+        self.grid = None
+        self.grid_done = False
+        self.line_samples = deque(maxlen=16)
+        self.last_stats = None
         self.positions = PositionTracker()
         self.last_voice = -100
         self.plan = None
@@ -604,6 +608,68 @@ class Engineer:
                             + f"{abs(d)} дес. секунды".replace("дес.", "десятых")
                         )
 
+    def start_grid(self, f):
+        if self.grid_done or self.lap != 1 or f["t"] > 5:
+            return
+        place, cars = grid_pair(f.get("gridPosition"), f.get("totalCars"))
+        if not place or cars < 2:
+            self.grid = None
+            return
+        if not self.grid or self.grid[:2] != (place, cars) or self.now-self.grid[3] > .25:
+            self.grid = (place, cars, self.now, self.now)
+            return
+        self.grid = (place, cars, self.grid[2], self.now)
+        if self.now-self.grid[2] < .35:
+            return
+        self.grid_done = True
+        self.last_voice = self.now
+        self.emit(dict(id=uuid4().hex, sid=self.sid, kind="grid", lap=1, priority=2, ttl=9,
+                       text=f"Стартовая позиция {place} из {cars}."))
+
+    def straight(self, f):
+        # Compare headings over several metres, not noisy frame-to-frame yaw.
+        q = self.line_samples
+        if f["brake"] > 2 or f["gas"] < 80 or f["speed"] < 80:
+            q.clear()
+            return False
+        x, _, z = f["pos"]
+        if q and (self.now-q[-1][0] > .35 or q[-1][3] != self.lid):
+            q.clear()
+        if not q or self.now-q[-1][0] >= .16:
+            q.append((self.now, x, z, self.lid))
+        if self.now-q[0][0] < 2:
+            return False
+        dx, dz = x-q[0][1], z-q[0][2]
+        length = (dx*dx+dz*dz)**.5
+        if length < 45:
+            return False
+        prev = q[0]
+        for point in list(q)[1:]:
+            u, v = point[1]-prev[1], point[2]-prev[2]
+            dot = u*dx+v*dz
+            if dot <= 0 or abs(u*dz-v*dx) > .09*dot:
+                return False
+            prev = point
+        return True
+
+    def straight_report(self, f):
+        if self.last_stats is None:
+            self.last_stats = self.now
+        if not f["straight"] or self.now-self.last_stats < 35 or self.now-self.last_voice < 10:
+            return
+        parts = []
+        if f.get("delta") is not None:
+            d = round(f["delta"]/100)
+            parts.append("Темп эталона" if not d else
+                         ("Проигрываем " if d > 0 else "Выигрываем ") + f"{abs(d)} десятых секунды")
+        if f.get("capacity", 0) > 0 and 0 <= f["fuel"] <= f["capacity"]:
+            parts.append(f"Остаток в процентах: {round(100*f['fuel']/f['capacity'])}")
+        if len(parts) < 2:
+            parts.insert(0, f"Скорость {round(f['speed'])}. Передача {f['gear']}")
+        self.last_stats = self.last_voice = self.now
+        self.emit(dict(id=uuid4().hex, sid=self.sid, kind="straight", lap=self.lap,
+                       priority=1, ttl=5, text=". ".join(parts)))
+
     def feed(self, f, now):
         self.now = now
         self.frame = f
@@ -699,6 +765,8 @@ class Engineer:
             self.plan = self.pit = None
             self.save("frame", f)
             return
+        self.start_grid(f)
+        f["straight"] = self.straight(f)
         change = self.positions.update(f, now)
         if change:
             self.last_voice = now
@@ -716,23 +784,11 @@ class Engineer:
             if "match" in self.points[-1]:
                 f["match"] = self.points[-1]["match"]
         self.fuel_update(f)
-        if not self.announced and f["speed"] > 15 and f["brake"] < 10:
+        if not self.announced and (not self.grid or self.lap != 1 or f["t"] >= .5) and f["speed"] > 15 and f["brake"] < 10:
             text = f"Круг {self.lap}" + (f" из {f['total']}" if f["total"] else "")
             tyre = tyre_tip(None, self.times)
             if tyre and not self.pit:
                 text += ". " + tyre
             self.announced = self.say(text, 2)
-        if now - self.last_voice >= 35 and f["speed"] > 60 and f["gas"] > 85:
-            if "delta" in f:
-                d = round(f["delta"] / 100)
-                self.say(
-                    "Темп эталона"
-                    if not d
-                    else ("Проигрываем " if d > 0 else "Выигрываем ")
-                    + f"{abs(d)} десятых секунды"
-                )
-            else:
-                self.say(
-                    f"Круг {self.lap}. Скорость {round(f['speed'])}. Передача {f['gear']}"
-                )
+        self.straight_report(f)
         self.save("frame", f)

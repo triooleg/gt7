@@ -79,6 +79,7 @@ class UkrainianSpeech(unittest.TestCase):
         self.assertEqual(translate("Смена шин не подтверждена."), "Заміну шин не підтверджено.")
 
     def test_race(self):
+        self.assertEqual(translate("Стартовая позиция 7 из 16."), "Стартова позиція 7 з 16.")
         self.assertEqual(translate("Круг 8. Скорость 160. Передача 3"), "Коло 8. Швидкість 160. Передача 3")
         self.assertEqual(translate("Круг 2 из 4"), "Коло 2. Усього 4")
         self.assertEqual(translate("Выиграли позицию. Место 6."), "Виграли позицію. Місце 6.")

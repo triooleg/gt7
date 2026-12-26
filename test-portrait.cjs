@@ -163,6 +163,15 @@ async function run(engine){
     if(raceUpdates.has('fuel')||current?.id==='old')throw Error('stale plan');
     delete sample.plan;
     sample.f.gridPosition=3;
+    sample.f.straight=true;
+    const road=Array.from({length:41},(_,i)=>[10*i,0,0,i/5,10*i,180]);
+    trainer={locked:true,index:0,before:{time:0},g:{duration:8,path:road,zones:[]}};
+    if(!clearStraight(sample.f))throw Error('straight');
+    trainer.g.zones=[{start:5,marks:[{t:6},{},{},{t:8}]}];
+    if(clearStraight(sample.f))throw Error('braking ahead');
+    trainer.g.zones=[];road[4][2]=8;
+    if(clearStraight(sample.f))throw Error('bend');
+    trainer=null;
     for(const [kind,id] of [['lap_result','lap-test'],['fuel','fuel-test'],['position','pass-test']]){
      ws.onmessage({data:JSON.stringify({kind,id,type:'event',text:id,priority:2,ttl:18,sid:'s',
       position:3,voice:selector.value,lap:kind==='lap_result'?3:4,last_ms:107376})});
@@ -241,6 +250,9 @@ async function run(engine){
   assert.equal(await p.textContent('#modeTitle'),'Тренування швидкості');
   await p.click('[aria-controls=racePage]');
   assert.match(await p.innerText('#strategyView'),/стратегія/);
+  await p.click('#strategyView .strategyHelp summary');
+  assert.match(await p.innerText('#strategyView .strategyHelp'),/базовий план[\s\S]*другий варіант[\s\S]*третій варіант/);
+  await p.click('#strategyView .strategyHelp summary');
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-uk-race.png')});
   await p.click('[aria-controls=audioPage]');
   await p.click('#backToRace');
