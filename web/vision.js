@@ -172,7 +172,7 @@ window.Vision=(()=>{
     };
     q('Export').onclick=()=>{
       const key=q('Region').value,rect=areas[key];
-      if(!active()||!valid(rect)||!confirm('В выделении нет имён, чата или личных данных? Скачать только этот фрагмент?'))return;
+      if(!active()||!valid(rect)||!confirm((window.HomecatLocale?.translate||String)('В выделении нет имён, чата или личных данных? Скачать только этот фрагмент?')))return;
       const epoch=generation,crop=document.createElement('canvas');
       const [x,y,w,h]=rect;
       const left=Math.ceil(x*canvas.width),top=Math.ceil(y*canvas.height);

@@ -1,5 +1,5 @@
 'use strict';
-const $=id=>document.getElementById(id),txt=(id,v)=>$(id).textContent=v;
+const $=id=>document.getElementById(id),txt=(id,v)=>HomecatLocale.write($(id),v);
 const api='/api/v1/',get=async path=>{const r=await fetch(api+path,{cache:'no-store'});if(!r.ok)throw Error(r.status);return r.json()};
 const fmt=ms=>ms>0?Math.floor(ms/60000)+':'+(ms%60000/1000).toFixed(3).padStart(6,'0'):'—';
 let ws,retry=1,timer,last=0,state,generation,enabled=false,ctx,node,volume,epoch=0,testing=false,priority=0,seen='',path=[],lid;
@@ -337,8 +337,8 @@ function playLapReport(f){
 }
 let identity=null,identityDue=0,identityBusy=false;
 function displayNames(s){
- const car=prefs.getItem('car-'+s.car)||s.carName||('Авто '+s.car);
- const track=prefs.getItem('track-'+s.id)||s.trackName||'Трасса не определена';
+ const car=HomecatLocale.alias(prefs.getItem('car-'+s.car))||s.carName||('Авто '+s.car);
+ const track=HomecatLocale.alias(prefs.getItem('track-'+s.id))||s.trackName||'Трасса не определена';
  return {car,track};
 }
 function identifyRace(m){
@@ -524,7 +524,7 @@ $('history').onclick=async()=>{
 };
 
 $('choose').onclick=async()=>{
- if(!confirm('Круг чистый, трасса, шины и условия совпадают?'))return;
+ if(!confirm(HomecatLocale.translate('Круг чистый, трасса, шины и условия совпадают?')))return;
  const r=await fetch(api+'reference',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:$('choose').dataset.id,litres:$('litres').checked,line:$('allowLine').checked})});
  if(!r.ok)txt('line','Эталон недоступен. Дождитесь следующего полного круга.')
 };
@@ -1034,10 +1034,11 @@ const versionLabel=document.createElement('small');
 versionLabel.textContent='Homecat 80 · v'+document.querySelector('meta[name="app-version"]').content;
 raceView.q('tools').appendChild(versionLabel);
 $('diagnostics').appendChild(versionLabel.cloneNode(true));
+HomecatLocale.start(raceView.host.shadowRoot);
 start();
 
 // Settings travel separately from server data. Never copy cookies or pairing.
-const prefKey=/^(engineerVoice|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|vision\.profile|strategy\.templates)\.v1[\w.-]*)$/;
+const prefKey=/^(uiLanguage|engineerVoice|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|vision\.profile|strategy\.templates)\.v1[\w.-]*)$/;
 $('exportPrefs').onclick=()=>{
  const items=Object.fromEntries(Object.keys(localStorage).filter(k=>prefKey.test(k)).map(k=>[k,prefs.getItem(k)]));
  const link=document.createElement('a');
@@ -1057,7 +1058,7 @@ $('importPrefs').onchange=async e=>{
      if(!prefKey.test(k)||typeof v!=='string')throw Error();
      if(k==='hc80.strategy.templates.v1'&&!Array.isArray(JSON.parse(v)))throw Error();
    }
-   if(!confirm('Заменить настройки из файла и перезапустить приложение?'))return;
+   if(!confirm(HomecatLocale.translate('Заменить настройки из файла и перезапустить приложение?')))return;
    for(const [k,v] of entries)localStorage.setItem(k,v);
    location.reload();
  }catch{txt('prefsNote','Импорт недоступен. Выйдите из заезда и проверьте файл.')}

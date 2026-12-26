@@ -216,7 +216,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 <p id="fuelInfo"></p><p id="fuelPlan"></p>
 <p>Баланс на финише учитывает резерв. Минус показывает, сколько не хватает до финиша, плюс — остаток сверх резерва. Проценты считаются от полного бака.</p>
 </dialog>`;
- const ids=Object.fromEntries([...root.querySelectorAll('[id]')].map(el=>[el.id,el])),q=k=>ids[k],put=(k,v)=>{if(q(k).textContent!==String(v))q(k).textContent=v},num=Number.isFinite;
+ const ids=Object.fromEntries([...root.querySelectorAll('[id]')].map(el=>[el.id,el])),q=k=>ids[k],put=(k,v)=>{if(globalThis.HomecatLocale)HomecatLocale.write(q(k),v);else if(q(k).textContent!==String(v))q(k).textContent=v},num=Number.isFinite;
  const fmt=n=>num(n)&&n>0?Math.floor(n/60000)+':'+(n%60000/1000).toFixed(3).padStart(6,'0'):'—';
  const heat=typeof createHeat==='function'&&!demo?createHeat():null;
  const defaults=[70,95],profiles=new Map();

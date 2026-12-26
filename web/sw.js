@@ -7,6 +7,12 @@ self.addEventListener('fetch',event=>{
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Homecat 80</title><body style="background:#101216;color:white;font:18px system-ui;padding:12vh 8vw">
     <h1>Homecat 80</h1><p>Нет связи с минисервером. Подключитесь к домашней сети Wi-Fi.</p>
-    <a style="color:#c0fc45" href="/">Повторить подключение</a></body></html>`,
+    <a style="color:#c0fc45" href="/">Повторить подключение</a><script>
+    try{if(localStorage.getItem('uiLanguage')==='uk'){
+      document.documentElement.lang='uk';
+      document.querySelector('p').textContent='Немає зв’язку з мінісервером. Підключіться до домашньої мережі Wi-Fi.';
+      document.querySelector('a').textContent='Підключитися ще раз';
+    }}catch{}
+    </script></body></html>`,
     {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}})));
 });

@@ -157,7 +157,7 @@ window.Analysis=(()=>{
     const q=k=>root.querySelector('#analysis'+k);
     const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
     let page=1,items=[],selection={},loadId=0,compareId=0,query;
-    const date=v=>v.started&&!isNaN(Date.parse(v.started))?new Date(v.started).toLocaleString('ru-RU'):esc(v.day);
+    const date=v=>v.started&&!isNaN(Date.parse(v.started))?new Date(v.started).toLocaleString(document.documentElement?.lang==='uk'?'uk-UA':'ru-RU'):esc(v.day);
     const name=v=>date(v)+' · круг '+esc(v.lap)+' · '+time(v.ms);
     function slots(){
       compareId++;q('Plot').hidden=true;q('Warning').textContent='';
