@@ -1,4 +1,7 @@
 """Allowlisted local clips. Index order FL, FR, RL, RR."""
+from corner_advice import LINES as GOALS
+from engineer import plural
+
 WHEELS = ("Передняя левая", "Передняя правая", "Задняя левая", "Задняя правая")
 HEAT = {
     f"heat{mask}": "Перегрев всех шин." if mask == 15 else
@@ -7,16 +10,35 @@ HEAT = {
 }
 LINES = HEAT.copy()
 
-from corner_advice import LINES as GOALS
 LINES.update({
     f"zone{n}{code.replace('_', '')}": f"Зона {n}. {text}"
     for n in range(1, 65) for code, text in GOALS.items()
 })
 
+# The client combines only the parts that fit before the existing approach call.
+# These are allowlisted strings, rendered only on demand, never a pack per turn.
+LINES.update({"tip" + code.replace("_", ""): text for code, text in GOALS.items()})
+LINES.update(tipshort="Короткое торможение.", tiplong="Длинное торможение.",
+             tipsoft="Лёгкое торможение.", tipgradual="Плавный разгон.")
+
+
+def turn_time(verb, tenths):
+    whole, fraction = divmod(tenths, 10)
+    if not fraction:
+        word = {1: "одну", 2: "две", 21: "двадцать одну", 22: "двадцать две"}.get(whole, whole)
+        return f"{verb} {word} " + plural(whole, "секунду.", "секунды.", "секунд.")
+    part = {1: "одну десятую", 2: "две десятых"}.get(fraction, f"{fraction} десятых")
+    return f"{verb} {whole} и {part}."
+
+
+for n in range(10, 301):
+    LINES[f"turn{n}"] = turn_time("Поворот за", n)
+for n in range(10, 100):
+    LINES[f"plus{n}"] = turn_time("Потерял", n)
+    LINES[f"minus{n}"] = turn_time("Выиграл", n)
+
+
 # Unit-specific pit messages are used only for plans in litres.
-from engineer import plural
-
-
 def saving(tenths):
     litres, fraction = divmod(tenths, 10)
     if not fraction:

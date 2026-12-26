@@ -220,12 +220,39 @@ async function run(engine){
        cue:{key:'short',lap:4,zone:1,target:3.2,lead:.4},age:0,seq:2});
      return node===source&&current.id==='pedal';
    }));
-   // On SUGO the second corner can end just after the initial 25 s deadline.
+   // A paused report gets a grace period near its deadline.
    await p.evaluate(()=>{lapReport.expires=performance.now()-1500});
    await p.waitForFunction(()=>lapReport?.playing&&!!node&&priority===2);
+   await p.evaluate(async()=>{
+    const b=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
+    await speak({id:'before-turn',text:'Вход',cue:{key:'in4',zone:4,lap:4,target:38,lead:.6},priority:2,ttl:1,buffer:b});
+    if(current.id!=='before-turn')throw Error('blocked introduction');
+    cancel();
+    await speak({id:'pass-call',text:'Позиция',kind:'position',priority:2,ttl:4,buffer:b});
+    await speak({id:'before-turn-2',text:'Вход',cue:{key:'in4',zone:4,lap:4,target:38,lead:.6},priority:2,ttl:1,buffer:b});
+    if(current.id!=='before-turn-2')throw Error('position blocked introduction');
+    cancel();
+    clearInterval(pump);
+    sample.f.finished=true;
+    const result={...report,finished:true,priority:3,id:'final-lap',lap:4,ttl:30};
+    ws.onmessage({data:JSON.stringify(result)});
+    push();
+   });
+   await p.waitForFunction(()=>!!node&&current?.id==='final-lap');
+   await p.evaluate(()=>{
+    const source=node;
+    frame({...sample,state:'menu',f:null,generation:2});
+    if(node!==source||!lapReport?.playing)throw Error('finish interrupted');
+    node.stop();
+   });
+   await p.waitForFunction(()=>!node&&!lapReport);
+   await p.evaluate(()=>{
+    delete sample.f.finished;
+    push();window.pump=setInterval(push,50);
+   });
    await p.click('#raceVoice');
    await p.waitForFunction(()=>outbox.length===0);
-   assert(await p.evaluate(()=>!lapReport&&!node&&
+   assert(await p.evaluate(()=>!lapReport&&!node&&logs.some(e=>e.id==='final-lap'&&e.phase==='end')&&
     logs.some(e=>e.id==='pedal'&&e.phase==='end')&&
     logs.some(e=>e.id==='result'&&e.phase==='resume')));
    await p.getByRole('button',{name:'Включить голос',exact:true}).click();
@@ -361,7 +388,13 @@ async function run(engine){
   });
   for(const [width,height] of sizes){
    await p.setViewportSize({width,height});
-   await p.evaluate(()=>runView());
+   await p.evaluate(()=>{
+    raceView.clear();
+    view({...sample,turnTime:'≈ 12,971 с · Δ −1,189 с',approach:'Начни тормозить чуть раньше.'});
+    const zone=raceView.q('zone');
+    if(!zone.textContent.includes('1,189')||zone.scrollWidth>zone.clientWidth+2)throw Error('corner time clipped');
+    runView();
+   });
    const geometry=await p.evaluate(()=>{
     const q=raceView.q,box=k=>q(k).getBoundingClientRect();
     const main=q('km').closest('main');

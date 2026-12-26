@@ -1,32 +1,37 @@
 'use strict';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const emptyReactions=()=>({brake:[],gas:[],full:[]});
 class Driver {
   constructor(g){
     this.g=g;this.enabled=true;this.progress=true;this.surface='dry';
-    this.reactions={brake:[],gas:[]};this.samples=[];this.reset();
+    this.reactions=emptyReactions();this.samples=[];this.reset();
   }
   reset(){
     this.pending=this.braking=null;this.hardAt=-Infinity;this.plans={};this.slip=0;this.slipUntil=0;
   }
   heard(c,when){
-    const pedal=({soft:'brake',brake:'brake',quick:'gas',gas:'gas'})[c.key];
+    const pedal=({soft:'brake',brake:'brake',quick:'gas',gas:'gas',full:'full'})[c.key];
     if(this.enabled&&pedal&&Number.isFinite(when))this.pending={when,pedal};
   }
   correction(key){
     const a=this.reactions[key];
-    if(!this.enabled||a.length<3)return 0;
+    if(!this.enabled||!a||a.length<3)return 0;
     const median=[...a].sort((x,y)=>x-y)[Math.floor(a.length/2)];
-    return clamp(median-(key==='gas'?.55:.48),-.12,.12);
+    return clamp(median-(key==='brake'?.48:.55),-.12,.12);
   }
   observe(f){
     if(!this.enabled){this.reset();return}
     if(this.pending){
       const {when,pedal}=this.pending,dt=f.mono-when;
-      if(f[pedal]>=10||dt>1){
+      const value=pedal==='full'?f.gas:f[pedal];
+      if(!Number.isFinite(dt)||!Number.isFinite(value)||value<0||value>100||
+         (this.pending.last!=null&&f.mono-this.pending.last>.18)){
+        this.pending=null;
+      }else if(value>=(pedal==='full'?95:10)||dt>.95){
         const a=this.reactions[pedal];
         if(dt>=.15&&dt<=.95){a.push(dt);if(a.length>9)a.shift()}
         this.pending=null;
-      }
+      }else this.pending.last=f.mono;
     }
     const slip=f.speed>45&&f.wheelKmh?.some(v=>v>0&&
       ((f.brake>30&&v<f.speed*.82)||(f.gas>45&&v>f.speed*1.18)));
@@ -105,7 +110,7 @@ class Driver {
 }
 // Metres, seconds and cosine of the angle to the tangent. See adaptive.matches.
 const direction={offset:9,wide:12,branch:12,tie:.5,alignment:.4,wideAlignment:.97,
-  confirm:1,frames:6,gap:.25};
+  confirm:1,frames:6,gap:.25,resume:.5};
 class TrackGuide {
   constructor(g,adaptive=false){
     this.g=g;
@@ -133,6 +138,7 @@ class TrackGuide {
   }
   reset(){
     this.driver?.reset();
+    this.anchor=null;
     this.checkpoint=null;
     this.index=null;
     this.good=0;
@@ -143,6 +149,30 @@ class TrackGuide {
     this.locked=false;
     this.quiet=false;
     this.delta=null;
+  }
+  // A short interruption keeps only a geometric hypothesis, never a lock.
+  // Restore confidence after two fresh forward steps on the same line.
+  suspend(){
+    const anchor=this.locked&&!this.wide?this.before:this.anchor;
+    const checkpoint=this.checkpoint;
+    const slipUntil=this.driver?.slipUntil;
+    this.reset();
+    // Missing packets do not imply that grip is restored.
+    if(this.driver)this.driver.slipUntil=slipUntil;
+    this.anchor=anchor;
+    if(anchor)this.checkpoint=checkpoint;
+  }
+  follows(a,f,p){
+    const dt=f.t-a.elapsed;
+    if(!(dt>0&&dt<=direction.resume)||this.wide)return false;
+    if(Number.isFinite(a.mono)&&Number.isFinite(f.mono)&&
+       (f.mono<=a.mono||Math.abs(f.mono-a.mono-dt)>.1))return false;
+    const expected=(a.speed+f.speed)*dt/7.2;
+    const ds=this.deltaS(p.s-a.s);
+    const move=f.pos.map((x,i)=>x-a.pos[i]),dist=Math.hypot(...move);
+    return ds>0&&Math.abs(ds-expected)<=.28*expected+.6&&Math.abs(dist-expected)<=.25*expected+.6&&
+      move.reduce((n,x,i)=>n+x*a.unit[i],0)>.85*dist&&
+      move.reduce((n,x,i)=>n+x*p.unit[i],0)>.85*dist;
   }
   deltaS(ds){
     return this.loop?ds-Math.round(ds/this.loop)*this.loop:ds;
@@ -182,15 +212,17 @@ class TrackGuide {
   }
   process(f,lead,duration,rate,age){
     this.reversed=false;
-    if(!f?.lid || f.pitActive || f.car!==this.g.car || !Number.isFinite(f.t) ||
-       f.pos?.length!==3 || !f.pos.every(Number.isFinite) || !(age>=0 && age<=.18)){this.reset();return}
+    if(!f?.lid || f.finished || f.pitActive || f.car!==this.g.car || !Number.isFinite(f.t) ||
+       !Number.isFinite(f.speed) || (f.state&&f.state!=='running')){this.reset();return}
     let crossingLap=false;
     if(f.lid!==this.lid||f.sid!==this.sid){
       const next=f.sid===this.sid&&f.lap===this.lap+1;
-      crossingLap=next&&this.locked&&this.loop&&this.before.time>this.g.duration-1&&f.t<1;
+      // The geometric seam can precede the official lap change by a frame.
+      crossingLap=next&&this.locked&&this.loop&&f.t<1&&
+        (this.before.time>this.g.duration-1||this.before.time<.25&&this.before.elapsed>this.g.duration*.5);
       if(!next)this.sent.clear();
       if(this.driver&&this.sid&&this.sid!==f.sid){
-        this.driver.samples=[];this.driver.reactions={brake:[],gas:[]};
+        this.driver.samples=[];this.driver.reactions=emptyReactions();
       }
       this.checkpoint=null;
       this.lid=f.lid;this.sid=f.sid;this.lap=f.lap;
@@ -199,10 +231,16 @@ class TrackGuide {
     }
     if(f.gear==='R'){this.reverse();return}
     if(!(f.speed>=25)){this.reset();return}
+    if(!Array.isArray(f.pos)||f.pos.length!==3||!f.pos.every(Number.isFinite)||!(age>=0&&age<=.18)){
+      if(crossingLap)this.reset();else this.suspend();
+      return;
+    }
+    if(!crossingLap&&this.locked&&f.t-this.before.elapsed>direction.gap)this.suspend();
     const prev=this.before;
     if(prev&&prev.seq===f.seq)return;
     const point=this.locate(f);
     if(!point){this.reset();return}
+    if(this.anchor&&(!this.follows(this.anchor,f,point)||prev&&!this.follows(prev,f,point)))this.anchor=null;
     const t=point.t;
     if(prev){
       const dt=crossingLap?f.mono-prev.mono:f.t-prev.elapsed;
@@ -211,6 +249,7 @@ class TrackGuide {
       const dot=move.reduce((n,x,i)=>n+x*prev.unit[i],0);
       const elapsed=t-prev.time+(this.loop&&t-prev.time < -this.g.duration/2?this.g.duration:0);
       if(!(dt>0&&dt<=direction.gap)||dist>dt*f.speed/2+3){this.reset();return}
+      if(!crossingLap&&this.locked&&dist<.001){this.suspend();return}
       // A single doubtful frame blocks cues. Only sustained backward travel
       // discards learning from this fragment and stops audio already playing.
       if(ds<0&&dot<0){
@@ -218,24 +257,31 @@ class TrackGuide {
         if(this.travel<=-direction.confirm){this.reverse();return}
       }else this.travel=Math.max(0,this.travel)+ds;
       const alignment=this.wide?direction.wideAlignment:direction.alignment;
-      if(ds<=0||dot<alignment*dist||elapsed<0||elapsed>dt*2.2+.12){
+      // Recorded timestamps occasionally jump even when measured distance,
+      // tangents, speed and live clock agree. Never bypass a branch tie.
+      const timeJump=elapsed>dt*2.2+.12;
+      if(ds<=0||dot<alignment*dist||elapsed<0||
+         (timeJump&&!(this.locked&&elapsed<=.35&&this.follows(prev,f,point)))){
         this.driver?.reset();this.locked=false;this.good=0;this.split=this.delta=null;this.quiet=false;
         if(this.travel>0)this.travel=0;
       }
     }
-    this.before={time:t,s:point.s,unit:point.unit,elapsed:f.t,mono:f.mono,seq:f.seq,pos:f.pos,brake:f.brake};
-    if(++this.good<direction.frames||this.travel<direction.confirm)return;
-    const acquiring=!this.locked;
+    this.before={time:t,s:point.s,unit:point.unit,elapsed:f.t,mono:f.mono,seq:f.seq,pos:f.pos,brake:f.brake,speed:f.speed};
+    if(++this.good<(this.anchor?3:direction.frames)||this.travel<direction.confirm)return;
+    const grace=this.locked ? .08 : this.anchor ? .05 : 0;
+    if(this.anchor)this.good=direction.frames;
+    this.anchor=null;
     this.locked=true;
     if(this.driver&&!this.checkpoint){
       const {samples,reactions}=this.driver;
-      this.checkpoint={samples:samples.slice(),reactions:{gas:reactions.gas.slice(),brake:reactions.brake.slice()}};
+      this.checkpoint={samples:samples.slice(),reactions:Object.fromEntries(Object.entries(reactions).map(([k,v])=>[k,v.slice()]))};
     }
     this.driver?.observe(f);
     if(t<2&&f.t<2&&Math.abs(t-f.t)<.65)this.fromStart=f.lid;
     if(this.fromStart===f.lid||(this.g.version==='learned1'&&f.t<5&&Math.abs(f.t-t)<.65)){this.fromStart=f.lid;this.delta=f.t-t}
     const g=this.g,ratio=Math.min(1.35,Math.max(.65,g.path[this.index][5]/f.speed));
     const length=k=>duration[k]/rate;
+    const fullLead=lead.full??lead.gas;
     const eta=point=>(point-t)*ratio-age;
     const crossing=point=>prev.elapsed+(f.t-prev.elapsed)*(point-prev.time)/(t-prev.time);
     let preview,feedback;
@@ -251,8 +297,8 @@ class TrackGuide {
       const audio=z.audio===undefined||z.audio===intro?primary:z.audio;
       if(left>0&&left<7 || (t>=z.start-1&&t<full.t+.6))this.quiet=true;
       const previous=g.zones[z.n-2];
-      const roomForIntro=g.version!=='learned1'||!previous||t>previous.marks[3].t-lead.gas+length('full')+.08;
-      if(roomForIntro&&audio&&(g.version!=='sugo107376'||z.n!==4||t>g.zones[2].marks[3].t-lead.gas+length("full")+.08)&&!this.sent.has(id)&&left<=5.4&&left>length(audio)+.13&&f.brake<5&&f.speed>60){
+      const roomForIntro=g.version!=='learned1'||!previous||t>previous.marks[3].t-fullLead+length('full')+.08;
+      if(roomForIntro&&audio&&(g.version!=='sugo107376'||z.n!==4||t>g.zones[2].marks[3].t-fullLead+length("full")+.08)&&!this.sent.has(id)&&left<=5.4&&left>length(audio)+.13&&f.brake<5&&f.speed>60){
         preview={id,audio,key:intro,zone:z.n,lap,target:br.t,lead:lead.brake,wait:0,priority:2};
       }
       if(t<z.start-2.5 || t>z.end+2)continue;
@@ -267,15 +313,16 @@ class TrackGuide {
         }
       }
       // Reserve space for pedal commands. Avoid queuing instructions past their stations.
-      const gap=(gas.t-release.t)*ratio+lead.brake-lead.gas;
+      const room=(full.t-gas.t)*ratio+lead.gas-fullLead;
+      const gap=(gas.t-release.t)*ratio+lead.brake-lead.gas+Math.min(0,room);
       const rk=length('release')+.05<gap?'release':'short';
       for(const m of z.marks){
-        const advance=m===br||m===release?lead.brake:lead.gas;
+        const advance=m===br||m===release?lead.brake:m===full?fullLead:lead.gas;
         const wait=eta(m.t)-advance,tag=f.lap+':'+z.n+':'+m.key;
         if(wait>.09||this.sent.has(tag))continue;
         this.sent.add(tag);
         const skip=reason=>this.onSkip?.({key:m.key,id:tag,lap:f.lap,zone:z.n,target:m.t,lead:advance},reason,f,age);
-        if(wait<-.08||(acquiring&&wait<0)){skip('late');continue}
+        if(!Number.isFinite(wait)||wait < -grace){skip('late');continue}
         if(this.wide&&m!==br){skip('lost');continue}
         let key=m.key;
         if(m===br&&f.brake>=10){skip('brake');continue}
@@ -289,15 +336,16 @@ class TrackGuide {
           skip('busy');continue
         }
         if(m===gas){
-          const room=(full.t-gas.t)*ratio;
           if(g.version==='learned1'&&room<length('quick')+.05&&f.gas<10&&
              f.brake>=10&&f.brake<60&&f.t-this.driver?.hardAt<1.1&&prev.brake>=f.brake-2&&this.driver.surface==='dry'){
             key='quick';
             this.sent.add(f.lap+':'+z.n+':full');
           }else if(f.gas>25||room<length('quick')+.05){skip(f.gas>25?'gas':'short');continue}
-          if(room<length(key)+.05)key='quick';
+          if(room<length(key)+.19)key='quick';
         }
         if(m===full&&(f.gas>=95||f.brake>(g.version==='sugo107376'&&z.n===6?40:10))){skip(f.gas>=95?'gas':'busy');continue}
+        // Independent reaction times can invert very closely spaced deadlines.
+        if(m===full)this.sent.add(f.lap+':'+z.n+':'+gas.key);
         return {key,id:tag,lap:f.lap,zone:z.n,target:m.t,lead:advance,wait:Math.max(0,wait),priority:4};
       }
     }

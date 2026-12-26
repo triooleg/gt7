@@ -462,6 +462,18 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
         await r.voice_task
         self.assertEqual(output, ["lap_result", "position", "fuel", "status"])
 
+    async def test_final_result_crosses_menu_only_until_next_race(self):
+        race = server.Race()
+        race.state = lambda: "menu"
+        race.finish_sid = "old"
+        race.generation = 2
+        event = dict(kind="lap_result", finished=True, sid="old")
+        self.assertTrue(race.voice_session(event, 1))
+        self.assertFalse(race.voice_session(dict(event, finished=False), 1))
+        self.assertFalse(race.voice_session(dict(event, sid="other"), 1))
+        race.engine.sid = "new"
+        self.assertFalse(race.voice_session(event, 2))
+
     async def test_voice_routing(self):
         import asyncio
         r = server.Race()

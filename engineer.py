@@ -352,7 +352,7 @@ class Engineer:
         self.last_voice = self.now
         self.emit(dict(id=uuid4().hex, sid=self.sid, lap=self.lap, kind="fuel",
                        planVersion=p["version"] if p else None,
-                       text=text, priority=3 if urgent else 2, ttl=20, percent=percent))
+                       text=text, priority=3 if urgent else 2, ttl=20 if urgent else 100, percent=percent))
 
     def report_lap(self, lap, ms, include_finish=False):
         result = None
@@ -384,7 +384,7 @@ class Engineer:
         self.emit(dict(
             id=uuid4().hex, kind="lap_result", sid=lap.sid, lap=lap.lap, lid=lap.lid,
             last_ms=ms, best_ms=self.best_ms, worst_ms=self.worst_ms, result=result, finished=lap.finished,
-            comparable=comparable, text=text, priority=3 if lap.finished else 2, ttl=25,
+            comparable=comparable, text=text, priority=3 if lap.finished else 2, ttl=30 if lap.finished else 300,
         ))
 
     def confirm_lap(self, f):
@@ -664,11 +664,20 @@ class Engineer:
                          ("Проигрываем " if d > 0 else "Выигрываем ") + f"{abs(d)} десятых секунды")
         if f.get("capacity", 0) > 0 and 0 <= f["fuel"] <= f["capacity"]:
             parts.append(f"Остаток в процентах: {round(100*f['fuel']/f['capacity'])}")
-        if len(parts) < 2:
-            parts.insert(0, f"Скорость {round(f['speed'])}. Передача {f['gear']}")
+        # Fuel remains useful on the next straight. A speed or pace
+        # snapshot must never wait there long enough to become misleading.
+        metrics = {}
+        if not parts:
+            metrics.update(speed=f["speed"], gear=f["gear"])
+            parts.append(f"Скорость {round(f['speed'])}. Передача {f['gear']}")
+        if f.get("capacity", 0) > 0 and 0 <= f["fuel"] <= f["capacity"]:
+            metrics.update(percent=round(100*f["fuel"]/f["capacity"]))
+        if "percent" in metrics and len(parts) == 1:
+            parts.insert(0, f"Круг {self.lap}")
         self.last_stats = self.last_voice = self.now
         self.emit(dict(id=uuid4().hex, sid=self.sid, kind="straight", lap=self.lap,
-                       priority=1, ttl=5, text=". ".join(parts)))
+                       priority=1, ttl=35 if "percent" in metrics and f.get("delta") is None else 5,
+                       text=". ".join(parts), **metrics))
 
     def feed(self, f, now):
         self.now = now

@@ -64,3 +64,99 @@ for(let i=2;i<80;i++){
 assert.equal(calls.filter(k=>k==='brake').length,1);
 tick(80,8,{pitActive:true});
 assert.equal(tracker.locked,false);
+
+{
+ const d=new TrackGuide(straight,true).driver;
+ for(let i=0;i<3;i++){
+   const at=i*2;
+   d.heard({key:i?'gas':'quick'},at);
+   for(let j=0;j<=4;j++)d.observe({...f,mono:at+.1*j,gas:j===4?10:0});
+   d.heard({key:'full'},at+1);
+   for(let j=0;j<=7;j++)d.observe({...f,mono:at+1+.1*j,gas:j===7?95:30+j*10});
+ }
+ assert.equal(d.correction('gas'),-.12);
+ assert.equal(d.correction('full'),.12);
+ assert.equal(d.correction('brake'),0);
+ d.heard({key:'full'},8);
+ d.observe({...f,mono:8.05,gas:100});
+ d.heard({key:'full'},9);
+ d.observe({...f,mono:9.05,gas:30});
+ d.observe({...f,mono:9.7,gas:100});
+ assert.equal(d.reactions.full.length,3);
+}
+
+function trial(profile=straight){
+ const guide=new TrackGuide(profile,true);
+ const cues=[],skips=[];
+ guide.onSkip=(c,reason)=>skips.push(c.key+':'+reason);
+ function frame(i,overrides={},age=.02){
+   const c=guide.process({...f,sid:'a',lid:'b',seq:i,pos:[i*2,0,0],t:i*.05,mono:i*.05,...overrides},
+    {brake:.48,gas:.43,full:.67},{r90:1,brake:.45,quick:.2,gas:.3,full:.4},1,age);
+   if(c)cues.push(c);
+   return guide.locked;
+ }
+ for(let i=50;i<=60;i++)frame(i);
+ assert(guide.locked);
+ return {guide,frame,cues,skips};
+}
+{
+ const {frame,cues}=trial();
+ assert(!frame(61,{},.2));
+ assert(!frame(66));
+ assert(!frame(67));
+ assert(frame(68));
+ for(let i=69;i<=145;i++)frame(i);
+ assert.deepEqual(cues.filter(c=>c.priority===4).map(c=>[c.key,c.lead]),
+   [['brake',.48],['gas',.43],['full',.67]]);
+}
+{
+ const {frame,cues,skips}=trial();
+ for(let i=61;i<=68;i++)frame(i);
+ frame(72); // Still tracking but even the jitter allowance has elapsed.
+ assert(skips.includes('brake:late'));
+ assert(!cues.some(c=>c.key==='brake'));
+}
+{
+ const {frame}=trial();
+ assert(!frame(66)); // no packets for 300 ms
+ assert(!frame(67));
+ assert(frame(68));
+ assert(!frame(69,{pos:[136,0,0]})); // frozen pose
+ assert(!frame(70));
+ assert(!frame(71));
+ assert(frame(72));
+}
+for(const [fault,offset] of [[{pitActive:true},0],[{gear:'R'},0],[{},8],[{state:'paused'},0]]){
+ const {frame}=trial();
+ assert(!frame(61,fault,offset ? .3 : .02));
+ for(let i=62;i<=66;i++)assert(!frame(i,{pos:[i*2+offset,0,0]}));
+}
+{
+ const {guide,frame}=trial();
+ guide.driver.reactions.full.push(.7);
+ frame(61,{gear:'R'});
+ assert.deepEqual(guide.driver.reactions.full,[]);
+ guide.driver.reactions.full.push(.6);
+ frame(62,{sid:'next'});
+ assert.deepEqual(guide.driver.reactions.full,[]);
+}
+{
+ // A jittery reference clock is tolerable only with independent geometric support.
+ const path=straight.path.map((p,i)=>i<61?p:[...p.slice(0,3),p[3]+.2,...p.slice(4)]);
+ assert(trial({...straight,path}).frame(61));
+ assert(!trial({...straight,path}).frame(61,{pos:[126,0,0]}));
+}
+for(const [age,allowed] of [[.04,true],[.08,false]]){
+ const {frame,cues}=trial();
+ frame(61,{},.25);
+ frame(68);frame(69);frame(70,{},age);
+ assert.equal(cues.some(c=>c.key==='brake'),allowed);
+}
+{
+ const {guide,frame}=trial();
+ guide.driver.slipUntil=6;
+ frame(61,{},.2);
+ frame(62);frame(63);frame(64);
+ assert.equal(guide.driver.slipUntil,6);
+}
+console.log('Independent throttle thresholds, transient recovery, lock and deadlines OK');

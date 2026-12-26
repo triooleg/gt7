@@ -145,6 +145,7 @@ class Race(asyncio.DatagramProtocol):
         self.voice_task = None
         self.pending = None
         self.lap_pending = None
+        self.finish_sid = None
         self.updates = {}
         self.generation = 0
         self.event = None
@@ -179,6 +180,8 @@ class Race(asyncio.DatagramProtocol):
         if self.frame:
             e.setdefault("seq", self.frame["seq"])
         self.event = e
+        if e.get("kind") == "lap_result" and e.get("finished"):
+            self.finish_sid = e.get("sid")
         if e.get("id"):
             self.voice_origins[e["id"]] = e.get("sid")
             if len(self.voice_origins) > 128:
@@ -226,13 +229,19 @@ class Race(asyncio.DatagramProtocol):
             else:
                 e, generation, stamp = self.pending
                 self.pending = None
-            if self.current_plan(e) and self.generation == generation and clock() - stamp < e["ttl"]:
+            if self.current_plan(e) and (self.generation == generation or self.voice_session(e, generation)) and clock() - stamp < e["ttl"]:
                 await self.render(e, generation, stamp)
 
     async def render(self, e, generation, since):
         self.voice_wait.append(round((clock() - since) * 1000, 3))
         selected = {q.voice for q in self.clients.values()} or {"denis"}
         await asyncio.gather(*(self.render_voice(e, generation, since, name) for name in selected))
+
+    def voice_session(self, event, generation):
+        if event.get("kind") == "lap_result" and event.get("finished"):
+            return bool(self.finish_sid and event.get("sid") == self.finish_sid
+                        and not self.engine.sid and self.state() in ("running", "menu", "pause", "unconfirmed"))
+        return generation == self.generation and self.state() == "running"
 
     async def render_voice(self, e, generation, since, name):
         key = e["id"] if name == "denis" else name + "-" + e["id"]
@@ -247,10 +256,9 @@ class Race(asyncio.DatagramProtocol):
         age = clock() - since
         self.stats["tts_ms"] = round(age * 1000)
         if (
-            generation != self.generation
+            not self.voice_session(e, generation)
             or not self.current_plan(e)
             or age >= e["ttl"]
-            or self.state() != "running"
         ):
             return
         if audio:
@@ -339,6 +347,8 @@ class Race(asyncio.DatagramProtocol):
         if stop and (stop.get("active") or stop.get("done")):
             f["pitActive"] = True
         self.engine.feed(f, now)
+        if self.engine.sid:
+            self.finish_sid = None
         sid = self.engine.sid
         if not sid or (self.pit_stop and self.pit_stop["sid"] != sid):
             self.pit_stop = None
@@ -541,8 +551,7 @@ class Race(asyncio.DatagramProtocol):
                     event, generation, expires = q.get_nowait()
                     if (
                         self.current_plan(event) and event["voice"] == q.voice and expires > clock()
-                        and generation == self.generation
-                        and self.state() == "running"
+                        and self.voice_session(event, generation)
                     ):
                         await ws.send_json(dict(event, ttl=expires - clock()))
                 await asyncio.sleep(0.05)
@@ -1098,7 +1107,7 @@ def make_app():
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|locale|uk|vision|analysis|strategy-view|strategy-live|corner-view|heat|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|road|approach|locale|uk|vision|analysis|strategy-view|strategy-live|corner-view|heat|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/compare", compare),
             web.post("/api/v1/reference", reference),
             web.post("/api/v1/tyres", tyres),
