@@ -60,8 +60,15 @@ class Driver {
     const best=this.ideal?.sections[z.n-1];
     const wet=({dry:0,damp:1,wet:2,heavy:3})[this.surface]||0;
     const slip=f.t<this.slipUntil;
-    const diff=best?.entry_kmh-z.v;
+    // Allocate only observed gains. Never turn an overall deficit into a later brake.
+    const gain=best?best.reference_ms-best.ms:0;
+    const budget=this.ideal?.gain_ms||0;
+    const eligible=gain>=40&&budget>=gain&&best.brake_m!=null&&
+      Number.isFinite(best.entry_kmh)&&Math.abs(best.brake_m-br.s)<=16;
+    const weight=eligible?clamp(.35+1.4*gain/budget,0,1):0;
+    const diff=eligible?best.entry_kmh-z.v:0;
     let delta=wet||slip?(wet>=2?-6:-3):Math.abs(diff)<=6&&diff<=-2?-3:diff>=2&&diff<=6?3:0;
+    if(delta>0&&(this.gripLoss>=4||f.speed>ref+1||this.coldUntil>f.mono))delta=0;
     if(last&&last.lap===f.lap&&sent.has(f.lap+':in'+z.n))delta=Math.min(delta,last.v-z.v);
     const v=clamp(z.v+delta,20,450),audio=(z.side==='Правый'?'r':'l')+v;
     const distance=this.interpolate(z.entry,3,4)-br.s;
@@ -70,22 +77,30 @@ class Driver {
       (p.temp==null||this.temp==null||Math.abs(p.temp-this.temp)<10)&&
       (p.fuel==null||this.fuel==null||Math.abs(p.fuel-this.fuel)<.15)).map(p=>p.a).sort((x,y)=>x-y);
     const grip=similar.length>=3&&br.key==='brake'?clamp(similar[Math.floor(similar.length/2)]/a,.8,1):1;
-    const effective=a*grip*(1-.08*wet)*(slip?.88:1);
+    const effective=a*Math.min(grip,1-clamp(this.gripLoss||0,0,15)/100)*(1-.08*wet)*(slip?.88:1);
     const faster=Math.max(0,f.speed-ref-1);
     const extra=((br.v+faster)**2-Math.min(v,z.v)**2)/effective-(br.v**2-z.v**2)/a;
-    const sector=best?.brake_m!=null?clamp(br.s-best.brake_m,0,4):0;
-    const shift=clamp(extra/25.92+sector,0,Math.min(br.s,35,br.v*.22));
+    const canPush=weight>0&&!wet&&!slip&&!faster&&grip>=.95&&!(this.gripLoss>=4)&&
+      !(this.coldUntil>f.mono)&&Math.abs(diff)<=10;
+    const brakeOffset=weight?clamp((br.s-best.brake_m)*weight,canPush?-3:0,4):0;
+    const delayLimit=Math.max(0,Math.min(3,z.marks[1].s-br.s-1,distance*.1));
+    const shift=clamp(extra/25.92+brakeOffset,canPush?-delayLimit:0,Math.min(br.s,35,br.v*.22));
     const marks=z.marks.map((m,i)=>{
       let s=m.s;
       if(!i)s-=shift;
       if(i>=2){
         const opt=i===2?best?.gas_m:best?.full_m;
-        const change=wet||slip?(wet+Number(slip))*(i===2?1.2:2):opt!=null?clamp(opt-s,-2,2):0;
+        const valid=weight&&opt!=null&&Math.abs(opt-s)<=14;
+        const change=wet||slip?(wet+Number(slip))*(i===2?1.2:2):
+          valid?clamp((opt-s)*weight,canPush?-3:0,3):0;
         s=clamp(s+change,i===2?z.marks[1].s+.1:z.marks[2].s+.1,i===2?z.marks[3].s-.1:this.g.length);
       }
       return s===m.s?m:{...m,s,t:this.interpolate(s,4,3)};
     });
-    return this.plans[z.n]={...z,marks,v,shift,lap:f.lap,surface:this.surface,audio:v===z.v?'in'+z.n:duration[audio]?audio:null};
+    if(marks[3].s<=marks[2].s){
+      marks[2]=z.marks[2];marks[3]=z.marks[3];
+    }
+    return this.plans[z.n]={...z,marks,v,shift,gain:weight?gain:0,lap:f.lap,surface:this.surface,audio:v===z.v?'in'+z.n:duration[audio]?audio:null};
   }
 }
 class TrackGuide {
@@ -114,7 +129,18 @@ class TrackGuide {
       const d=distance(path[j]);
       if(d<min){min=d;choice=j}
     }
-    if(min>9||choice<0)return null;
+    this.wide=min>9;
+    if(choice<0||min>12)return null;
+    if(this.wide){
+      // On a wide straight a pass can move an already tracked car across the lane.
+      // Keep only braking guidance while its direction still follows the approach.
+      if(!this.locked||!this.before||f.pitActive||f.speed<100||this.g.version!=='learned1')return null;
+      const prev=path[Math.max(0,choice-2)],next=path[Math.min(path.length-1,choice+2)];
+      const dx=f.pos[0]-this.before.pos[0],dz=f.pos[2]-this.before.pos[2];
+      const tx=next[0]-prev[0],tz=next[2]-prev[2];
+      if(dx*tx+dz*tz<=.97*Math.hypot(dx,dz)*Math.hypot(tx,tz)||
+         !this.g.zones.some(z=>z.marks[0].t>=path[choice][3]&&z.marks[0].t-path[choice][3]<5))return null;
+    }
     const a=path[choice],b=path[Math.min(path.length-1,choice+1)];
     const c=path[Math.max(0,choice-1)];
     let best=min,time=a[3];
@@ -130,7 +156,7 @@ class TrackGuide {
   }
 
   process(f,lead,duration,rate,age){
-    if(!f?.lid || f.car!==this.g.car || !Number.isFinite(f.t) || !f.pos ||
+    if(!f?.lid || f.pitActive || f.car!==this.g.car || !Number.isFinite(f.t) || !f.pos ||
        f.speed<25 || !(age>=0 && age<=.18)){this.reset();return}
     if(f.lid!==this.lid){
       if(f.sid!==this.sid || f.lap!==this.lap+1)this.sent.clear();
@@ -198,6 +224,7 @@ class TrackGuide {
         this.sent.add(tag);
         const skip=reason=>this.onSkip?.({key:m.key,id:tag,lap:f.lap,zone:z.n,target:m.t,lead:advance},reason,f,age);
         if(wait<-.08){skip('late');continue}
+        if(this.wide&&m!==br){skip('lost');continue}
         let key=m.key;
         if(m===br&&f.brake>=10){skip('brake');continue}
         if(m===release){

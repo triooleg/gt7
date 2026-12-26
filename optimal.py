@@ -73,7 +73,7 @@ def _trace(db, guide, lid, sid, lap, ms):
             return None
         trace.append(dict(s=s, ref=ref, speed=speed, gas=f.get("gas"), brake=f.get("brake"),
                           distance=length, t=len(trace) / 60))
-    if (len(trace) < 2 or abs(len(trace) - ms * .06) > 3
+    if (len(trace) < 2 or min(abs(len(trace) - ms * hz) for hz in (.06, .05994)) > 3
             or abs(previous["t"] - ms / 1000) > .4
             or dist(previous["pos"], path[-1][:3]) > 9
             or trace[0]["s"] > 3 or guide["length"] - trace[-1]["s"] > 4
@@ -96,12 +96,13 @@ def _durations(trace, times, cuts, ms):
     # Round cumulative crossings, retaining the official lap time exactly.
     crossings = [0] + [_crossing(trace, times, t)[0] for t in cuts[1:-1]] + [len(trace)]
     elapsed = [round(index * ms / len(trace)) for index in crossings]
-    for start, end in zip(crossings, crossings[1:]):
+    durations = []
+    for j, (start, end) in enumerate(zip(crossings, crossings[1:])):
         a, b = trace[int(start)], trace[min(int(end), len(trace)-1)]
         # Reject geometry shortcuts even if the rest of the lap was longer.
-        if b["distance"] - a["distance"] < .985 * (b["s"] - a["s"]) - 1:
-            raise ValueError("short section")
-    return [b-a for a, b in zip(elapsed, elapsed[1:])]
+        valid = b["distance"] - a["distance"] >= .985 * (b["s"] - a["s"]) - 1
+        durations.append(elapsed[j+1]-elapsed[j] if valid else None)
+    return durations
 
 
 def _actions(trace, times, zone, start, end):
@@ -144,7 +145,7 @@ def build(db_path, guide):
         candidates = db.execute(
             "SELECT l.id,l.sid,l.lap,l.ms FROM laps l JOIN sessions s ON s.id=l.sid "
             "WHERE l.reason='candidate' AND l.ms>0 AND l.lap>0 AND s.car=? "
-            "AND abs((SELECT count(*) FROM samples x WHERE x.lid=l.id) - l.ms * .06) <= 3 "
+            "AND (SELECT count(*) FROM samples x WHERE x.lid=l.id) BETWEEN l.ms * .05994 - 3 AND l.ms * .06 + 3 "
             "ORDER BY (l.id=?) DESC, l.ms, l.rowid",
             (guide["car"], guide["reference"]),
         ).fetchall()
@@ -155,7 +156,11 @@ def build(db_path, guide):
                     continue
                 times = [p["ref"] for p in trace]
                 durations = _durations(trace, times, cuts, official)
+                if not any(durations):
+                    continue
                 if lid == guide["reference"]:
+                    if None in durations:
+                        continue
                     if official != ms or number != lap:
                         continue
                     for s, duration in zip(sections, durations):
@@ -163,11 +168,12 @@ def build(db_path, guide):
                 else:
                     updates = [(s, duration, _actions(trace, times, z, s["start"], s["end"]))
                                for s, duration, z in zip(sections, durations, zones)
-                               if duration < s["ms"]]
+                               if duration is not None and duration < s["ms"]]
                     for s, duration, actions in updates:
                         s.update(ms=duration, lap=number, lap_ms=official, **actions)
                 count += 1
             except (ValueError, KeyError, IndexError, TypeError, OverflowError):
                 # A damaged sample must not replace even one reference section.
                 continue
-    return dict(total_ms=sum(s["ms"] for s in sections), laps=count, sections=sections)
+    total = sum(s["ms"] for s in sections)
+    return dict(total_ms=total, gain_ms=max(0, ms-total), laps=count, sections=sections)

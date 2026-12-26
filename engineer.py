@@ -619,6 +619,12 @@ class Engineer:
             sid=self.sid,
         )
         self.prev = f
+        if f.get("pitActive"):
+            self.reason = "pit"
+            self.positions.reset()
+            self.plan = None
+            self.save("frame", f)
+            return
         change = self.positions.update(f, now)
         if change:
             self.last_voice = now

@@ -64,7 +64,7 @@ def matches(guide, trace):
     return True
 
 
-def choose(db_path, base, car, trace):
+def choose(db_path, base, car, trace, rejoin=False):
     from learn_track import make_guide
     if car == base["car"] and matches(base, trace):
         return base
@@ -76,7 +76,14 @@ def choose(db_path, base, car, trace):
                            WHERE s.car=? AND l.reason='candidate' AND l.ms>0 ORDER BY l.ms""", (car,))
         for lid, ms in laps:
             first = db.execute("SELECT data FROM samples WHERE lid=? ORDER BY id LIMIT 1", (lid,)).fetchone()
-            if not first or math.dist(json.loads(first[0])["pos"], trace[0]) > 45:
+            if not first:
+                continue
+            if not rejoin and math.dist(json.loads(first[0])["pos"], trace[0]) > 45:
+                continue
+            if rejoin and not any(math.dist(json.loads(p[0])["pos"], trace[0]) < 14
+                                  for p in db.execute(
+                                      "SELECT data FROM samples WHERE lid=? AND id%10=0 ORDER BY id",
+                                      (lid,))):
                 continue
             rows = [json.loads(x[0]) for x in db.execute(
                 "SELECT data FROM samples WHERE lid=? ORDER BY id", (lid,))]

@@ -78,6 +78,7 @@ class OptimalTests(unittest.TestCase):
         self.assertEqual(json.dumps(guide), before)
         self.assertEqual(result["laps"], 3)
         self.assertEqual(result["total_ms"], 35000)
+        self.assertEqual(result["gain_ms"], 1000)
         parts = result["sections"]
         self.assertEqual(len(parts), 6)
         self.assertEqual([p["lap"] for p in parts], [2, 3, 1, 1, 1, 1])

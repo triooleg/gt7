@@ -5,7 +5,9 @@ from pathlib import Path
 import re
 from aiohttp import web, WSMsgType
 from adapter import Decoder
-from engineer import Engineer
+from pitstop import PitStop
+from stint import Stint
+from engineer import Engineer, plural
 from storage import Store
 from speech import Speech, TEST, VOICES, installed
 
@@ -23,7 +25,7 @@ stale = float(env.get("STALE_MS", "750")) / 1000
 
 VOICE_PHASES = frozenset("queued start end skip cancel error resume ready off".split())
 VOICE_FIELDS = {
-    "kind": frozenset("coach lap engineer test system position fuel weather".split()),
+    "kind": frozenset("coach lap engineer test system position fuel weather pit_stop pit_entry tyre_life".split()),
     "reason": frozenset((
         "stale late busy off hidden history important duplicate quiet expired superseded "
         "pause disconnect device suspended blocked network decode missing timeout car "
@@ -75,6 +77,32 @@ def parse_voice_log(raw):
     return msg["id"], values
 
 
+def service_text(stop, litres):
+    parts = ["Пит-стоп завершён."]
+    added, capacity = stop.get("added"), stop.get("capacity")
+    if added is None or not capacity or capacity <= 0:
+        parts.append("Заправку определить не удалось.")
+    elif not added:
+        parts.append("Без дозаправки.")
+    else:
+        value = added if litres else added * 100 / capacity
+        tenths = round(value * 10)
+        whole, fraction = divmod(tenths, 10)
+        if fraction or not tenths:
+            amount = (f"{whole} и {fraction} десятых" if tenths else "меньше одной десятой")
+            unit = "литра" if litres else "процента бака"
+        else:
+            amount = str(whole)
+            unit = (plural(whole, "литр", "литра", "литров") if litres else
+                    plural(whole, "процент", "процента", "процентов") + " бака")
+        parts.append(f"Добавили {amount} {unit}.")
+    if stop.get("tyres") == "likely":
+        parts.append("Похоже, сменили все четыре шины.")
+    else:
+        parts.append("Смена шин не подтверждена.")
+    return " ".join(parts)
+
+
 class Race(asyncio.DatagramProtocol):
     def __init__(self):
         self.decoder = Decoder()
@@ -107,6 +135,9 @@ class Race(asyncio.DatagramProtocol):
             if (data / "profile.json").exists()
             else {}
         )
+        self.stint = Stint()
+        self.detector = PitStop()
+        self.pit_stop = None
         self.engine = Engineer(self.emit, self.save, self.profile)
         self.enqueued = collections.deque(maxlen=2000)
         self.processing = collections.deque(maxlen=2000)
@@ -124,7 +155,7 @@ class Race(asyncio.DatagramProtocol):
         self.save("event", e)
         if not self.clients:
             return
-        if e.get("kind") in ("position", "fuel"):
+        if e.get("kind") in ("position", "fuel", "pit_stop", "pit_entry", "tyre_life"):
             self.updates[e["kind"]] = (e, self.generation, clock())
         elif e.get("kind") == "lap_result":
             self.lap_pending = (e, self.generation, clock())
@@ -146,7 +177,7 @@ class Race(asyncio.DatagramProtocol):
                 e, generation, stamp = self.lap_pending
                 self.lap_pending = None
             elif self.updates:
-                key = "position" if "position" in self.updates else "fuel"
+                key = next(k for k in ("pit_stop", "pit_entry", "position", "fuel", "tyre_life") if k in self.updates)
                 e, generation, stamp = self.updates.pop(key)
             else:
                 e, generation, stamp = self.pending
@@ -163,7 +194,7 @@ class Race(asyncio.DatagramProtocol):
         try:
             audio = await asyncio.wait_for(
                 asyncio.to_thread(self.voices[name].wav, e["text"]),
-                12 if e.get("kind") in ("lap_result", "fuel", "position") else 4,
+                12 if e.get("kind") in ("lap_result", "fuel", "position", "pit_stop", "tyre_life") else 4,
             )
         except Exception:
             logging.exception("TTS")
@@ -211,6 +242,13 @@ class Race(asyncio.DatagramProtocol):
         self.receive(f, now)
 
     def receive(self, f, now):
+        # The pit animation briefly interleaves isolated out-of-race packets.
+        # Hold the last good frame only within the existing freshness budget.
+        if (self.engine.sid and self.frame and self.frame["state"] == "running"
+                and (f["state"] in ("menu", "unconfirmed") or f["lap"] < 1)
+                and now - self.last < .12):
+            self.stats["transient"] += 1
+            return
         if self.frame:
             diff = (f["seq"] - self.frame["seq"]) % 2**32
             if not diff:
@@ -233,7 +271,31 @@ class Race(asyncio.DatagramProtocol):
         self.last = now
         self.arrivals.append(now)
         self.stats["received"] += 1
+        stop = self.detector.update(f, now) if source == "live" else None
+        if stop and (stop.get("active") or stop.get("done")):
+            f["pitActive"] = True
         self.engine.feed(f, now)
+        sid = self.engine.sid
+        if not sid or (self.pit_stop and self.pit_stop["sid"] != sid):
+            self.pit_stop = None
+        if stop and sid and (stop["active"] or stop["done"]):
+            if stop["active"] and (not self.pit_stop or self.pit_stop["id"] != stop["id"]):
+                self.emit(dict(kind="pit_entry", id="entry-"+stop["id"], sid=sid,
+                               priority=2, text="Пит-стоп.", ttl=8, lap=f["lap"]))
+            self.pit_stop = dict(stop, sid=sid, exitLap=f["lap"])
+            if stop["done"]:
+                self.engine.prepare_fuel(f)
+                report = service_text(stop, self.engine.profile.get("litres") is True)
+                self.emit(dict(kind="pit_stop", id="pit-"+stop["id"], sid=sid,
+                               priority=2, text=report, ttl=75, lap=f["lap"], service=self.pit_stop,
+                               litres=self.engine.profile.get("litres") is True))
+        elif self.pit_stop and self.pit_stop.get("active") and f["state"] == "running":
+            self.pit_stop = None
+        if sid and f.get("sid") == sid and f["state"] == "running":
+            notice = self.stint.update(f, self.pit_stop)
+            if notice:
+                self.emit(dict(id=secrets.token_hex(16), kind="tyre_life", sid=sid, text=notice,
+                               lap=f["lap"], priority=2, ttl=50))
         self.processing.append(round((clock() - now) * 1000, 3))
 
     def snapshot(self):
@@ -254,6 +316,8 @@ class Race(asyncio.DatagramProtocol):
             clients=len(self.clients),
             free=round(self.db.free / 2**30, 1),
             plan=self.engine.plan,
+            pitStop=self.pit_stop,
+            stint=self.stint.snapshot() if self.engine.sid else None,
             litres=self.engine.profile.get("litres") is True,
             reference=bool(self.engine.reference),
             zones=len(self.engine.zones),
@@ -466,6 +530,15 @@ class Race(asyncio.DatagramProtocol):
             result = await asyncio.to_thread(
                 rows, "SELECT * FROM laps WHERE sid=? ORDER BY rowid", (key,)
             )
+            stops = await asyncio.to_thread(
+                rows, "SELECT data FROM events WHERE sid=? AND id GLOB 'pit-*' ORDER BY rowid", (key,))
+            by_lap = {lap["lap"]: lap for lap in result}
+            for item in stops:
+                event = json.loads(item["data"])
+                service = event.get("service")
+                if service and service.get("lap") in by_lap:
+                    by_lap[service["lap"]].setdefault("stops", []).append(
+                        dict(pitStop=service, litres=event.get("litres", False)))
         elif path.endswith("/samples"):
             result = await asyncio.to_thread(
                 rows,
@@ -671,7 +744,7 @@ def make_app():
     db_path = data / "homecat.sqlite"
     allowed = adaptive.WEATHER | adaptive.common_lines()
     render_lock, profile_lock = asyncio.Lock(), asyncio.Lock()
-    profiles, analyses = {}, {}
+    profiles, analyses, last_profile = {}, {}, {}
 
     async def training(r):
         path = data / "sugo107376" / "guide.json"
@@ -679,7 +752,9 @@ def make_app():
             raise web.HTTPNotFound()
         base = json.loads(path.read_text(encoding="utf8")) if path.is_file() else adaptive.starter()
         engine = race.engine
-        points = getattr(engine, "points", [])[:60]
+        all_points = getattr(engine, "points", [])
+        points = all_points[:60]
+        sid = getattr(engine, "sid", None)
         lid = getattr(engine, "lid", None)
         if not r.query.get("lid"):
             profile = base if base["car"] else None
@@ -687,11 +762,30 @@ def make_app():
             return web.json_response({"waiting": True})
         else:
             async with profile_lock:
-                if lid not in profiles:
-                    profiles.clear()
-                    profiles[lid] = await asyncio.to_thread(
-                        adaptive.choose, db_path, base, points[0]["car"], [p["pos"] for p in points])
-                profile = profiles[lid]
+                profile = profiles.get(lid)
+                car = points[0]["car"]
+                if profile is None:
+                    # The timing line can be crossed in the pit lane. Keep the
+                    # session's guide and let TrackGuide re-lock on fresh XYZ.
+                    previous = last_profile.get(sid) if sid else None
+                    if previous and previous["car"] == car and race.pit_stop and race.pit_stop.get("exitLap") == engine.lap:
+                        profile = previous
+                    else:
+                        profile = await asyncio.to_thread(
+                            adaptive.choose, db_path, base, car, [p["pos"] for p in points])
+                    if not profile and len(all_points) >= 36:
+                        trace = [p["pos"] for p in all_points[-36:]]
+                        if previous and car == previous["car"] and adaptive.matches(previous, trace):
+                            profile = previous
+                        else:
+                            profile = await asyncio.to_thread(adaptive.choose, db_path, base, car, trace, True)
+                    if getattr(engine, "lid", None) != lid:
+                        return web.json_response({"waiting": True})
+                    if profile:
+                        profiles.clear()
+                        profiles[lid] = profile
+                        last_profile.clear()
+                        last_profile[sid] = profile
         if not profile:
             return web.json_response({"learning": True, "lid": lid})
         learned = profile["version"] == "learned1"
@@ -708,6 +802,16 @@ def make_app():
         return web.json_response(dict(lid=lid, guide=profile if learned else None,
                                       variants=variants, pending=pending, ideal=ideal),
                                  headers={"Cache-Control": "no-store"})
+
+    async def tyres(r):
+        try:
+            req = await r.json()
+        except (ValueError, TypeError):
+            raise web.HTTPBadRequest()
+        if (source != "live" or not isinstance(req, dict) or race.engine.sid != req.get("sid")
+                or not race.stint.select(req)):
+            raise web.HTTPConflict()
+        return web.json_response(race.stint.snapshot())
 
     async def audio(r):
         key = r.match_info["key"]
@@ -764,9 +868,10 @@ def make_app():
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|coach|install|sw|race|weather)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|coach|install|sw|race|weather|pit)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/compare", compare),
             web.post("/api/v1/reference", reference),
+            web.post("/api/v1/tyres", tyres),
             web.get("/api/v1/guide", guide),
             web.get("/api/v1/training", training),
             web.get("/healthz", health),

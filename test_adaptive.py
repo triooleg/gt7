@@ -29,6 +29,9 @@ class SelectionTests(unittest.TestCase):
             trace = [p["pos"] for p in rows[:100:3]]
             g = adaptive.choose(path, base, 712, trace)
             self.assertEqual(g["reference"], "trial")
+            exit_trace = [p["pos"] for p in rows[230:335:3]]
+            self.assertIsNone(adaptive.choose(path, base, 712, exit_trace))
+            self.assertEqual(adaptive.choose(path, base, 712, exit_trace, True)["reference"], "trial")
             self.assertIn("in2", g["lines"])
             self.assertIs(adaptive.choose(path, g, 712, trace), g)
             self.assertIsNone(adaptive.choose(path, base, 713, trace))

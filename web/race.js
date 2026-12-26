@@ -144,7 +144,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 <div class="speed"><div id="gear"></div><div id="km"></div></div>
 <div class="meter"><small>Газ</small><div class="bar"><i id="go"></i></div><b id="gas"></b></div>
 <div class="meter"><small>Тормоз</small><div class="bar"><i id="stop"></i></div><b id="brake"></b></div></article>
-<article><div class="between"><small>Шины · °C</small><small style="color:var(--blue)" id="temp"></small></div>
+<article><div class="between"><small>Шины · <span id="rubber">°C</span></small><small style="color:var(--blue)" id="temp"></small></div>
 <div class="car" id="wheels" role="button" aria-label="Данные четырёх колёс" tabindex="0" style="cursor:pointer"><b id="w0"></b><b id="w1"></b><b id="w2"></b><b id="w3"></b>
 <svg viewBox="0 0 100 160"><defs><linearGradient id="metal"><stop stop-color="#37434b"/><stop offset=".16" stop-color="#a8b6bd"/><stop offset=".35" stop-color="#45515d"/><stop offset=".53" stop-color="#697885"/><stop offset=".84" stop-color="#93a1ab"/><stop offset="1" stop-color="#29343f"/></linearGradient></defs>
 <path d="M28 8Q50 1 72 8L79 24 77 59 74 69 77 124 72 149Q50 156 28 149L23 124 26 69 23 59 21 24Z" fill="url(#metal)" stroke="#929ca3"/>
@@ -162,7 +162,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 <dialog><div class="between"><h2>Homecat 80 · Экран гонки</h2><button id="close">Закрыть</button></div><div id="tools"></div>
 <p>Минус — выигрыш к эталону. График показывает последние 12 секунд, выше — быстрее. Температуры показаны по колёсам, Δ — разница между самым горячим и холодным.</p>
 <p>Голубое число сверху — разница скоростей в одной точке трассы, км/ч. Вход — скорость в точке поворота на эталонном круге. Расстояние по эталону приблизительное. Полоска оборотов показывает долю от наблюдаемого максимума за сессию.</p></dialog><dialog id="detail"><div class="between"><h2>Колёса</h2><button id="back">Закрыть</button></div>
-<p id="wheelInfo"></p><p id="wearInfo"></p><div id="wheelGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:.6em"></div>
+<p id="wheelInfo"></p><div id="stint"></div><p id="wearInfo"></p><div id="wheelGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:.6em"></div>
 <div class="row"><small style="color:#59caff">↓ Холодная</small><small style="color:#baff46">✓ Прогрета</small><small style="color:#ff655f">↑ Перегрев</small></div>
 <p>Условный диапазон прогрева · °C. Настрой под свои шины. Это ориентир, а не официальные пороги GT7.</p>
 <form id="limits" class="row"><label>От <input required type="number" min="0" max="200" step="0.1" id="low"></label><label>До <input required type="number" min="0" max="200" step="0.1" id="high"></label><button>Сохранить</button></form>
@@ -229,7 +229,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  const icon=(label,d)=>{q('toggle').setAttribute('aria-label',label);q('toggle').innerHTML='<svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>'};
  if(!demo){
  icon('Настройки гонки','M14 5L7 12 14 19M7 12H22');q('toggle').onclick=()=>{host.hidden=true;clear()};
- q('tools').innerHTML='<p>«Тренер» сразу включает голос и подсказки SUGO для Prius. Кнопка динамика включает голос инженера. Стрелка открывает настройки голоса и тренера. В разделе «Заезд» доступны колёса, история и обычная панель.</p>';
+ q('tools').innerHTML='<p>«Тренер» сразу включает голос и подсказки по вашему кругу. После пит-стопа тренер вернётся к подсказкам на трассе. Кнопка динамика включает голос инженера. Стрелка открывает настройки голоса и тренера. В разделе «Заезд» доступны колёса, история и обычная панель.</p>';
  q('quickCoach').hidden=false;
  q('raceVoice').hidden=false;
  if(document.fullscreenEnabled){
@@ -298,7 +298,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  for(const [id,bar,n] of [['gas','go',f.gas],['brake','stop',f.brake],['fuel','fuelbar',num(f.fuel)&&f.capacity>0?f.fuel/f.capacity*100:null]]){
  put(id,num(n)?Math.round(n)+'%':'—');q(bar).style.width=(num(n)?Math.min(100,Math.max(0,n)):0)+'%'}
  const temps=f.tyres||[],hot=Math.max(...temps),cold=Math.min(...temps);
- put('wheelInfo',(ok&&m.carName?m.carName+' · ':'')+(demo||m.source==='demo'?'ДЕМО · ':'')+(ok&&num(f.speed)?'Машина '+Math.round(f.speed)+' км/ч':'Нет свежих данных'));
+ put('wheelInfo',(ok&&m.serviceSummary?m.serviceSummary+' · ':'')+(ok&&m.carName?m.carName+' · ':'')+(demo||m.source==='demo'?'ДЕМО · ':'')+(ok&&num(f.speed)?'Машина '+Math.round(f.speed)+' км/ч':'Нет свежих данных'));
  // Optional direct percentage worn, never inferred from heat or wheel speed.
  const wear=fresh&&m.source==='live'&&Array.isArray(f.tyreWearPct)&&f.tyreWearPct.length===4
    ?f.tyreWearPct.map(n=>num(n)&&n>=0&&n<=100?n:null):[];
@@ -312,7 +312,8 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  const v=f.wheelKmh?.[i],d=num(v)&&num(f.speed)?Math.round(v-f.speed):null;
  const vals=[num(v)?Math.round(v)+' км/ч':'—','Δ '+(d===null?'—':(d>0?'+':'')+d+' км/ч')];
  vals.forEach((val,j)=>{if(el.children[j+2].textContent!==val)el.children[j+2].textContent=val})});
- put('temp',temps.length===4&&temps.every(num)?'Δ '+Math.round(hot-cold)+'°':'');
+ put('rubber',ok&&m.compound?m.compound:'°C');
+ put('temp',fresh&&num(m.checkIn)?'≈ '+m.checkIn+' кр.':temps.length===4&&temps.every(num)?'Δ '+Math.round(hot-cold)+'°':'');
  paint(temps);
  const deficit=ok&&num(f.fuel)&&m.litres===true&&num(m.plan?.add)&&m.plan.add>0;
  const shortage=ok&&num(f.fuel)&&m.litres!==true&&num(m.plan?.add_pct)&&m.plan.add_pct>0;
@@ -341,9 +342,10 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  q('distance').style.color=mark&&gap<=50&&['brake','soft'].includes(mark.key)?'#ffca66':'';
  const urgent=active?.priority===4,accent=urgent&&/тормоз|тормози/i.test(active.text)?'#ff766b':'#bdff43';
  q('cue').style.color=urgent?accent:'#f6f9fb';q('arrow').style.color=q('zone').style.color=accent;
- put('zone',!ok?'Состояние':z?'Зона '+z.n+' / '+profile.zones.length+' · '+z.side:'Гоночный инженер');
+ put('zone',!ok?'Состояние':z?'Зона '+z.n+' / '+profile.zones.length+' · '+z.side+(z.gain?' · −'+(z.gain/1000).toFixed(2)+' с':''):'Гоночный инженер');
  let line=!ok?status:f.finished?'Финиш':!fresh?'Синхронизация':active?.text||m.err||(z?z.side+' поворот':pt?'Прямая':coachOn?(coachMessage||'Поиск позиции'):m.reference?'Сравнение с эталоном':'Заезд без тренера');
- if(!active&&fresh&&deficit&&!mark)line='Не хватает '+Math.ceil(m.plan.add)+' л';
+ if(fresh&&m.pitStop?.active&&!active)line=m.serviceSummary||'Пит-стоп';
+ if(!active&&fresh&&deficit&&!mark&&!m.pitStop?.active)line='Не хватает '+Math.ceil(m.plan.add)+' л';
  put('cue',line);q('cue').title=line;q('cue').style.setProperty('--size',line.length>23?'1.02em':line.length>17?'1.34em':'1.8em');q('cue').style.fontSize=line.length>24?'1.15em':line.length>17?'1.55em':'2em';
  put('mark',mark?words||'До отметки':'Запас');put('distance',mark?'≈ '+Math.round(gap):ok&&num(f.fuel)&&f.capacity>0?Math.round(f.fuel*100/f.capacity):'—');put('unit',mark?'м':num(f.fuel)&&f.capacity>0?'%':'');
  q('entry').classList.toggle('time',!pt);

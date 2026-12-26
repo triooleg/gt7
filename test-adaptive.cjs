@@ -26,10 +26,36 @@ for(let i=0;i<3;i++){
 }
 assert.equal(driver.correction('brake'),.12);
 assert.equal(driver.correction('gas'),0);
-driver.ideal={sections:[{entry_kmh:90,brake_m:150,gas_m:239,full_m:282}]};
+driver.ideal={gain_ms:250,sections:[{reference_ms:6250,ms:6000,entry_kmh:90,brake_m:150,gas_m:239,full_m:282}]};
 assert.equal(plan().shift,4);
 assert.equal(plan().marks[2].s,239);
+driver.ideal.sections[0].brake_m=163;
+assert(plan().shift<0);
+assert(plan({...f,speed:155}).shift>0);
+driver.surface='wet';
+assert(plan().shift>0&&plan().marks[2].s>240);
+driver.surface='dry';
+driver.ideal.sections[0].ms=6250;
+assert.equal(plan().shift,0);
+assert.equal(plan().marks[2].s,240);
 driver.enabled=false;
 assert.equal(plan(),zone);
 assert.equal(driver.correction('brake'),0);
 console.log('Speed, water, slip, reaction, sectors and original guide OK');
+
+// Rejoining from the pits must establish a fresh lock. A passing line can
+// retain a previous lock on approach, but cannot establish one on its own.
+const straight={...g,path:Array.from({length:221},(_,i)=>[i*2,0,0,i*.05,i*2,144])};
+const tracker=new TrackGuide(straight,true);
+const tick=(i,z,extra={})=>tracker.process({...f,sid:'a',lid:'b',seq:i,pos:[i*2,0,z],t:i*.05,...extra},
+  {brake:.48,gas:.55},{r90:1,brake:.45},1,.02);
+tick(1,10);
+assert.equal(tracker.locked,false);
+let calls=[];
+for(let i=2;i<80;i++){
+ const cue=tick(i,Math.min(10,i*.2));
+ if(cue)calls.push(cue.key);
+}
+assert.equal(calls.filter(k=>k==='brake').length,1);
+tick(80,8,{pitActive:true});
+assert.equal(tracker.locked,false);

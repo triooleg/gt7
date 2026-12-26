@@ -40,6 +40,10 @@ async function run(engine){
   await p.route('http://localhost/**',async route=>{
    const url=new URL(route.request().url()),file=url.pathname.slice(1)||'index.html';
    if(file==='api/v1/status')return route.fulfill({status:paired?200:401,json:{voices:{denis:'Денис',irina:'Ирина',dmitri:'Дмитрий'}}});
+   if(file==='api/v1/tyres'){
+    const data=route.request().postDataJSON();
+    return route.fulfill({json:{...data,laps:0,remaining:null,loss:null}});
+   }
    if(file==='api/v1/pair'){paired=true;return route.fulfill({json:{ok:true}})}
    if(file==='api/v1/sessions/s/identity')return route.fulfill({json:{id:'s',car:3659,carName:'Toyota Prius Z Plug-in Hybrid',trackName:'SUGO International Racing Course'}});
    if(file==='api/v1/sessions')return route.fulfill({json:[]});
@@ -94,7 +98,13 @@ async function run(engine){
     sample.f.car=99;push()
    });
    assert(await p.evaluate(()=>!!trainer&&!trainer.locked&&coachStatus==='Другая машина'));
-   await p.evaluate(()=>{sample.f.lid='new';push()});
+   await p.evaluate(()=>{
+    sample.f.car=3659;
+    sample.pitStop={active:true,done:false,id:'stop',lap:4,added:0,capacity:50};
+    push();
+   });
+   assert(await p.evaluate(()=>coachStatus==='Пит-стоп'&&!trainer.locked));
+   await p.evaluate(()=>{delete sample.pitStop;sample.f.car=99;sample.f.lid='new';push()});
    await p.waitForFunction(()=>coachStatus==='Жду полный круг');
    await p.evaluate(()=>{sample.f.lid='other';push()});
    await p.waitForFunction(()=>guide.version==='learned1'&&!!clips.r103);
@@ -149,6 +159,14 @@ async function run(engine){
       cue:{key:'brake',lap:4,zone:1,target:3,lead:.4},age:0,seq:1});
    });
    assert(await p.evaluate(()=>priority===4&&lapReport.offset>0&&!lapReport.playing));
+   await p.waitForFunction(()=>current?.id==='pedal'&&ctx.currentTime>current.audioStart+.015);
+   assert(await p.evaluate(async()=>{
+     const source=node;
+     cancel(true,'stale');cancel(true,'lost');
+     await speak({id:'release-too-soon',text:'Отпускай',priority:4,ttl:.18,buffer:clips.short,
+       cue:{key:'short',lap:4,zone:1,target:3.2,lead:.4},age:0,seq:2});
+     return node===source&&current.id==='pedal';
+   }));
    // On SUGO the second corner can end just after the initial 25 s deadline.
    await p.evaluate(()=>{lapReport.expires=performance.now()-1500});
    await p.waitForFunction(()=>lapReport?.playing&&!!node&&priority===2);
@@ -226,7 +244,15 @@ async function run(engine){
   }
   await p.setViewportSize({width:390,height:844});
   await p.getByLabel('Данные четырёх колёс').click();
+  await p.evaluate(()=>compounds.frame({stint:{sid:'s',front:'RM',rear:'RH',stop:null,laps:4,loss:6,remaining:2}}));
+  assert.match(await p.locator('#stint output').textContent(),/RM \/ RH.*2 кр/);
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-tyres.png')});
+  await p.click('#stint summary');
+  await p.locator('#stint select').first().selectOption('RS');
+  assert.equal(await p.locator('#stint select').last().inputValue(),'RS');
+  await p.click('#stint button');
+  await p.waitForFunction(()=>raceView.q('stint').textContent.includes('Комплект принят'));
+  await p.click('#stint summary');
   await p.fill('#low','60');await p.fill('#high','105');await p.getByText('Сохранить',{exact:true}).click();
   assert(await p.evaluate(()=>[0,1,2,3].every(i=>raceView.q('w'+i).dataset.state==='Прогрета')));
   await p.evaluate(()=>{clearInterval(renderTimer);view({...sample,state:'pause'})});
