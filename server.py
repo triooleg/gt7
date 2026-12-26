@@ -29,7 +29,7 @@ VOICE_FIELDS = {
     "reason": frozenset((
         "stale late busy off hidden history important duplicate quiet expired superseded "
         "pause disconnect device suspended blocked network decode missing timeout car "
-        "finish profile loading brake gas speed short sync locked lost start rate change "
+        "finish profile loading brake gas speed short sync locked lost reverse start rate change "
         "muted test disabled session error complete retry"
     ).split()),
     "key": frozenset(

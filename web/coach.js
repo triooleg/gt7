@@ -103,82 +103,134 @@ class Driver {
     return this.plans[z.n]={...z,marks,v,shift,gain:weight?gain:0,lap:f.lap,surface:this.surface,audio:v===z.v?'in'+z.n:duration[audio]?audio:null};
   }
 }
+// Metres, seconds and cosine of the angle to the tangent. See adaptive.matches.
+const direction={offset:9,wide:12,branch:12,tie:.5,alignment:.4,wideAlignment:.97,
+  confirm:1,frames:6,gap:.25};
 class TrackGuide {
   constructor(g,adaptive=false){
     this.g=g;
     if(adaptive)this.driver=new Driver(g);
     this.sent=new Set();
+    // Index the segments once. A second, equally close branch may be far
+    // from the current index, especially where two roads cross.
+    this.cells=new Map();
+    const cell=x=>Math.floor(x/direction.wide);
+    for(let i=1;i<g.path.length;i++){
+      const a=g.path[i-1],b=g.path[i],v=a.slice(0,3).map((x,j)=>b[j]-x);
+      const size=Math.hypot(...v);
+      if(!size)continue;
+      const segment={i,a,b,unit:v.map(x=>x/size),size};
+      for(let x=cell(Math.min(a[0],b[0]));x<=cell(Math.max(a[0],b[0]));x++)
+        for(let z=cell(Math.min(a[2],b[2]));z<=cell(Math.max(a[2],b[2]));z++){
+          const key=x+','+z;
+          if(!this.cells.has(key))this.cells.set(key,[]);
+          this.cells.get(key).push(segment);
+        }
+    }
+    const a=g.path[0],b=g.path.at(-1);
+    this.loop=a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<=direction.offset&&g.length;
     this.reset();
   }
   reset(){
     this.driver?.reset();
+    this.checkpoint=null;
     this.index=null;
     this.good=0;
+    this.travel=0;
+    this.reversed=false;
     this.before=null;
     this.split=null;
     this.locked=false;
     this.quiet=false;
     this.delta=null;
   }
-  locate(f){
-    const path=this.g.path;
-    let i=this.index, min=Infinity, choice=-1;
-    const distance=(p)=>Math.hypot(f.pos[0]-p[0],f.pos[1]-p[1],f.pos[2]-p[2]);
-    const lo=i===null?0:Math.max(0,i-3),hi=i===null?path.length:Math.min(path.length,i+18);
-    for(let j=lo;j<hi;j++){
-      const d=distance(path[j]);
-      if(d<min){min=d;choice=j}
-    }
-    this.wide=min>9;
-    if(choice<0||min>12)return null;
-    if(this.wide){
-      // On a wide straight a pass can move an already tracked car across the lane.
-      // Keep only braking guidance while its direction still follows the approach.
-      if(!this.locked||!this.before||f.pitActive||f.speed<100||this.g.version!=='learned1')return null;
-      const prev=path[Math.max(0,choice-2)],next=path[Math.min(path.length-1,choice+2)];
-      const dx=f.pos[0]-this.before.pos[0],dz=f.pos[2]-this.before.pos[2];
-      const tx=next[0]-prev[0],tz=next[2]-prev[2];
-      if(dx*tx+dz*tz<=.97*Math.hypot(dx,dz)*Math.hypot(tx,tz)||
-         !this.g.zones.some(z=>z.marks[0].t>=path[choice][3]&&z.marks[0].t-path[choice][3]<5))return null;
-    }
-    const a=path[choice],b=path[Math.min(path.length-1,choice+1)];
-    const c=path[Math.max(0,choice-1)];
-    let best=min,time=a[3];
-    for(const p of [c,b]){
-      let dot=0,sq=0;
-      for(let j=0;j<3;j++){let x=p[j]-a[j];dot+=(f.pos[j]-a[j])*x;sq+=x*x}
-      const u=Math.max(0,Math.min(1,dot/(sq||1)));
-      const d=distance(a.map((x,j)=>x+(p[j]-x)*u));
-      if(d<best){time=a[3]+(p[3]-a[3])*u;best=d}
-    }
-    this.index=choice;
-    return time;
+  deltaS(ds){
+    return this.loop?ds-Math.round(ds/this.loop)*this.loop:ds;
   }
-
+  locate(f){
+    const [x,y,z]=f.pos,cx=Math.floor(x/direction.wide),cz=Math.floor(z/direction.wide);
+    const candidates=[];
+    let best;
+    for(let i=cx-1;i<=cx+1;i++)for(let j=cz-1;j<=cz+1;j++){
+      for(const {i:index,a,b,size,unit} of this.cells.get(i+','+j)||[]){
+        const dx=x-a[0],dy=y-a[1],dz=z-a[2];
+        const m=clamp(dx*unit[0]+dy*unit[1]+dz*unit[2],0,size);
+        const d=Math.hypot(dx-m*unit[0],dy-m*unit[1],dz-m*unit[2]);
+        if(d>direction.wide+direction.tie)continue;
+        const u=m/size;
+        const p={d,unit,index:index-Number(u<.5),s:a[4]+(b[4]-a[4])*u,t:a[3]+(b[3]-a[3])*u};
+        candidates.push(p);
+        if(!best||d<best.d)best=p;
+      }
+    }
+    if(!best||best.d>direction.wide||candidates.some(p=>
+      p.d<=best.d+direction.tie&&Math.abs(this.deltaS(p.s-best.s))>direction.branch))return null;
+    this.wide=best.d>direction.offset;
+    if(this.wide&&(!this.locked||f.speed<100||this.g.version!=='learned1'||
+      !this.g.zones.some(z=>z.marks[0].t>=best.t&&z.marks[0].t-best.t<5)))return null;
+    this.index=best.index;
+    return best;
+  }
+  reverse(){
+    if(this.driver&&this.checkpoint){
+      this.driver.samples=this.checkpoint.samples;
+      this.driver.reactions=this.checkpoint.reactions;
+    }
+    this.reset();
+    this.reversed=true;
+    this.fromStart=null;
+  }
   process(f,lead,duration,rate,age){
-    if(!f?.lid || f.pitActive || f.car!==this.g.car || !Number.isFinite(f.t) || !f.pos ||
-       f.speed<25 || !(age>=0 && age<=.18)){this.reset();return}
-    if(f.lid!==this.lid){
-      if(f.sid!==this.sid || f.lap!==this.lap+1)this.sent.clear();
+    this.reversed=false;
+    if(!f?.lid || f.pitActive || f.car!==this.g.car || !Number.isFinite(f.t) ||
+       f.pos?.length!==3 || !f.pos.every(Number.isFinite) || !(age>=0 && age<=.18)){this.reset();return}
+    let crossingLap=false;
+    if(f.lid!==this.lid||f.sid!==this.sid){
+      const next=f.sid===this.sid&&f.lap===this.lap+1;
+      crossingLap=next&&this.locked&&this.loop&&this.before.time>this.g.duration-1&&f.t<1;
+      if(!next)this.sent.clear();
       if(this.driver&&this.sid&&this.sid!==f.sid){
         this.driver.samples=[];this.driver.reactions={brake:[],gas:[]};
       }
-      this.lid=f.lid;this.sid=f.sid;this.lap=f.lap;this.reset();
+      this.checkpoint=null;
+      this.lid=f.lid;this.sid=f.sid;this.lap=f.lap;
+      if(!crossingLap)this.reset();
+      else{this.driver?.reset();this.split=null;this.delta=null}
     }
+    if(f.gear==='R'){this.reverse();return}
+    if(!(f.speed>=25)){this.reset();return}
     const prev=this.before;
-    if(prev?.seq===f.seq)return;
-    const t=this.locate(f);
-    if(t===null){this.reset();return}
+    if(prev&&prev.seq===f.seq)return;
+    const point=this.locate(f);
+    if(!point){this.reset();return}
+    const t=point.t;
     if(prev){
-      const dt=f.t-prev.elapsed;
-      if(dt<=0 || dt>.25 || t-prev.time<-.08 || t-prev.time>dt*2.2+.12 ||
-         Math.hypot(...f.pos.map((x,i)=>x-prev.pos[i]))>dt*f.speed/2+3){
-        this.reset();return;
+      const dt=crossingLap?f.mono-prev.mono:f.t-prev.elapsed;
+      const ds=this.deltaS(point.s-prev.s);
+      const move=f.pos.map((x,i)=>x-prev.pos[i]),dist=Math.hypot(...move);
+      const dot=move.reduce((n,x,i)=>n+x*prev.unit[i],0);
+      const elapsed=t-prev.time+(this.loop&&t-prev.time < -this.g.duration/2?this.g.duration:0);
+      if(!(dt>0&&dt<=direction.gap)||dist>dt*f.speed/2+3){this.reset();return}
+      // A single doubtful frame blocks cues. Only sustained backward travel
+      // discards learning from this fragment and stops audio already playing.
+      if(ds<0&&dot<0){
+        this.travel=Math.min(0,this.travel)+ds;
+        if(this.travel<=-direction.confirm){this.reverse();return}
+      }else this.travel=Math.max(0,this.travel)+ds;
+      const alignment=this.wide?direction.wideAlignment:direction.alignment;
+      if(ds<=0||dot<alignment*dist||elapsed<0||elapsed>dt*2.2+.12){
+        this.driver?.reset();this.locked=false;this.good=0;this.split=this.delta=null;this.quiet=false;
+        if(this.travel>0)this.travel=0;
       }
     }
-    this.before={time:t,elapsed:f.t,seq:f.seq,pos:f.pos,brake:f.brake};
-    if(++this.good<6)return;
+    this.before={time:t,s:point.s,unit:point.unit,elapsed:f.t,mono:f.mono,seq:f.seq,pos:f.pos,brake:f.brake};
+    if(++this.good<direction.frames||this.travel<direction.confirm)return;
+    const acquiring=!this.locked;
     this.locked=true;
+    if(this.driver&&!this.checkpoint){
+      const {samples,reactions}=this.driver;
+      this.checkpoint={samples:samples.slice(),reactions:{gas:reactions.gas.slice(),brake:reactions.brake.slice()}};
+    }
     this.driver?.observe(f);
     if(t<2&&f.t<2&&Math.abs(t-f.t)<.65)this.fromStart=f.lid;
     if(this.fromStart===f.lid||(this.g.version==='learned1'&&f.t<5&&Math.abs(f.t-t)<.65)){this.fromStart=f.lid;this.delta=f.t-t}
@@ -223,7 +275,7 @@ class TrackGuide {
         if(wait>.09||this.sent.has(tag))continue;
         this.sent.add(tag);
         const skip=reason=>this.onSkip?.({key:m.key,id:tag,lap:f.lap,zone:z.n,target:m.t,lead:advance},reason,f,age);
-        if(wait<-.08){skip('late');continue}
+        if(wait<-.08||(acquiring&&wait<0)){skip('late');continue}
         if(this.wide&&m!==br){skip('lost');continue}
         let key=m.key;
         if(m===br&&f.brake>=10){skip('brake');continue}

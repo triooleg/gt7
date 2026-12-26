@@ -41,7 +41,7 @@ function showLevels(){
 }
 showLevels();
 const phases={queued:'В очереди',start:'Запуск',end:'Завершено',skip:'Пропуск',cancel:'Прервано',error:'Ошибка',resume:'Возобновление',ready:'Готово',off:'Выключено'};
-const reasons={stale:'задержка данных',late:'поздно',busy:'занят канал',off:'звук выключен',hidden:'в фоне',history:'история',important:'фильтр',duplicate:'повтор',quiet:'зона поворота',expired:'срок истёк',superseded:'другая команда',pause:'пауза',disconnect:'нет связи',device:'аудиоустройство',suspended:'звук приостановлен',blocked:'нужно касание',network:'сеть',decode:'формат звука',missing:'нет записи',timeout:'тайм-аут',car:'другая машина',finish:'финиш',profile:'нет профиля',loading:'загрузка',brake:'тормоз уже нажат',gas:'газ уже нажат',speed:'превышение скорости',short:'короткий интервал',sync:'синхронизация',locked:'на трассе',lost:'поиск позиции',start:'включение',change:'смена голоса',muted:'нулевая громкость',session:'смена заезда',retry:'повтор'};
+const reasons={stale:'задержка данных',late:'поздно',busy:'занят канал',off:'звук выключен',hidden:'в фоне',history:'история',important:'фильтр',duplicate:'повтор',quiet:'зона поворота',expired:'срок истёк',superseded:'другая команда',pause:'пауза',disconnect:'нет связи',device:'аудиоустройство',suspended:'звук приостановлен',blocked:'нужно касание',network:'сеть',decode:'формат звука',missing:'нет записи',timeout:'тайм-аут',car:'другая машина',finish:'финиш',profile:'нет профиля',loading:'загрузка',brake:'тормоз уже нажат',gas:'газ уже нажат',speed:'превышение скорости',short:'короткий интервал',sync:'синхронизация',locked:'на трассе',reverse:'обратное движение',lost:'поиск позиции',start:'включение',change:'смена голоса',muted:'нулевая громкость',session:'смена заезда',retry:'повтор'};
 let current=null,serial=0;
 const recent=[],outbox=[],sentLog=[];
 let logTimer;
@@ -195,9 +195,9 @@ async function speak(e,test=false){
  if(current?.cue&&node&&priority===4&&e.priority===4&&ctx.currentTime<current.audioEnd&&
     current.audioEnd<=e.when&&current.audioEnd-ctx.currentTime<=.09){
    // Let the last syllable finish when the next pedal is scheduled in the future.
-   const active=current,session=generation;
+   const active=current,session=generation,revision=epoch;
    await new Promise(resolve=>setTimeout(resolve,Math.ceil(1000*(active.audioEnd-ctx.currentTime))));
-   if((current&&current!==active)||session!==generation||!trainer||!trainer.locked||
+   if(epoch!==revision||(current&&current!==active)||session!==generation||!trainer||!trainer.locked||
       performance.now()-last>180||ctx.currentTime-e.when>.08){logVoice(e,'skip','late');return}
  }
  if(current?.cue&&node&&priority===4&&ctx.currentTime<current.audioEnd&&
@@ -346,8 +346,9 @@ function identifyRace(m){
  const names=displayNames(identity);
  m.trackName=names.track;m.carName=names.car;
  txt('identity',names.track+' · '+names.car);
- if(guide?.version==='learned1'&&guide.car===f.car&&confirmed===f.lid){
-   guide.trackName=names.track;txt('profileName',names.track+' · '+names.car);
+ if(trainer&&guide.car===f.car&&confirmed===f.lid){
+   guide.trackName=names.track;
+   txt('profileName','Тренер · '+(names.track==='Трасса не определена'?'ищу трассу':names.track));
  }
 }
 $('saveAlias').onclick=()=>{
@@ -357,7 +358,18 @@ $('saveAlias').onclick=()=>{
  txt('aliasInfo',a&&b?'Сохранено на этом телефоне':'Не удалось сохранить');
 };
 const pitPanel=createPitPanel($('pitPanel'),(stop,key)=>compounds.select(stop,key));
+let raceSession='';
 function frame(m){
+ const sid=m.f?.sid;
+ if((sid&&raceSession&&sid!==raceSession)||(raceSession&&m.state==='menu')){
+   if(!testing)cancel(false,'session');
+   identity=null;modeRevision++;fetching=false;activeLap=confirmed=learning='';
+   if(trainer)attachGuide({...baseGuide,lines:{...baseGuide.lines}});
+   txt('identity','Трасса не определена');txt('profileName','Тренер · ищу трассу');
+   txt('profileTime','—');txt('targets','');txt('ideal','Жду полный круг');txt('sectors','');
+   raceSession='';
+ }
+ if(sid)raceSession=sid;
  if(m.f?.mono){
   const transit=performance.now()-1000*m.f.mono;
   fastestTransit=Math.min(transit,fastestTransit);
@@ -627,6 +639,10 @@ async function refreshTraining(f){
     }
   }
   Object.assign(guide.lines,data.variants);
+  if(!confirmed){
+    txt('profileTime',fmt(guide.times[0][1]));
+    txt('targets',guide.zones.map(z=>'Зона '+z.n+' · '+z.side+' · вход около '+z.v+' км/ч').join(' / '));
+  }
   confirmed=lap;learning='';
   if(speed&&data.ideal){
     trainer.driver.ideal=data.ideal;
@@ -727,7 +743,7 @@ async function startCoach(){
   activeLap=confirmed=learning='';fetching=false;
   attachGuide({...baseGuide,lines:{...baseGuide.lines}});
   loading=false;
-  txt('trainingState','Тренер включён · '+trackTitle(guide));
+  txt('trainingState','Тренер · ищу трассу');
   systemLog('ready','start','Тренер');syncCoach();
  }catch(err){
   if(token!==job)return;
@@ -774,7 +790,8 @@ function updateCoach(m,f,age){
  const cue=trainer.process(f,lead,duration,+$('rate').value,age);
  if(trainer.locked!==wasLocked)systemLog(trainer.locked?'ready':'off',trainer.locked?'locked':'lost','Привязка');
  statusCoach(!trainer.locked&&m.pitStop?.exitLap===f.lap?'Выезд из боксов':'');
- if(!trainer.locked&&guideSound)cancel(true,'lost');
+ if(trainer.reversed&&guideSound)cancel(true,'reverse');
+ else if(!trainer.locked&&guideSound)cancel(true,'lost');
  if(trainer.delta!==null)f.delta=Math.round(trainer.delta*1000);
  txt('trainingState',(trainer.locked?trackTitle(guide)+' · '+fmt(guide.times[0][1]):'Ищу позицию')+summary);
  let key=cue?.audio||cue?.key;

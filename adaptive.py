@@ -44,24 +44,64 @@ def render(voice, text, path):
         tmp.replace(path)
 
 
+# Distances in metres. Keep projection thresholds aligned with web/coach.js.
+MAX_OFFSET = 9
+OTHER_BRANCH = 12
+AMBIGUITY = .5
+NOISE = .15
+MIN_ALIGNMENT = .4
+MIN_TRACE = 25
+
+
 def matches(guide, trace):
-    """Require several ordered positions on the same path, moving forward."""
-    if len(trace) < 4:
+    """Project onto the 3D polyline and check direction, including at the seam."""
+    path = [p[:3] for p in guide["path"]]
+    if len(trace) < 4 or len(path) < 2:
         return False
-    samples = trace[::max(1, len(trace)//12)]
-    if math.dist(samples[0], samples[-1]) < 25:
-        return False
-    path = guide["path"]
-    index = None
-    for pos in samples:
-        # The first sample may be closer to the finish than to the start.
-        area = (range(len(path)) if index is None else
-                (i % len(path) for i in range(index-1, index+min(90, len(path)))))
-        best = min(area, key=lambda i: math.dist(pos, path[i][:3]))
-        if math.dist(pos, path[best][:3]) > 9:
+    segments = []
+    length = 0
+    for a, b in zip(path, path[1:]):
+        size = math.dist(a, b)
+        if size:
+            unit = tuple((y-x)/size for x, y in zip(a, b))
+            segments.append((a, unit, size, length))
+            length += size
+    seam = math.dist(path[0], path[-1])
+    loop = length + seam if seam <= MAX_OFFSET else 0
+
+    def delta(s):
+        return s - round(s/loop)*loop if loop else s
+
+    previous = None
+    progress = 0
+    for pos in trace:
+        candidates = []
+        for a, unit, size, start in segments:
+            if math.dist(a, pos) > size + MAX_OFFSET + AMBIGUITY:
+                continue
+            offset = [x-y for x, y in zip(pos, a)]
+            along = max(0, min(size, sum(x*y for x, y in zip(offset, unit))))
+            distance = math.dist(offset, [along*x for x in unit])
+            candidates.append((distance, start+along, unit))
+        if not candidates:
             return False
-        index = best
-    return True
+        distance, s, tangent = min(candidates)
+        if distance > MAX_OFFSET or any(
+                d <= distance + AMBIGUITY and abs(delta(other-s)) > OTHER_BRANCH
+                for d, other, _ in candidates):
+            return False
+        if previous:
+            last, origin, direction = previous
+            step = delta(s-last)
+            motion = math.dist(pos, origin)
+            dot = sum((x-y)*v for x, y, v in zip(pos, origin, direction))
+            if step < -NOISE or dot < -NOISE or step > 2.2*motion + NOISE:
+                return False
+            if motion > NOISE and dot < MIN_ALIGNMENT*motion:
+                return False
+            progress += step
+        previous = s, pos, tangent
+    return progress >= MIN_TRACE
 
 
 def choose(db_path, base, car, trace, rejoin=False, fastest=False):
