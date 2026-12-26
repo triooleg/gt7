@@ -8,6 +8,7 @@ from adapter import Decoder
 from capture import Recorder
 import diagnostics
 from grip import Grip
+import corners, corner_advice
 from radio import LINES
 from pitstop import PitStop
 from stint import Stint
@@ -29,7 +30,7 @@ stale = float(env.get("STALE_MS", "750")) / 1000
 
 VOICE_PHASES = frozenset("queued start end skip cancel error resume ready off".split())
 VOICE_FIELDS = {
-    "kind": frozenset("coach lap engineer test system position fuel weather pit_stop pit_entry tyre_life heat".split()),
+    "kind": frozenset("coach lap engineer test system position fuel weather pit_stop pit_entry tyre_life heat corner".split()),
     "reason": frozenset((
         "stale late busy off hidden history important duplicate quiet expired superseded "
         "pause disconnect device suspended blocked network decode missing timeout car "
@@ -847,6 +848,45 @@ def make_app():
     render_lock, profile_lock = asyncio.Lock(), asyncio.Lock()
     profiles, analyses, last_profile = {}, {}, {}
 
+    # Freeze one comparison per mode at first contact, even if the timing
+    # database or the best lap changes before the next crossing.
+    pins, reports, histories = {}, {}, {}
+    review_lock = asyncio.Lock()
+
+    def pin(profile, stable, analysis=None):
+        lid = getattr(race.engine, "lid", None)
+        if not lid:
+            return
+        pins.setdefault((lid, stable), (profile, analysis, race.engine.sid))
+        while len(pins) > 8:
+            old = next(iter(pins))
+            pins.pop(old)
+            reports.pop(old, None)
+
+    async def review(r):
+        key = r.query.get("lid"), r.query.get("mode") == "stable"
+        async with review_lock:
+            if key not in pins or (race.engine.sid and key[0] == getattr(race.engine, "lid", None)):
+                raise web.HTTPNotFound()
+            if key not in reports:
+                profile, task, sid = pins[key]
+                if not key[1] and (not task or not task.done() or task.cancelled() or task.exception()):
+                    return web.json_response({"waiting": True})
+                ideal = task.result() if task else None
+                result = await asyncio.to_thread(corners.review, db_path, key[0], profile, ideal)
+                result.update(sid=sid, mode="stable" if key[1] else "speed")
+                if key not in pins:
+                    raise web.HTTPNotFound()
+                group = (sid, key[1], profile["reference"], result.get("config"))
+                history = histories.setdefault(group, [])
+                history.append(result)
+                del history[:-6]
+                if len(histories) > 6:
+                    histories.pop(next(iter(histories)))
+                corner_advice.advise(history)
+                reports[key] = result
+            return web.json_response(reports[key], headers={"Cache-Control": "no-store"})
+
     async def training(r):
         path = data / "sugo107376" / "guide.json"
         if source != "live":
@@ -896,6 +936,8 @@ def make_app():
         variants = adaptive.turn_lines(profile, (0,) + shifts if learned else shifts)
         allowed.update(variants)
         if stable:
+            if lid and r.query.get('lid') == lid:
+                pin(profile, True)
             return web.json_response(dict(lid=lid, guide=profile if learned else None,
                                           variants=variants, pending=False, ideal=None),
                                      headers={"Cache-Control": "no-store"})
@@ -905,6 +947,8 @@ def make_app():
             analyses[key] = asyncio.create_task(asyncio.to_thread(optimal.build, db_path, profile))
             analyses[key].add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
         task = analyses.get(key)
+        if task and lid and r.query.get('lid') == lid:
+            pin(profile, False, task)
         pending = not task or not task.done()
         ideal = None if pending or task.exception() else task.result()
         return web.json_response(dict(lid=lid, guide=profile if learned else None,
@@ -979,11 +1023,12 @@ def make_app():
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|heat|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|corner-view|heat|coach|install|sw|race|weather|pit|telemetry)\.js|style\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/compare", compare),
             web.post("/api/v1/reference", reference),
             web.post("/api/v1/tyres", tyres),
             web.get("/api/v1/guide", guide),
+            web.get("/api/v1/corners", review),
             web.get("/api/v1/training", training),
             web.get("/healthz", health),
             web.post("/api/v1/pair", pair),

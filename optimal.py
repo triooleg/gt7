@@ -8,6 +8,11 @@ from pathlib import Path
 import sqlite3
 
 from personal import first
+from grip import Grip
+
+
+class ExcludedLap(ValueError):
+    """A recorded condition makes a lap unsuitable for a corner comparison."""
 
 
 def _boundaries(guide):
@@ -28,30 +33,47 @@ def _boundaries(guide):
     return cuts
 
 
-def _trace(db, guide, lid, sid, lap, ms):
+def _trace(db, guide, lid, sid, lap, ms, *, details=False):
     """Project successive XYZ samples onto neighbouring line segments only."""
     path = guide["path"]
     i = 0
     previous = None
     length = 0.0
     trace = []
+    grip = Grip() if details else None
+    index = 0
     rows = db.execute("SELECT seq,data FROM samples WHERE lid=? ORDER BY id", (lid,))
     for seq, raw in rows:
         f = json.loads(raw)
         pos, speed, t = f["pos"], f["speed"], f["t"]
+        if details:
+            if f.get("trafficConfirmed") is True:
+                raise ExcludedLap("traffic")
+            if f.get("pitActive"):
+                raise ExcludedLap("pit")
+            if f.get("gear") == "R":
+                raise ExcludedLap("reverse")
+            if previous is not None and ((seq-previous["seq"]) % 2**32 > 10
+                                         or t-previous["t"] > .3):
+                raise ExcludedLap("gap")
         if (f["car"] != guide["car"] or f.get("state", "running") != "running"
+                or f.get("pitActive") or f.get("offTrack") or f.get("gear") == "R"
+                or f.get("trafficConfirmed") is True
                 or f.get("lap") != lap or f.get("sid") != sid or f.get("lid") != lid
                 or f["seq"] != seq or f.get("finished") or not 0 <= speed < 1500
                 or not isfinite(t) or len(pos) != 3 or not all(map(isfinite, pos))):
             return None
+        frames = 1
         if previous is None:
             if not 0 <= t <= .05 or dist(pos, path[0][:3]) > 9:
                 return None
         else:
             step = dist(previous["pos"], pos)
-            if ((seq - previous["seq"]) % 2**32 != 1 or not 0 < t - previous["t"] <= .3
-                    or abs(step - speed / (60 * 3.6)) > .2):
+            frames = (seq - previous["seq"]) % 2**32
+            if (not 1 <= frames <= (10 if details else 1) or not 0 < t - previous["t"] <= .3
+                    or abs(step - frames*speed / (60 * 3.6)) > .2 + (frames-1)*.05):
                 return None
+            index += frames
             length += step
         previous = f
         x, y, z = pos
@@ -72,8 +94,13 @@ def _trace(db, guide, lid, sid, lap, ms):
         if error > 9 or (trace and not 0 <= s - trace[-1]["s"] <= step * 2 + .3):
             return None
         trace.append(dict(s=s, ref=ref, speed=speed, gas=f.get("gas"), brake=f.get("brake"),
-                          distance=length, t=len(trace) / 60))
-    if (len(trace) < 2 or min(abs(len(trace) - ms * hz) for hz in (.06, .05994)) > 3
+                          distance=length, t=index / 60))
+        if details:
+            wheels = grip.update(f) if f.get("wheelKmh") else None
+            slip = (None if not wheels or "unknown" in wheels["flags"] else "spin" in wheels["flags"])
+            trace[-1].update(index=index, gap=frames > 1, error=error, slip=slip,
+                             offset=(dx*(z-a[2])-dz*(x-a[0]))/max(.01, (dx*dx+dz*dz)**.5))
+    if (len(trace) < 2 or min(abs(index+1 - ms * hz) for hz in (.06, .05994)) > 3
             or abs(previous["t"] - ms / 1000) > .4
             or dist(previous["pos"], path[-1][:3]) > 9
             or trace[0]["s"] > 3 or guide["length"] - trace[-1]["s"] > 4
@@ -136,7 +163,7 @@ def build(db_path, guide):
         duration = elapsed[i+1] - elapsed[i]
         sections.append(dict(
             n=z["n"], start=cuts[i], end=cuts[i+1], ms=duration, reference_ms=duration,
-            lap=lap, lap_ms=ms, entry_kmh=z["v"], brake_m=marks.get("brake", marks.get("soft")),
+            lap=lap, lap_ms=ms, lid=guide["reference"], entry_kmh=z["v"], brake_m=marks.get("brake", marks.get("soft")),
             gas_m=marks.get("gas"), full_m=marks.get("full"),
         ))
     count = 0
@@ -170,7 +197,7 @@ def build(db_path, guide):
                                for s, duration, z in zip(sections, durations, zones)
                                if duration is not None and duration < s["ms"]]
                     for s, duration, actions in updates:
-                        s.update(ms=duration, lap=number, lap_ms=official, **actions)
+                        s.update(ms=duration, lap=number, lap_ms=official, lid=lid, **actions)
                 count += 1
             except (ValueError, KeyError, IndexError, TypeError, OverflowError):
                 # A damaged sample must not replace even one reference section.

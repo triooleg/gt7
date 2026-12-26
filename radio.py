@@ -6,3 +6,9 @@ HEAT = {
     for mask in range(1, 16)
 }
 LINES = HEAT.copy()
+
+from corner_advice import LINES as GOALS
+LINES.update({
+    f"zone{n}{code.replace('_', '')}": f"Зона {n}. {text}"
+    for n in range(1, 65) for code, text in GOALS.items()
+})

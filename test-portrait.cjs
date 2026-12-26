@@ -227,6 +227,13 @@ async function run(engine){
   assert.equal(await p.inputValue('#engineerVoice'),'denis');
   await p.click('[aria-controls=coachPage]');
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-coach.png')});
+  assert(await p.isChecked('#cornerEnabled'));
+  await p.evaluate(()=>cornerView.show({actual_ms:107700,total_ms:107376,rows:[
+   {n:1,loss_ms:324,ms:8324,ref_ms:8000,quality:1,actual:{exit_kmh:134},ref:{exit_kmh:139},advice:'Начни тормозить чуть раньше.'}]}));
+  await p.click('#cornerRows summary');
+  assert.match(await p.innerText('#cornerRows'),/0,324/);
+  if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-corners.png')});
+  await p.evaluate(()=>cornerView.clear());
   assert(await p.isChecked('#coachProgress'));
   await p.click('#coachProgress');
   assert.equal(await p.textContent('#modeTitle'),'Тренировка стабильности');

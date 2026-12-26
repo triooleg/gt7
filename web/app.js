@@ -411,6 +411,7 @@ function frame(m){
  identifyRace(m);
  playWeather(m,f,age);
  raceView.frame(m,trainer,guide,age);
+ reviewFrame(m,f,age);
  playAdvice(m,f,age);
  playLapReport(f);
  playUpdate(f);
@@ -816,12 +817,45 @@ function updateCoach(m,f,age){
  if(key?.startsWith('in')&&guide.version==='learned1'){
    const z=guide.zones[cue.zone-1];key=(z.side==='Правый'?'r':'l')+z.v;
  }
+ if(cue&&cornerView.enabled()&&cornerView.focus()&&cue.zone!==cornerView.focus())return;
  if(cue&&clips[key])speak({text:guide.lines[key],id:f.lid+cue.id,buffer:clips[key],mono:f.mono,priority:cue.priority,ttl:.18,
    when:base+cue.wait,cue,age,seq:f.seq});
 }
 navigator.mediaDevices?.addEventListener('devicechange',()=>{if(enabled){cancel(true,'device');recover()}});
 
-const raceView=createRaceUI(false,()=>{if(guideSound)cancel(true,"stale")});
+const raceView=createRaceUI(false,()=>{if(guideSound)cancel(true,"stale");cornerView.update(null,trainer,"")});
+const cornerView=CornerView.create(raceView,()=>openPanel('coachPage'));
+let reviewing=null;
+function reviewFrame(m,f,age){
+ const fresh=m.source==='live'&&state==='running'&&age<=180&&f.lid;
+ cornerView.update(fresh&&trainer?.locked?f:null,trainer,trainer?trackTitle(guide):'');
+ if(!trainer||!cornerView.enabled()){if(reviewing)cornerView.clear();reviewing=null;return}
+ if(f.finished&&reviewing&&!reviewing.end&&f.lap===reviewing.lap+1){
+   f={...f,sid:reviewing.sid,lid:'finish-'+reviewing.lid};
+ }else if(f.finished)return;
+ if(!fresh&&!f.finished)return;
+ if(reviewing?.lid===f.lid)return;
+ const prev=reviewing,lap=reviewing={end:f.finished,lid:f.lid,sid:f.sid,lap:f.lap,mode:progressSwitch.checked?'speed':'stable'};
+ if(!prev||prev.sid!==f.sid||prev.lap+1!==f.lap){cornerView.clear();return}
+ const valid=()=>reviewing===lap&&!!trainer&&cornerView.enabled();
+ async function request(attempt){
+   if(!valid())return;
+   try{
+     const r=await get('corners?lid='+encodeURIComponent(prev.lid)+'&mode='+prev.mode);
+     if(!valid())return;
+     if(r.waiting)throw Error();
+     if(r.sid!==lap.sid||r.lid!==prev.lid)return;
+     cornerView.show(r);
+     if(lap.end||r.mode!==lap.mode||r.reference!==guide.reference)return;
+     for(const row of r.rows.filter(x=>x.code).slice(0,2)){
+       const key='zone'+row.n+row.code.replaceAll('_','');
+       enqueueAdvice(key,'corner','Зона '+row.n+'. '+row.advice,f,
+         ()=>valid()&&guide.reference===r.reference&&(!cornerView.focus()||cornerView.focus()===row.n),45000);
+     }
+   }catch{if(attempt<3)setTimeout(()=>request(attempt+1),1400)}
+ }
+ setTimeout(()=>request(0),1500);
+}
 // Non-urgent clips wait for a clear straight. Only the server can supply audio.
 const adviceQueue=[];
 function enqueueAdvice(key,kind,text,f,valid,life=15000){
@@ -841,6 +875,7 @@ function playAdvice(m,f,age){
      performance.now()>a.deadline||!a.valid())adviceQueue.splice(i,1);
  }
  const a=adviceQueue[0];
+ if(a?.logKind==='corner'&&(!trainer?.locked||f.gas<65||a.buffer?.duration>5))return;
  if(!a?.buffer||priority||testing||blocked||trainer?.quiet||f.brake>5||f.gas<35||
     f.speed<35||document.hidden||$('historyDialog').open||lapReport||raceUpdates.size)return;
  adviceQueue.shift();
