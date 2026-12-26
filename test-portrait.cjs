@@ -315,6 +315,8 @@ async function run(engine){
   await p.locator('#toggle').click();
   await p.waitForSelector('#audioPage');
   await p.selectOption('#engineerVoice','irina');
+  // Reloading during the voice switch aborts the in-flight WebKit audio requests.
+  if(audio)await p.waitForFunction(()=>!!trainer&&!loading&&!!clips.gas&&!!clips.brake);
   await p.reload();
   await p.waitForSelector('#training');
   assert.equal(await p.locator('#engineerVoice').inputValue(),'irina');
