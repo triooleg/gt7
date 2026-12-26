@@ -361,7 +361,7 @@ class Race(asyncio.DatagramProtocol):
                 self.engine.prepare_fuel(f)
                 report = service_text(stop, self.engine.profile.get("litres") is True)
                 self.emit(dict(kind="pit_stop", id="pit-"+stop["id"], sid=sid,
-                               priority=2, text=report, ttl=75, lap=f["lap"], service=self.pit_stop,
+                               priority=2, text=report, ttl=180, lap=f["lap"], service=self.pit_stop,
                                litres=self.engine.profile.get("litres") is True))
         elif self.pit_stop and self.pit_stop.get("active") and f["state"] == "running":
             self.pit_stop = None

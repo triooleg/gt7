@@ -186,10 +186,13 @@ function playUpdate(f){
   }
   if(item.loading||blocked||priority||testing||document.hidden||$('historyDialog').open||state!=='running'||
      performance.now()-last>750||trainer?.quiet||(kind!=='grid'&&f.brake>15))continue;
-  const longRadio=event.priority<3&&['fuel','tyre_life','straight','position','pit_stop'].includes(kind);
+  // A brief position update can use the exit after acceleration stabilises.
+  // Never wait for it to finish at the expense of an approaching turn.
+  if(kind==='position'&&(f.gas<35||f.brake>2||trainer&&(!trainer.locked||trainer.wide||trainer.reversed)))continue;
   const buffer=item.buffer||event.buffer;
   const seconds=buffer?(buffer.duration-(event.resumeAt||0))/(+$('rate').value):2;
-  if(longRadio&&!clearStraight(f,Math.min(seconds,kind==='fuel'||kind==='pit_stop'?2:5)))continue;
+  const longRadio=event.priority<3&&(['fuel','tyre_life','straight','pit_stop'].includes(kind)||kind==='position'&&seconds>3.5);
+  if(longRadio&&!clearStraight(f,Math.min(seconds,event.resumeAt?1.1:kind==='fuel'||kind==='pit_stop'?2:5)))continue;
   if(kind==='straight'&&(lapReport||raceUpdates.has('fuel')||!event.resumeAt&&performance.now()-lastRadio<35000))continue;
   if(kind==='pit_stop'&&trainer&&!trainer.locked)continue;
   raceUpdates.delete(kind);
@@ -362,7 +365,7 @@ function playLapReport(f){
  }
  if(r.playing||r.loading||blocked||priority||testing||document.hidden||$('historyDialog').open||
     (!r.event.finished&&(state!=='running'||performance.now()-last>750||trainer?.quiet)))return;
- if(!r.event.finished&&!clearStraight(f,Math.min(2,((r.buffer?.duration||2)-r.offset)/(+$('rate').value))))return;
+ if(!r.event.finished&&!clearStraight(f,Math.min(r.offset?1.1:2,((r.buffer?.duration||2)-r.offset)/(+$('rate').value))))return;
  speak({...r.event,ttl,longRadio:!r.event.finished});
 }
 let identity=null,identityDue=0,identityBusy=false;
@@ -441,7 +444,8 @@ function frame(m){
  if(guideSound&&(m.pitStop?.active||f.finished||f.car!==guide?.car))cancel(true,'session');
  radioFrame=f;
  updateCoach(m,f,clock&&f.mono?age/1000:Infinity);
- if((current?.longRadio&&(!clearStraight(f,0)||age>180||current.sid&&current.sid!==f.sid))||
+ if((current?.kind==='position'&&(f.brake>2||f.gridPosition!==current.position||trainer&&!trainer.locked))||
+    (current?.longRadio&&(!clearStraight(f,0)||age>180||current.sid&&current.sid!==f.sid))||
     (trainer?.quiet&&!current?.cue&&current?.priority<=2&&!testing))
    cancel(true,'superseded');
  identifyRace(m);
@@ -865,6 +869,9 @@ function updateCoach(m,f,age){
  if(key?.startsWith('in')&&guide.version==='learned1'){
    const z=guide.zones[cue.zone-1];key=(z.side==='Правый'?'r':'l')+z.v;
  }
+ // Optional split feedback must not take the only exit window from a
+ // pending lap result or pit report. Pedals and introductions bypass this.
+ if(cue?.priority===1&&(lapReport||raceUpdates.has('pit_stop'))&&clearStraight(f,1))return;
  if(cue&&cornerView.enabled()&&cornerView.focus()&&cue.zone!==cornerView.focus())return;
  if(cue&&clips[key])speak({text:guide.lines[key],id:f.lid+cue.id,buffer:clips[key],mono:f.mono,priority:cue.priority,ttl:.18,
    when:base+cue.wait,cue,age,seq:f.seq});
