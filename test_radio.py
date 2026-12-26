@@ -5,6 +5,18 @@ from ukrainian import translate
 
 
 class HeatRadio(unittest.TestCase):
+    def test_compact_turn(self):
+        self.assertEqual(LINES["clock57"], "Время 5 и 7.")
+        self.assertEqual(translate(LINES["clock57"]), "Час 5 і 7.")
+        self.assertEqual(translate(LINES["clock60"]), "Час 6 рівно.")
+        self.assertEqual(translate(LINES["faster1"]), "Мінус одна десята.")
+        self.assertEqual(translate(LINES["slower2"]), "Плюс дві десяті.")
+        self.assertEqual(translate(LINES["slower5"]), "Плюс п’ять десятих.")
+        self.assertEqual(translate(LINES["faster9"]), "Мінус дев’ять десятих.")
+        self.assertEqual(sum(k.startswith(("clock", "slower", "faster")) for k in LINES), 309)
+        for n in range(10, 301):
+            self.assertTrue(translate(LINES[f"clock{n}"]).startswith("Час "))
+
     def test_goal(self):
         self.assertEqual(translate(LINES['zone2releasesmooth']), 'Зона 2. Відпускай гальмо плавніше.')
         self.assertEqual(translate(LINES['zone4brakeearlier']), 'Зона 4. Почни гальмувати трохи раніше.')

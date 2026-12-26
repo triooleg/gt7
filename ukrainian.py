@@ -132,6 +132,11 @@ def _tenths(n, accusative=False):
 
 
 def _sentence(s):
+    if m := re.fullmatch(r"Время (\d+) (?:и ([1-9])|ровно)", s):
+        return f"Час {m[1]} " + (f"і {m[2]}" if m[2] else "рівно")
+    if m := re.fullmatch(r"(Плюс|Минус) (одна|две|[3-9]) десят(?:ая|ых)", s):
+        digit = {"одна": 1, "две": 2}.get(m[2], m[2])
+        return ("Плюс " if m[1] == "Плюс" else "Мінус ") + _tenths(int(digit))
     if m := re.fullmatch(r"(Поворот за|Потерял|Выиграл) (двадцать )?(одну секунду|две секунды)", s):
         verb = "Поворот за" if m[1] == "Поворот за" else _DELTA[m[1]]
         return verb + (" двадцять " if m[2] else " ") + ("одну секунду" if m[3]=="одну секунду" else "дві секунди")

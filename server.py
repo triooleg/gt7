@@ -31,6 +31,7 @@ stale = float(env.get("STALE_MS", "750")) / 1000
 
 VOICE_PHASES = frozenset("queued start end skip cancel error resume ready off".split())
 VOICE_FIELDS = {
+    "tip": frozenset("brake_earlier brake_later gas_earlier gas_smooth release_smooth long short soft gradual".split()),
     "kind": frozenset("coach lap engineer test system position fuel weather pit_stop pit_entry tyre_life heat corner strategy".split()),
     "reason": frozenset((
         "stale late busy off hidden history important duplicate quiet expired superseded "
@@ -43,7 +44,7 @@ VOICE_FIELDS = {
     ) | {f"in{i}" for i in range(1, 33)} | set(adaptive.WEATHER)
       | {f"{p}{i}" for p in ("win", "lost") for i in range(1, 10)},
 }
-VOICE_LIMITS = dict(
+VOICE_LIMITS = dict(parts=7, turn_ms=300000, delta_ms=300000,
     lap=65535, zone=255, seq=2**32 - 1, age_ms=3600000, wait_ms=60000, lead_ms=60000,
     queue_ms=3600000, api_ms=3600000, offset_ms=3600000, target_ms=86400000, elapsed_ms=86400000,
 )
@@ -77,7 +78,7 @@ def parse_voice_log(raw):
         value = msg.get(key)
         if value is None:
             continue
-        if type(value) not in (int, float) or not 0 <= value <= limit:
+        if type(value) not in (int, float) or not (-limit if key == "delta_ms" else 0) <= value <= limit:
             return None
         values[key] = round(value)
     return msg["id"], values
@@ -936,7 +937,7 @@ def make_app():
         lid = getattr(engine, "lid", None)
         if not r.query.get("lid"):
             profile = base if base["car"] else None
-        elif lid != r.query["lid"] or len(points) < 18:
+        elif lid != r.query["lid"] or not points:
             return web.json_response({"waiting": True})
         else:
             async with profile_lock:
@@ -946,17 +947,17 @@ def make_app():
                     # The timing line can be crossed in the pit lane. Keep the
                     # session's guide and let TrackGuide re-lock on fresh XYZ.
                     previous = last_profile.get((sid, stable)) if sid else None
-                    if previous and previous["car"] == car and race.pit_stop and race.pit_stop.get("exitLap") == engine.lap:
+                    if previous and previous["car"] == car:
+                        # Pin across the entire stint and subsequent laps, including pit exits.
                         profile = previous
+                    elif len(points) < 18:
+                        return web.json_response({"waiting": True})
                     else:
                         profile = await asyncio.to_thread(
                             adaptive.choose, db_path, base, car, [p["pos"] for p in points], False, stable)
                     if not profile and len(all_points) >= 36:
                         trace = [p["pos"] for p in all_points[-36:]]
-                        if previous and car == previous["car"] and adaptive.matches(previous, trace):
-                            profile = previous
-                        else:
-                            profile = await asyncio.to_thread(adaptive.choose, db_path, base, car, trace, True, stable)
+                        profile = await asyncio.to_thread(adaptive.choose, db_path, base, car, trace, True, stable)
                     if getattr(engine, "lid", None) != lid:
                         return web.json_response({"waiting": True})
                     if profile:

@@ -20,17 +20,22 @@ const Approach = (() => {
     return full.t-gas.t>=1.25?'gradual':'';
   }
   function parts(row,tip){
-    const keys=[];
+    // Bit flags also identify the actual composition in the voice log.
+    const clips={};
     if(row){
       const time=Math.round(row.ms/100), d=Math.round(Math.abs(row.loss_ms)/100);
-      if(time>=10&&time<=300)keys.push('turn'+time);
-      if(!d)keys.push('same');
-      else if(d<10)keys.push((row.loss_ms>0?'lost':'win')+d);
-      else if(d<100)keys.push((row.loss_ms>0?'plus':'minus')+d);
-      else keys.push(row.loss_ms>0?'loss':'gain');
+      if(time>=10&&time<=300)clips[1]='clock'+time;
+      if(!d)clips[2]='same';
+      else if(d<10)clips[2]=(row.loss_ms>0?'slower':'faster')+d;
+      else if(d<100)clips[2]=(row.loss_ms>0?'plus':'minus')+d;
+      else clips[2]=row.loss_ms>0?'loss':'gain';
     }
-    if(tip)keys.push('tip'+tip.replaceAll('_',''));
-    return keys;
+    if(tip)clips[4]='tip'+tip.replaceAll('_','');
+    // Never announce a bare time without context. A short pair can fit even
+    // when the neutral reference reminder would make the full call too long.
+    const available=(clips[1]?1:0)|(clips[2]?2:0)|(clips[4]?4:0);
+    return [7,3,6,4,2].filter(mask=>(mask&available)===mask)
+      .map(mask=>({mask,keys:[1,2,4].filter(bit=>bit&mask).map(bit=>clips[bit])}));
   }
   // A missed sector elsewhere must not invalidate a complete turn. Retain only
   // uninterrupted crossings of both boundaries, for one subsequent lap.
@@ -77,7 +82,7 @@ const Approach = (() => {
     return {breakTrace,sample};
   }
   function create(enqueue){
-    let report=null, current=null, session=null;
+    let report=null, current=null, session=null, held=null;
     const timing=localTiming();
     const queued=new Map();
     function load(r,lap,valid){
@@ -92,13 +97,21 @@ const Approach = (() => {
       report={r,lap:{lid:lap.lid,lap:lap.lap},rows,valid};
     }
     function frame(m,trainer,age,focus){
-      current=null;
+      const last=current||held;
+      current=held=null;
       m.turnTime='';
       const f=m.f, g=trainer?.g, d=trainer?.driver, t=trainer?.before?.time;
       if(!g||!trainer.locked||trainer.reversed||trainer.wide||!Number.isFinite(t)||
          m.source!=='live'||m.state!=='running'||!(age>=0&&age<=180)||!f?.lid||!f.sid||
          f.finished||f.pitActive||m.pitStop?.active||trainer.lid!==f.lid||trainer.sid!==f.sid||
          f.gear==='R'||f.car!==g.car||!(f.speed>=25)){
+        // Preserve the loaded buffers, never the authority to speak or an
+        // unfinished measurement. A fresh matching frame must rearm playback.
+        if(g&&last&&m.source==='live'&&(m.state==='running'||m.state==='stale')&&
+           f?.lid===last.lid&&f.sid===last.sid&&g.reference===last.reference&&
+           f.car===g.car&&!f.pitActive&&!m.pitStop?.active&&!f.finished&&
+           f.gear!=='R'&&!trainer.reversed&&!trainer.wide&&f.speed>=25&&
+           (!trainer.locked||age>180||m.state==='stale'))held=last;
         timing.breakTrace(!g||trainer.reversed||f?.pitActive||m.pitStop?.active||f?.finished);
         return '';
       }
@@ -120,7 +133,7 @@ const Approach = (() => {
       const row=reviewed||previous?.rows.get(z.n);
       let tip='';
       if(row){
-        if(left<=13){
+        if(left<=15.5){
           const sign=row.loss_ms>0?'+':row.loss_ms<0?'−':'';
           m.turnTime=(row.approx?'≈ ':'')+seconds(row.ms)+' · Δ '+sign+seconds(Math.abs(row.loss_ms));
         }
@@ -133,25 +146,45 @@ const Approach = (() => {
            f.speed>referenceSpeed+1||planned?.shift>0))tip='';
       if(!tip)tip=referenceTip(z.marks);
       const text=tips[tip]||'';
-      const caption=left<=13&&left>5.4?text:'';
+      const caption=left<=15.5&&left>5.4?text:'';
       if(left<=7.5||trainer.quiet||(!tip&&!row))return caption;
-      const id=f.lid+':'+z.n;
+      const id=f.lid+':'+z.n, sid=f.sid, reference=g.reference;
       const origin=reviewed?report:previous||null;
-      current={id,origin,tip,left,at:performance.now()-age};
+      const now=performance.now();
+      current={id,origin,tip,left,at:now-age,lid:f.lid,sid,reference};
       const old=queued.get(id);
+      const timeMs=row?.ms??null, deltaMs=row?.loss_ms??null;
+      if(old&&reviewed&&old.tip===tip&&old.timeMs===timeMs&&old.deltaMs===deltaMs){
+        // A server result can confirm a preloaded local estimate verbatim.
+        // Keep its buffers and refresh just the source validity guard.
+        old.origin=origin;
+        old.check=origin.valid;
+      }
       // A report may arrive after prefetch, before the playback window. Replace
       // the estimate then, but never repeat a message that could have started.
       if(!old||reviewed&&!old.offered&&old.origin!==origin){
-        const item={origin,offered:false};
+        const item={origin,tip,timeMs,deltaMs,offered:false,check:reviewed?origin.valid:null};
         queued.set(id,item);
-        const valid=()=>current?.id===id&&queued.get(id)===item&&current.origin===origin&&current.tip===tip&&
-          (!reviewed||origin.valid())&&performance.now()-current.at<=180;
-        const ready=seconds=>{
-          if(!valid()||!(seconds>0)||current.left>13||current.left-seconds<7.5)return false;
+        const same=point=>point?.id===id&&queued.get(id)===item&&point.origin===item.origin&&point.tip===tip&&
+          point.reference===reference&&point.sid===sid&&(!item.check||item.check());
+        const valid=()=>same(current)&&performance.now()-current.at<=180;
+        const keep=()=>{
+          const point=current||held;
+          if(!same(point))return false;
+          const gap=performance.now()-point.at;
+          return gap<=1000&&point.left-gap/1000>7.5;
+        };
+        const options=parts(row,tip);
+        const paired=options.some(o=>o.mask===3);
+        const waitForFull=()=>paired&&valid()&&current.left>11&&performance.now()-now<450;
+        const ready=(seconds,mask)=>{
+          if(!valid()||!(seconds>0)||current.left>15.5||current.left-seconds<7.5)return false;
+          if(paired&&mask!=null&&(mask&3)!==3&&current.left>12.5)return false;
           item.offered=true;
           return true;
         };
-        enqueue(parts(row,tip),'corner',text||('Зона '+z.n),f,valid,15000,ready);
+        const meta={zone:z.n,options,keep,waitForFull,tip,timeMs,deltaMs};
+        enqueue(options[0].keys,'corner',text||('Зона '+z.n),f,valid,15000,ready,meta);
       }
       return caption;
     }

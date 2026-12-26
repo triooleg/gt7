@@ -160,3 +160,41 @@ for(const [age,allowed] of [[.04,true],[.08,false]]){
  assert.equal(guide.driver.slipUntil,6);
 }
 console.log('Independent throttle thresholds, transient recovery, lock and deadlines OK');
+
+// Rejoin well below flying-lap speed. Wide samples may establish the
+// direction, but the first actionable frame must be inside the normal gate.
+const outZone={...zone,start:2.6,end:9.7,v:133,entry:4.4,marks:zone.marks.map((m,i)=>{
+ const s=[200,276,313,343][i];
+ return {...m,s,t:s/60,v:[224,110,82,82][i]};
+})};
+const outProfile={...g,duration:20,length:1200,zones:[outZone],
+ path:Array.from({length:601},(_,i)=>[2*i,0,0,i/30,i*2,216])};
+function rejoin({observed=true,exit=false,surface='dry',age=.04,brake=0,gas=100,
+                 speed=154,delay=0,progress=true,pit=false,offset=8.98}={}){
+ const guide=new TrackGuide(outProfile,true),calls=[];
+ guide.driver.surface=surface;
+ guide.driver.progress=progress;
+ for(let i=-7;i<=19;i++){
+   const t=7.57+i*.05,z=offset-.1*i;
+   const car={...f,sid:'p',lid:'out',t,mono:t,seq:50+i,lap:5,gas,brake,speed,
+     pos:[200+delay+i*speed/72,0,z],pitActive:pit||observed&&i===-7,pitExit:exit};
+   const c=guide.process(car,{brake:.6,gas:.55},{brake:.46,release:.85,short:.6},1,age);
+   if(z>9||car.pitActive)assert(!guide.locked);
+   if(c?.key==='brake')calls.push({...c,start:t+age+c.wait});
+ }
+ return calls;
+}
+for(const options of [{},{observed:false,exit:true}]){
+ const calls=rejoin(options);
+ assert.equal(calls.length,1);
+ const [c]=calls;
+ assert(c.wait>=0&&c.start+c.lead<8.55);
+ assert(c.target>outZone.marks[0].t&&c.target<outZone.entry);
+ assert(c.target*60<=200+.6*(264-200));
+}
+for(const options of [{observed:false},{brake:15},{brake:3},{gas:0},{pit:true},{speed:220},
+ {speed:130},{progress:false},{surface:'wet'},{delay:15},{age:.18},{offset:12}]){
+ assert.deepEqual(rejoin(options),[],JSON.stringify(options));
+}
+assert.equal(outZone.marks[0].s,200);
+console.log('Confirmed pit exit, convergence, braking reserve and late suppression OK');

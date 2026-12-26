@@ -12,7 +12,7 @@ for(const phase of [0,1,2]){
  let losses=0,skips=[],total=0,locked=0,lap=0,until=0,overlaps=0;
  const shown=new Set(),spoken=new Set(),windows={},counts={};
  const reports=[];
- let remaining=0,playing=false,prev=0;
+ let remaining=0,playing=false,prev=0,liftAt;
  let suggestion;
  const view=approach.create((keys,kind,text,f,valid,life,ready)=>{suggestion={keys,valid,ready}});
  trainer.onSkip=(cue,reason)=>{if(reason==='late')skips.push([cue.lap,cue.zone,cue.key])};
@@ -45,7 +45,10 @@ for(const phase of [0,1,2]){
   if(suggestion?.valid()&&suggestion.ready(1.5)&&road.open(f,trainer,1.5))spoken.add(id);
   if(remaining>0){
    if(playing)remaining=Math.max(0,remaining-Math.min(.1,f.mono-prev));
-   playing=road.open(f,trainer,playing?0:Math.min(2,remaining))&&until<f.mono;
+   if(f.gas>=80)liftAt=null;
+   else liftAt??=f.mono;
+   const frame=playing&&liftAt!=null&&f.mono-liftAt<=.17?{...f,gas:80}:f;
+   playing=road.open(frame,trainer,playing?0:remaining)&&until<f.mono;
    prev=f.mono;
   }
   if(!road.open(f,trainer,0))continue;

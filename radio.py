@@ -37,6 +37,16 @@ for n in range(10, 100):
     LINES[f"plus{n}"] = turn_time("Потерял", n)
     LINES[f"minus{n}"] = turn_time("Выиграл", n)
 
+# Spoken split and signed delta are separate, shareable clips. Keep old turn
+# keys valid for installed clients. New keys avoid stale audio from disk.
+for n in range(10, 301):
+    seconds, digit = divmod(n, 10)
+    LINES[f"clock{n}"] = f"Время {seconds} " + (f"и {digit}." if digit else "ровно.")
+for n in range(1, 10):
+    fraction = {1: "одна десятая", 2: "две десятых"}.get(n, f"{n} десятых")
+    LINES[f"slower{n}"] = f"Плюс {fraction}."
+    LINES[f"faster{n}"] = f"Минус {fraction}."
+
 
 # Unit-specific pit messages are used only for plans in litres.
 def saving(tenths):

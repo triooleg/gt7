@@ -167,6 +167,17 @@ async function run(engine){
     const road=Array.from({length:41},(_,i)=>[10*i,0,0,i/5,10*i,180]);
     trainer={locked:true,index:0,before:{time:0},g:{duration:8,path:road,zones:[]}};
     if(!clearStraight(sample.f))throw Error('straight');
+    if(clearStraight(sample.f,8))throw Error('whole phrase exceeds forecast');
+    const pcm=new Float32Array(1000).fill(.2);
+    pcm.fill(0,400,460);
+    const restart=speechBreak({getChannelData:()=>pcm,sampleRate:1000},.63);
+    if(restart<.4||restart>.46)throw Error('word break');
+    const prior=current;
+    current={};
+    if(radioUnsafe({...sample.f,gas:0},40))throw Error('shift');
+    current.liftAt=performance.now()-190;
+    if(!radioUnsafe({...sample.f,gas:0},40)||!radioUnsafe({...sample.f,brake:10},40))throw Error('lift');
+    current=prior;
     trainer.g.zones=[{start:5,marks:[{t:6},{},{},{t:8}]}];
     if(clearStraight(sample.f))throw Error('braking ahead');
     trainer.g.zones=[];road[4][2]=8;

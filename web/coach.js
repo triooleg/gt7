@@ -58,6 +58,24 @@ class Driver {
     const a=p[lo],b=p[hi];
     return a[j]+(b[j]-a[j])*clamp((x-a[i])/(b[i]-a[i]||1),0,1);
   }
+  // The flying lap brake marker can lie in the pit exit lane. Only move
+  // it downstream when the car rejoins substantially below reference speed.
+  exitBrake(z,f,s,lead){
+    const br=z.marks[0];
+    if(!this.progress||!this.enabled||this.g.version!=='learned1'||this.surface!=='dry'||this.gripLoss>=4||
+       f.t<this.slipUntil||br.key!=='brake'||z.n!==1||!(br.t<10)||
+       !(f.speed>z.v+5&&f.speed<br.v*.8&&f.brake===0&&f.gas>=50))return;
+    const entry=this.interpolate(z.entry,3,4),distance=entry-br.s;
+    if(!(distance>0&&s<entry&&s>=br.s-35))return;
+    // Reserve a quarter of the reference deceleration for cold tyres,
+    // cap it at 11 m/s² and allow for acceleration through the reaction.
+    const decel=Math.min(11,.75*(br.v**2-z.v**2)/(25.92*distance));
+    const v=f.speed/3.6,accel=3.5;
+    const peak=v+accel*(lead+.1);
+    const target=Math.min(br.s+.6*distance,entry-2-(peak**2-(z.v/3.6)**2)/(2*decel));
+    if(!(target>br.s&&target>s&&target<z.marks[1].s))return;
+    return {t:this.interpolate(target,4,3),seconds:2*(target-s)/(v+Math.sqrt(v*v+2*accel*(target-s)))};
+  }
   plan(z,f,ref,t,duration,sent){
     const br=z.marks[0],last=this.plans[z.n];
     if(!this.progress||!this.enabled||!Number.isFinite(br.v)||!(z.entry>br.t)||br.t-t>10||t>z.end+2)return z;
@@ -196,7 +214,8 @@ class TrackGuide {
     if(!best||best.d>direction.wide||candidates.some(p=>
       p.d<=best.d+direction.tie&&Math.abs(this.deltaS(p.s-best.s))>direction.branch))return null;
     this.wide=best.d>direction.offset;
-    if(this.wide&&(!this.locked||f.speed<100||this.g.version!=='learned1'||
+    if(this.wide&&(!this.locked&&!(this.exiting&&best.t<=this.g.zones[0]?.marks[0].t)||
+      f.speed<100||this.g.version!=='learned1'||
       !this.g.zones.some(z=>z.marks[0].t>=best.t&&z.marks[0].t-best.t<5)))return null;
     this.index=best.index;
     return best;
@@ -212,6 +231,10 @@ class TrackGuide {
   }
   process(f,lead,duration,rate,age){
     this.reversed=false;
+    if(f?.pitActive)this.lastPit={sid:f.sid,lid:f.lid,mono:f.mono};
+    const pit=this.lastPit;
+    this.exiting=!!(f?.lid&&f.t<15&&(f.pitExit===true||
+      pit&&pit.sid===f.sid&&pit.lid===f.lid&&f.mono>=pit.mono&&f.mono-pit.mono<12));
     if(!f?.lid || f.finished || f.pitActive || f.car!==this.g.car || !Number.isFinite(f.t) ||
        !Number.isFinite(f.speed) || (f.state&&f.state!=='running')){this.reset();return}
     let crossingLap=false;
@@ -256,18 +279,21 @@ class TrackGuide {
         this.travel=Math.min(0,this.travel)+ds;
         if(this.travel<=-direction.confirm){this.reverse();return}
       }else this.travel=Math.max(0,this.travel)+ds;
-      const alignment=this.wide?direction.wideAlignment:direction.alignment;
+      const merging=!this.locked&&(this.wide||prev.offset>direction.offset);
+      const alignment=this.wide||merging?direction.wideAlignment:direction.alignment;
       // Recorded timestamps occasionally jump even when measured distance,
       // tangents, speed and live clock agree. Never bypass a branch tie.
       const timeJump=elapsed>dt*2.2+.12;
       if(ds<=0||dot<alignment*dist||elapsed<0||
+         (merging&&(point.d>=prev.offset||Math.abs(ds-dist)>.2*dist+.25))||
          (timeJump&&!(this.locked&&elapsed<=.35&&this.follows(prev,f,point)))){
         this.driver?.reset();this.locked=false;this.good=0;this.split=this.delta=null;this.quiet=false;
         if(this.travel>0)this.travel=0;
       }
     }
-    this.before={time:t,s:point.s,unit:point.unit,elapsed:f.t,mono:f.mono,seq:f.seq,pos:f.pos,brake:f.brake,speed:f.speed};
-    if(++this.good<(this.anchor?3:direction.frames)||this.travel<direction.confirm)return;
+    this.before={time:t,s:point.s,unit:point.unit,elapsed:f.t,mono:f.mono,seq:f.seq,pos:f.pos,brake:f.brake,speed:f.speed,offset:point.d};
+    // A converging pit exit can establish heading, never a lock outside 9 m.
+    if(++this.good<(this.anchor?3:direction.frames)||this.travel<direction.confirm||(!this.locked&&this.wide))return;
     const grace=this.locked ? .08 : this.anchor ? .05 : 0;
     if(this.anchor)this.good=direction.frames;
     this.anchor=null;
@@ -318,13 +344,18 @@ class TrackGuide {
       const rk=length('release')+.05<gap?'release':'short';
       for(const m of z.marks){
         const advance=m===br||m===release?lead.brake:m===full?fullLead:lead.gas;
-        const wait=eta(m.t)-advance,tag=f.lap+':'+z.n+':'+m.key;
+        const exit=this.exiting&&m===br&&!this.wide&&this.driver?.exitBrake(z,f,point.s,advance);
+        const wait=(exit?exit.seconds-age:eta(m.t))-advance,tag=f.lap+':'+z.n+':'+m.key;
         if(wait>.09||this.sent.has(tag))continue;
         this.sent.add(tag);
         const skip=reason=>this.onSkip?.({key:m.key,id:tag,lap:f.lap,zone:z.n,target:m.t,lead:advance},reason,f,age);
-        if(!Number.isFinite(wait)||wait < -grace){skip('late');continue}
+        if(!Number.isFinite(wait)||wait < (this.exiting&&m===br?0:-grace)){skip('late');continue}
         if(this.wide&&m!==br){skip('lost');continue}
         let key=m.key;
+        if(this.exiting&&m===br&&z.n===1){
+          if(f.brake!==0){skip('brake');continue}
+          if(f.speed<=z.v+5){skip('speed');continue}
+        }
         if(m===br&&f.brake>=10){skip('brake');continue}
         if(m===release){
           if(f.brake<10||length(rk)+.05>gap||(release.t-br.t)*ratio<length(br.key)+.05){skip('short');continue}
@@ -346,7 +377,7 @@ class TrackGuide {
         if(m===full&&(f.gas>=95||f.brake>(g.version==='sugo107376'&&z.n===6?40:10))){skip(f.gas>=95?'gas':'busy');continue}
         // Independent reaction times can invert very closely spaced deadlines.
         if(m===full)this.sent.add(f.lap+':'+z.n+':'+gas.key);
-        return {key,id:tag,lap:f.lap,zone:z.n,target:m.t,lead:advance,wait:Math.max(0,wait),priority:4};
+        return {key,id:tag,lap:f.lap,zone:z.n,target:exit?.t??m.t,lead:advance,wait:Math.max(0,wait),priority:4};
       }
     }
     const cue=preview||(!this.quiet&&feedback);

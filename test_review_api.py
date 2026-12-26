@@ -26,7 +26,7 @@ class ReportPin(unittest.IsolatedAsyncioTestCase):
             auth = {"Cookie":"hc=fixture"}
             async with TestClient(TestServer(app)) as c:
                 with patch.object(server, "origin", str(c.make_url("/")).rstrip("/")), \
-                        patch.object(server.adaptive, "choose", return_value=profile), \
+                        patch.object(server.adaptive, "choose", return_value=profile) as choose, \
                         patch.object(server.corners, "review", return_value=dict(rows=[], lid="one")) as review:
                     url = "/api/v1/corners?mode=stable&lid=one"
                     for name in ("analysis", "analysis.csv", "analysis/one.json", "overlay"):
@@ -41,6 +41,22 @@ class ReportPin(unittest.IsolatedAsyncioTestCase):
                         report = await (await c.get(url, headers=auth)).json()
                         self.assertEqual((report["input"], report["surface"]), ("gyro","wet"))
                     review.assert_called_once()
+                    for engine.lid in ("two","three","four"):
+                        engine.points = engine.points[:1]
+                        r = await c.get("/api/v1/training?mode=stable&lid="+engine.lid, headers=auth)
+                        self.assertEqual((await r.json())["guide"]["reference"], "ref")
+                    choose.assert_called_once()
+                    engine.sid, engine.lid = "new", "five"
+                    engine.points *= 60
+                    await c.get("/api/v1/training?mode=stable&lid=five", headers=auth)
+                    self.assertEqual(choose.call_count, 2)
+
+    def test_corner_voice(self):
+        row = dict(type="voice-log", id="one", phase="end", kind="corner", zone=8,
+                   parts=7, turn_ms=5211, delta_ms=-103, tip="long")
+        self.assertEqual(server.parse_voice_log(json.dumps(row))[1]["delta_ms"], -103)
+        for bad in [dict(tip="other"), dict(turn_ms=-1), dict(parts=8)]:
+            self.assertIsNone(server.parse_voice_log(json.dumps(row | bad)))
 
     async def test_planner_access_and_savings(self):
         with TemporaryDirectory() as d, patch.multiple(
