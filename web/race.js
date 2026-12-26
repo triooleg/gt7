@@ -125,7 +125,11 @@ dialog h2{font-size:1.1em}
  .target{padding-left:.65em}
  footer{gap:.75em;padding:0 .85em}
 }
-header #quickCoach{flex:none;min-height:2.35em;padding:0 .8em;background:var(--green);color:#111809;font-weight:800;white-space:nowrap;border-radius:.8em}
+header #quickCoach{flex:none;min-height:44px;padding:0 .8em;background:var(--green);color:#111809;font-weight:800;white-space:nowrap;border-radius:.8em}
+@media(orientation:portrait){
+ main{grid-template-rows:minmax(90px,11fr) 33fr 20fr 32fr}
+ header{grid-template-rows:1fr 44px}
+}
 header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);border:1px solid #679942}
 #quickCoach:not([hidden])+#name{font-size:1em;color:#c6d3de}
 #restoreSound{color:#ffcf87;font-size:.91em;font-weight:bold}#restoreSound:not([hidden])+#name{display:none}

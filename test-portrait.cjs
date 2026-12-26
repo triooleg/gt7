@@ -264,6 +264,12 @@ async function run(engine){
     const q=raceView.q,box=k=>q(k).getBoundingClientRect();
     const main=q('km').closest('main');
     const clipped=[...main.querySelectorAll('article,header,footer,.times,.car,.target,#fuelPanel')].filter(e=>e.scrollHeight>e.clientHeight+2||e.scrollWidth>e.clientWidth+2);
+    if(innerHeight>=740){
+     for(const id of ['quickCoach','fuelPanel','toggle','menu','raceVoice','wheels']){
+      const r=box(id);
+      if(r.width&&(r.width<44||r.height<44))throw Error(id+' too small');
+     }
+    }
     return [main.scrollWidth<=main.clientWidth+1,box('name').right<=box('lap').left,box('cue').right<=innerWidth,
      q('cue').textContent,q('pace').textContent,q('delta').textContent,clipped.map(e=>e.className||e.tagName)]
    });
