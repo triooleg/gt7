@@ -198,10 +198,20 @@ async function run(engine){
   await p.setViewportSize({width:390,height:844});
   await p.click('[aria-controls=coachPage]');
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-coach.png')});
+  assert(await p.isChecked('#coachProgress'));
+  await p.click('#coachProgress');
+  assert.equal(await p.textContent('#modeTitle'),'Тренировка стабильности');
+  assert.equal(await p.isVisible('#idealPanel'),false);
+  if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-stable.png')});
   if(audio){
    await p.click('#coachStart');
    await p.waitForFunction(()=>!!trainer);
    await p.evaluate(()=>{window.activeCoach=trainer});
+   assert(await p.evaluate(()=>!trainer.driver.progress));
+   await p.click('#coachProgress');
+   assert(await p.evaluate(()=>trainer===activeCoach&&trainer.driver.progress));
+   await p.click('#coachProgress');
+   assert(await p.evaluate(()=>trainer===activeCoach&&!trainer.driver.progress));
    await p.click('#backToRace');
    await p.locator('#toggle').click();
    assert(await p.evaluate(()=>!!trainer&&trainer===activeCoach&&sockets.length===1));
@@ -280,6 +290,7 @@ async function run(engine){
   await p.reload();
   await p.waitForSelector('#training');
   assert.equal(await p.locator('#engineerVoice').inputValue(),'irina');
+  assert.equal(await p.isChecked('#coachProgress'),false);
   await p.locator('#menu').click();
   await p.waitForSelector('#racePage');
   await p.keyboard.press('Escape');

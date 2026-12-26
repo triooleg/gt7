@@ -55,3 +55,12 @@
 #voiceJournal{margin:16px 0}
 #voiceLog{list-style:none;padding:0;max-height:38dvh;overflow:auto;font-size:14px;line-height:1.45;color:#d0dce4}
 #voiceLog li{border-top:1px solid #39434a;padding:8px 0}
+#modeCard{border:1px solid #415264;background:#182127;border-radius:14px;padding:6px 14px 12px;margin-bottom:12px}
+#training #modeCard label{justify-content:space-between;margin:0 0 6px;min-height:44px;cursor:pointer;font-size:18px;font-weight:700}
+#training #coachProgress{appearance:none;width:48px;height:28px;min-height:28px;border-radius:16px;padding:3px;background:#576577;margin:0}
+#coachProgress:before{content:'';display:block;width:22px;height:22px;border-radius:50%;background:white}
+#training #coachProgress:checked{background:var(--lime)}
+#coachProgress:checked:before{transform:translateX(20px);background:#17200c}
+#modeTitle{color:var(--lime)}
+#modeCard:has(input:not(:checked)) #modeTitle{color:#83ceff}
+#modeCard #modeHint{margin:5px 0 0;font-size:14px;line-height:1.4}

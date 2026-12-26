@@ -752,6 +752,7 @@ def make_app():
             raise web.HTTPNotFound()
         base = json.loads(path.read_text(encoding="utf8")) if path.is_file() else adaptive.starter()
         engine = race.engine
+        stable = r.query.get("mode") == "stable"
         all_points = getattr(engine, "points", [])
         points = all_points[:60]
         sid = getattr(engine, "sid", None)
@@ -762,35 +763,41 @@ def make_app():
             return web.json_response({"waiting": True})
         else:
             async with profile_lock:
-                profile = profiles.get(lid)
+                profile = profiles.get((lid, stable))
                 car = points[0]["car"]
                 if profile is None:
                     # The timing line can be crossed in the pit lane. Keep the
                     # session's guide and let TrackGuide re-lock on fresh XYZ.
-                    previous = last_profile.get(sid) if sid else None
+                    previous = last_profile.get((sid, stable)) if sid else None
                     if previous and previous["car"] == car and race.pit_stop and race.pit_stop.get("exitLap") == engine.lap:
                         profile = previous
                     else:
                         profile = await asyncio.to_thread(
-                            adaptive.choose, db_path, base, car, [p["pos"] for p in points])
+                            adaptive.choose, db_path, base, car, [p["pos"] for p in points], False, stable)
                     if not profile and len(all_points) >= 36:
                         trace = [p["pos"] for p in all_points[-36:]]
                         if previous and car == previous["car"] and adaptive.matches(previous, trace):
                             profile = previous
                         else:
-                            profile = await asyncio.to_thread(adaptive.choose, db_path, base, car, trace, True)
+                            profile = await asyncio.to_thread(adaptive.choose, db_path, base, car, trace, True, stable)
                     if getattr(engine, "lid", None) != lid:
                         return web.json_response({"waiting": True})
                     if profile:
-                        profiles.clear()
-                        profiles[lid] = profile
-                        last_profile.clear()
-                        last_profile[sid] = profile
+                        for cache, current in ((profiles, lid), (last_profile, sid)):
+                            for key in list(cache):
+                                if key[0] != current:
+                                    del cache[key]
+                            cache[current, stable] = profile
         if not profile:
             return web.json_response({"learning": True, "lid": lid})
         learned = profile["version"] == "learned1"
-        variants = adaptive.turn_lines(profile, (0,) + adaptive.SHIFTS if learned else adaptive.SHIFTS)
+        shifts = () if stable else adaptive.SHIFTS
+        variants = adaptive.turn_lines(profile, (0,) + shifts if learned else shifts)
         allowed.update(variants)
+        if stable:
+            return web.json_response(dict(lid=lid, guide=profile if learned else None,
+                                          variants=variants, pending=False, ideal=None),
+                                     headers={"Cache-Control": "no-store"})
         key = profile["reference"], lid
         if key not in analyses and not any(not task.done() for task in analyses.values()):
             analyses.clear()

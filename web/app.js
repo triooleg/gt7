@@ -540,11 +540,36 @@ function playWeather(m,f,age){
  alerts.shift();
  speak({id:'weather-'+Date.now(),logKind:'weather',priority:2,buffer:item.buffer,text:weatherLines[item.key],ttl:1});
 }
-$('adaptive').checked=prefs.getItem('adaptive')!=='off';
-$('adaptive').onchange=()=>{prefs.setItem('adaptive',$('adaptive').checked?'on':'off');trainer?.driver?.reset()};
+const progressSwitch=$('coachProgress'),autoReaction=$('autoReaction');
+let modeRevision=0;
+const legacyAdaptive=prefs.getItem('adaptive');
+progressSwitch.checked=(prefs.getItem('coachProgress')??legacyAdaptive)!=='off';
+autoReaction.checked=(prefs.getItem('autoReaction')??legacyAdaptive)!=='off';
+autoReaction.onchange=()=>prefs.setItem('autoReaction',autoReaction.checked?'on':'off');
+function renderMode(){
+ const speed=progressSwitch.checked;
+ txt('modeTitle',speed?'Тренировка скорости':'Тренировка стабильности');
+ txt('modeHint',speed?'Улучшаем время по лучшим участкам с учётом темпа и сцепления.':
+   'Повторяем лучший полный круг. Скорость входа и точки педалей фиксированы, даже при смене покрытия.');
+ $('idealPanel').hidden=!speed;
+}
+renderMode();
+progressSwitch.onchange=()=>{
+ const speed=progressSwitch.checked;
+ prefs.setItem('coachProgress',speed?'on':'off');
+ renderMode();
+ // Ignore late responses from the other mode without restarting audio or rearming sent cues.
+ modeRevision++;fetching=false;nextAttempt=0;
+ txt('ideal','Лучшие участки');txt('sectors','');
+ if(!trainer)return;
+ const d=trainer.driver;
+ d.progress=speed;d.plans={};d.ideal=null;
+ if(guide.car===baseGuide.car)confirmed='';
+};
 function attachGuide(profile){
  guide=profile;
  trainer=new TrackGuide(guide,true);
+ trainer.driver.progress=progressSwitch.checked;
  trainer.onSkip=(cue,reason,f,age)=>logVoice({id:f.lid+cue.id,text:guide.lines[cue.key],cue,seq:f.seq,age},'skip',reason);
  txt('profileName','Мои ориентиры · '+guide.name);
  txt('profileTime',fmt(guide.times[0][1]));
@@ -552,11 +577,12 @@ function attachGuide(profile){
  txt('ideal','Лучшие участки');txt('sectors','');
 }
 async function refreshTraining(f){
- const token=job,lap=f.lid,query=voiceQuery();
- const valid=()=>token===job&&activeLap===lap&&!!trainer;
+ const token=job,revision=modeRevision,lap=f.lid,query=voiceQuery();
+ const speed=progressSwitch.checked;
+ const valid=()=>token===job&&revision===modeRevision&&activeLap===lap&&!!trainer;
  fetching=true;nextAttempt=performance.now()+1800;
  try{
-  const data=await bounded(get('training?lid='+encodeURIComponent(lap)),10000);
+  const data=await bounded(get('training?lid='+encodeURIComponent(lap)+'&mode='+(speed?'speed':'stable')),10000);
   if(!valid()||data.waiting||data.lid!==lap)return;
   if(data.learning){
    nextAttempt=performance.now()+5000;
@@ -580,7 +606,7 @@ async function refreshTraining(f){
   const changed=guide.reference!==profile.reference;
   // Activate pedals immediately. A missing speed clip only suppresses that introduction.
   if(profile.version==='learned1'){
-    const needed=weather.surface==='dry'?0:weather.surface==='damp'?-3:-6;
+    const needed=!speed||weather.surface==='dry'?0:weather.surface==='damp'?-3:-6;
     const primary=profile.zones.map(z=>(z.side==='Правый'?'r':'l')+(z.v+needed));
     keys.sort((a,b)=>Number(primary.includes(b))-Number(primary.includes(a)));
   }
@@ -596,7 +622,7 @@ async function refreshTraining(f){
   }
   Object.assign(guide.lines,data.variants);
   confirmed=lap;learning='';
-  if(data.ideal){
+  if(speed&&data.ideal){
     trainer.driver.ideal=data.ideal;
     txt('ideal','Цель '+fmt(data.ideal.total_ms)+' · резерв '+(data.ideal.gain_ms/1000).toFixed(3)+' с · кругов '+data.ideal.laps);
     txt('sectors',data.ideal.sections.map(s=>'Участок '+s.n+' · '+fmt(s.ms)+' · круг '+s.lap+' ('+fmt(s.lap_ms)+') · резерв '+((s.reference_ms-s.ms)/1000).toFixed(3)+' с').join(' / '));
@@ -604,7 +630,7 @@ async function refreshTraining(f){
   await Promise.all([prepare(),prepare()]);
   if(valid())nextAttempt=data.pending?performance.now()+5000:Infinity;
  }catch{if(valid())nextAttempt=performance.now()+4000}
- finally{if(token===job)fetching=false}
+ finally{if(token===job&&revision===modeRevision)fetching=false}
 }
 let trainer=null,guide=null,clips={},duration={},job=0,loading=false;
 let offsets=[];
@@ -722,10 +748,11 @@ function updateCoach(m,f,age){
    d.lastStop=m.pitStop.id;d.samples=[];d.coldUntil=f.mono+30;
  }
  d.gripLoss=m.stint?.loss||0;
- d.enabled=$('adaptive').checked;d.surface=weather.surface;
- const lead={brake:.48+$('trimBrake').value/1000+d.correction('brake'),gas:.55+$('trimGas').value/1000+d.correction('gas')};
- txt('adaptiveStatus',weather.status+(d.enabled?' · замеров реакции '+d.reactions.brake.length+' / '+d.reactions.gas.length:'')+(f.t<d.slipUntil?' · скольжение':''));
- const summary=' · тормоз '+Math.round(lead.brake*1000)+' мс · газ '+Math.round(lead.gas*1000)+' мс';
+ d.surface=weather.surface;
+ const correction=key=>autoReaction.checked?d.correction(key):0;
+ const lead={brake:.48+$('trimBrake').value/1000+correction('brake'),gas:.55+$('trimGas').value/1000+correction('gas')};
+ txt('adaptiveStatus',weather.status+(autoReaction.checked?' · замеров реакции '+d.reactions.brake.length+' / '+d.reactions.gas.length:'')+(f.t<d.slipUntil?' · скольжение':''));
+ const summary=(d.progress?' · Скорость':' · Стабильность')+' · тормоз '+Math.round(lead.brake*1000)+' мс · газ '+Math.round(lead.gas*1000)+' мс';
  const waiting=f.finished?'Финиш':m.state!=='running'||!f.lid||m.source!=='live'?'Жду заезд':
   m.pitStop?.active?'Пит-стоп':learning===f.lid?'Жду полный круг':baseGuide.reference&&confirmed!==f.lid?'Изучаю трассу':
   f.car!==guide.car?'Другая машина':ctx.state!=='running'?'Вернуть звук':age>.18?'Синхронизация':'';
@@ -794,6 +821,7 @@ function openPanel(id){
  for(const [control,target] of [['config','audioPage'],['training','coachPage'],
      ['candidate','referenceSlot'],['info','diagnostics'],['diag','diagnostics'],['voiceJournal','diagnostics'],['directTest','diagnostics']])
   moveControl(control,target);
+ $('coachPage').prepend($('training'));
  $('config').open=true;
  $('noProfile').hidden=!!guide;
  $('panelFull').hidden=!document.fullscreenEnabled;

@@ -64,9 +64,10 @@ def matches(guide, trace):
     return True
 
 
-def choose(db_path, base, car, trace, rejoin=False):
+def choose(db_path, base, car, trace, rejoin=False, fastest=False):
     from learn_track import make_guide
-    if car == base["car"] and matches(base, trace):
+    pinned = car == base["car"] and matches(base, trace)
+    if pinned and not fastest:
         return base
     if not trace:
         return None
@@ -75,6 +76,8 @@ def choose(db_path, base, car, trace, rejoin=False):
         laps = db.execute("""SELECT l.id,l.ms FROM laps l JOIN sessions s ON l.sid=s.id
                            WHERE s.car=? AND l.reason='candidate' AND l.ms>0 ORDER BY l.ms""", (car,))
         for lid, ms in laps:
+            if pinned and ms >= base["times"][0][1]:
+                break
             first = db.execute("SELECT data FROM samples WHERE lid=? ORDER BY id LIMIT 1", (lid,)).fetchone()
             if not first:
                 continue
@@ -93,7 +96,7 @@ def choose(db_path, base, car, trace, rejoin=False):
                 for z in g["zones"]:
                     g["lines"]["in"+str(z["n"])] = variant(z)[1]
                 return g
-    return None
+    return base if pinned else None
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 class Driver {
   constructor(g){
-    this.g=g;this.enabled=true;this.surface='dry';
+    this.g=g;this.enabled=true;this.progress=true;this.surface='dry';
     this.reactions={brake:[],gas:[]};this.samples=[];this.reset();
   }
   reset(){
@@ -55,7 +55,7 @@ class Driver {
   }
   plan(z,f,ref,t,duration,sent){
     const br=z.marks[0],last=this.plans[z.n];
-    if(!this.enabled||!Number.isFinite(br.v)||!(z.entry>br.t)||br.t-t>10||t>z.end+2)return z;
+    if(!this.progress||!this.enabled||!Number.isFinite(br.v)||!(z.entry>br.t)||br.t-t>10||t>z.end+2)return z;
     if(last&&last.lap===f.lap&&last.surface===this.surface&&(sent.has(f.lap+':'+z.n+':'+br.key)||f.brake>=10||t>=br.t))return last;
     const best=this.ideal?.sections[z.n-1];
     const wet=({dry:0,damp:1,wet:2,heavy:3})[this.surface]||0;
