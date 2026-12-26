@@ -343,6 +343,17 @@ async function run(engine){
     if(current.id!=='before-turn-2')throw Error('position blocked introduction');
     cancel();
     clearInterval(pump);
+    window.parked={...report,id:'parked',last_ms:sample.f.last};
+    ws.onmessage({data:JSON.stringify(parked)});
+    frame({...sample,state:'pause',generation:7,f:{...sample.f,frozen:true}});
+   });
+   await p.waitForFunction(()=>!!node&&current?.id==='parked');
+   await p.evaluate(()=>node.stop());
+   await p.waitForFunction(()=>!node&&!lapReport);
+   await p.evaluate(()=>{
+    push();
+    ws.onmessage({data:JSON.stringify(parked)});
+    if(lapReport)throw Error('repeated lap after reconnect');
     sample.f.finished=true;
     const result={...report,finished:true,priority:3,id:'final-lap',lap:4,ttl:30};
     ws.onmessage({data:JSON.stringify(result)});

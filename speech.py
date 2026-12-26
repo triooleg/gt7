@@ -17,6 +17,26 @@ _synthesis = Lock()
 _active = {}
 
 
+@functools.lru_cache(maxsize=1)
+def _allocator_trim():
+    # The production container uses glibc. Other platforms have no dependency
+    # on this optional hook. Resolve it only on the first Linux synthesis.
+    if sys.platform.startswith("linux"):
+        import ctypes
+        trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
+        if trim is not None:
+            trim.argtypes = (ctypes.c_size_t,)
+            trim.restype = ctypes.c_int
+            return trim
+    return None
+
+
+def _release_buffers():
+    trim = _allocator_trim()
+    if trim is not None:
+        trim(0)
+
+
 def model(name):
     if name in SPEAKERS:
         return "uk_UA-ukrainian_tts-medium"
@@ -42,10 +62,16 @@ def synthesizer(key, ukrainian=False):
         import json
         import onnxruntime as ort
         from piper_tts import PiperConfig, PiperVoice
-        _active.clear()
+        if _active:
+            _active.clear()
+            _release_buffers()
         options = ort.SessionOptions()
         options.intra_op_num_threads = 2
         options.inter_op_num_threads = 1
+        # Each race update has a different phoneme count. Avoid keeping
+        # high-water workspaces and allocation patterns across sentences.
+        options.enable_cpu_mem_arena = False
+        options.enable_mem_pattern = False
         path = f"/model/{key}.onnx"
         spec = json.loads(Path(path + ".json").read_text())
         if ukrainian and spec["phoneme_type"] == "espeak":
@@ -118,18 +144,22 @@ class Speech:
             text = translate(text).lower().replace("’", "'")
         text = re.sub(r"\d+", lambda m: num2words(int(m[0]), lang="uk" if uk else "ru"), text)
         with _synthesis:
-            voice = synthesizer(model(self.name), uk)
-            buf = io.BytesIO()
-            with wave.open(buf, "wb") as out:
-                voice.synthesize_wav(
-                    text,
-                    out,
-                    syn_config=SynthesisConfig(
-                        speaker_id=SPEAKERS.get(self.name),
-                        length_scale=getattr(self, "scale", 0.93)
-                    ),
-                )
-            return buf.getvalue()
+            try:
+                buf = io.BytesIO()
+                with wave.open(buf, "wb") as out:
+                    synthesizer(model(self.name), uk).synthesize_wav(
+                        text,
+                        out,
+                        syn_config=SynthesisConfig(
+                            speaker_id=SPEAKERS.get(self.name),
+                            length_scale=getattr(self, "scale", 0.93)
+                        ),
+                    )
+                return buf.getvalue()
+            finally:
+                # Still inside the synthesis lock, on the existing executor.
+                # Return free pages before a different client loads its model.
+                _release_buffers()
 
     def close(self):
         if self.proc:

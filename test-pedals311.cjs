@@ -1,0 +1,127 @@
+'use strict';
+const assert=require('node:assert/strict');
+const Guide=require('./web/coach.js');
+
+const zone=(n,t)=>({n,start:t-.4,end:t+3.3,v:100,side:'Правый',
+  marks:['brake','release','gas','full'].map((key,i)=>({key,t:t+i,s:40*(t+i)}))});
+const g={car:42,version:'learned1',length:480,duration:12,zones:[zone(1,2)],
+  path:Array.from({length:13},(_,i)=>[40*i,0,0,i,40*i,144])};
+const duration={brake:.5,gas:.5,full:.65,release:.7,short:.4,quick:.35};
+function trial(profile=g){
+  const trainer=new Guide(profile,true),cues=[],skips=[];
+  trainer.onSkip=(c,r)=>skips.push(c.key+':'+r);
+  function step(i,extra={},age=.04){
+    const f={sid:'s',lid:'a',car:42,lap:1,t:i/20,mono:i/20,seq:i,pos:[2*i,0,0],
+      speed:144,wheelKmh:[144,144,144,144],brake:0,gas:0,...extra};
+    const cue=trainer.process(f,{brake:.48,gas:.55,full:.55},duration,1,age);
+    if(cue?.priority===4)cues.push(cue.key);
+    return trainer.locked;
+  }
+  return {trainer,cues,skips,step};
+}
+{
+  const {step,cues}=trial();
+  assert(!step(26));assert(!step(27));assert(step(28));
+  for(let i=28;i<=40;i++)step(i);
+  assert.deepEqual(cues,['brake']);
+}
+for(const bad of [{gear:'R'},{pitExit:true},{speed:85},{mono:1},{pos:[54,0,7]},{seq:26}]){
+  const {step,cues}=trial();
+  step(26);step(27,bad);
+  assert(!step(28));assert.deepEqual(cues,[]);
+}
+{
+  const {step,cues,skips}=trial();
+  for(let i=29;i<=40;i++)step(i);
+  assert.deepEqual(cues,[]);assert(skips.includes('brake:late'));
+}
+for(const mode of ['dry','wet','spin','partial','ongoing','cold','delayed','late','braking']){
+  const {trainer,step,cues,skips}=trial();
+  if(mode==='wet')trainer.driver.surface='wet';
+  if(mode==='cold')trainer.driver.coldUntil=10;
+  for(let i=26;i<=100;i++){
+    let extra={};
+    if(i>=51&&i<=58)extra=mode==='spin'?{gas:85,wheelKmh:[144,144,180,180]}:
+      {brake:90,wheelKmh:[98,144,144,144]};
+    if(i>58){
+      if(mode==='partial')extra={wheelKmh:[144,144,144]};
+      if(mode==='ongoing')extra={wheelKmh:[144,144,184,144]};
+      if(mode==='braking')extra={brake:82};
+      if(mode==='delayed'&&i<66||mode==='late'&&i<67)extra={wheelKmh:null};
+    }
+    step(i,extra);
+  }
+  assert.equal(cues[0],'brake');
+  assert(trainer.driver.slipUntil>5);
+  if(['dry','delayed'].includes(mode))assert.deepEqual(cues,['brake','gas','full'],mode);
+  else if(mode==='late')assert.deepEqual(cues,['brake','full']);
+  else{
+    assert(!cues.some(k=>['gas','quick','full'].includes(k)),mode);
+    assert.equal(skips.filter(k=>k===(mode==='braking'?'full:brake':'full:slip')).length,1);
+  }
+}
+{
+  const {step,cues,skips}=trial({...g,zones:[zone(1,2),zone(2,5)]});
+  for(let i=26;i<=100;i++)step(i);
+  assert.deepEqual(cues,['brake','gas','brake']);
+  assert(skips.includes('full:short'));
+}
+console.log('Flying start, grip recovery, deadlines and brake priority OK');
+
+// Optional local replay: node test-pedals311.cjs <race.json> <profile.json> <dur.json>
+// Simulate profile availability at 800 ms and uninterrupted 20 Hz delivery.
+// The frozen twelfth lap is excluded. This measures scheduling only.
+function replay(race,profile,audio){
+  const read=file=>JSON.parse(require('node:fs').readFileSync(file,'utf8'));
+  const frames=read(race).samples,g=read(profile),dur=read(audio);
+  for(let phase=0;phase<3;phase++){
+    const trainer=new Guide(g,true),d=trainer.driver,skip={},pedals=new Set(),gas=new Set(),seven=[];
+    const pending=[],errors={brake:[],gas:[]};
+    let brake=0,overlap=0,end=-Infinity,first,prev;
+    trainer.onSkip=(c,reason)=>{
+      const k=c.key+'_'+reason;
+      skip[k]=(skip[k]||0)+1;
+    };
+    for(let i=phase;i<frames.length;i+=3){
+      const f=frames[i];
+      if(f.lap>11)break;
+      if(f.lap===1&&f.t<.8)continue;
+      const lead={brake:.48+d.correction('brake'),gas:.55+d.correction('gas'),full:.55+d.correction('full')};
+      const c=trainer.process(f,lead,dur,1,.04);
+      if(!first&&trainer.locked)first=f.t;
+      // Interpolate the actual crossing of the planned station on the replay.
+      // Ignore gaps and lap seams. Positive error means a later-than-planned cue.
+      const pos=trainer.locked?trainer.before:null;
+      if(!pos||!prev||prev.lap!==f.lap||f.mono-prev.mono>.15||pos.time<=prev.time)pending.length=0;
+      while(pending.length&&pending[0].target<=pos.time){
+        const p=pending.shift();
+        const at=prev.mono+(f.mono-prev.mono)*(p.target-prev.time)/(pos.time-prev.time);
+        errors[p.type].push(Math.round((p.start+p.lead-at)*1000));
+      }
+      prev=pos&&{lap:f.lap,time:pos.time,mono:f.mono};
+      if(c?.priority!==4)continue;
+      assert(!pedals.has(c.id));
+      pedals.add(c.id);
+      const start=f.mono+.04+c.wait;
+      if(start<end)overlap++;
+      end=start+dur[c.key];
+      d.heard(c,start);
+      const type=['brake','soft'].includes(c.key)?'brake':['gas','quick','full'].includes(c.key)?'gas':null;
+      if(type)pending.push({start,type,target:c.target,lead:c.lead});
+      if(type==='brake')brake++;
+      if(type==='gas'){
+        gas.add(c.lap+':'+c.zone);
+        if(c.zone===7)seven.push(c.lap);
+      }
+    }
+    const jitter={};
+    for(const [k,list] of Object.entries(errors)){
+      const a=list.map(Math.abs).sort((a,b)=>a-b);
+      jitter[k]={count:a.length,medianMs:a[Math.floor(a.length*.5)],p95ms:a[Math.floor(a.length*.95)]};
+    }
+    console.log({phase,first,brake,gas:gas.size,seven,skip,overlap,jitter});
+    assert.equal(brake,121);assert.equal(overlap,0);
+    assert(gas.size>=105&&seven.length>=8);
+  }
+}
+if(process.argv[2])replay(...process.argv.slice(2));

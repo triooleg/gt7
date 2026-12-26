@@ -56,7 +56,7 @@ function showLevels(){
 }
 showLevels();
 const phases={queued:'В очереди',start:'Запуск',end:'Завершено',skip:'Пропуск',cancel:'Прервано',error:'Ошибка',resume:'Возобновление',ready:'Готово',off:'Выключено'};
-const reasons={stale:'задержка данных',late:'поздно',busy:'занят канал',off:'звук выключен',hidden:'в фоне',history:'история',important:'фильтр',duplicate:'повтор',quiet:'зона поворота',expired:'срок истёк',superseded:'другая команда',pause:'пауза',disconnect:'нет связи',device:'аудиоустройство',suspended:'звук приостановлен',blocked:'нужно касание',network:'сеть',decode:'формат звука',missing:'нет записи',timeout:'тайм-аут',car:'другая машина',finish:'финиш',profile:'нет профиля',loading:'загрузка',brake:'тормоз уже нажат',gas:'газ уже нажат',speed:'превышение скорости',short:'короткий интервал',sync:'синхронизация',locked:'на трассе',reverse:'обратное движение',lost:'поиск позиции',start:'включение',change:'смена голоса',muted:'нулевая громкость',session:'смена заезда',retry:'повтор'};
+const reasons={stale:'задержка данных',late:'поздно',busy:'занят канал',off:'звук выключен',hidden:'в фоне',history:'история',important:'фильтр',duplicate:'повтор',quiet:'зона поворота',expired:'срок истёк',superseded:'другая команда',pause:'пауза',disconnect:'нет связи',device:'аудиоустройство',suspended:'звук приостановлен',blocked:'нужно касание',network:'сеть',decode:'формат звука',missing:'нет записи',timeout:'тайм-аут',car:'другая машина',finish:'финиш',profile:'нет профиля',loading:'загрузка',brake:'тормоз уже нажат',slip:'проскальзывание колёс',gas:'газ уже нажат',speed:'превышение скорости',short:'короткий интервал',sync:'синхронизация',locked:'на трассе',reverse:'обратное движение',lost:'поиск позиции',start:'включение',change:'смена голоса',muted:'нулевая громкость',session:'смена заезда',retry:'повтор'};
 let current=null,serial=0;
 const recent=[],outbox=[],sentLog=[];
 let logTimer;
@@ -156,7 +156,7 @@ async function recover(gesture=false){
   if(enabled&&!document.hidden){audioStatus(true);systemLog('error','blocked')}
  }finally{recovering=false}
 }
-let lapReport=null;
+let lapReport=null,completedReport=null;
 const raceUpdates=new Map();
 let fuelVersion=null;
 function outdated(e){
@@ -192,7 +192,12 @@ function prefetchRadio(r){
  (event.load?event.load():audioBuffer(api+'audio/'+event.id+voiceQuery(),4500))
   .then(b=>{r.buffer=b}).catch(()=>{}).finally(()=>{r.loading=false});
 }
+function pausedResult(e){
+ return state==='pause'&&e?.kind==='lap_result'&&!e.finished&&radioFrame?.sid===e.sid&&
+   radioFrame?.lap===e.lap+1&&radioFrame.last===e.last_ms;
+}
 function finishAllowed(e){
+ if(pausedResult(e))return true;
  return e?.kind==='lap_result'&&e.finished&&(!radioFrame?.sid||radioFrame.sid===e.sid)&&
    (radioFrame?.finished||!radioFrame?.sid)&&['running','pause','menu','unconfirmed'].includes(state);
 }
@@ -330,7 +335,7 @@ async function speak(e,test=false){
    if(token!==epoch)return;
    logVoice(e,'end',undefined,{elapsed_ms:Math.round(performance.now()-current.began)});
    current=null;
-   if(report)lapReport=null;
+   if(report){completedReport=e.id;lapReport=null}
    guideSound=false;node=null;priority=0;testing=false;
    send(e.cue?'coach-played':'played');
    txt('speaker',enabled?'ИНЖЕНЕР　/　НА СВЯЗИ':'ПРОВЕРКА ЗАВЕРШЕНА');
@@ -406,10 +411,11 @@ function playLapReport(f){
   if(r.playing)cancel(false,"session");else logVoice(r.event,"skip",ttl<=0?"expired":"session");
   lapReport=null;return;
  }
+ const parked=pausedResult(r.event);
  if(r.playing||r.loading||blocked||priority||testing||document.hidden||$('historyDialog').open||
-    (!r.event.finished&&(state!=='running'||performance.now()-last>750||trainer?.quiet)))return;
- if(!r.event.finished&&!clearStraight(f,((r.buffer?.duration||2)-r.offset)/(+$('rate').value)))return;
- speak({...r.event,ttl,longRadio:!r.event.finished});
+    (!r.event.finished&&!parked&&(state!=='running'||performance.now()-last>750||trainer?.quiet)))return;
+ if(!r.event.finished&&!parked&&!clearStraight(f,((r.buffer?.duration||2)-r.offset)/(+$('rate').value)))return;
+ speak({...r.event,ttl,longRadio:!r.event.finished&&!parked});
 }
 let identity=null,identityDue=0,identityBusy=false;
 function displayNames(s){
@@ -470,7 +476,12 @@ function frame(m){
  }else{fastestTransit=Infinity;backlog=0}
  if(guideSound&&(backlog>180||m.age>180||!m.f?.lid)&&!testing)cancel(true,'stale');
 
- if((state!==m.state||generation!==m.generation)&&!testing&&!keepFinish)cancel(false,'session');
+ if((state!==m.state||generation!==m.generation)&&!testing&&!keepFinish){
+  const keepLap=!!sid&&sid===lapReport?.event.sid&&['running','pause'].includes(m.state)&&
+    m.f.lap===lapReport.event.lap+1;
+  cancel(keepLap,'session');
+  if(keepLap)raceUpdates.clear();
+ }
  state=m.state;generation=m.generation;
  fuelVersion=m.plan?.version??null;
  if(outdated(current))cancel(true,'session');
@@ -489,7 +500,7 @@ function frame(m){
  updateCoach(m,f,clock&&f.mono?age/1000:Infinity);
  if((current?.kind==='position'&&(f.brake>2||f.gridPosition!==current.position||trainer&&!trainer.locked))||
     (current?.longRadio&&radioUnsafe(f,age))||
-    (trainer?.quiet&&!current?.cue&&current?.priority<=2&&!testing))
+    (trainer?.quiet&&!pausedResult(current)&&!current?.cue&&current?.priority<=2&&!testing))
    cancel(true,'superseded');
  identifyRace(m);
  playWeather(m,f,age);
@@ -546,7 +557,7 @@ function connect(){
   if(m.kind==='position'||m.kind==='grid')raceView.position(m);
   if(enabled&&(m.kind==='straight'||m.kind==='grid'||m.kind==='position'||m.kind==='fuel'||m.kind==='pit_stop'||m.kind==='pit_entry'||m.kind==='tyre_life')){queueUpdate(m);return}
   if(m.kind==='lap_result'&&enabled){
-   if(m.id===lapReport?.event.id||m.id===seen){logVoice(m,'skip','duplicate');return}
+   if(m.id===lapReport?.event.id||m.id===completedReport){logVoice(m,'skip','duplicate');return}
    if(lapReport){
     if(!m.finished&&(lapReport.event.finished||lapReport.event.lap>=m.lap)){logVoice(m,'skip','stale');return}
     if(lapReport.playing)cancel(false,'superseded');else logVoice(lapReport.event,'skip','superseded');
@@ -736,9 +747,14 @@ async function refreshTraining(f){
  fetching=true;nextAttempt=performance.now()+1800;
  try{
   const data=await bounded(get('training?lid='+encodeURIComponent(lap)+'&mode='+(speed?'speed':'stable')+'&input='+cornerView.input()+'&surface='+weather.surface+'&reaction='+Number(autoReaction.checked)),10000);
-  if(!valid()||data.waiting||data.lid!==lap)return;
+  if(!valid())return;
+  const early=f.t>=0&&f.t<3&&f.speed>50;
+  if(data.waiting||data.lid!==lap){
+   if(early)nextAttempt=performance.now()+240;
+   return;
+  }
   if(data.learning){
-   nextAttempt=performance.now()+5000;
+   nextAttempt=performance.now()+(early?400:5000);
    if(confirmed===lap&&trainer.sid===f.sid&&guide.car===f.car)return;
    confirmed='';learning=lap;
    txt('profileName','Изучаю трассу');txt('profileTime','—');txt('targets','Нужен полный круг с торможением и разгоном.');
@@ -927,7 +943,7 @@ function updateCoach(m,f,age){
  d.surface=weather.surface;
  const correction=key=>autoReaction.checked?d.correction(key):0;
  const lead={brake:.48+$('trimBrake').value/1000+correction('brake'),gas:.55+$('trimGas').value/1000+correction('gas'),full:.55+$('trimGas').value/1000+correction('full')};
- txt('adaptiveStatus',weather.status+(autoReaction.checked?' · замеров реакции '+d.reactions.brake.length+' / '+d.reactions.gas.length:'')+(f.t<d.slipUntil?' · скольжение':''));
+ txt('adaptiveStatus',weather.status+(autoReaction.checked?' · замеров реакции '+d.reactions.brake.length+' / '+d.reactions.gas.length:'')+(f.t<d.slipUntil&&d.gripBlocked(f)?' · скольжение':''));
  const summary=(d.progress?' · Скорость':' · Стабильность')+' · тормоз '+Math.round(lead.brake*1000)+' мс · газ '+Math.round(lead.gas*1000)+' мс · полный газ '+Math.round(lead.full*1000)+' мс';
  const waiting=f.finished?'Финиш':m.state!=='running'||!f.lid||m.source!=='live'?'Жду заезд':
   m.pitStop?.active?'Пит-стоп':learning===f.lid?'Жду полный круг':baseGuide.reference&&confirmed!==f.lid?'Изучаю трассу':

@@ -8,6 +8,7 @@ class Driver {
   }
   reset(){
     this.pending=this.braking=null;this.hardAt=-Infinity;this.plans={};this.slip=0;this.slipUntil=0;
+    this.spinUntil=0;this.rolling=null;
   }
   heard(c,when){
     const pedal=({soft:'brake',brake:'brake',quick:'gas',gas:'gas',full:'full'})[c.key];
@@ -33,10 +34,19 @@ class Driver {
         this.pending=null;
       }else this.pending.last=f.mono;
     }
-    const slip=f.speed>45&&f.wheelKmh?.some(v=>v>0&&
-      ((f.brake>30&&v<f.speed*.82)||(f.gas>45&&v>f.speed*1.18)));
+    const spin=f.speed>45&&f.gas>45&&f.wheelKmh?.some(v=>v>f.speed*1.18);
+    const slip=spin||f.speed>45&&f.brake>30&&f.wheelKmh?.some(v=>v>0&&v<f.speed*.82);
+    if(spin)this.spinUntil=f.t+3;
     this.slip=slip?this.slip+1:0;
     if(this.slip>=4)this.slipUntil=f.t+3;
+    // Only a braking lock-up can recover early. Keep the conservative grip
+    // estimate for planning and require fresh evidence from all four wheels.
+    if(f.t<this.slipUntil&&this.surface==='dry'&&f.wheelKmh?.length===4&&
+       f.wheelKmh.every(v=>Number.isFinite(v)&&Math.abs(v-f.speed)<=f.speed*.10)){
+      const r=this.rolling;
+      if(!r||!(f.t>r.last&&f.t-r.last<=.12))this.rolling={start:f.t,last:f.t,count:1};
+      else{r.last=f.t;r.count++}
+    }else this.rolling=null;
     this.fuel=f.capacity>0?f.fuel/f.capacity:null;
     this.temp=f.tyres?.every(Number.isFinite)&&f.tyres.length===4?f.tyres.reduce((a,b)=>a+b)/4:null;
     if(f.brake>=75)this.hardAt=f.t;
@@ -50,6 +60,12 @@ class Driver {
       if(this.samples.length>30)this.samples.shift();
     }
     this.braking=f;
+  }
+  gripBlocked(f){
+    if(this.slip)return true;
+    if(f.t>=this.slipUntil)return false;
+    return f.t<this.spinUntil||this.surface!=='dry'||this.gripLoss>=4||this.coldUntil>f.mono||
+      !(this.rolling?.count>=3&&f.t-this.rolling.start>=.09);
   }
   interpolate(x,i,j){
     const p=this.g.path;
@@ -158,6 +174,9 @@ class TrackGuide {
     this.driver?.reset();
     this.pulseRun=null;
     this.anchor=null;
+    this.startCandidate=false;
+    this.held??=new Map();
+    this.held.clear();
     this.checkpoint=null;
     this.index=null;
     this.good=0;
@@ -174,10 +193,11 @@ class TrackGuide {
   suspend(){
     const anchor=this.locked&&!this.wide?this.before:this.anchor;
     const checkpoint=this.checkpoint;
-    const slipUntil=this.driver?.slipUntil;
+    const slipUntil=this.driver?.slipUntil,spinUntil=this.driver?.spinUntil;
+    for(const tag of this.held.keys())this.sent.add(tag);
     this.reset();
     // Missing packets do not imply that grip is restored.
-    if(this.driver)this.driver.slipUntil=slipUntil;
+    if(this.driver){this.driver.slipUntil=slipUntil;this.driver.spinUntil=spinUntil}
     this.anchor=anchor;
     if(anchor)this.checkpoint=checkpoint;
   }
@@ -276,8 +296,11 @@ class TrackGuide {
       }
       this.checkpoint=null;
       this.lid=f.lid;this.sid=f.sid;this.lap=f.lap;
-      if(!crossingLap)this.reset();
-      else{this.driver?.reset();this.split=null;this.delta=null}
+      if(!crossingLap){
+        this.reset();
+        this.startCandidate=this.g.version==='learned1'&&!!f.sid&&f.lap>0&&!this.exiting;
+      }
+      else{this.driver?.reset();this.held.clear();this.split=null;this.delta=null}
     }
     if(f.gear==='R'){this.reverse();return}
     if(!(f.speed>=25)){this.reset();return}
@@ -292,6 +315,11 @@ class TrackGuide {
     if(!point){this.reset();return}
     if(this.anchor&&(!this.follows(this.anchor,f,point)||prev&&!this.follows(prev,f,point)))this.anchor=null;
     const t=point.t;
+    // At a flying start both clocks independently identify this short stretch.
+    // A pit exit, stale frame or inconsistent motion requires normal acquisition.
+    this.startCandidate&&=f.t>=0&&f.t<2.8&&Math.abs(t-f.t)<.25&&point.d<=6&&
+      !this.exiting&&f.speed>80&&Number.isFinite(f.mono)&&Number.isFinite(f.seq)&&
+      (!prev||Math.abs(f.speed-prev.speed)<12&&this.follows(prev,f,point));
     if(prev){
       const dt=crossingLap?f.mono-prev.mono:f.t-prev.elapsed;
       const ds=this.deltaS(point.s-prev.s);
@@ -320,9 +348,11 @@ class TrackGuide {
     }
     this.before={time:t,s:point.s,unit:point.unit,elapsed:f.t,mono:f.mono,seq:f.seq,pos:f.pos,brake:f.brake,speed:f.speed,offset:point.d};
     // A converging pit exit can establish heading, never a lock outside 9 m.
-    if(++this.good<(this.anchor?3:direction.frames)||this.travel<direction.confirm||(!this.locked&&this.wide))return;
+    const quickLock=this.startCandidate&&this.travel>=3;
+    if(++this.good<(this.anchor||quickLock?3:direction.frames)||this.travel<direction.confirm||(!this.locked&&this.wide))return;
     const grace=this.locked ? .08 : this.anchor ? .05 : 0;
-    if(this.anchor)this.good=direction.frames;
+    if(this.anchor||quickLock)this.good=direction.frames;
+    this.startCandidate=false;
     this.anchor=null;
     this.locked=true;
     if(this.driver&&!this.checkpoint){
@@ -377,6 +407,9 @@ class TrackGuide {
         if(wait>.09||this.sent.has(tag))continue;
         this.sent.add(tag);
         const skip=reason=>this.onSkip?.({key:m.key,id:tag,lap:f.lap,zone:z.n,target:m.t,lead:advance},reason,f,age);
+        const blocked=this.held.get(tag);
+        this.held.delete(tag);
+        if(blocked&&wait<0){skip(blocked);continue}
         if(!Number.isFinite(wait)||wait < (this.exiting&&m===br?0:-grace)){skip('late');continue}
         if(this.wide&&m!==br){skip('lost');continue}
         let key=m.key;
@@ -390,9 +423,18 @@ class TrackGuide {
           key=rk;
         }
         if((m===gas||m===full)&&f.speed>g.path[this.index][5]+15){skip('speed');continue}
-        if(this.driver?.enabled&&(m===gas||m===full)&&
-           (f.t<this.driver.slipUntil||(f.brake>=75&&t>release.t+.12)||(this.driver.surface!=='dry'&&t>=release.t&&f.brake>=10))){
-          skip('busy');continue
+        if(m===gas||m===full){
+          const adaptive=this.driver?.enabled,slip=adaptive&&this.driver.gripBlocked(f);
+          const braking=adaptive&&((f.brake>=75&&t>release.t+.12)||
+            (f.brake>=10&&(f.t<this.driver.slipUntil||this.driver.surface!=='dry'&&t>=release.t)));
+          if(slip||braking||(m===full&&f.brake>(g.version==='sugo107376'&&z.n===6?40:10))){
+            // The 90 ms scheduling window may include one more fresh sample.
+            // Never use the late tolerance to resurrect a blocked command.
+            const reason=slip?'slip':'brake';
+            if(wait>0){this.sent.delete(tag);this.held.set(tag,reason)}
+            else skip(reason);
+            continue
+          }
         }
         if(m===gas){
           if(g.version==='learned1'&&room<length('quick')+.05&&f.gas<10&&
@@ -402,7 +444,14 @@ class TrackGuide {
           }else if(f.gas>25||room<length('quick')+.05){skip(f.gas>25?'gas':'short');continue}
           if(room<length(key)+.19)key='quick';
         }
-        if(m===full&&(f.gas>=95||f.brake>(g.version==='sugo107376'&&z.n===6?40:10))){skip(f.gas>=95?'gas':'busy');continue}
+        if(m===full&&f.gas>=95){skip('gas');continue}
+        // A late exit and an advanced next brake may share one frame.
+        // Reserve the next brake before dispatching a lower-priority pedal.
+        if(m!==br&&g.zones[z.n]){
+          const next=g.zones[z.n],planned=this.driver?.plans[next.n];
+          const marker=(planned?.lap===f.lap?planned:next).marks[0];
+          if(eta(marker.t)-lead.brake<=Math.max(0,wait)+length(key)+.05){skip('short');continue}
+        }
         // Independent reaction times can invert very closely spaced deadlines.
         if(m===full)this.sent.add(f.lap+':'+z.n+':'+gas.key);
         return {key,id:tag,lap:f.lap,zone:z.n,target:exit?.t??m.t,lead:advance,wait:Math.max(0,wait),priority:4};

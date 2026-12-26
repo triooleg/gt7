@@ -7,6 +7,7 @@ from aiohttp import web, WSMsgType
 from adapter import Decoder
 from capture import Recorder
 import diagnostics
+from frozen import FrozenGuard
 from grip import Grip
 import corners, corner_advice, planner
 import history, overlay
@@ -39,7 +40,7 @@ VOICE_FIELDS = {
     "reason": frozenset((
         "stale late busy off hidden history important duplicate quiet expired superseded "
         "pause disconnect device suspended blocked network decode missing timeout car "
-        "finish profile loading brake gas speed short sync locked lost reverse start rate change "
+        "finish profile loading brake slip gas speed short sync locked lost reverse start rate change "
         "muted test disabled session error complete retry"
     ).split()),
     "key": frozenset(
@@ -141,6 +142,7 @@ class Race(asyncio.DatagramProtocol):
             for name in installed():
                 if name != "denis" and all((folder / name / f"cue-{k}.wav").is_file() for k in keys):
                     self.voices[name] = Speech(name)
+        self.frozen = FrozenGuard()
         self.frame = None
         self.last = 0
         self.stats = collections.Counter()
@@ -148,6 +150,7 @@ class Race(asyncio.DatagramProtocol):
         self.audio = {}
         self.voice_task = None
         self.pending = None
+        self.recent_result = None
         self.lap_pending = None
         self.finish_sid = None
         self.updates = {}
@@ -190,6 +193,8 @@ class Race(asyncio.DatagramProtocol):
             self.voice_origins[e["id"]] = e.get("sid")
             if len(self.voice_origins) > 128:
                 self.voice_origins.popitem(last=False)
+        if e.get("kind") == "lap_result":
+            self.recent_result = None if e.get("finished") else (e, clock(), None)
         self.save("event", e)
         if not self.clients:
             return
@@ -245,6 +250,10 @@ class Race(asyncio.DatagramProtocol):
         if event.get("kind") == "lap_result" and event.get("finished"):
             return bool(self.finish_sid and event.get("sid") == self.finish_sid
                         and not self.engine.sid and self.state() in ("running", "menu", "pause", "unconfirmed"))
+        if event.get("kind") == "lap_result":
+            return bool(self.engine.sid and event.get("sid") == self.engine.sid
+                        and self.state() in ("running", "pause")
+                        and self.frame.get("lap") == event.get("lap", -1) + 1)
         return generation == self.generation and self.state() == "running"
 
     async def render_voice(self, e, generation, since, name):
@@ -338,6 +347,11 @@ class Race(asyncio.DatagramProtocol):
                 self.engine.finish("reset")
             elif diff > 1:
                 self.stats["missing"] += diff - 1
+            if self.frozen.hold(f, self.frame, now, self.last, stale,
+                                bool(self.pit_stop and self.pit_stop.get("active"))):
+                f["state"] = "pause"
+                f["frozen"] = True
+                self.stats["frozen"] += 1
             if now - self.last > stale or f["state"] != self.frame["state"]:
                 self.generation += 1
                 self.event = None
@@ -351,6 +365,10 @@ class Race(asyncio.DatagramProtocol):
         if stop and (stop.get("active") or stop.get("done")):
             f["pitActive"] = True
         self.engine.feed(f, now)
+        if self.engine.sid and f["state"] == "pause" and f["lap"] == self.engine.lap:
+            f["sid"] = self.engine.sid
+        if self.recent_result and self.recent_result[2] is not None and self.engine.sid:
+            self.bind_result(f, now)
         if self.engine.sid:
             self.finish_sid = None
         sid = self.engine.sid
@@ -498,7 +516,39 @@ class Race(asyncio.DatagramProtocol):
                 self.engine.finish("idle")
             await asyncio.sleep(0.5)
 
+    def bind_result(self, f, now):
+        # First live session after a crash. Never carry speech into a different race.
+        e, stamp, car = self.recent_result
+        self.recent_result = None
+        if (0 <= now - stamp <= 20 and car == f["car"] and f["lap"] == e["lap"] + 1
+                and f.get("last") == e["last_ms"] and 0 < (f["seq"] - e["seq"]) % 2**32 <= 1200):
+            restored = dict(e, sid=self.engine.sid)
+            self.recent_result = (restored, stamp, None)
+            self.voice_origins[e["id"]] = self.engine.sid
+            self.resend_result()
+
+    def resend_result(self):
+        if not self.clients or not self.recent_result:
+            return
+        e, stamp, car = self.recent_result
+        if car is None and clock() - stamp < e.get("ttl", 0) and self.voice_session(e, self.generation):
+            self.lap_pending = (e, self.generation, stamp)
+            if self.voice_task is None or self.voice_task.done():
+                self.voice_task = asyncio.create_task(self.voice_loop())
+
     def restore_voice_log(self):
+        candidates = self.db.rows("""
+            SELECT e.data,s.car,strftime('%s','now')-strftime('%s',e.created) AS age
+            FROM events e JOIN sessions s ON s.id=e.sid
+            WHERE e.sid=(SELECT id FROM sessions ORDER BY rowid DESC LIMIT 1)
+              AND e.created >= datetime('now','-20 seconds')
+            ORDER BY e.rowid DESC LIMIT 64""")
+        for row in candidates:
+            e = json.loads(row["data"])
+            if e.get("kind") == "lap_result":
+                if not e.get("finished") and e.get("last_ms") and "seq" in e:
+                    self.recent_result = (e, clock() - row["age"], row["car"])
+                break
         rows = self.db.rows(
             "SELECT data FROM events WHERE id GLOB 'voice-*' ORDER BY rowid DESC LIMIT 80"
         )
@@ -543,6 +593,8 @@ class Race(asyncio.DatagramProtocol):
         q.voice = r.query.get("voice", "denis")
         if q.voice not in self.voices:
             q.voice = "denis"
+
+        self.resend_result()
 
         async def sender():
             while not ws.closed:

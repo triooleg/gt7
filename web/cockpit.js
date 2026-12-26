@@ -55,7 +55,7 @@ const Cockpit=(()=>{
   const reasons={};
   for(const k of ['late','busy','off','stale','hidden','history','important','duplicate','quiet','expired',
     'superseded','disconnect','suspended','blocked','network','decode','missing','timeout','profile','brake',
-    'gas','speed','short','sync','lost','reverse','change','session','other'])
+    'gas','speed','short','slip','sync','lost','reverse','change','session','other'])
    if(Number.isSafeInteger(skips?.[k])&&skips[k]>0)reasons[k]=skips[k];
   const rev=m?.strategy?.revision;
   return {schema:1,profile:safe(name),packet:['A','B','~'].includes(actual)?actual:null,
