@@ -619,7 +619,7 @@ async function refreshTraining(f){
  const valid=()=>token===job&&revision===modeRevision&&activeLap===lap&&!!trainer;
  fetching=true;nextAttempt=performance.now()+1800;
  try{
-  const data=await bounded(get('training?lid='+encodeURIComponent(lap)+'&mode='+(speed?'speed':'stable')),10000);
+  const data=await bounded(get('training?lid='+encodeURIComponent(lap)+'&mode='+(speed?'speed':'stable')+'&input='+cornerView.input()+'&surface='+weather.surface),10000);
   if(!valid()||data.waiting||data.lid!==lap)return;
   if(data.learning){
    nextAttempt=performance.now()+5000;
@@ -845,12 +845,13 @@ function reviewFrame(m,f,age){
      if(!valid())return;
      if(r.waiting)throw Error();
      if(r.sid!==lap.sid||r.lid!==prev.lid)return;
+     if(r.input!==cornerView.input())return;
      cornerView.show(r);
-     if(lap.end||r.mode!==lap.mode||r.reference!==guide.reference)return;
+     if(lap.end||r.surface!==weather.surface||r.mode!==lap.mode||r.reference!==guide.reference)return;
      for(const row of r.rows.filter(x=>x.code).slice(0,2)){
        const key='zone'+row.n+row.code.replaceAll('_','');
        enqueueAdvice(key,'corner','Зона '+row.n+'. '+row.advice,f,
-         ()=>valid()&&guide.reference===r.reference&&(!cornerView.focus()||cornerView.focus()===row.n),45000);
+         ()=>valid()&&r.input===cornerView.input()&&r.surface===weather.surface&&guide.reference===r.reference&&(!cornerView.focus()||cornerView.focus()===row.n),45000);
      }
    }catch{if(attempt<3)setTimeout(()=>request(attempt+1),1400)}
  }

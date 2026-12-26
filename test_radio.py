@@ -6,6 +6,7 @@ from ukrainian import translate
 
 class HeatRadio(unittest.TestCase):
     def test_goal(self):
+        self.assertEqual(translate(LINES['zone2releasesmooth']), 'Зона 2. Відпускай гальмо плавніше.')
         self.assertEqual(translate(LINES['zone4brakeearlier']), 'Зона 4. Почни гальмувати трохи раніше.')
 
     def test_group_alerts(self):

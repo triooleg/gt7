@@ -10,6 +10,7 @@ import sqlite3
 
 from optimal import ExcludedLap, _boundaries, _trace
 from personal import first
+import pedals
 
 
 def loss_ms(entry_delta, exit_delta):
@@ -112,7 +113,7 @@ def _metrics(run, points, entry, apex, end, apex_ms, zone=None):
             measured = [p["slip"] for p in exit_points if p.get("slip") is not None]
             if any(measured) or len(measured) >= .6*len(exit_points):
                 slip = any(measured)
-    return dict(brake_m=None if brake is None else round(brake, 2),
+    return dict(pad=pedals.measure(points), brake_m=None if brake is None else round(brake, 2),
                 entry_kmh=round(run.at(entry, "speed"), 1),
                 min_kmh=round(slow["speed"], 1), min_m=round(slow["s"], 2),
                 gas_m=None if gas is None else round(gas, 2),
@@ -208,7 +209,7 @@ def _review(db, lid, guide, ideal, result):
                 reason, quality = "gap", 0.
             else:
                 quality = round(1-max(p.get("error",0) for p in points+target)/18, 2)
-            observed, expected = {}, {}
+            observed, expected = {"pad": None}, {"pad": None}
             if n and not reason:
                 apex = max(entry, min(target, key=lambda p: p["speed"])["s"])
                 observed = _metrics(actual, points, entry, apex, b, round(actual.at(apex))-t0)

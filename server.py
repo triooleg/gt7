@@ -853,11 +853,18 @@ def make_app():
     pins, reports, histories = {}, {}, {}
     review_lock = asyncio.Lock()
 
-    def pin(profile, stable, analysis=None):
+    def pin(r, profile, stable, analysis=None):
         lid = getattr(race.engine, "lid", None)
         if not lid:
             return
-        pins.setdefault((lid, stable), (profile, analysis, race.engine.sid))
+        control = r.query.get("input", "unknown")
+        surface = r.query.get("surface", "unknown")
+        if control not in ("stick", "wheel", "gyro", "unknown"):
+            control = "unknown"
+        if surface not in ("dry", "damp", "wet", "heavy"):
+            surface = "unknown"
+        tyres = race.stint.front, race.stint.rear
+        pins.setdefault((lid, stable), (profile, analysis, race.engine.sid, control, surface, tyres))
         while len(pins) > 8:
             old = next(iter(pins))
             pins.pop(old)
@@ -869,15 +876,15 @@ def make_app():
             if key not in pins or (race.engine.sid and key[0] == getattr(race.engine, "lid", None)):
                 raise web.HTTPNotFound()
             if key not in reports:
-                profile, task, sid = pins[key]
+                profile, task, sid, control, surface, tyres = pins[key]
                 if not key[1] and (not task or not task.done() or task.cancelled() or task.exception()):
                     return web.json_response({"waiting": True})
                 ideal = task.result() if task else None
                 result = await asyncio.to_thread(corners.review, db_path, key[0], profile, ideal)
-                result.update(sid=sid, mode="stable" if key[1] else "speed")
+                result.update(sid=sid, input=control, surface=surface, tyres=tyres, mode="stable" if key[1] else "speed")
                 if key not in pins:
                     raise web.HTTPNotFound()
-                group = (sid, key[1], profile["reference"], result.get("config"))
+                group = (sid, key[1], profile["reference"], result.get("config"), control, surface, tyres)
                 history = histories.setdefault(group, [])
                 history.append(result)
                 del history[:-6]
@@ -937,7 +944,7 @@ def make_app():
         allowed.update(variants)
         if stable:
             if lid and r.query.get('lid') == lid:
-                pin(profile, True)
+                pin(r, profile, True)
             return web.json_response(dict(lid=lid, guide=profile if learned else None,
                                           variants=variants, pending=False, ideal=None),
                                      headers={"Cache-Control": "no-store"})
@@ -948,7 +955,7 @@ def make_app():
             analyses[key].add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
         task = analyses.get(key)
         if task and lid and r.query.get('lid') == lid:
-            pin(profile, False, task)
+            pin(r, profile, False, task)
         pending = not task or not task.done()
         ideal = None if pending or task.exception() else task.result()
         return web.json_response(dict(lid=lid, guide=profile if learned else None,

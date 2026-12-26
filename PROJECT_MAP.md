@@ -2,6 +2,10 @@
 
 Голосовой помощник для Gran Turismo 7. PS5 передаёт состояние машины, минисервер записывает заезд и готовит голос, телефон определяет момент воспроизведения подсказок персонального тренера. Управление остаётся у пилота.
 
+## Техника управления 1.13.0
+
+pedals.py измеряет переходы и сжимает графики. corners.py и corner_advice.py связывают их с эталоном и двумя общими целями. web/corner-view.js отображает графики. Проверки в test_pedals.py, test_review_api.py, test_corner_advice.py и test-corner-view.cjs.
+
 ## Разбор поворотов 1.12.0
 
 optimal.py фиксирует источники. corners.py разбивает круг без двойного учёта, corner_advice.py ранжирует советы. server.py хранит временные привязки профиля и обслуживает /api/v1/corners. web/corner-view.js и web/app.js показывают таблицу и управляют фокусом. Проверки в test_corners.py, test_corner_advice.py, test-corner-view.cjs.

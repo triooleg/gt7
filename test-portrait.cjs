@@ -228,9 +228,14 @@ async function run(engine){
   await p.click('[aria-controls=coachPage]');
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-coach.png')});
   assert(await p.isChecked('#cornerEnabled'));
+  assert.equal(await p.inputValue('#cornerInput'),'unknown');
+  await p.selectOption('#cornerInput','gyro');
+  assert.equal(await p.evaluate(()=>cornerView.input()),'gyro');
+  assert(await p.isDisabled('#cornerSteering'));
   await p.evaluate(()=>cornerView.show({actual_ms:107700,total_ms:107376,rows:[
-   {n:1,loss_ms:324,ms:8324,ref_ms:8000,quality:1,actual:{exit_kmh:134},ref:{exit_kmh:139},advice:'Начни тормозить чуть раньше.'}]}));
+   {n:1,start_m:0,end_m:100,loss_ms:324,ms:8324,ref_ms:8000,quality:1,actual:{exit_kmh:134,pad:{trace:[[0,0,90],[50,20,10],[100,100,0]],release_ms:310,rise_ms:180}},ref:{exit_kmh:139,pad:{trace:[[0,0,100],[50,15,0],[100,95,0]],release_ms:460,rise_ms:300}},advice:'Начни тормозить чуть раньше.'}]}));
   await p.click('#cornerRows summary');
+  assert.equal(await p.locator('#cornerRows .padPlot svg').count(),2);
   assert.match(await p.innerText('#cornerRows'),/0,324/);
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-corners.png')});
   await p.evaluate(()=>cornerView.clear());

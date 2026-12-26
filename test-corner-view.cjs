@@ -4,7 +4,7 @@ const controls={},elements={},prefs=new Map();
 const element=()=>({style:{},dataset:{},firstElementChild:{},scrollIntoView(){},
   querySelector(id){return controls[id.slice('#corner'.length)]??=element()}});
 const card={style:{},appendChild(button){elements.open=button}};
-const doc={getElementById:()=>({prepend(){}}),createElement:element,dispatchEvent(){}};
+const doc={getElementById:()=>({prepend(root){elements.root=root}}),createElement:element,dispatchEvent(){}};
 const ctx={document:doc,Event,window:{},localStorage:{getItem:k=>prefs.get(k),setItem:(k,v)=>prefs.set(k,v)}};
 vm.runInNewContext(fs.readFileSync('web/corner-view.js','utf8'),ctx);
 const hud={zone:'Зона 1',mark:'До торможения',distance:'≈ 80',unit:'м',target:'Вход',entry:'117',units:'км/ч',delta:'+0,524'};
@@ -41,8 +41,37 @@ choose(0);view.show({rows,config:'B'});assert.equal(view.focus(),null);
 choose(0);view.update({...f,sid:'new'},trainer,'');
 assert.equal(view.focus(),null);assert.equal(controls.Rows.innerHTML,'');
 view.show({reason:'gap',rows:[]});assert.equal(controls.Totals.textContent,'Пропуск данных');
+assert.equal(view.input(),'unknown');
+assert.match(elements.root.innerHTML,/id="cornerSteering" disabled/);
+assert.match(elements.root.innerHTML,/Угол колёс.*не подтверждены/);
+for(const input of ['stick','gyro','wheel']){
+  controls.Input.value=input;controls.Input.onchange();
+  assert.equal(view.input(),input);
+  assert.equal(prefs.get('hc80.corners.v1.input'),input);
+}
+const pad={trace:[[500,0,80],[512,20,20],[530,80,0]],release_ms:180,rise_ms:200,lifts:0,
+  brake_m:500,gas_m:512,delay_ms:-15,overlap_ms:15,release_rate:-333.33,rise_rate:300};
+const zone={n:2,start_m:500,end_m:530,loss_ms:324,confirmations:2,pad_diff:{rise_ms:-45},
+  actual:{pad,exit_kmh:105},ref:{pad:{...pad,rise_ms:245,release_ms:null},exit_kmh:110}};
+view.show({input:'wheel',rows:[zone]});
+const html=controls.Rows.innerHTML;
+assert.equal((html.match(/class="padPlot"/g)||[]).length,2);
+assert.match(html,/Скорость выхода ниже на 5,0 км\/ч/);
+assert.match(html,/Подтверждений подряд · 2/);
+assert.match(html,/Тормоз 80 → 20%, мс<\/th><td>180<\/td><td>—<\/td><td>—/);
+assert.match(html,/Газ 20 → 80%, мс<\/th><td>200<\/td><td>245<\/td><td>−45/);
+assert.match(html,/Повторные сбросы<\/th><td>0<\/td>/);
+assert.match(html,/stroke-dasharray/);
+assert.doesNotMatch(html,/NaN|undefined|недостаточная поворачиваемость/);
+controls.Input.value='stick';controls.Input.onchange();assert.equal(controls.Rows.innerHTML,'');
+view.show({input:'wheel',rows:[zone]});assert.equal(controls.Rows.innerHTML,'');
+view.show({input:'stick',rows:[{...zone,actual:{pad:{trace:[[500,0,10],null,[530,100,0]]}},ref:null}]});
+assert.match(controls.Rows.innerHTML,/Нет непрерывных данных/);
+console.log('Pedal comparison, profile isolation, graph gaps and unavailable steering PASS');
 view.show({rows});choose(0);
 controls.Enabled.checked=false;controls.Enabled.onchange();
 assert(!view.enabled());assert.equal(view.focus(),null);assert(elements.open.hidden);
-assert.equal(ctx.window.CornerView.create().enabled(),false);
+const restored=ctx.window.CornerView.create();
+assert.equal(restored.enabled(),false);
+assert.equal(restored.input(),'stick');
 console.log('Corner report, HUD, focus, exclusion, ordering, settings and session reset PASS');

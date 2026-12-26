@@ -15,6 +15,62 @@ window.CornerView=(()=>{
     ['offset_m','Смещение','м'],['apex_ms','До вершины','мс'],['slip','Скольжение',''],['lift','Сброс газа','']
   ];
   const value=v=>typeof v==='boolean'?(v?'Да':'Нет'):num(v)?decimal(v,1):'—';
+  const padFields=[
+    ['brake_m','Начало торможения','м'],['gas_m','Начало газа','м'],
+    ['release_ms','Тормоз 80 → 20%','мс'],['rise_ms','Газ 20 → 80%','мс'],
+    ['release_rate','Отпускание тормоза','п.п./с'],['rise_rate','Набор газа','п.п./с'],
+    ['lifts','Повторные сбросы',''],['overlap_ms','Перекрытие','мс'],['delay_ms','Задержка','мс']
+  ];
+  function chart(r,index,label,key,color){
+    const start=r.start_m,end=r.end_m;
+    if(!num(start)||!num(end)||end<=start)return '';
+    const x=s=>(34+256*(s-start)/(end-start)).toFixed(1);
+    const inside=s=>num(s)&&s>=start&&s<=end;
+    const paths=[r.ref?.pad,r.actual?.pad].map((pad,i)=>{
+      let d='',move=true;
+      if(!Array.isArray(pad?.trace))return '';
+      for(const sample of pad.trace){
+        const s=sample?.[0],v=sample?.[index];
+        if(!inside(s)||!num(v)||v<0||v>100){move=true;continue}
+        d+=(move?'M':'L')+x(s)+' '+(80-.68*v).toFixed(1);
+        move=false;
+      }
+      if(!d.includes('L'))return '';
+      const marker=inside(pad[key])?'<path d="M'+x(pad[key])+' 9v73" stroke-width="1"/>':'';
+      return '<g stroke="'+(i?color:'#d4dfe8')+'" '+(i?'':'stroke-dasharray="5 4"')+
+        ' fill="none" stroke-width="2">'+marker+'<path d="'+d+'"/></g>';
+    }).join('');
+    if(!paths)return '';
+    return '<div class="padPlot"><strong style="color:'+color+'">'+label+'</strong>'+
+      '<svg viewBox="0 0 304 104" role="img" aria-label="'+label+' по дистанции">'+
+      '<path stroke="#364650" d="M34 12h256M34 46h256M34 80h256"/>'+
+      '<g fill="#bfccd7" font-size="11"><text x="0" y="15">100%</text><text x="10" y="83">0%</text>'+
+      '<text x="34" y="98">'+value(start)+' м</text><text x="290" y="98" text-anchor="end">'+value(end)+' м</text></g>'+
+      paths+'</svg></div>';
+  }
+  function padDetails(r){
+    if(r.reason||!r.n)return '';
+    const a=r.actual?.pad,b=r.ref?.pad;
+    if(!a&&!b)return '<p>Педали · нет данных для сравнения.</p>';
+    const plots=chart(r,2,'Тормоз','brake_m','#ff9784')+chart(r,1,'Газ','gas_m','#bdff43');
+    const numbers=padFields.map(([key,label,unit])=>{
+      const current=a?.[key],ref=b?.[key];
+      const delta=num(current)&&num(ref)?(r.pad_diff&&key in r.pad_diff?r.pad_diff[key]:current-ref):null;
+      const digits=unit==='м'||unit==='п.п./с'?1:0;
+      const format=v=>num(v)?decimal(v,digits):'—';
+      return '<tr><th>'+label+(unit?', '+unit:'')+'</th><td>'+format(current)+'</td><td>'+
+        format(ref)+'</td><td>'+signed(delta,digits)+'</td></tr>';
+    }).join('');
+    const speed=r.actual?.exit_kmh,base=r.ref?.exit_kmh;
+    const note=num(speed)&&num(base)&&Math.abs(speed-base)>=.1?'Скорость выхода '+
+      (speed<base?'ниже':'выше')+' на '+value(Math.abs(speed-base))+' км/ч. ':'';
+    return '<h3>Педали по дистанции</h3><p>'+note+'Подтверждений подряд · '+
+      (Number.isInteger(r.confirmations)?r.confirmations:'—')+'</p>'+
+      (plots?plots+'<p>Сплошная линия — вы, пунктир — эталон. Вертикальные отметки показывают начало действия.</p>':
+        '<p>Нет непрерывных данных для графика.</p>')+
+      '<table><thead><tr><th>Показатель</th><th>Вы</th><th>Эталон</th><th>Δ</th></tr></thead><tbody>'+numbers+'</tbody></table>'+
+      '<p>Δ — разница с эталоном. Отрицательная задержка означает, что газ нажат до отпускания тормоза. Перекрытие учитывает обе педали выше 10%. Прочерк означает, что измерения нет.</p>';
+  }
   function difference(row){
     if(row.reason)return reason(row.reason);
     for(const [key,label,unit] of metrics.slice(0,7)){
@@ -26,7 +82,7 @@ window.CornerView=(()=>{
   function details(r){
     const numbers=metrics.map(([k,label,unit])=>'<tr><th>'+label+(unit?', '+unit:'')+'</th><td>'+
       value(r.actual?.[k])+'</td><td>'+value(r.ref?.[k])+'</td></tr>').join('');
-    return '<table><thead><tr><th>Показатель</th><th>Вы</th><th>Эталон</th></tr></thead><tbody>'+
+    return padDetails(r)+'<table><thead><tr><th>Показатель</th><th>Вы</th><th>Эталон</th></tr></thead><tbody>'+
       '<tr><th>Время</th><td>'+time(r.ms)+'</td><td>'+time(r.ref_ms)+'</td></tr>'+numbers+'</tbody></table>'+
       '<p>Границы · '+value(r.start_m)+' – '+value(r.end_m)+' м<br>Качество · '+
       (num(r.quality)?Math.round(r.quality*100)+'%':'—')+'<br>Источник эталона · '+escape(r.source)+'</p>';
@@ -56,10 +112,19 @@ window.CornerView=(()=>{
        #cornerView .slower{color:#ff998b}#cornerView .faster{color:var(--lime)}
        #cornerView #cornerTotals{background:#0f1519;border-radius:10px;padding:10px;color:white;white-space:pre-line}
        #cornerView #cornerLive{color:var(--lime);min-height:2.9em}
+       #cornerView .padPlot{background:#0c1217;border-radius:10px;margin:6px 0;padding:8px}
+       #cornerView .padPlot svg{display:block;width:100%}
+       #cornerView .padPlot strong{font:700 14px Arial;letter-spacing:0}
+       #cornerView label[for=cornerInput]{min-height:28px}
       </style>
       <label><input id="cornerEnabled" type="checkbox">Разбор поворотов</label>
       <div id="cornerBody">
        <h3 id="cornerTrack"></h3><p id="cornerLive"></p>
+       <label for="cornerInput">Профиль управления</label>
+       <select id="cornerInput"><option value="unknown">Не указан</option><option value="stick">DualSense · стики</option>
+         <option value="gyro">DualSense · гироскоп</option><option value="wheel">Руль</option></select>
+       <label><input type="checkbox" id="cornerSteering" disabled aria-describedby="cornerSteeringInfo">Анализ руления · недоступен</label>
+       <p id="cornerSteeringInfo">В потоке A доступны газ и тормоз. Угол колёс и направление поворота в других форматах пока не подтверждены. Голосовые советы по рулению отключены.</p>
        <button id="cornerReset" type="button" hidden></button>
        <p id="cornerTotals"></p>
        <div id="cornerData" hidden>
@@ -73,6 +138,11 @@ window.CornerView=(()=>{
     const q=id=>root.querySelector('#corner'+id);
     const toggle=q('Enabled'),sort=q('Sort'),reset=q('Reset'),rows=q('Rows');
     const storage='hc80.corners.v1';
+    const controller=q('Input'),inputKey=storage+'.input';
+    const clean=v=>['stick','gyro','wheel'].includes(v)?v:'unknown';
+    const input=()=>clean(controller.value);
+    controller.value='unknown';
+    try{controller.value=clean(localStorage.getItem(inputKey))}catch{}
     toggle.checked=true;
     try{toggle.checked=localStorage.getItem(storage)!=='off'}catch{}
     let report=null,selected=null,session,guide,button;
@@ -128,6 +198,11 @@ window.CornerView=(()=>{
       }).join('');
     }
     const changed=()=>{render();document.dispatchEvent(new Event('cornerchange'))};
+    controller.onchange=()=>{
+      try{localStorage.setItem(inputKey,input())}catch{}
+      selected=report=null;
+      changed();
+    };
     sort.onchange=render;
     reset.onclick=()=>{selected=null;changed()};
     rows.onclick=e=>{
@@ -165,14 +240,14 @@ window.CornerView=(()=>{
       if(q('Live').textContent!==line)q('Live').textContent=line;
     }
     function show(next){
-      if(!enabled())return;
+      if(!enabled()||(next?.input&&next.input!==input()))return;
       if((report?.config&&next?.config&&report.config!==next.config)||
         (selected&&!next?.rows?.some(row=>row.n===selected&&eligible(row))))selected=null;
       report=next;
       render();
     }
     clear();
-    return {update,show,enabled,focus,clear};
+    return {update,show,enabled,focus,input,clear};
   }
   return {create};
 })();

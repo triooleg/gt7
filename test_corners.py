@@ -38,6 +38,9 @@ class CornerTests(unittest.TestCase):
             self.assertAlmostEqual(second["actual"]["gas_m"], 168, delta=.4)
             self.assertEqual(second["source"], "lap3" if plan else "lap1")
             self.assertIsNone(second["actual"]["slip"])
+            for key in ("actual", "ref"):
+                self.assertIsNone(second[key]["pad"]["release_ms"])  # Brake tops out at 70%.
+                self.assertLessEqual(len(second[key]["pad"]["trace"]), 80)
         self.assertEqual(previous, json.dumps([guide, ideal]))
         guide["version"] = "changed"
         self.assertNotEqual(review(self.path, "lap2", guide, ideal)["config"], result["config"])
@@ -58,6 +61,14 @@ class CornerTests(unittest.TestCase):
         traffic[140]["trafficConfirmed"] = True
         self.insert(traffic)
         self.assertEqual(review(self.path,"lap5",self.guide)["reason"], "traffic")
+
+    def test_guide_marks_are_not_pedal_measurements(self):
+        self.guide["reference"] = "offline"
+        report = review(self.path, "lap1", self.guide)
+        zone = next(r for r in report["rows"] if r["n"] == 1)
+        self.assertIsNone(zone["ref"]["pad"])
+        self.assertEqual(zone["ref"]["brake_m"], 30)
+        self.assertIsNotNone(zone["actual"]["pad"])
 
     def test_fast_corner_without_pedals(self):
         # An unmarked bend in a long gap between two braking zones.

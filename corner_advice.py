@@ -1,6 +1,6 @@
 """Rank observations after a lap. Never move live pedal cues or reaction times."""
 
-from itertools import islice
+from itertools import islice, takewhile
 from math import isfinite
 from statistics import median
 
@@ -10,6 +10,7 @@ LINES = {
     "brake_later": "Попробуй тормозить чуть позже.",
     "gas_earlier": "Начни разгон чуть раньше.",
     "gas_smooth": "Открывай газ плавнее.",
+    "release_smooth": "Отпускай тормоз плавнее.",
 }
 
 # Same three-pass floor, loss, distance and speed thresholds as engineer.advice.
@@ -21,6 +22,10 @@ SPEED_KMH = 2
 MIN_QUALITY = .6
 STABLE_M = 3
 IMPROVED_MS = 50
+# Two frame intervals at the coarsest supported comparison rate (20 Hz).
+PEDAL_DIFF_MS = 100
+PAD_FIELDS = ("release_ms", "rise_ms", "lifts", "overlap_ms", "delay_ms",
+              "brake_m", "gas_m", "release_rate", "rise_rate")
 
 
 def _number(x):
@@ -32,11 +37,27 @@ def _usable(record):
     return not record.get("reason") and _number(quality) and MIN_QUALITY <= quality <= 1
 
 
+def _pad_diff(row):
+    actual = (row.get("actual") or {}).get("pad") or {}
+    ref = (row.get("ref") or {}).get("pad") or {}
+    return {k: round(actual[k] - ref[k], 3)
+            if _number(actual.get(k)) and _number(ref.get(k)) else None
+            for k in PAD_FIELDS}
+
+
+def _unstable(row, pad):
+    """Only a reliable wheel observation can support a no-loss warning."""
+    return (row["actual"].get("slip") is True and row["ref"].get("slip") is not True
+            and (pad["lifts"] or 0) > 0)
+
+
 def _signal(row):
-    """Keep only one unambiguous cause for a pass that actually lost time."""
-    if row["loss_ms"] <= 0:
-        return None
+    """A repeated loss or a confirmed unstable exit can support one goal."""
     a, r = row["actual"], row["ref"]
+    pad = _pad_diff(row)
+    unstable = _unstable(row, pad)
+    if row["loss_ms"] <= 0:
+        return "gas_smooth" if unstable else None
 
     def diff(key):
         x, y = a.get(key), r.get(key)
@@ -51,12 +72,17 @@ def _signal(row):
     if (brake is not None and brake < -POINT_M and apex is not None and apex > 0
             and exit_speed is not None and exit_speed <= 0):
         causes.append("brake_later")
+    if (pad["release_ms"] is not None and pad["release_ms"] < -PEDAL_DIFF_MS
+            and slow is not None and slow < -SPEED_KMH and worse):
+        causes.append("release_smooth")
     # engineer.advice treats another lift as a possible sign of unstable
     # acceleration. Do not tell the driver to get on the gas earlier then.
+    lifted = a.get("lift") is True or ((a.get("pad") or {}).get("lifts") or 0) > 0
     if (gas is not None and gas > POINT_M and worse
-            and a.get("slip") is not True and a.get("lift") is not True):
+            and a.get("slip") is not True and not lifted):
         causes.append("gas_earlier")
-    if a.get("lift") is True and a.get("slip") is True:
+    rushed = pad["rise_ms"] is not None and pad["rise_ms"] < -PEDAL_DIFF_MS and worse
+    if unstable or (a.get("slip") is True and (a.get("lift") is True or rushed)):
         causes.append("gas_smooth")
     return causes[0] if len(causes) == 1 else None
 
@@ -66,7 +92,8 @@ def _passes(history, row):
     latest = history[-1]
     seen = set()
     for report in reversed(history):
-        if any(report.get(k) != latest.get(k) for k in ("reference", "config", "mode", "sid")):
+        if any(report.get(k) != latest.get(k)
+               for k in ("reference", "config", "mode", "sid", "input", "surface", "tyres")):
             break
         lid = report.get("lid")
         if lid is not None:
@@ -86,22 +113,26 @@ def _passes(history, row):
 
 def _goal(history, row):
     passes = list(islice(_passes(history, row), WINDOW))
-    if len(passes) < PASSES or passes[0][0] is not row:
+    if not passes or passes[0][0] is not row:
         return
     signals = [_signal(r) for r, _ in passes]
     code = signals[0]
-    if not code or any(s != code for s in signals[:PASSES]):
+    if not code:
+        return
+    row["confirmations"] = sum(1 for _ in takewhile(lambda s: s == code, signals))
+    if row["confirmations"] < PASSES:
         return
     recent = [r for r, _ in passes[:PASSES]]
     loss = median(r["loss_ms"] for r in recent)
-    if loss < MIN_LOSS_MS:
-        return
+    if loss < MIN_LOSS_MS or any(r["loss_ms"] <= 0 for r in recent):
+        if code != "gas_smooth" or not all(_unstable(r, _pad_diff(r)) for r in recent):
+            return
     # Give the driver time to consolidate a successful correction.
     previous = recent[1]
     if previous.get("code") == code and previous["loss_ms"] - row["loss_ms"] >= IMPROVED_MS:
         return
     target = None
-    if code != "gas_smooth":
+    if code in ("brake_earlier", "brake_later", "gas_earlier"):
         field = "gas_m" if code == "gas_earlier" else "brake_m"
         points = [r["actual"][field] for r in recent]
         refs = [r["ref"][field] for r in recent]
@@ -110,7 +141,8 @@ def _goal(history, row):
         elif code == "brake_later":
             return  # The margin before the apex isn't repeatable.
     quality = min(q for _, q in passes[:PASSES])
-    score = loss * (signals.count(code) / len(signals)) * quality
+    # Instability without a time loss stays behind measurable time losses.
+    score = max(0, loss) * (signals.count(code) / len(signals)) * quality
     return score, code, target
 
 
@@ -123,6 +155,9 @@ def advise(history):
     for row in latest["rows"]:
         for key in ("code", "advice", "target_m"):
             row.pop(key, None)
+        row["confirmations"] = 0
+        if row.get("n"):
+            row["pad_diff"] = _pad_diff(row)
         if not row.get("n") or not _usable(latest) or not _usable(row):
             continue
         goal = _goal(history, row)

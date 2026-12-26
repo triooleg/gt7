@@ -21,9 +21,10 @@ def codes(reports):
 class CornerAdviceTests(unittest.TestCase):
     def test_three_passes_without_retroactive_change(self):
         reports = history(brake_m=127, min_kmh=85, exit_kmh=114)
-        before = deepcopy(reports)
         self.assertEqual(advise([]), [])
         self.assertEqual(advise(reports[:2]), [])
+        self.assertEqual(reports[1]["rows"][0]["confirmations"], 2)
+        before = deepcopy(reports)
         self.assertEqual(codes(reports), ["brake_earlier"])
         self.assertEqual(reports[:-1], before[:-1])
         row = reports[-1]["rows"][0]
@@ -102,3 +103,85 @@ class CornerAdviceTests(unittest.TestCase):
         self.assertEqual([r["n"] for r in selected], [3, 1])
         self.assertEqual(sum("code" in r for r in reports[-1]["rows"]), 2)
         self.assertTrue(all(r["advice"].startswith(LINES[r["code"]]) for r in selected))
+
+
+def pedal_history(count=3, loss=320, *, actual=None, **metrics):
+    reports = history(count, **metrics)
+    for report in reports:
+        report.update(input="sticks", surface="dry")
+        row = report["rows"][0]
+        row["loss_ms"] = loss
+        ref = dict(rise_ms=410, release_ms=320, lifts=0, overlap_ms=160,
+                   delay_ms=-160, brake_m=120, gas_m=200)
+        row["ref"]["pad"] = ref
+        row["actual"]["pad"] = {**ref, **(actual or {})}
+    return reports
+
+
+class PedalAdviceTests(unittest.TestCase):
+    def test_actual_minus_reference_and_count(self):
+        reports = pedal_history(5, actual=dict(release_ms=170, delay_ms=90, rise_ms=None,
+                                                brake_m=118.6, gas_m=204, overlap_ms=0),
+                                  min_kmh=85, exit_kmh=110)
+        for i in range(1, 6):
+            goals = advise(reports[:i])
+            row = reports[i-1]["rows"][0]
+            self.assertEqual(row["confirmations"], i)
+            self.assertEqual(len(goals), int(i >= 3))
+            delta = row["pad_diff"]
+            self.assertEqual(delta["release_ms"], -150)
+            self.assertEqual(delta["delay_ms"], 250)
+            self.assertEqual(delta["brake_m"], -1.4)
+            self.assertEqual(delta["gas_m"], 4)
+            self.assertEqual(delta["overlap_ms"], -160)
+            self.assertIsNone(delta["rise_ms"])
+        self.assertEqual(goals[0]["code"], "release_smooth")
+        self.assertNotIn("target_m", goals[0])
+
+    def test_neutral_pedal_patterns(self):
+        for action in (dict(overlap_ms=400), dict(delay_ms=400), dict(rise_ms=70),
+                       dict(release_ms=90), dict(lifts=2)):
+            for loss in (0, 300):
+                reports = pedal_history(loss=loss, actual=action)
+                self.assertEqual(advise(reports), [])
+                self.assertEqual(reports[-1]["rows"][0]["confirmations"], 0)
+
+    def test_rapid_gas_needs_more_evidence(self):
+        for loss, slip, exit_speed, expected in ((0, True, 115, []), (300, None, 115, []),
+                                                 (300, True, 120, []), (300, True, 115, ["gas_smooth"])):
+            reports = pedal_history(loss=loss, actual=dict(rise_ms=70), slip=slip, exit_kmh=exit_speed)
+            self.assertEqual(codes(reports), expected)
+
+    def test_repeated_lifts_with_confirmed_slip(self):
+        reports = pedal_history(loss=-10, actual=dict(lifts=2), slip=True)
+        self.assertEqual(codes(reports), ["gas_smooth"])
+        reports[1]["rows"][0]["actual"]["slip"] = None
+        self.assertEqual(codes(reports), [])
+        self.assertEqual(reports[-1]["rows"][0]["confirmations"], 1)
+
+    def test_incompatible_controls_surface_and_gaps(self):
+        for changed in ("input", "surface", "tyres", "gap", "pad", "release_ms"):
+            reports = pedal_history(actual=dict(release_ms=140), min_kmh=80, exit_kmh=110)
+            middle = reports[1]
+            if changed == "gap":
+                middle["rows"][0]["reason"] = "gap"
+            elif changed == "pad":
+                middle["rows"][0]["actual"]["pad"] = None
+            elif changed == "release_ms":
+                middle["rows"][0]["ref"]["pad"]["release_ms"] = None
+            else:
+                middle[changed] = "other"
+            self.assertEqual(advise(reports), [], changed)
+
+    def test_one_shared_limit_and_conflict(self):
+        reports = pedal_history(actual=dict(release_ms=140), min_kmh=80, exit_kmh=110)
+        for report in reports:
+            for n, loss in ((2, 200), (3, 500)):
+                row = history(1, gas_m=210, exit_kmh=116)[0]["rows"][0]
+                row.update(n=n, loss_ms=loss)
+                report["rows"].append(row)
+        self.assertEqual(codes(reports), ["gas_earlier", "release_smooth"])
+        for report in reports:
+            report["rows"][0]["actual"]["brake_m"] = 128
+        self.assertEqual([r["n"] for r in advise(reports)], [3, 2])
+        self.assertNotIn("advice", reports[-1]["rows"][0])
