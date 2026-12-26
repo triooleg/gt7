@@ -1,7 +1,7 @@
 const TrackGuide=require('./web/coach.js'),assert=require('node:assert/strict'),fs=require('node:fs');
 const dir='runtime/sugo107376/',g=JSON.parse(fs.readFileSync(dir+'guide.json','utf8'));
 const voice=process.env.GT7_TEST_VOICE||'denis';
-assert(['denis','irina','dmitri'].includes(voice));
+assert(['denis','irina','dmitri','mykyta','lada','tetiana','denis_uk','irina_uk','dmitri_uk'].includes(voice));
 const pack=dir+(voice==='denis'?'':voice+'/');
 const durations=Object.fromEntries(Object.keys(g.lines).map(k=>{
  const b=fs.readFileSync(pack+'cue-'+k+'.wav');

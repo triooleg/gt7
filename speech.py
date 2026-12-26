@@ -8,9 +8,64 @@ TEST = "Связь проверена. Гоночный инженер на св
 VOICES = {"denis": "Денис", "irina": "Ирина", "dmitri": "Дмитрий"}
 
 
+UK_PAIRS = {"denis": "denis_uk", "irina": "irina_uk", "dmitri": "dmitri_uk"}
+VOICES.update(denis_uk="Денис", irina_uk="Ірина", dmitri_uk="Дмитро",
+              mykyta="Микита", lada="Лада", tetiana="Тетяна")
+SPEAKERS = {"mykyta": 1, "lada": 0, "tetiana": 2}
+UK_NAMES = set(SPEAKERS) | set(UK_PAIRS.values())
+_synthesis = Lock()
+_active = {}
+
+
+def model(name):
+    if name in SPEAKERS:
+        return "uk_UA-ukrainian_tts-medium"
+    return f"ru_RU-{name.removesuffix('_uk')}-medium"
+
+
+# Match Ukrainian eSpeak output to the sounds learned by the three ru_RU
+# speakers. Native Ukrainian models consume text directly and skip this step.
+_UK_IPA = str.maketrans({"h": "ɡ", "ʎ": "ɭʲ", "l": "ɭ", "ɬ": "ʃ", "β": "v",
+                         "a": "ɑ", "ɪ": "y", "ɛ": "e", "ː": "", "̪": ""})
+
+
+def uk_symbols(phonemes):
+    ipa = "".join(phonemes).replace("hˈaʎmuj", "haʎmˈuj").replace("hˈaʎmo", "haʎmˈo")
+    return list(ipa.translate(_UK_IPA))
+
+
+def synthesizer(key, ukrainian=False):
+    # Hold at most one ONNX session under the N100 memory limit. Changing
+    # speakers within the same model does not reload its weights.
+    choice = (key, ukrainian)
+    if choice not in _active:
+        import json
+        import onnxruntime as ort
+        from piper_tts import PiperConfig, PiperVoice
+        _active.clear()
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 2
+        options.inter_op_num_threads = 1
+        path = f"/model/{key}.onnx"
+        spec = json.loads(Path(path + ".json").read_text())
+        if ukrainian and spec["phoneme_type"] == "espeak":
+            spec["espeak"]["voice"] = "uk"
+        config = PiperConfig.from_dict(spec)
+        session = ort.InferenceSession(path, sess_options=options, providers=["CPUExecutionProvider"])
+        if ukrainian and spec["phoneme_type"] == "espeak":
+            class UkrainianVoice(PiperVoice):
+                def phonemize(self, text):
+                    return [uk_symbols(p) for p in super().phonemize(text.replace("'", "ʼ"))]
+
+            _active[choice] = UkrainianVoice(session=session, config=config)
+        else:
+            _active[choice] = PiperVoice(session=session, config=config)
+    return _active[choice]
+
+
 def installed():
     return [name for name in VOICES if name == "denis" or (
-        os.name != "nt" and all(Path(f"/model/ru_RU-{name}-medium.{ext}").is_file()
+        os.name != "nt" and all(Path(f"/model/{model(name)}.{ext}").is_file()
                                 for ext in ("onnx", "onnx.json")))]
 
 
@@ -54,19 +109,23 @@ class Speech:
         if os.name == "nt":
             return self.send(text)
         import io, wave, re
-        from piper_tts import PiperVoice, SynthesisConfig
+        from piper_tts import SynthesisConfig
         from num2words import num2words
 
-        with self.lock:
-            if not hasattr(self, "voice"):
-                self.voice = PiperVoice.load(f"/model/ru_RU-{self.name}-medium.onnx")
-            text = re.sub(r"\d+", lambda m: num2words(int(m[0]), lang="ru"), text)
+        uk = self.name in UK_NAMES
+        if uk:
+            from ukrainian import translate
+            text = translate(text).lower().replace("’", "'")
+        text = re.sub(r"\d+", lambda m: num2words(int(m[0]), lang="uk" if uk else "ru"), text)
+        with _synthesis:
+            voice = synthesizer(model(self.name), uk)
             buf = io.BytesIO()
             with wave.open(buf, "wb") as out:
-                self.voice.synthesize_wav(
+                voice.synthesize_wav(
                     text,
                     out,
                     syn_config=SynthesisConfig(
+                        speaker_id=SPEAKERS.get(self.name),
                         length_scale=getattr(self, "scale", 0.93)
                     ),
                 )

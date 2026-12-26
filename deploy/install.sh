@@ -33,6 +33,13 @@ for ext in onnx onnx.json; do
   fi
 done
 done
+cfg=ukrainian_tts/medium
+for ext in onnx onnx.json; do
+  path=uk_UA-${cfg%/*}-${cfg#*/}.$ext
+  if [ ! -f "model/$path" ]; then
+    curl --retry 3 -fsSL "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/$cfg/$path" -o "model/$path"
+  fi
+done
 sha256sum -c deploy/checksums
 fresh=$(mktemp -d "$PWD/.install.XXXXXXXX")
 sh scripts/copy-src.sh "$fresh"
@@ -41,6 +48,8 @@ if [ -d src ]; then
   mv src "$previous"
 fi
 mv "$fresh" src
-docker compose up -d --build --force-recreate
+docker compose build engineer
+docker compose run --rm --no-deps -T engineer python prepare_voices.py
+docker compose up -d --no-build --force-recreate engineer
 echo "http://$bind:$port/"
 docker compose exec -T engineer python server.py --pair
