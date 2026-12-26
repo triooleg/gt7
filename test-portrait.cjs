@@ -167,6 +167,9 @@ async function run(engine){
     const road=Array.from({length:41},(_,i)=>[10*i,0,0,i/5,10*i,180]);
     trainer={locked:true,index:0,before:{time:0},g:{duration:8,path:road,zones:[]}};
     if(!clearStraight(sample.f))throw Error('straight');
+    road[12][5]=173;
+    if(clearStraight(sample.f,2))throw Error('lift ahead');
+    road[12][5]=180;
     if(clearStraight(sample.f,8))throw Error('whole phrase exceeds forecast');
     const pcm=new Float32Array(1000).fill(.2);
     pcm.fill(0,400,460);

@@ -15,6 +15,16 @@ const RadioRoad={
   if(g.zones.length&&g.zones[0].marks[0].t+g.duration-end<7.85*factor)return false;
   // Compare headings over 10 m to suppress small steering corrections.
   // Require a straight behind the car too, except at the timing line.
+  // A lift-only bend can be absent from the pedal markers. Require room
+  // beyond the last syllable before the reference begins slowing down.
+  if(seconds>0){
+   let peak=a[5];
+   for(let j=i+1;j<g.path.length&&g.path[j][3]<=end+.8;j++){
+    const speed=g.path[j][5];
+    peak=Math.max(peak,speed);
+    if(peak-speed>4)return false;
+   }
+  }
   const headings=[];
   let start=i;
   while(start>0&&g.path[start][3]>t-.55)start--;
