@@ -1,10 +1,12 @@
 """On-demand storage accounting and selective maintenance, run off the event loop."""
 
-from contextlib import closing, nullcontext
+from contextlib import closing, contextmanager, nullcontext
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
+import stat
 
 import storage
 
@@ -102,6 +104,29 @@ def usage(path, recorder=None):
                 captureCount=len(files), captureBytes=sum(f["bytes"] for f in files))
 
 
+def _check_idle(recorder, busy):
+    if busy() or (recorder and (recorder.active or recorder._busy(recorder.id)
+                               or any(not fp.closed for fp in list(recorder.readers)))):
+        raise RuntimeError("Запись или заезд ещё идёт")
+
+
+@contextmanager
+def _transaction(db, busy):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        db.set_progress_handler(busy, 2000)
+        try:
+            yield
+        except sqlite3.OperationalError as exc:
+            if str(exc) == "interrupted":
+                raise RuntimeError("Очистка прервана") from exc
+            raise
+        finally:
+            db.set_progress_handler(None, 0)
+        if busy():
+            raise RuntimeError("Начался заезд")
+
+
 def cleanup(path, recorder, kind, *, busy=lambda: False):
     """Remove only one named category. Never compact or replace the live database."""
     if kind not in ("voice", "telemetry", "captures"):
@@ -110,9 +135,7 @@ def cleanup(path, recorder, kind, *, busy=lambda: False):
     deleted = 0
     # Recorder.start, open and delete take this same reentrant lock.
     with recorder.lock if recorder else nullcontext():
-        if busy() or (recorder and (recorder.active or recorder._busy(recorder.id)
-                                   or any(not fp.closed for fp in list(recorder.readers)))):
-            raise RuntimeError("Запись или заезд ещё идёт")
+        _check_idle(recorder, busy)
         if kind == "captures":
             if not recorder:
                 raise RuntimeError("Записи недоступны")
@@ -122,24 +145,92 @@ def cleanup(path, recorder, kind, *, busy=lambda: False):
                 recorder.delete(file["id"])
                 deleted += 1
         else:
-            with closing(_open(path, "rw")) as db, db:
-                db.execute("BEGIN IMMEDIATE")
-                db.set_progress_handler(busy, 2000)
-                try:
-                    if kind == "voice":
-                        deleted = db.execute("DELETE FROM events WHERE " + _VOICE).rowcount
-                    else:
-                        _, refs = _profiles(path.parent)
-                        deleted = db.execute(
-                            "DELETE FROM samples WHERE lid IN (" + _ELIGIBLE + ")", refs
-                        ).rowcount
-                except sqlite3.OperationalError as exc:
-                    if str(exc) == "interrupted":
-                        raise RuntimeError("Очистка прервана") from exc
-                    raise
-                finally:
-                    db.set_progress_handler(None, 0)
-                if busy():
-                    raise RuntimeError("Начался заезд")
+            with closing(_open(path, "rw")) as db, _transaction(db, busy):
+                if kind == "voice":
+                    deleted = db.execute("DELETE FROM events WHERE " + _VOICE).rowcount
+                else:
+                    _, refs = _profiles(path.parent)
+                    deleted = db.execute(
+                        "DELETE FROM samples WHERE lid IN (" + _ELIGIBLE + ")", refs
+                    ).rowcount
 
     return dict(usage(path, recorder), deleted=deleted)
+
+
+def _compact(db, busy):
+    """The reset is already committed. Readers or a new race may delay reclamation."""
+    if busy():
+        return False
+    db.set_progress_handler(busy, 2000)
+    try:
+        db.execute("VACUUM")
+        return not busy() and db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0] == 0
+    except sqlite3.Error:
+        return False
+    finally:
+        db.set_progress_handler(None, 0)
+
+
+def _user_profiles(folder):
+    # The installed SUGO guide and generated audio are outside this allowlist.
+    profiles = []
+    for path in (folder / "profile.json", folder / "coach" / "guide.json"):
+        try:
+            parent = path.parent.lstat()
+            if (not stat.S_ISDIR(parent.st_mode) or
+                    getattr(parent, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                raise ValueError("Недоступная папка профиля")
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+                getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+            raise ValueError("Недоступный профиль")
+        profiles.append((path, info))
+    return profiles
+
+
+def reset_all(path, recorder, *, busy):
+    """Caller suspends producers and awaits Store.barrier before entering this worker."""
+    path = Path(path)
+    with recorder.lock if recorder else nullcontext():
+        _check_idle(recorder, busy)
+        files = recorder.list() if recorder else []
+        profiles = _user_profiles(path.parent)
+        with closing(_open(path, "rw")) as db:
+            # This connection only. Avoid rewriting every payload into the WAL.
+            db.execute("PRAGMA secure_delete=OFF")
+            with _transaction(db, busy):
+                for table in ("samples", "events", "drive_sources", "lap_reviews",
+                              "lap_meta", "laps", "sessions"):
+                    db.execute("DELETE FROM " + table)
+            compacted = _compact(db, busy)
+
+        # Files cannot participate in a SQLite transaction. Only remove validated
+        # closed captures after commit and report any that could not be removed.
+        profiles_left = len(profiles)
+        for profile, info in profiles:
+            if busy():
+                break
+            try:
+                if os.path.samestat(info, profile.lstat()):
+                    profile.unlink()
+                    profiles_left -= 1
+            except OSError:
+                continue
+        remaining = len(files)
+        for file in files:
+            if busy():
+                break
+            try:
+                recorder.delete(file["id"])
+                remaining -= 1
+            except (ValueError, RuntimeError, OSError):
+                continue
+        try:
+            result = usage(path, recorder)
+            remaining = result["captureCount"]
+        except (ValueError, OSError, sqlite3.Error):
+            # A failed statistics refresh must never be reported as a rollback.
+            result = dict(statsUnavailable=True, captureCount=remaining)
+        return dict(result, reset=True, compacted=compacted, remaining=remaining + profiles_left)

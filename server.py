@@ -7,6 +7,7 @@ from aiohttp import web, WSMsgType
 from adapter import Decoder
 from capture import Recorder
 import diagnostics
+import data_usage
 from frozen import FrozenGuard
 from grip import Grip
 import corners, corner_advice, planner
@@ -123,6 +124,7 @@ def percentiles(series):
 
 class Race(asyncio.DatagramProtocol):
     def __init__(self, replay=False):
+        self.resetting = False
         self.replay = replay
         self.decoder = Decoder(env.get("GT7_FORMAT", "A") if not replay else "A")
         self.format_generation = self.decoder.generation
@@ -555,6 +557,8 @@ class Race(asyncio.DatagramProtocol):
         self.voice_log.extend(json.loads(row["data"]) for row in rows)
 
     def record_voice_log(self, raw, voice, recent):
+        if self.resetting:
+            return
         now = clock()
         while recent and recent[0] <= now - 1:
             recent.popleft()
@@ -807,6 +811,8 @@ def make_app():
             and tokens.get(r.cookies.get("__Host-hc" if r.secure else "hc"), 0) < time.time()
         ):
             raise web.HTTPUnauthorized()
+        if race.resetting and r.path.startswith("/api/") and r.path != "/api/v1/status":
+            raise web.HTTPConflict()
         return await handler(r)
 
     async def shutdown(app):
@@ -1218,7 +1224,46 @@ def make_app():
     app = web.Application(middlewares=[auth], client_max_size=4096)
     app.cleanup_ctx.append(race.run)
     app.on_shutdown.append(shutdown)
-    stop_replay, extra = diagnostics.routes(race)
+    async def reset_history(busy):
+        # Do not race the writer, an active session or a review of the old database.
+        if (race.resetting or race.engine.sid or race.voice_task and not race.voice_task.done()
+                or drive_lock.locked() or review_lock.locked() or profile_lock.locked()
+                or any(not task.done() for task in analyses.values())):
+            raise web.HTTPConflict()
+        generation = race.generation
+
+        def interrupted():
+            return busy() or bool(race.engine.sid) or generation != race.generation
+
+        race.resetting = True
+        try:
+            await asyncio.to_thread(race.db.barrier)
+            result = await asyncio.to_thread(data_usage.reset_all, race.db.path,
+                                             race.recorder, busy=interrupted)
+            for cache in (profiles, analyses, last_profile, pins, reports, histories):
+                cache.clear()
+            race.voice_log.clear()
+            race.voice_origins.clear()
+            race.recent_result = race.finish_sid = None
+            if not race.engine.sid:
+                race.profile = {}
+                race.engine = Engineer(race.emit, race.save, race.profile)
+                race.stint, race.grip = Stint(), Grip()
+                race.detector, race.frozen = PitStop(), FrozenGuard()
+                race.pit_stop = race.wheel_report = None
+                race.event = race.pending = race.lap_pending = None
+                race.updates.clear()
+                race.generation += 1
+                race.db.count = 0
+                for key in list(race.audio):
+                    if key != "test":
+                        del race.audio[key]
+                Speech.wav.cache_clear()
+            return result
+        finally:
+            race.resetting = False
+
+    stop_replay, extra = diagnostics.routes(race, reset_history)
     app.on_shutdown.append(stop_replay)
     app.add_routes(extra)
     app.add_routes(

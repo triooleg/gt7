@@ -1,4 +1,5 @@
 import sqlite3, json, queue, threading, shutil, time
+from concurrent.futures import Future, TimeoutError as FutureTimeout
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -117,11 +118,24 @@ class Store:
             self.lost += 1
             self.error = "Переполнение очереди записи"
 
+    def barrier(self, timeout=5):
+        """Wait for the writer to finish all entries before the marker, off the event loop."""
+        if not self.thread.is_alive():
+            raise RuntimeError("Запись остановлена")
+        marker = Future()
+        deadline = time.monotonic() + timeout
+        try:
+            self.q.put(marker, timeout=max(0, timeout))
+            return marker.result(timeout=max(0, deadline - time.monotonic()))
+        except (queue.Full, FutureTimeout) as exc:
+            raise RuntimeError("Очередь записи занята") from exc
+
     def writer(self):
         db = sqlite3.connect(self.path)
         done = False
         while not done:
             batch = []
+            marker = None
             until = time.monotonic() + 0.25
             while len(batch) < 200:
                 try:
@@ -131,7 +145,13 @@ class Store:
                 if item is None:
                     done = True
                     break
+                if isinstance(item, Future):
+                    marker = item
+                    break
                 batch.append(item)
+            if marker is not None and not batch:
+                marker.set_result(True)
+                continue
             try:
                 self.free = shutil.disk_usage(self.path.parent).free
                 if (
@@ -181,9 +201,13 @@ class Store:
                             )
                         db.execute(SQL[k], data)
                 self.count += sum(k == "frame" for k, _ in batch)
+                if marker is not None:
+                    marker.set_result(True)
             except (sqlite3.Error, OSError) as e:
                 self.error = str(e)
                 self.lost += sum(k == "frame" for k, _ in batch)
+                if marker is not None:
+                    marker.set_exception(RuntimeError("Ошибка записи данных"))
         db.close()
 
     def rows(self, sql, args=()):

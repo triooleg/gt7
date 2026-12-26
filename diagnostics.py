@@ -10,7 +10,7 @@ from capture import MODES
 from replay import Replay
 
 
-def routes(race):
+def routes(race, reset=None):
     lock = asyncio.Lock()
     players = set()
 
@@ -28,12 +28,19 @@ def routes(race):
                         raise web.HTTPBadRequest()
                     msg = await r.json()
                     if (not isinstance(msg, dict) or msg.get("confirm") is not True or
-                            msg.get("category") not in ("voice", "telemetry", "captures")):
+                            msg.get("category") not in ("voice", "telemetry", "captures", "all")):
                         raise web.HTTPBadRequest()
                     if busy():
                         raise web.HTTPConflict()
-                    result = await asyncio.to_thread(data_usage.cleanup, race.db.path,
-                                                     race.recorder, msg["category"], busy=busy)
+                    if msg["category"] == "all":
+                        if msg.get("phrase") not in ("УДАЛИТЬ ВСЁ", "ВИДАЛИТИ ВСЕ"):
+                            raise web.HTTPBadRequest()
+                        if not reset:
+                            raise web.HTTPConflict()
+                        result = await reset(busy)
+                    else:
+                        result = await asyncio.to_thread(data_usage.cleanup, race.db.path,
+                                                         race.recorder, msg["category"], busy=busy)
                     if msg["category"] == "voice":
                         race.voice_log.clear()
                 else:

@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from capture import Recorder
-from data_usage import cleanup, usage
+from data_usage import cleanup, reset_all, usage
 import storage
 
 
@@ -132,6 +132,84 @@ class StorageUsageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             cleanup(missing, None, "voice")
         self.assertFalse(missing.exists())
+
+    def test_full_reset_after_writer_barrier_preserves_installation_and_writer(self):
+        self.seed()
+        for name in ("coach/guide.json", "coach/audio.wav", "backups/history.sqlite",
+                     "sessions.json", "pin", "sugo107376/audio.wav"):
+            file = self.folder / name
+            file.parent.mkdir(exist_ok=True)
+            file.write_bytes(b"{}")
+        self.rec.start()
+        self.rec.stop()
+        identity = self.path.stat().st_ino
+        store = storage.Store(self.path, minimum=0)
+        self.addCleanup(store.close)
+        store.save("event", dict(id="one", sid="old"))
+        self.assertTrue(store.barrier())
+        self.assertEqual(store.rows("SELECT id FROM events"), [dict(id="one")])
+        result = reset_all(self.path, self.rec, busy=lambda: False)
+        self.assertTrue(result["reset"])
+        self.assertTrue(result["compacted"])
+        self.assertEqual(result["remaining"], 0)
+        self.assertEqual(self.path.stat().st_ino, identity)
+        self.assertEqual(self.rec.list(), [])
+        for name in ("profile.json", "coach/guide.json"):
+            self.assertFalse((self.folder / name).exists())
+        for name in ("coach/audio.wav", "backups/history.sqlite", "sessions.json",
+                     "pin", "sugo107376/audio.wav"):
+            self.assertEqual((self.folder / name).read_bytes(), b"{}")
+        self.assertEqual((self.folder / "sugo107376/guide.json").read_text(), '{"reference":"guide"}')
+        for table in ("sessions", "laps", "events", "samples", "lap_meta", "lap_reviews", "drive_sources"):
+            self.assertEqual(self.db.execute("SELECT count(*) FROM " + table).fetchone()[0], 0)
+        self.assertEqual(self.db.execute("PRAGMA integrity_check").fetchone(), ("ok",))
+        store.save("session", ("next", 1, None))
+        self.assertTrue(store.barrier())
+        self.assertEqual(store.rows("SELECT id FROM sessions"), [dict(id="next")])
+
+    def test_reset_rolls_back_all_tables_before_touching_files(self):
+        self.seed()
+        self.rec.start()
+        self.rec.stop()
+        initial = list(self.db.iterdump())
+        # Simulate an error at the final table and a race starting during reset.
+        self.db.execute("CREATE TRIGGER fail BEFORE DELETE ON sessions "
+                        "BEGIN SELECT RAISE(ABORT,'stop'); END")
+        with self.assertRaises(sqlite3.IntegrityError):
+            reset_all(self.path, self.rec, busy=lambda: False)
+        self.db.execute("DROP TRIGGER fail")
+        check = iter((False, True))
+        with self.assertRaises(RuntimeError):
+            reset_all(self.path, self.rec, busy=lambda: next(check, True))
+        self.assertEqual(list(self.db.iterdump()), initial)
+        self.assertTrue((self.folder / "profile.json").exists())
+        self.assertEqual(len(self.rec.list()), 1)
+
+    def test_new_race_after_commit_reports_files_left(self):
+        self.seed()
+        self.rec.start()
+        self.rec.stop()
+        def committed():
+            return self.db.execute("SELECT count(*) FROM sessions").fetchone()[0] == 0
+        result = reset_all(self.path, self.rec, busy=committed)
+        self.assertTrue(result["reset"])
+        self.assertFalse(result["compacted"])
+        self.assertEqual(result["remaining"], 2)
+        self.assertEqual(result["captureCount"], 1)
+        self.assertTrue((self.folder / "profile.json").exists())
+
+    def test_writer_timeout_does_not_drop_pending_entries(self):
+        store = storage.Store(self.path, minimum=0)
+        self.addCleanup(store.close)
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            store.save("session", ("one", 1, None))
+            with self.assertRaises(RuntimeError):
+                store.barrier(timeout=.03)
+        finally:
+            self.db.rollback()
+        self.assertTrue(store.barrier())
+        self.assertEqual(store.rows("SELECT id FROM sessions"), [dict(id="one")])
 
 
 if __name__ == "__main__":

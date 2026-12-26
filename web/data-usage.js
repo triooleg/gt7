@@ -2,6 +2,8 @@
 const HomecatDataUsage=(()=>{
  const resource='/api/v1/data-usage';
  const counts={voice:'voiceCount',captures:'captureCount',telemetry:'telemetryLaps'};
+ const phrases=['УДАЛИТЬ ВСЁ','ВИДАЛИТИ ВСЕ'];
+ const legacy=/^(uiLanguage|engineerVoice|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+)$/;
  const valid=n=>Number.isSafeInteger(n)&&n>=0;
  function size(n,uk){
   if(!valid(n))return '—';
@@ -13,17 +15,44 @@ const HomecatDataUsage=(()=>{
  function journal(recent){
   return new TextEncoder().encode(recent.map(row=>row.textContent).join('\n')).length;
  }
- async function request(category,send=fetch){
+ async function clearDevice(device){
+  // Only Homecat settings, imported laps and application caches. No cookies or service workers.
+  const tasks=['localStorage','sessionStorage'].map(async name=>{
+   const storage=device[name];
+   for(const key of Object.keys(storage)){
+    if(key.startsWith('hc80.')||(name==='localStorage'&&legacy.test(key)))storage.removeItem(key);
+   }
+  });
+  tasks.push(new Promise((resolve,reject)=>{
+   const db=device.indexedDB;
+   if(!db)return resolve();
+   const op=db.deleteDatabase('hc80.analysis.v1');
+   op.onsuccess=()=>resolve();
+   op.onerror=op.onblocked=()=>reject(Error('database'));
+  }));
+  tasks.push((async()=>{
+   const cache=device.caches;
+   if(!cache)return;
+   for(const key of await cache.keys())if(key.startsWith('hc80.'))await cache.delete(key);
+  })());
+  const results=await Promise.allSettled(tasks);
+  if(results.some(result=>result.status==='rejected'))throw Error('device');
+ }
+ async function request(category,send=fetch,phrase){
   const options={cache:'no-store',credentials:'same-origin',redirect:'error'};
   if(category!==undefined){
-   if(!Object.hasOwn(counts,category))throw Error('category');
+   const payload={category,confirm:true};
+   if(category==='all'&&phrases.includes(phrase))payload.phrase=phrase;
+   else if(!Object.hasOwn(counts,category))throw Error('category');
    Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({category,confirm:true})});
+    body:JSON.stringify(payload)});
   }
   const response=await send(resource,options);
   if(!response.ok)throw Error(String(response.status));
   const data=await response.json();
-  if(typeof data?.busy!=='boolean'||category&&!valid(data[counts[category]]))throw Error('response');
+  if(category==='all'){
+   if(data?.reset!==true)throw Error('response');
+  }else if(typeof data?.busy!=='boolean'||category&&!valid(data[counts[category]]))throw Error('response');
   return data;
  }
  function mount(root,{recent,busy}){
@@ -35,7 +64,8 @@ const HomecatDataUsage=(()=>{
   const t=(ru,ua)=>uk()?ua:ru;
   const bytes=n=>size(n,uk());
   const count=n=>valid(n)?n.toLocaleString(uk()?'uk-UA':'ru-RU'):'—';
-  let stats,usage,pending=false,message='';
+  let stats,usage,pending=false,message='',serverReset=false,deviceReset=false,remaining=0;
+  const blocked=()=>busy()||stats?.busy!==false;
   function render(){
    summary.textContent=t('Данные и память','Дані та пам’ять');
    if(!root.open)return;
@@ -55,6 +85,19 @@ const HomecatDataUsage=(()=>{
     line.className='usageRow';
     node('span',line,label);node('strong',line,value);
    }
+   if(serverReset){
+    if(remaining)node('p',body,t('База очищена, но не все файлы записи PS5 удалены. Перезагрузите приложение и проверьте раздел «Записи пакетов PS5».',
+     'Базу очищено, але не всі файли запису PS5 видалено. Перезавантажте застосунок і перевірте розділ «Записи пакетів PS5».'));
+    if(!deviceReset)button(body,t('Повторить очистку устройства','Повторити очищення пристрою'),()=>refresh('all'));
+    button(body,t('Перезагрузить приложение','Перезавантажити застосунок'),()=>location.reload());
+    return;
+   }
+   function cancelConfirmation(){
+    for(const other of body.querySelectorAll('.usageConfirm')){
+     other.previousElementSibling.hidden=false;
+     other.remove();
+    }
+   }
    function action(category,label,detail,n){
     const card=node('div',body,'');
     card.className='usageCard';
@@ -65,8 +108,7 @@ const HomecatDataUsage=(()=>{
     node('p',card,detail);
     const clear=button(card,t('Очистить','Очистити'),()=>{
      if(blocked()||pending)return render();
-     for(const other of body.querySelectorAll('.usageConfirm'))other.previousElementSibling.hidden=false;
-     for(const other of body.querySelectorAll('.usageConfirm'))other.remove();
+     cancelConfirmation();
      clear.hidden=true;
      const box=node('div',card,'');
      box.className='usageConfirm';
@@ -112,32 +154,82 @@ const HomecatDataUsage=(()=>{
    action('local',t('Журнал этой вкладки','Журнал цієї вкладки'),bytes(journal(recent))+' · '+
     t('Только текст в памяти вкладки. Данные на сервере, настройки и круги сохранятся.',
     'Лише текст у пам’яті вкладки. Дані на сервері, налаштування й кола збережуться.'),recent.length);
+   const danger=node('section',body,'');
+   danger.className='usageDanger';
+   node('b',danger,t('Полная очистка','Повне очищення'));
+   node('p',danger,t('На минисервере удалятся все заезды и круги, обученные профили, журнал и записи PS5. На этом устройстве удалятся настройки, импортированные круги и кэш приложения.',
+    'На мінісервері буде видалено всі заїзди й кола, навчені профілі, журнал та записи PS5. На цьому пристрої буде видалено налаштування, імпортовані кола й кеш застосунку.'));
+   node('p',danger,t('Сохранятся сопряжение, встроенный профиль SUGO, голоса, резервные копии сервера и локальные данные других устройств.',
+    'Збережуться сполучення, вбудований профіль SUGO, голоси, резервні копії сервера та локальні дані інших пристроїв.'));
+   const reset=button(danger,t('Удалить все данные…','Видалити всі дані…'),()=>{
+    if(pending||blocked())return render();
+    cancelConfirmation();
+    reset.hidden=true;
+    const box=node('div',danger,'');
+    box.className='usageConfirm';
+    const phrase=t(...phrases);
+    const label=node('label',box,t('Отменить удаление нельзя. Введите вручную','Скасувати видалення неможливо. Введіть вручну'));
+    label.htmlFor='usagePhrase';
+    node('strong',label,phrase);
+    const input=node('input',box,'');
+    input.id='usagePhrase';input.type='text';input.autocomplete='off';input.spellcheck=false;
+    input.onpaste=input.ondrop=e=>e.preventDefault();
+    button(box,t('Отмена','Скасувати'),()=>{cancelConfirmation();reset.focus()});
+    const erase=button(box,t('Удалить всё','Видалити все'),()=>{
+     if(input.value!==phrase||pending||blocked()||!root.open||!box.isConnected)return render();
+     refresh('all',input.value);
+    });
+    erase.id='usageErase';erase.disabled=true;
+    input.oninput=()=>{erase.disabled=input.value!==phrase||pending||blocked()};
+    input.focus();
+   });
+   reset.id='usageReset';reset.disabled=pending||blocked();
   }
-  async function refresh(category){
+  async function refresh(category,phrase){
    if(pending)return;
    pending=true;
    message=category?t('Очистка…','Очищення…'):t('Обновление…','Оновлення…');
    render();
    try{
-    if(category!=='local')stats=await request(category);
+    if(category!=='local'&&!serverReset)stats=await request(category,fetch,phrase);
+    if(category==='all'){
+     if(!serverReset)remaining=stats.captureCount>0||stats.remaining>0;
+     serverReset=true;
+     await clearDevice(window);
+     deviceReset=true;
+     if(!remaining)location.reload();
+     else{
+      message=t('Устройство очищено.','Пристрій очищено.');
+      pending=false;render();
+      if(root.open)status.scrollIntoView({block:'nearest'});
+     }
+     return;
+    }
     if(category==='local'||category==='voice')for(const row of recent.splice(0))row.remove();
     if(category==='captures'&&stats.captureCount>0){
      message=t('Очистка прервана. Осталось файлов — ','Очищення перервано. Залишилося файлів — ')+count(stats.captureCount);
     }else message=category?t('Очистка завершена.','Очищення завершено.'):'';
    }catch(e){
     stats=null;
-    message=e.message==='409'?t('Сервер занят. Повторите после заезда.','Сервер зайнятий. Повторіть після заїзду.'):
+    message=serverReset?t('Сервер очищен. Закройте другие вкладки приложения и повторите очистку устройства.',
+      'Сервер очищено. Закрийте інші вкладки застосунку та повторіть очищення пристрою.'):
+     e.message==='409'?t('Сервер занят. Повторите после заезда.','Сервер зайнятий. Повторіть після заїзду.'):
      category?t('Удаление не подтверждено. Обновите размеры.','Видалення не підтверджено. Оновіть розміри.'):
      t('Данные сервера недоступны.','Дані сервера недоступні.');
    }
    try{usage=(await navigator.storage.estimate()).usage}catch{usage=null}
    pending=false;render();
+   if(category&&root.open)status.scrollIntoView({block:'nearest'});
   }
-  root.addEventListener('toggle',()=>{if(root.open)refresh()});
+  root.addEventListener('toggle',()=>{
+   if(!root.open)body.replaceChildren();
+   else if(serverReset||pending)render();
+   else refresh();
+  });
   root.closest('dialog')?.addEventListener('close',()=>{root.open=false});
   new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   render();
  }
- return {mount,size,journal,request};
+ return {mount,size,journal,request,clearDevice};
 })();
 if(typeof module!=='undefined')module.exports=HomecatDataUsage;

@@ -11,3 +11,9 @@
 #dataUsage .usageConfirm {display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #dataUsage .usageConfirm p {grid-column:1/-1;color:#ffc294;margin:0}
 #dataUsage .usageConfirm button:last-child {background:#80282b;color:#fff}
+#dataUsage .usageDanger {margin:18px 0 10px;padding:12px;background:#211516;border:1px solid #924446;border-radius:12px}
+#dataUsage .usageDanger b {color:#ffb9b0;font-size:16px}
+#dataUsage #usageReset {background:#60272a;color:#ffebeb}
+#dataUsage .usageDanger label {grid-column:1/-1;display:block;line-height:1.4;color:#ffcebe}
+#dataUsage .usageDanger strong {display:block;padding-top:6px;color:#fff}
+#dataUsage #usagePhrase {grid-column:1/-1;min-width:0;width:100%;min-height:44px;background:#11151a;color:#fff;font:16px system-ui;border:1px solid #d1928a;border-radius:8px;padding:8px}

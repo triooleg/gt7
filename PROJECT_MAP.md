@@ -2,6 +2,10 @@
 
 Голосовой помощник для Gran Turismo 7. PS5 передаёт состояние машины, минисервер записывает заезд и готовит голос, телефон определяет момент воспроизведения подсказок персонального тренера. Управление остаётся у пилота.
 
+## 1.33.0 · Полная очистка данных
+
+Полный сброс в web/data-usage.js вызывает POST /api/v1/data-usage. diagnostics.py проверяет фразу, server.py освобождает кэши, storage.py ждёт завершения очереди записи, data_usage.py удаляет содержимое рабочих таблиц и файлы пользователя. Сценарии защиты проверяют test_usage_http.py, test_data_usage.py и test-data-usage.cjs.
+
 ## 1.32.0 · Данные и память
 
 web/data-usage.js и web/data-usage.css отвечают за раздел в настройках заезда. diagnostics.py обслуживает защищённые GET и POST /api/v1/data-usage. data_usage.py считает размеры и удаляет данные выбранной категории. Проверки находятся в test_data_usage.py, test_usage_http.py и test-data-usage.cjs.
