@@ -39,7 +39,7 @@ class PitTests(unittest.TestCase):
         exit_events = self.feed(120, speed=79.96, tyres=[60]*4, fuel=72.058)
         self.assertEqual([e for e in exit_events if e["done"]],
                          [dict(id=uid, active=False, done=True, lap=5, added=0,
-                               capacity=100, tyres="likely")])
+                               capacity=100, finalLevel=72.071, tyres="likely")])
         self.assertEqual(self.feed(120), [])
 
     def test_fill_without_limiter_or_tyres(self):
@@ -51,6 +51,7 @@ class PitTests(unittest.TestCase):
         self.feed(60, state="unconfirmed", fuel=79.271)
         events = self.feed(60, state="running", speed=25, fuel=79.24)
         self.assertEqual(events[-1]["added"], 7.2)
+        self.assertEqual(events[-1]["finalLevel"],79.271)
         self.assertEqual(events[-1]["tyres"], "unknown")
         self.assertTrue(events[-1]["done"])
 
@@ -82,6 +83,7 @@ class PitTests(unittest.TestCase):
         out = self.feed(120, speed=90)
         self.assertIsNone(out[-1]["added"])
         self.assertIsNone(out[-1]["capacity"])
+        self.assertIsNone(out[-1]["finalLevel"])
 
 
 class RaceServiceTests(unittest.TestCase):

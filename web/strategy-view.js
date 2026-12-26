@@ -41,6 +41,7 @@ window.StrategyView=(()=>{
     const cfg={unit,capacity,rule:raw.rule,remaining,allowed,required,pace_model:!!raw.pace_model,
       fuel:number('fuel',0,capacity),reserve:number('reserve',0,capacity),
       rate:number('rate',0,10000,true),pace:number('pace',1,7200,true),
+      refuel_guide:!!(raw.refuel&&raw.refuel_guide),
       refuel:raw.refuel,flow:raw.refuel?number('flow',.001,1000,true):null,
       pit:number('pit',0,3600,true),tyres:number('tyres',0,3600,true),parallel:raw.parallel,
       min_stops:number('min_stops',0,99,false,true),open:number('open',1,1000,false,true),
@@ -175,6 +176,8 @@ window.StrategyView=(()=>{
      <p>Для прогноза нужны два отрезка на одном составе в активном профиле. Экономия сравнивается с одной дополнительной заправкой.</p>
      <details><summary>Пит-лейн и обслуживание</summary>
       ${check('refuel','Разрешена дозаправка',true)+field('flow','Подтверждённая скорость, л/с')}
+      ${check('refuel_guide','Подсказать уровень и объём при въезде')}
+      <p>Сигнал остановки заправки выключен. Скорость изменения уровня в GT7 не подтверждена.</p>
       <p>В режиме процентов время дозаправки без известной ёмкости в литрах недоступно.</p>
       ${field('pit','Проезд без обслуживания, с')+field('tyres','Смена шин, с')+check('parallel','Смена и заправка одновременно')}
       ${field('pitEntry','Въезд в боксы, % дистанции круга',80)}
@@ -211,7 +214,7 @@ window.StrategyView=(()=>{
       q('Clock').hidden=controls.mode.value!=='time';
       q('Distance').hidden=!q('Clock').hidden;
       controls.capacity.disabled=controls.unit.value==='%';
-      controls.flow.disabled=!controls.refuel.checked;
+      controls.flow.disabled=controls.refuel_guide.disabled=!controls.refuel.checked;
     }
     const popup=document.createElement('div');
     popup.innerHTML=cardStyle+'<div class="plans"></div>'+planHelp+'<button type="button">Настроить стратегию</button><div data-economy></div>';

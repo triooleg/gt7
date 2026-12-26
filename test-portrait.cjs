@@ -219,6 +219,26 @@ async function run(engine){
    assert.equal(starts[0].plan,'C');
    assert.equal(starts[0].key,'box6');
    assert.match(starts[0].card,/План C[\s\S]*Долить 6/);
+   await p.evaluate(()=>{
+    clearInterval(pump);cancel();
+    const config={refuel_guide:true,refuel:true,unit:'l',capacity:50};
+    window.beforeFill=strategyView.config;
+    strategyView.config=()=>config;
+    const f={...sample.f,sid:'s',lap:4,pitActive:true,fuel:12,capacity:50,brake:0};
+    const pitStop={id:'example',sid:'s',lap:4,active:true,capacity:50,added:0};
+    const refuelIntent={sid:'s',lap:4,revision:7,plan_id:'C',target:35,unit:'l'};
+    window.fillFrame={f,pitStop,refuelIntent,state:'running',source:'live'};
+    refuelGuide.frame(fillFrame,0,config);
+   });
+   await p.waitForFunction(()=>!!raceUpdates.get('pit_entry')?.buffer);
+   assert(await p.evaluate(()=>{
+    last=performance.now();playUpdate(fillFrame.f);
+    return current?.id==='fill-example'&&current.meta.plan_id==='C'&&current.text.includes('35 л · добавить 23 л');
+   }));
+   await p.evaluate(()=>{
+    cancel();refuelGuide.disconnect();strategyView.config=beforeFill;
+    window.pump=setInterval(push,50);push();
+   });
    await p.click('#raceVoice');
    // Engine-only mode. A position change and a fuel estimate survive a lap report.
    await p.click('#raceVoice');

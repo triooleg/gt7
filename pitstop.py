@@ -41,7 +41,7 @@ class PitStop:
         if self.uid is None:
             return None
         return dict(id=self.uid, active=not done, done=done, lap=self.entry_lap,
-                    capacity=self.capacity,
+                    capacity=self.capacity, finalLevel=self.peak if done and measured else None,
                     added=None if self.base is None or not measured else round(self.peak - self.base, 3),
                     tyres="likely" if self.changed else "unknown")
 

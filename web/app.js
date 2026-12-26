@@ -161,6 +161,7 @@ function outdated(e){
  return e?.kind==='fuel'&&(strategyLive.active()||('planVersion' in e&&e.planVersion!==fuelVersion))||e?.logKind==='strategy'&&!e.valid();
 }
 function queueUpdate(event){
+ if(event.kind==='pit_entry'&&!event.load&&refuelGuide.handles(event))return;
  const old=raceUpdates.get(event.kind);
  if(old)logVoice(old.event,'skip','superseded');
  const r={event,expires:performance.now()+event.ttl*1000};
@@ -186,7 +187,7 @@ function prefetchRadio(r){
  if(!r.event.audio)return;
  const event=r.event;
  r.loading=true;
- audioBuffer(api+'audio/'+event.id+voiceQuery(),4500)
+ (event.load?event.load():audioBuffer(api+'audio/'+event.id+voiceQuery(),4500))
   .then(b=>{r.buffer=b}).catch(()=>{}).finally(()=>{r.loading=false});
 }
 function finishAllowed(e){
@@ -202,7 +203,7 @@ function playUpdate(f,onlyPit=false){
   const stale=(kind==='fuel'&&event.priority<3&&f.capacity>0&&event.percent!=null&&Math.abs(event.percent-100*f.fuel/f.capacity)>3)||(kind==='straight'&&(event.percent!=null&&(!(f.capacity>0)||Math.abs(event.percent-100*f.fuel/f.capacity)>1.1)||
      event.speed!=null&&(Math.abs(f.speed-event.speed)>10||event.gear!==f.gear)))||outdated(event)||ttl<=0||!enabled||event.voice!==selector.value||event.sid!==f.sid||
     (kind==='pit_entry'?!f.pitActive:kind==='pit_stop'?f.lap>event.lap+1:event.lap!==f.lap)||f.finished||(kind==='position'&&event.position!==f.gridPosition);
-  if(stale){
+  if(stale||event.load&&(!event.valid()||!item.loading&&!item.buffer)){
    logVoice(event,'skip',ttl<=0?'expired':'session');raceUpdates.delete(kind);continue;
   }
   if(item.loading||blocked||priority||testing||document.hidden||$('historyDialog').open||state!=='running'||
@@ -492,6 +493,9 @@ function frame(m){
  drivePanel.frame(m,age,weather.surface,strategyView.config());
  strategyLive.frame(m,age,weather.surface);
  economyCoach.frame(m,age,strategyView.config());
+ refuelGuide.frame(m,age,strategyView.config());
+ if(current?.load&&current.kind==='pit_entry'&&(!f.pitActive||m.pitStop?.id!==current.stopId))
+   cancel(true,'session');
  primeFuel();
  if(outdated(current))cancel(true,'session');
  reviewFrame(m,f,age);
@@ -547,7 +551,7 @@ function connect(){
   if(enabled)speak(m);else{logVoice(m,'skip','off');txt('line',m.text)}
  };
  const socket=ws;
- ws.onclose=()=>{if(socket!==ws)return;pilotQuestions.reset();strategyLive.disconnect();economyCoach.disconnect();trainer?.reset();raceView.frame({state:'offline'});if(!testing)cancel(false,'disconnect');txt('link','Нет связи с сервером');timer=setTimeout(connect,retry*1000);retry=Math.min(15,retry*2)}
+ ws.onclose=()=>{if(socket!==ws)return;pilotQuestions.reset();strategyLive.disconnect();economyCoach.disconnect();refuelGuide.disconnect();trainer?.reset();raceView.frame({state:'offline'});if(!testing)cancel(false,'disconnect');txt('link','Нет связи с сервером');timer=setTimeout(connect,retry*1000);retry=Math.min(15,retry*2)}
 }
 setInterval(()=>{if(state==='running'&&performance.now()-last>(guideSound?250:750)){if(!testing)cancel(guideSound,'stale');$('dash').style.opacity=.35;txt('link','Данные устарели');if(performance.now()-last>3000)frame({state:'offline',stats:{},hz:0,err:'Проверьте соединение'})}},150);
 function returnToRace(){
@@ -1001,6 +1005,18 @@ const economyCoach=createEconomyCoach([pitPanel.economy,...strategyView.economyP
   (key,label,f,valid)=>enqueueAdvice(key,'strategy',label,f,valid,65000),
   (cfg,plan)=>strategyView.config()===cfg&&(!cfg||strategyLive.snapshot()?.revision===plan.revision));
 window.addEventListener('offline',economyCoach.disconnect);
+const fillSummary=document.createElement('p');
+fillSummary.hidden=true;
+raceView.q('fuelDetail').appendChild(fillSummary);
+const refuelGuide=createRefuelGuide([pitPanel.refuel,fillSummary],call=>{
+ if(!enabled||document.hidden||testing)return;
+ const {f,code,n,add,valid,revision,plan_id,id}=call,cfg=strategyView.config();
+ const url=api+'audio/answer'+voiceQuery()+'&'+new URLSearchParams({sid:f.sid,code,n,add});
+ queueUpdate({id:'fill-'+id,stopId:id,kind:'pit_entry',voice:selector.value,audio:true,
+   seq:f.seq,sid:f.sid,lap:f.lap,priority:2,ttl:8,text:call.text,receivedAt:performance.now(),
+   meta:{revision,plan_id,release(){}},load:()=>audioBuffer(url,5000),
+   valid:()=>strategyView.config()===cfg&&performance.now()-last<=180&&valid()});
+});
 let reviewing=null;
 function reviewFrame(m,f,age){
  const fresh=m.source==='live'&&state==='running'&&age<=180&&f.lid;

@@ -1101,7 +1101,7 @@ def make_app():
             if source != "live" or not sid or sid != race.engine.sid:
                 raise web.HTTPForbidden()
             try:
-                text = answer_phrase(r.query["code"], r.query.get("n"), name in UK_NAMES)
+                text = answer_phrase(r.query["code"], r.query.get("n"), name in UK_NAMES, r.query.get("add"))
             except (ValueError, KeyError, TypeError):
                 raise web.HTTPBadRequest()
             if answer_lock.locked():

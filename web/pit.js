@@ -18,6 +18,7 @@ function createPitPanel(root, changed) {
     </style>
     <h3>Пит-стоп</h3>
     <div data-economy></div>
+    <p data-refuel hidden></p>
     <p data-empty>Нет данных об обслуживании в этом заезде.</p>
     <div data-stop hidden>
       <div data-added></div>
@@ -101,7 +102,7 @@ function createPitPanel(root, changed) {
     litres = m.litres === true;
     render();
   }
-  return {frame, summary: () => text,economy:root.querySelector('[data-economy]')};
+  return {frame, summary: () => text,refuel:root.querySelector('[data-refuel]'),economy:root.querySelector('[data-economy]')};
 }
 
 // Read-only. Use the chosen scenario and observed consumption, never write
@@ -217,7 +218,95 @@ function createEconomyCoach(roots,announce,stillCurrent=()=>true) {
   }
   return {enable,frame,disconnect,snapshot:()=>latest};
 }
-if (typeof module !== 'undefined') module.exports = {createPitPanel,createEconomyCoach};
+// Calibration only. No phone playback path is connected to this estimator:
+// the available PS5 sessions contain no continuous positive fuel ramp.
+function createFillEstimator(){
+  let id,revision,previous,near,done,rates=[];
+  return ({id:stop,revision:rev,confirmed,t,level,capacity,target,age,latency,speech,reaction})=>{
+    if(id!==stop||revision!==rev){
+      id=stop;revision=rev;near=done=false;previous=null;rates=[];
+    }
+    if(!id||!confirmed||![t,level,capacity,target,age,latency,speech,reaction].every(Number.isFinite)||
+       age<0||age>180||Math.min(latency,speech,reaction)<0||!(level>=0&&level<=capacity&&target>0&&target<=capacity)){
+      previous=null;rates=[];return null;
+    }
+    const old=previous;
+    previous={t,level,target,capacity};
+    if(!old||target!==old.target||capacity!==old.capacity){rates=[];return null}
+    const dt=t-old.t,delta=level-old.level,rate=delta/dt;
+    const median=()=>[...rates].sort((a,b)=>a-b)[rates.length>>1];
+    if(!(dt>0&&dt<=.25&&delta>0&&delta<=capacity*.1)||
+       rates.length>=2&&rate>3*median()){rates=[];return null}
+    rates.push(rate);
+    if(rates.length>5)rates.shift();
+    if(rates.length<3)return null;
+    const speed=median(),eta=Math.max(0,(target-level)/speed);
+    const result={speed,eta,near:!near&&!done&&eta>0&&eta<=latency+speech+reaction,
+      done:!done&&level>=target};
+    near||=result.near;done||=result.done;
+    return result;
+  };
+}
+
+function createRefuelGuide(roots,announce){
+  let frozen=null,current=null,shown='';
+  const finite=Number.isFinite;
+  const round=v=>Math.round(v*10)/10;
+  const format=v=>String(round(v)).replace('.',',');
+  function show(row){
+    const text=row?.text||'';
+    if(text!==shown){
+      shown=text;
+      for(const root of roots){root.textContent=text;root.hidden=!text}
+    }
+    return row;
+  }
+  function disconnect(){frozen=current=null;show(null)}
+  function frame(m,age,config){
+    const f=m.f,stop=m.pitStop,plan=m.refuelIntent;
+    current=null;
+    if(m.source!=='live'||!config?.refuel_guide||!config.refuel||!stop?.id||f?.finished||
+       frozen&&config!==frozen.config||f?.sid&&f.sid!==stop.sid){
+      disconnect();
+      if(!plan||!config?.refuel_guide||!config.refuel||!stop?.id||m.source!=='live'||f?.finished||f?.sid!==stop.sid)return;
+    }
+    if(frozen&&frozen.id!==stop.id)disconnect();
+    if(!f?.sid||m.state!=='running'||!(age>=0&&Math.max(age,m.age||0)<=180))return;
+    if(!frozen&&stop.active&&f.pitActive&&plan?.sid===f.sid&&plan.lap===stop.lap&&
+       ['A','B','C'].includes(plan.plan_id)&&Number.isSafeInteger(plan.revision)&&
+       ['l','%'].includes(config.unit)&&plan.unit===config.unit&&finite(plan.target)&&plan.target>0&&
+       finite(config.capacity)&&config.capacity>0&&finite(f.capacity)&&f.capacity>0&&f.capacity===stop.capacity){
+      const litres=config.unit==='l',capacity=litres?config.capacity:100;
+      frozen={...plan,config,id:stop.id,capacity,scale:capacity/f.capacity,native:f.capacity,
+        units:litres?' л':'% бака',deltaUnits:litres?' л':' п. п.',litres};
+    }
+    if(!frozen||frozen.sid!==f.sid||frozen.native!==stop.capacity||f.capacity!==stop.capacity)return show(null);
+    const x=frozen,base={target:x.target,unit:x.unit,revision:x.revision,plan_id:x.plan_id};
+    const goal='План '+x.plan_id+' · до '+format(x.target)+x.units;
+    if(x.target>x.capacity)return show({...base,text:'Цель выше ёмкости бака. Пересчитай план.'});
+    if(stop.done){
+      if(!finite(stop.added)||stop.added<0||stop.added>x.native||!finite(stop.finalLevel)||
+         stop.finalLevel<0||stop.finalLevel>x.native)return show({...base,text:goal+' · нет замера топлива'});
+      const added=stop.added*x.scale,deviation=stop.finalLevel*x.scale-x.target;
+      return show({...base,added,deviation,text:goal+' · добавлено '+format(added)+x.deltaUnits+
+        ' · отклонение от цели '+(round(deviation)>0?'+':'')+format(deviation)+x.deltaUnits});
+    }
+    if(!stop.active||!f.pitActive||!finite(f.fuel)||f.fuel<0||f.fuel>f.capacity)return show(null);
+    const add=round(Math.max(0,x.target-f.fuel*x.scale));
+    if(stop.added>0)return show({...base,text:goal});
+    if(!add)return show({...base,add,text:goal+' · долив не нужен'});
+    const text=goal+' · добавить '+format(add)+x.deltaUnits;
+    current={id:x.id,lap:f.lap,add};
+    if(!x.queued){
+      x.queued=true;
+      announce({...base,code:x.litres?'fillL':'fillP',n:round(x.target),add,text,f,id:x.id,
+        valid:()=>frozen===x&&current?.id===x.id&&current.lap===f.lap&&current.add===add});
+    }
+    return show({...base,text,add});
+  }
+  return {frame,disconnect,handles:e=>!!(frozen?.queued&&frozen.sid===e.sid&&e.id.endsWith('entry-'+frozen.id))};
+}
+if (typeof module !== 'undefined') module.exports = {createPitPanel,createEconomyCoach,createFillEstimator,createRefuelGuide};
 
 // Compound and axle are declarations from the driver. Never derive them from temperature.
 function createCompoundControls(root) {

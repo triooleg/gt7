@@ -38,14 +38,14 @@ const StrategyLive=(()=>{
   }
 
   function create(view,request,announce){
-    let cleanLap,paceState,profileSource;
+    let cleanLap,paceState,profileSource,entryPlan;
     let revision=0,distance,serviceId,connection=0;
     let config,session,current,report,lastQuery,pending,version=0,choice;
     let raceStart,pausedAt,elapsedPause,condition,line,lastFuel,lastTime,lastSeq;
     let samples,services,initial,front,rear,passed,decision,critical,announced,failedAt;
     function invalidate(){
       version++;revision++;
-      paceState=cleanLap=profileSource=null;
+      paceState=cleanLap=profileSource=entryPlan=null;
       pending=lastQuery=report=null;
     }
     function reset(){
@@ -222,6 +222,7 @@ const StrategyLive=(()=>{
       const fresh=live&&m.state==='running'&&!f.finished&&Math.max(age,m.age||0)<=180;
       current={m,age,surface,fresh};
       delete m.strategy;
+      delete m.refuelIntent;
       if(!config)return;
       if(live&&session&&session!==f.sid){
         reset();
@@ -230,6 +231,7 @@ const StrategyLive=(()=>{
         return;
       }
       if(!fresh){
+        entryPlan=null;
         if(line)line.bad=true;
         if(m.state==='pause'&&pausedAt===null)pausedAt=lastTime;
         if(f?.finished&&(pending||report)){
@@ -258,6 +260,14 @@ const StrategyLive=(()=>{
       const lastCondition=condition;
       const {pit,refuel}=observe(m,f,fuel,surface);
       if(pit){
+        // Capture the last accepted target BEFORE invalidate() advances the
+        // revision. The configured entry marker can precede the limiter.
+        const service=m.pitStop;
+        if(entryPlan&&entryPlan.revision===revision&&service?.active&&service.sid===session&&
+           service.lap===entryPlan.lap&&entryPlan.total===f.total&&surface===entryPlan.surface&&
+           !m.reversed&&f.gear!=='R'&&f.mono-entryPlan.at<=30&&f.mono>=entryPlan.at)
+          m.refuelIntent=entryPlan;
+        entryPlan=null;
         current.fresh=false;
         if(report||pending){
           invalidate();
@@ -307,7 +317,7 @@ const StrategyLive=(()=>{
       distance=f.total;
       const material=lastCondition!==condition||served||distanceChanged||refuel||
         (line.change&&change!==line.change);
-      if(material){revision++;paceState=null}
+      if(material){revision++;paceState=entryPlan=null}
       const transition=material||lastQuery?.lap!==f.lap||change!==line.change||before!==decision||
         wasPassed!==passed||refuel||critical!==wasCritical;
       const now=f.mono;
@@ -330,12 +340,17 @@ const StrategyLive=(()=>{
       if(stop&&(stop.lap<f.lap||stop.lap===f.lap&&passed))return;
       m.strategy={...report,action:action(report,report.chosen),fuel,capacity,
         range:report.rate>0?Math.max(0,(fuel-config.reserve)/report.rate):report.range};
+      if(!passed&&config.refuel_guide&&config.refuel){
+        entryPlan=stop?.lap===f.lap&&stop.add>0&&report.validity==='valid'&&
+          !m.reversed&&f.gear!=='R'?Object.freeze({sid:session,lap:f.lap,total:f.total,surface,
+            revision,plan_id:report.plan_id,target:stop.to,unit:config.unit,at:f.mono}):null;
+      }
       if(report.reason==='selection')return;
       if(pending||critical||report.urgent||m.reversed||f.gear==='R')return;
       if(config.pace_model&&stop?.lap!==f.lap)comparePace(f);
       if(stop?.lap===f.lap&&current.canEnter){
         const litres=stop.add;
-        voice(config.unit==='l'&&Number.isInteger(litres)&&litres>0&&litres<=200?'box'+litres:'box',f,'box');
+        voice(!config.refuel_guide&&config.unit==='l'&&Number.isInteger(litres)&&litres>0&&litres<=200?'box'+litres:'box',f,'box');
       }else if(!report.chosen&&report.no_stop_allowed&&report.achieved&&config.unit==='l'&&report.save>0){
         const tenths=Math.ceil(report.save*10-1e-6);
         if(tenths>=1&&tenths<=99&&finite(stats.best_rate)&&stats.best_rate<=report.rate-tenths/10+1e-6)
