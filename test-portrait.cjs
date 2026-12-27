@@ -715,6 +715,19 @@ async function run(engine){
   await spectator.close();
   await p.setViewportSize({width:390,height:844});
   await p.selectOption('#layout29','training');
+  await p.uncheck('#cards29 input >> nth=2');
+  assert(!await p.isChecked('#serviceVoice'));
+  assert(await p.evaluate(()=>{
+   for(const e of [{kind:'fuel',priority:3},{kind:'straight',percent:0},{kind:'pit_stop'},
+       {kind:'pit_entry',load:()=>{}},{kind:'tyre_life'}])queueUpdate(e);
+   return !raceUpdates.size&&serviceMessage({logKind:'strategy'})&&serviceMessage({logKind:'heat'})&&
+    ['coach','question','corner','lap_result','position','grid'].every(kind=>!serviceMessage({kind,logKind:kind}));
+  }));
+  await p.check('#serviceVoice');
+  await p.evaluate(()=>queueUpdate({kind:'fuel',ttl:60}));
+  assert(await p.evaluate(()=>raceUpdates.has('fuel')));
+  await p.uncheck('#serviceVoice');
+  assert(await p.evaluate(()=>!raceUpdates.has('fuel')));
   await p.click('#cards29 button >> nth=1');
   await p.click('#cards29 input >> nth=1');
   await p.click('#reset29');

@@ -163,14 +163,14 @@ class Engineer:
         # Separate confirmed GT7 times from local estimates used for strategy.
         self.best_ms = self.worst_ms = None
 
-    def say(self, text, priority=1, ttl=5):
+    def say(self, text, priority=1, ttl=5, *, service=False):
         if self.now - self.last_voice < (12 if priority == 1 else 5) and priority < 3:
             return False
         if self.frame["brake"] > 20 and priority < 3:
             return False
         self.last_voice = self.now
         self.emit(
-            dict(id=uuid4().hex, sid=self.sid, text=text, priority=priority, ttl=ttl)
+            dict(id=uuid4().hex, sid=self.sid, text=text, priority=priority, ttl=ttl, serviceNotice=service)
         )
         return True
 
@@ -813,6 +813,6 @@ class Engineer:
             tyre = tyre_tip(None, self.times)
             if tyre and not self.pit:
                 text += ". " + tyre
-            self.announced = self.say(text, 2)
+            self.announced = self.say(text, 2, service=bool(tyre and not self.pit))
         self.straight_report(f)
         self.save("frame", f)

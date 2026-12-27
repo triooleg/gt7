@@ -13,6 +13,7 @@ const Cockpit=(()=>{
   const hidden=cards.filter(c=>Array.isArray(d.hidden)&&d.hidden.includes(c));
   return {order,hidden:hidden.length<3?hidden:[],
     language:['ru','uk'].includes(d.language)?d.language:lang(language),
+    serviceVoice:typeof d.serviceVoice==="boolean"?d.serviceVoice:!(hidden.length<3&&hidden.includes("tyres")),
     frequency:intervals.includes(d.frequency)?d.frequency:name==='engineer'?0:name==='endurance'?60:35,
     detail:['minimal','normal','detail'].includes(d.detail)?d.detail:'normal',
     important:typeof d.important==='boolean'?d.important:false,
@@ -80,7 +81,7 @@ const Cockpit=(()=>{
     pitStop:{active:pit},f:gap?null:f};
  }
 
- function create({view,telemetry,quiet,test,state,reasonNames}){
+ function create({view,telemetry,quiet,test,state,reasonNames,muteService}){
   HomecatLocale.add(`
 Активен|Активний
 Заблокирован|Заблокований
@@ -104,6 +105,7 @@ const Cockpit=(()=>{
 Подключено|Підключено
 Отключено|Відключено
 Зритель. Звук выключен при выборе|Глядач. Звук вимкнено під час вибору
+Озвучивать шины и топливо|Озвучувати шини та пальне
 Фоновые сводки|Фонові зведення
 Не чаще одного раза в|Не частіше одного разу на
 Время и дельта|Час і дельта
@@ -159,6 +161,7 @@ const Cockpit=(()=>{
     <small id="view29" hidden>Зритель. Звук выключен при выборе</small>
     <output id="prep29" class="prep"></output>
     <button type="button" id="sound29">Проверить слышимость</button>
+    <label class="check"><input type="checkbox" id="serviceVoice">Озвучивать шины и топливо</label>
     <label>Фоновые сводки<select id="frequency29"><option value="0">Выкл.</option>
     <option value="35">35 с</option><option value="60">60 с</option><option value="120">120 с</option></select></label>
     <label>Подробность<select id="detail29"><option value="minimal">Минимум</option>
@@ -197,7 +200,9 @@ const Cockpit=(()=>{
     const row=document.createElement('div');row.className='move';
     const label=document.createElement('label'),check=document.createElement('input');
     check.type='checkbox';check.checked=visible.includes(k);check.disabled=check.checked&&visible.length===1;
-    check.onchange=()=>{profile.hidden=check.checked?profile.hidden.filter(x=>x!==k):[...profile.hidden,k];save();layout()};
+    check.onchange=()=>{profile.hidden=check.checked?profile.hidden.filter(x=>x!==k):[...profile.hidden,k];
+     if(k==='tyres'&&!check.checked)setServiceVoice(false);
+     save();layout()};
     label.append(check,labels[k]);
     const button=document.createElement('button');button.type='button';button.textContent='↑';
     button.setAttribute('aria-label','Переместить выше · '+labels[k]);button.disabled=!i;
@@ -209,7 +214,14 @@ const Cockpit=(()=>{
    $('note29').textContent=store.save(profile)?'':'Только до закрытия страницы';
    try{local?.setItem('uiLanguage',profile.language)}catch{}
   }
+  function setServiceVoice(on){
+   profile.serviceVoice=on;
+   $('serviceVoice').checked=on;
+   if(!on)muteService();
+  }
+  $('serviceVoice').onchange=e=>{setServiceVoice(e.target.checked);save()};
   function apply(){
+   setServiceVoice(profile.serviceVoice);
    $('layout29').value=store.name();$('view29').hidden=store.name()!=='engineer';
    $('frequency29').value=profile.frequency;
    if(store.name()==='engineer')quiet();
@@ -316,7 +328,7 @@ const Cockpit=(()=>{
   $('leave29').onclick=()=>dialog.close();
   dialog.onclose=()=>{clearInterval(timer);player?.host.remove()};
   apply();store.save(profile);
-  return {frame,snapshot,frequency:()=>profile.frequency,record(row){
+  return {frame,snapshot,serviceVoice:()=>profile.serviceVoice,frequency:()=>profile.frequency,record(row){
    if(row.phase==='skip'||row.phase==='cancel'){
     const k=row.reason||'other';skips[k]=(skips[k]||0)+1;
    }

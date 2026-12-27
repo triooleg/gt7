@@ -7,6 +7,9 @@ function memory(){
  const values=new Map();
  return {getItem:k=>values.get(k),setItem:(k,v)=>{values.set(k,v);return true}};
 }
+assert.equal(preset('engineer',{hidden:['tyres']}).serviceVoice,false);
+assert.equal(preset('engineer',{hidden:['tyres'],serviceVoice:true}).serviceVoice,true);
+assert.equal(preset('training',{}).serviceVoice,true);
 const local=memory(),one=memory(),two=memory();
 for(const name of ['training','endurance','engineer'])for(const language of ['ru','uk']){
  const s=profileStore(local,one);

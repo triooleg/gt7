@@ -197,7 +197,19 @@ let fuelVersion=null;
 function outdated(e){
  return e?.kind==='fuel'&&(strategyLive.active()||('planVersion' in e&&e.planVersion!==fuelVersion))||e?.logKind==='strategy'&&!e.valid();
 }
+function serviceMessage(e){
+ return e.serviceNotice||['fuel','pit_stop','tyre_life'].includes(e.kind)||
+   e.kind==='straight'&&e.percent!=null||e.kind==='pit_entry'&&!!e.load||
+   ['heat','strategy'].includes(e.logKind);
+}
+function muteService(){
+ for(const [kind,{event}] of raceUpdates)if(serviceMessage(event))raceUpdates.delete(kind);
+ for(let i=adviceQueue.length-1;i>=0;i--)if(serviceMessage(adviceQueue[i]))adviceQueue.splice(i,1);
+ for(let i=alerts.length-1;i>=0;i--)if(alerts[i].serviceNotice)alerts.splice(i,1);
+ if(current&&serviceMessage(current))cancel(true,'important');
+}
 function queueUpdate(event){
+ if(!cockpit.serviceVoice()&&serviceMessage(event))return;
  if(event.kind==='pit_entry'&&!event.load&&refuelGuide.handles(event))return;
  const old=raceUpdates.get(event.kind);
  if(old)logVoice(old.event,'skip','superseded');
@@ -315,6 +327,7 @@ function cancel(keepReport=false,reason='superseded'){
  if(node){node.onended=null;node.stop();node=null}
 }
 async function speak(e,test=false){
+ if(!test&&!cockpit.serviceVoice()&&serviceMessage(e))return;
  const report=e.kind==='lap_result';
  // Priority four describes several pedals. Only an imminent brake can cut another pedal.
  if(current?.cue&&node&&priority===4&&e.priority===4&&ctx.currentTime<current.audioEnd&&
@@ -743,7 +756,9 @@ const alerts=[],weatherLines={
 };
 const weather=createWeather($('weather'),key=>{
  if(!enabled)return;
- const item={key,sid:weatherSid,at:performance.now(),query:voiceQuery()};
+ const serviceNotice=['dry','damp','wet','heavy'].includes(key);
+ if(serviceNotice&&!cockpit.serviceVoice())return;
+ const item={key,serviceNotice,sid:weatherSid,at:performance.now(),query:voiceQuery()};
  alerts.push(item);
  audioBuffer(api+'audio/cue-'+key+item.query,8000).then(b=>item.buffer=b).catch(()=>item.failed=true);
 });
@@ -761,7 +776,7 @@ function playWeather(m,f,age){
  if(!item.buffer||m.state!=='running'||!f.sid||item.sid!==f.sid||age>180||priority||trainer?.quiet||
     f.brake>5||audioHidden()||blocked||$('historyDialog').open)return;
  alerts.shift();
- speak({id:'weather-'+Date.now(),logKind:'weather',priority:2,buffer:item.buffer,text:weatherLines[item.key],ttl:1});
+ speak({id:'weather-'+Date.now(),logKind:'weather',serviceNotice:item.serviceNotice,priority:2,buffer:item.buffer,text:weatherLines[item.key],ttl:1});
 }
 const progressSwitch=$('coachProgress'),autoReaction=$('autoReaction');
 let modeRevision=0;
@@ -1165,6 +1180,7 @@ function joinAdvice(buffers){
 }
 function enqueueAdvice(key,kind,text,f,valid,life=15000,ready,meta){
  if(!enabled||!f?.sid||state!=='running'||audioHidden())return false;
+ if(!cockpit.serviceVoice()&&serviceMessage({logKind:kind}))return false;
  const keys=Array.isArray(key)?key:[key];
  if(!keys.length)return;
  const item={ready,meta,id:keys.join('-')+'-'+Date.now(),logKind:kind,text,seq:f.seq,lap:f.lap,sid:f.sid,
@@ -1353,7 +1369,7 @@ raceView.q('tools').appendChild(versionLabel);
 $('diagnostics').appendChild(versionLabel.cloneNode(true));
 HomecatLocale.start(raceView.host.shadowRoot);
 cockpit=Cockpit.create({
- view:raceView,telemetry,reasonNames:reasons,test:check,
+ view:raceView,telemetry,muteService,reasonNames:reasons,test:check,
  quiet:()=>{pilotQuestions.stop();disableCoach();if(enabled)setVoice(false)},
  state:()=>({online:ws?.readyState===1,
    running:['running','pause','stale'].includes(state)&&radioFrame?.lap>0&&!radioFrame.finished,
