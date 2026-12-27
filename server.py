@@ -14,7 +14,7 @@ import corners, corner_advice, planner
 import history, overlay
 from radio import LINES
 from answers import phrase as answer_phrase
-from speech import UK_NAMES
+from speech import UK_NAMES, cue_name
 from pitstop import PitStop
 from stint import Stint
 from engineer import Engineer, plural
@@ -142,7 +142,10 @@ class Race(asyncio.DatagramProtocol):
             guide = folder / "guide.json"
             keys = json.loads(guide.read_text())["lines"] if guide.exists() else {}
             for name in installed():
-                if name != "denis" and all((folder / name / f"cue-{k}.wav").is_file() for k in keys):
+                if name != "denis" and all(
+                    (folder / name / cue_name(name, k)).is_file() or
+                    (folder / name / f"cue-{k}.wav").is_file() for k in keys
+                ):
                     self.voices[name] = Speech(name)
         self.frozen = FrozenGuard()
         self.frame = None
@@ -930,6 +933,9 @@ def make_app():
 
     db_path = data / "homecat.sqlite"
     allowed = adaptive.WEATHER | adaptive.common_lines() | LINES
+    guide_path = data / "sugo107376" / "guide.json"
+    if source == "live" and guide_path.is_file():
+        allowed.update(json.loads(guide_path.read_text(encoding="utf8"))["lines"])
     render_lock, profile_lock = asyncio.Lock(), asyncio.Lock()
     profiles, analyses, last_profile = {}, {}, {}
 
@@ -1184,7 +1190,7 @@ def make_app():
             folder = data / "sugo107376"
             if name != "denis":
                 folder = folder / name
-            path = folder / (key + ".wav")
+            path = folder / cue_name(name, key[4:])
             if not path.is_file() and key[4:] in allowed:
                 async with render_lock:
                     await asyncio.to_thread(adaptive.render, race.voices[name], allowed[key[4:]], path)

@@ -140,7 +140,7 @@ def choose(db_path, base, car, trace, rejoin=False, fastest=False):
 
 
 if __name__ == "__main__":
-    from speech import installed, Speech
+    from speech import installed, Speech, cue_name
     import os
     folder = Path(os.getenv("DATA", "/data")) / "sugo107376"
     g = json.loads((folder / "guide.json").read_text(encoding="utf8"))
@@ -149,7 +149,7 @@ if __name__ == "__main__":
         voice.scale = .78
         target = folder if name == "denis" else folder / name
         for key, text in (turn_lines(g) | WEATHER).items():
-            render(voice, text, target / f"cue-{key}.wav")
+            render(voice, text, target / cue_name(name, key))
         print(name, len(turn_lines(g)), flush=True)
         voice.wav.cache_clear()
         voice.close()

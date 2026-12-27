@@ -51,6 +51,7 @@ _UK_IPA = str.maketrans({"h": "ɡ", "ʎ": "ɭʲ", "l": "ɭ", "ɬ": "ʃ", "β": "
 
 def uk_symbols(phonemes):
     ipa = "".join(phonemes).replace("hˈaʎmuj", "haʎmˈuj").replace("hˈaʎmo", "haʎmˈo")
+    ipa = ipa.replace("ɣβ", "xβ").replace("d̪βojˈɛ", "tβojˈɛ")
     return list(ipa.translate(_UK_IPA))
 
 
@@ -81,12 +82,25 @@ def synthesizer(key, ukrainian=False):
         if ukrainian and spec["phoneme_type"] == "espeak":
             class UkrainianVoice(PiperVoice):
                 def phonemize(self, text):
-                    return [uk_symbols(p) for p in super().phonemize(text.replace("'", "ʼ"))]
+                    import re
+                    from uk_speech import ACUTE, align
+                    result = []
+                    for phrase in re.split(r"(?<=[.!?])\s+", text.strip()):
+                        raw = phrase.replace(ACUTE, "").replace("'", "ʼ")
+                        for p in super().phonemize(raw):
+                            result.append(uk_symbols(align(phrase, p)))
+                    return result
 
             _active[choice] = UkrainianVoice(session=session, config=config)
         else:
             _active[choice] = PiperVoice(session=session, config=config)
     return _active[choice]
+
+
+def cue_name(name, key):
+    # Keep earlier packs intact for rollback and never reuse their old stress.
+    prefix = "uk35" if name in UK_NAMES else ""
+    return f"cue-{prefix}{key}.wav"
 
 
 def installed():
@@ -139,10 +153,16 @@ class Speech:
         from num2words import num2words
 
         uk = self.name in UK_NAMES
+        options = {}
         if uk:
-            from ukrainian import translate
-            text = translate(text).lower().replace("’", "'")
-        text = re.sub(r"\d+", lambda m: num2words(int(m[0]), lang="uk" if uk else "ru"), text)
+            from uk_speech import prepare
+            text = prepare(text, num2words)
+            # Keep pedal clips compact. Give complete thoughts a short breath.
+            options.update(noise_scale=.56, noise_w_scale=.52)
+            if self.name not in SPEAKERS and re.search(r"[.!?]\s", text):
+                options["sentence_silence"] = .095
+        else:
+            text = re.sub(r"\d+", lambda m: num2words(int(m[0]), lang="ru"), text)
         with _synthesis:
             try:
                 buf = io.BytesIO()
@@ -152,9 +172,12 @@ class Speech:
                         out,
                         syn_config=SynthesisConfig(
                             speaker_id=SPEAKERS.get(self.name),
-                            length_scale=getattr(self, "scale", 0.93)
+                            length_scale=getattr(self, "scale", 0.93), **options
                         ),
                     )
+                if "sentence_silence" in options and not hasattr(self, "scale"):
+                    from uk_speech import pace_report
+                    return pace_report(buf.getvalue())
                 return buf.getvalue()
             finally:
                 # Still inside the synthesis lock, on the existing executor.
