@@ -367,6 +367,8 @@ class TrackGuide {
     const fullLead=lead.full??lead.gas;
     const eta=point=>(point-t)*ratio-age;
     const crossing=point=>prev.elapsed+(f.t-prev.elapsed)*(point-prev.time)/(t-prev.time);
+    // Short reports must finish before the same quiet window as long ones.
+    this.radioRoom=Infinity;
     let preview,feedback;
     this.quiet=false;
     for(const original of g.zones){
@@ -379,6 +381,9 @@ class TrackGuide {
       const intro='in'+z.n,id=lap+':'+intro;
       const primary=g.version==='learned1'?(z.side==='Правый'?'r':'l')+original.v:intro;
       const audio=z.audio===undefined||z.audio===intro?primary:z.audio;
+      if(left>0)this.radioRoom=Math.min(this.radioRoom,left-7);
+      const untilZone=eta(z.start-1+(wrap?g.duration:0));
+      if(untilZone>0)this.radioRoom=Math.min(this.radioRoom,untilZone);
       if(left>0&&left<7 || (t>=z.start-1&&t<full.t+.6))this.quiet=true;
       const previous=g.zones[z.n-2];
       const roomForIntro=g.version!=='learned1'||!previous||t>previous.marks[3].t-fullLead+length('full')+.08;

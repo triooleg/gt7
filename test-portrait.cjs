@@ -253,7 +253,7 @@ async function run(engine){
     window.fillFrame={f,pitStop,refuelIntent,state:'running',source:'live'};
     refuelGuide.frame(fillFrame,0,config);
    });
-   await p.waitForFunction(()=>!!raceUpdates.get('pit_entry')?.buffer);
+   await p.waitForFunction(()=>!!raceUpdates.get('pit_entry')?.buffer&&!betweenCalls());
    assert(await p.evaluate(()=>{
     last=performance.now();playUpdate(fillFrame.f);
     return current?.id==='fill-example'&&current.meta.plan_id==='C'&&current.text.includes('35 л · добавить 23 л');
@@ -293,6 +293,8 @@ async function run(engine){
     current=prior;
     trainer.g.zones=[{start:5,marks:[{t:6},{},{},{t:8}]}];
     if(clearStraight(sample.f))throw Error('braking ahead');
+    trainer.radioRoom=1.5;
+    if(fitsRadio(1.2))throw Error('missing gap before turn');
     trainer.g.zones=[];road[4][2]=8;
     if(clearStraight(sample.f))throw Error('bend');
     trainer=null;
@@ -303,10 +305,13 @@ async function run(engine){
     push();
    });
    await p.waitForFunction(()=>current?.id==='lap-test'&&!!node);
-   await p.evaluate(()=>node.stop());
-   await p.waitForFunction(()=>current?.id==='pass-test'&&!!node);
-   await p.evaluate(()=>node.stop());
-   await p.waitForFunction(()=>current?.id==='fuel-test'&&!!node);
+   await p.evaluate(()=>{window.lapEnd=current.audioEnd});
+   await p.waitForFunction(()=>current?.id==='pass-test'&&!!node,null,{timeout:9000});
+   const passGap=await p.evaluate(()=>{window.passEnd=current.audioEnd;return current.audioStart-lapEnd});
+   await p.waitForFunction(()=>current?.id==='fuel-test'&&!!node,null,{timeout:9000});
+   const fuelGap=await p.evaluate(()=>current.audioStart-passEnd);
+   console.log('Speech gaps (s)',passGap,fuelGap);
+   assert(passGap>=.38&&fuelGap>=.38);
    await p.evaluate(()=>node.stop());
    await p.waitForFunction(()=>!node&&raceUpdates.size===0&&outbox.length===0);
    assert(await p.evaluate(()=>['lap-test','pass-test','fuel-test'].every(id=>logs.some(e=>e.id===id&&e.phase==='end'))));

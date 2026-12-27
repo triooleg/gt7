@@ -162,6 +162,7 @@ function audioStatus(value){
 async function resumeAudio(gesture=false){
  if(radio.paused&&!gesture)throw Error('blocked');
  if(!ctx||ctx.state==='closed'){
+  radioFreeAt=0;
   ctx=new (window.AudioContext||window.webkitAudioContext)();
   volume=ctx.createGain();volume.gain.value=+$('volume').value;volume.connect(ctx.destination);
   try{voiceFilter=createRadioEffect(ctx,volume,radioEffect.checked)}
@@ -221,6 +222,15 @@ function queueUpdate(event){
 // Reserve the approach, entry and exit for the coach. On an unknown track
 // rely on the observed straight and cut radio as soon as conditions change.
 let radioFrame=null,lastRadio=-Infinity;
+const speechGap=.40;
+let radioFreeAt=0;
+function betweenCalls(){
+ return !!ctx&&ctx.currentTime<radioFreeAt;
+}
+function fitsRadio(seconds){
+ return !betweenCalls()&&(!trainer?.locked||trainer.radioRoom==null||
+   seconds+speechGap<=trainer.radioRoom);
+}
 function clearStraight(f,seconds=2){
  return performance.now()-last<=180&&RadioRoad.open(f,trainer,seconds);
 }
@@ -249,14 +259,14 @@ function finishAllowed(e){
    (radioFrame?.finished||!radioFrame?.sid)&&['running','pause','menu','unconfirmed'].includes(state);
 }
 function playUpdate(f,onlyPit=false){
- for(const kind of ['grid','pit_entry','pit_stop','position','tyre_life','fuel','straight']){
+ for(const kind of ['grid','pit_entry','pit_stop','position','tyre_life','fuel','notice','straight']){
   if(onlyPit&&kind!=='pit_stop')continue;
   const item=raceUpdates.get(kind);
   if(!item)continue;
   const {event,expires}=item,ttl=(expires-performance.now())/1000;
   const stale=(kind==='fuel'&&event.priority<3&&f.capacity>0&&event.percent!=null&&Math.abs(event.percent-100*f.fuel/f.capacity)>3)||(kind==='straight'&&(event.percent!=null&&(!(f.capacity>0)||Math.abs(event.percent-100*f.fuel/f.capacity)>1.1)||
      event.speed!=null&&(Math.abs(f.speed-event.speed)>10||event.gear!==f.gear)))||outdated(event)||ttl<=0||!enabled||event.voice!==selector.value||event.sid!==f.sid||
-    (kind==='pit_entry'?!f.pitActive:kind==='pit_stop'?f.lap>event.lap+1:event.lap!==f.lap)||f.finished||(kind==='position'&&event.position!==f.gridPosition);
+    (kind==='pit_entry'?!f.pitActive:kind==='pit_stop'?f.lap>event.lap+1:event.lap!==f.lap)||f.finished&&!event.finishNotice||(kind==='position'&&event.position!==f.gridPosition);
   if(stale||event.load&&(!event.valid()||!item.loading&&!item.buffer)){
    logVoice(event,'skip',ttl<=0?'expired':'session');raceUpdates.delete(kind);continue;
   }
@@ -267,8 +277,10 @@ function playUpdate(f,onlyPit=false){
   if(kind==='position'&&(f.gas<35||f.brake>2||trainer&&(!trainer.locked||trainer.wide||trainer.reversed)))continue;
   const buffer=item.buffer||event.buffer;
   const seconds=buffer?(buffer.duration-(event.resumeAt||0))/(+$('rate').value):2;
+  if(kind==='notice'&&lapReport&&!event.finishNotice)continue;
+  if(f.pitActive||f.finished?betweenCalls():!fitsRadio(seconds))continue;
   const longRadio=event.priority<3&&(['fuel','tyre_life','straight','pit_stop'].includes(kind)||kind==='position'&&seconds>3.5);
-  if(longRadio&&!clearStraight(f,seconds))continue;
+  if(longRadio&&!clearStraight(f,seconds+speechGap))continue;
   if(kind==='straight'&&!cockpit.frequency()){
    raceUpdates.delete(kind);logVoice(event,'skip','off');continue;
   }
@@ -381,13 +393,17 @@ async function speak(e,test=false){
      (e.cue&&(backlog>180||performance.now()-last>180||ctx.currentTime-(e.when??ctx.currentTime)>.08)))){
    cancel(!report,'late');return
   }
-  if(e.longRadio&&!clearStraight(radioFrame,(buffer.duration-(report?lapReport.offset:e.resumeAt||0))/(+$('rate').value))){
+  const remaining=(buffer.duration-(report?lapReport.offset:e.resumeAt||0))/(+$('rate').value);
+  if(e.longRadio&&!clearStraight(radioFrame,remaining+speechGap)||
+     e.queued&&!radioFrame?.pitActive&&!radioFrame?.finished&&!fitsRadio(remaining)){
    cancel(true,'superseded');return
   }
   node=ctx.createBufferSource();node.buffer=buffer;node.playbackRate.value=+$('rate').value;const speech=!e.pulse&&e.logKind!=='system';
   node.connect(speech&&voiceFilter?voiceFilter.input:volume);
   node.onended=()=>{
    if(token!==epoch)return;
+   // Web Audio time stops while suspended. Include the radio tail in the gap.
+   if(speech&&!test)radioFreeAt=ctx.currentTime+speechGap;
    logVoice(e,'end',undefined,{elapsed_ms:Math.round(performance.now()-current.began)});
    current=null;
    if(report){completedReport=e.id;lapReport=null}
@@ -470,9 +486,20 @@ function playLapReport(f){
   lapReport=null;return;
  }
  const parked=pausedResult(r.event);
+ // At the finish or on pause there may be no next frame to drain the queue.
+ if(betweenCalls()){
+  if((parked||r.event.finished)&&!r.wake&&ctx.state==='running'){
+   r.wake=setTimeout(()=>{
+    r.wake=null;
+    if(lapReport===r&&finishAllowed(r.event))playLapReport(radioFrame||{});
+   },Math.ceil((radioFreeAt-ctx.currentTime)*1000)+15);
+  }
+  return;
+ }
  if(r.playing||r.loading||blocked||priority||testing||audioHidden()||$('historyDialog').open||
     (!r.event.finished&&!parked&&(state!=='running'||performance.now()-last>750||trainer?.quiet)))return;
- if(!r.event.finished&&!parked&&!clearStraight(f,((r.buffer?.duration||2)-r.offset)/(+$('rate').value)))return;
+ const seconds=((r.buffer?.duration||2)-r.offset)/(+$('rate').value);
+ if(!r.event.finished&&!parked&&(!fitsRadio(seconds)||!clearStraight(f,seconds+speechGap)))return;
  speak({...r.event,ttl,longRadio:!r.event.finished&&!parked});
 }
 let identity=null,identityDue=0,identityBusy=false;
@@ -629,9 +656,8 @@ function connect(){
    prefetchRadio(lapReport);
    return
   }
-  if(enabled&&m.priority<3&&(lapReport||raceUpdates.size)){logVoice(m,'skip','busy');return}
   if(trainer&&m.priority<3&&(trainer.quiet||!trainer.locked||m.priority===1||m.text.includes('Скорость'))){logVoice(m,'skip','quiet');return}
-  if(enabled)speak(m);else{logVoice(m,'skip','off');txt('line',m.text)}
+  if(enabled)queueUpdate({...m,kind:'notice',finishNotice:!!radioFrame?.finished,lap:radioFrame?.lap});else{logVoice(m,'skip','off');txt('line',m.text)}
  };
  const socket=ws;
  ws.onclose=()=>{if(socket!==ws)return;pilotQuestions.reset();strategyLive.disconnect();economyCoach.disconnect();refuelGuide.disconnect();trainer?.reset();raceView.frame({state:'offline'});if(!testing)cancel(false,'disconnect');txt('link','Нет связи с сервером');timer=setTimeout(connect,retry*1000);retry=Math.min(15,retry*2)}
@@ -773,7 +799,7 @@ function playWeather(m,f,age){
     (['dry','damp','wet','heavy'].includes(item.key)&&weather.surface!==item.key)){
    alerts.shift();return
  }
- if(!item.buffer||m.state!=='running'||!f.sid||item.sid!==f.sid||age>180||priority||trainer?.quiet||
+ if(!item.buffer||!fitsRadio(item.buffer.duration/(+$('rate').value))||m.state!=='running'||!f.sid||item.sid!==f.sid||age>180||priority||trainer?.quiet||
     f.brake>5||audioHidden()||blocked||$('historyDialog').open)return;
  alerts.shift();
  speak({id:'weather-'+Date.now(),logKind:'weather',serviceNotice:item.serviceNotice,priority:2,buffer:item.buffer,text:weatherLines[item.key],ttl:1});
@@ -1047,6 +1073,7 @@ function updateCoach(m,f,age){
  }
  // Optional split feedback must not take the only exit window from a
  // pending lap result or pit report. Pedals and introductions bypass this.
+ if(cue?.priority===1&&!fitsRadio(clips[key]?.duration/(+$('rate').value)))return;
  if(cue?.priority===1&&(lapReport||raceUpdates.has('pit_stop'))&&clearStraight(f,1))return;
  if(cue&&cornerView.enabled()&&cornerView.focus()&&cue.zone!==cornerView.focus())return;
  if(cue&&drill?.n===cue.zone){
@@ -1076,7 +1103,7 @@ navigator.mediaDevices?.addEventListener('devicechange',()=>{if(enabled){cancel(
 
 const raceView=createRaceUI(false,()=>{if(guideSound)cancel(true,"stale");cornerView.update(null,trainer,"")},audioHidden);
 const drivePanel=DriverProfile.create(api,(f,valid)=>{
- if(!enabled||testing||blocked||priority||trainer?.quiet||audioHidden()||ctx?.state!=='running'||
+ if(!enabled||testing||blocked||priority||betweenCalls()||trainer?.quiet||audioHidden()||ctx?.state!=='running'||
     $('historyDialog').open||performance.now()-last>180)return false;
  const buffer=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.075),ctx.sampleRate);
  const samples=buffer.getChannelData(0);
@@ -1228,7 +1255,7 @@ function playAdvice(m,f,age){
    const seconds=buffer.duration/(+$('rate').value);
 
    const longRadio=!a.urgent&&(corner||a.logKind==='question'||a.logKind==='strategy'||seconds>2);
-   if(longRadio&&!clearStraight(f,seconds))continue;
+   if(!fitsRadio(seconds)||longRadio&&!clearStraight(f,seconds+speechGap))continue;
    if(a.ready&&!a.ready(seconds,mask))continue;
    adviceQueue.splice(adviceQueue.indexOf(a),1);
    speak({...a,parts:mask,buffer,longRadio,ttl:(a.deadline-performance.now())/1000});
