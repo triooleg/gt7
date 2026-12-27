@@ -347,10 +347,12 @@ async function speak(e,test=false){
  if(!test&&!cockpit.serviceVoice()&&serviceMessage(e))return;
  const report=e.kind==='lap_result';
  // Priority four describes several pedals. Only an imminent brake can cut another pedal.
+ const throttle=['quick','gas','full'].includes(e.cue?.key);
+ const tail=throttle ? .07 : .035;
  if(current?.cue&&node&&priority===4&&e.priority===4&&ctx.currentTime<current.audioEnd&&
-    current.audioEnd<=e.when+.035&&current.audioEnd-ctx.currentTime<=.125){
+    current.audioEnd<=e.when+tail&&current.audioEnd-ctx.currentTime<=.09+tail){
    // Let the last syllable finish when the next pedal is scheduled in the future.
-   const active=current,session=generation,revision=epoch;
+   const active=current,session=generation,revision=epoch,lap=trainer?.lid,queuedAt=performance.now();
    await new Promise(resolve=>{
     const source=node;
     const done=()=>{clearTimeout(limit);source.removeEventListener('ended',done);resolve()};
@@ -358,7 +360,13 @@ async function speak(e,test=false){
     source.addEventListener('ended',done,{once:true});
    });
    if(epoch!==revision||(current&&current!==active)||session!==generation||!trainer||!trainer.locked||
-      performance.now()-last>180||ctx.currentTime-e.when>.08){logVoice(e,'skip','late');return}
+      trainer.lid!==lap||performance.now()-last>180||ctx.currentTime-e.when>.08){logVoice(e,'skip','late');return}
+   if(throttle){
+     if(radioFrame?.gas>=(e.cue.key==='full'?95:10)){logVoice(e,'skip','gas');return}
+     if(radioFrame?.brake>=(e.cue.key==='full'?10:60)){logVoice(e,'skip','brake');return}
+     if(trainer.driver?.enabled&&radioFrame&&trainer.driver.gripBlocked(radioFrame)){logVoice(e,'skip','slip');return}
+   }
+   e={...e,age:(e.age||0)+(performance.now()-queuedAt)/1000};
  }
  if(current?.cue&&node&&priority===4&&ctx.currentTime<current.audioEnd&&
     (!braking(e.cue)||braking(current.cue))){
@@ -1060,7 +1068,7 @@ function updateCoach(m,f,age){
  d.gripLoss=m.stint?.loss||0;
  d.surface=weather.surface;
  const correction=key=>autoReaction.checked?d.correction(key):0;
- const lead={brake:.48+$('trimBrake').value/1000+correction('brake'),gas:.55+$('trimGas').value/1000+correction('gas'),full:.55+$('trimGas').value/1000+correction('full')};
+ const lead={autoGas:autoReaction.checked,brake:.48+$('trimBrake').value/1000+correction('brake'),gas:.55+$('trimGas').value/1000+correction('gas'),full:.55+$('trimGas').value/1000+correction('full')};
  txt('adaptiveStatus',weather.status+(autoReaction.checked?' · замеров реакции '+d.reactions.brake.length+' / '+d.reactions.gas.length:'')+(f.t<d.slipUntil&&d.gripBlocked(f)?' · скольжение':''));
  const summary=(d.progress?' · Скорость':' · Стабильность')+' · тормоз '+Math.round(lead.brake*1000)+' мс · газ '+Math.round(lead.gas*1000)+' мс · полный газ '+Math.round(lead.full*1000)+' мс';
  const waiting=f.finished?'Финиш':m.state!=='running'||!f.lid||m.source!=='live'?'Жду заезд':

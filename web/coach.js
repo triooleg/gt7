@@ -94,7 +94,24 @@ class Driver {
     return {t:this.interpolate(target,4,3),seconds:2*(target-s)/(v+Math.sqrt(v*v+2*accel*(target-s)))};
   }
   clearTrials(){
+    this.exits??=new Map();this.exits.clear();
     this.turn=null;this.trials??=new Map();this.trials.clear();
+  }
+  canAdvance(f,lead){
+    return this.enabled&&this.progress&&lead.autoGas!==false&&this.surface==='dry'&&
+      !(this.gripLoss>=4||this.coldUntil>f.mono||f.t<this.slipUntil||this.slip||
+        f.offTrack||f.trafficConfirmed||f.pitActive||f.pitExit);
+  }
+  gasLead(z,f,prev,t,ratio,lead){
+    const [,release,gas,full]=z.marks;
+    const last=this.exits.get(z.n);
+    // Measure the pedal against the reference, independently of speech latency.
+    if(prev.gas<10&&f.gas>=10&&f.brake<30&&t>=release.t-.15&&t<=full.t&&
+       last?.lap!==f.lap&&f.mono-prev.mono<=.18){
+      const early=(gas.t-t)*ratio;
+      this.exits.set(z.n,{lap:f.lap,extra:clamp(early-.08,0,.26)});
+    }
+    return lead.gas+(last?.lap===f.lap-1?Math.min(last.extra,Math.max(0,.85-lead.gas)):0);
   }
   tyreChange(set){
     if(this.tyreSet!==set)this.clearTrials();
@@ -242,6 +259,7 @@ class TrackGuide {
   }
   reset(){
     this.driver?.reset();
+    this.gasEnd=null;
     this.pulseRun=null;
     this.anchor=null;
     this.startCandidate=false;
@@ -418,7 +436,7 @@ class TrackGuide {
         if(this.travel>0)this.travel=0;
       }
     }
-    this.before={time:t,s:point.s,unit:point.unit,elapsed:f.t,mono:f.mono,seq:f.seq,pos:f.pos,brake:f.brake,speed:f.speed,offset:point.d};
+    this.before={time:t,s:point.s,unit:point.unit,elapsed:f.t,mono:f.mono,seq:f.seq,pos:f.pos,brake:f.brake,gas:f.gas,speed:f.speed,offset:point.d};
     // A converging pit exit can establish heading, never a lock outside 9 m.
     const quickLock=this.startCandidate&&this.travel>=3;
     if(++this.good<(this.anchor||quickLock?3:direction.frames)||this.travel<direction.confirm||(!this.locked&&this.wide))return;
@@ -496,11 +514,21 @@ class TrackGuide {
         }
       }
       // Reserve space for pedal commands. Avoid queuing instructions past their stations.
-      const room=(full.t-gas.t)*ratio+lead.gas-fullLead;
-      const gap=(gas.t-release.t)*ratio+lead.brake-lead.gas+Math.min(0,room);
-      const rk=length('release')+.05<gap?'release':'short';
+      const predict=!this.wide&&!this.exiting&&!crossingLap&&this.driver?.canAdvance(f,lead);
+      const gasLead=predict?this.driver.gasLead(z,f,prev,t,ratio,lead):lead.gas;
+      const interval=(full.t-gas.t)*ratio+gasLead-fullLead;
+      // Only use spare time after a complete gas cue, with the throttle opening.
+      const free=!this.gasEnd||this.gasEnd.lid!==f.lid||this.gasEnd.at+.05<=f.mono+age;
+      const boost=predict&&free&&f.brake<2&&f.gas>=20&&f.gas>=prev.gas?
+        clamp(eta(full.t)-fullLead,0,f.gas>=40 ? .18 : .10):0;
+      const room=interval-boost;
+      const gap=(gas.t-release.t)*ratio+lead.brake-gasLead+Math.min(0,room);
+      // A late frame and changing speed under braking can eat into this gap.
+      const pedalGap=.20+Math.max(0,age-.05);
+      const rk=length('release')+pedalGap<gap?'release':'short';
       for(const m of z.marks){
-        const advance=m===br||m===release?lead.brake:m===full?fullLead:lead.gas;
+        const advance=m===br||m===release?lead.brake:m===full?fullLead+boost:
+          f.brake>=60?lead.gas:Math.min(gasLead,Math.max(lead.gas,eta(gas.t)));
         const exit=this.exiting&&m===br&&!this.wide&&this.driver?.exitBrake(z,f,point.s,advance);
         const wait=(exit?exit.seconds-age:eta(m.t))-advance,tag=f.lap+':'+z.n+':'+m.key;
         if(wait>.09||this.sent.has(tag))continue;
@@ -518,13 +546,13 @@ class TrackGuide {
         }
         if(m===br&&f.brake>=10){skip('brake');continue}
         if(m===release){
-          if(f.brake<10||length(rk)+.05>gap||(release.t-br.t)*ratio<length(br.key)+.05){skip('short');continue}
+          if(f.brake<10||length(rk)+pedalGap>gap+Math.min(0,wait)||(release.t-br.t)*ratio<length(br.key)+.05){skip('short');continue}
           key=rk;
         }
         if((m===gas||m===full)&&f.speed>g.path[this.index][5]+15){skip('speed');continue}
         if(m===gas||m===full){
           const adaptive=this.driver?.enabled,slip=adaptive&&this.driver.gripBlocked(f);
-          const braking=adaptive&&((f.brake>=75&&t>release.t+.12)||
+          const braking=adaptive&&((f.brake>=75&&(predict||t>release.t+.12))||
             (f.brake>=10&&(f.t<this.driver.slipUntil||this.driver.surface!=='dry'&&t>=release.t)));
           if(slip||braking||(m===full&&f.brake>(g.version==='sugo107376'&&z.n===6?40:10))){
             // The 90 ms scheduling window may include one more fresh sample.
@@ -536,14 +564,19 @@ class TrackGuide {
           }
         }
         if(m===gas){
+          if(f.gas>=9.5||f.gas>=9&&prev.gas>=9){skip('gas');continue}
           if(g.version==='learned1'&&room<length('quick')+.05&&f.gas<10&&
              f.brake>=10&&f.brake<60&&f.t-this.driver?.hardAt<1.1&&prev.brake>=f.brake-2&&this.driver.surface==='dry'){
             key='quick';
             this.sent.add(f.lap+':'+z.n+':full');
-          }else if(f.gas>25||room<length('quick')+.05){skip(f.gas>25?'gas':'short');continue}
-          if(room<length(key)+.19)key='quick';
+          }else if(room<length('quick')+.05){skip('short');continue}
+          if(room<length(key)+pedalGap)key='quick';
         }
-        if(m===full&&f.gas>=95){skip('gas');continue}
+        // Suppress a redundant call if the pedal will already be down at playback.
+        if(m===full&&(f.gas>=95||predict&&f.gas>=50&&f.gas>prev.gas&&
+           (f.gas>=85||f.gas+(f.gas-prev.gas)*Math.min(.15,age+Math.max(0,wait))/Math.max(.016,f.mono-prev.mono)>=95))){
+          skip('gas');continue
+        }
         // A late exit and an advanced next brake may share one frame.
         // Reserve the next brake before dispatching a lower-priority pedal.
         if(m!==br&&g.zones[z.n]){
@@ -553,6 +586,7 @@ class TrackGuide {
         }
         // Independent reaction times can invert very closely spaced deadlines.
         if(m===full)this.sent.add(f.lap+':'+z.n+':'+gas.key);
+        if(m===gas)this.gasEnd={lid:f.lid,at:f.mono+age+Math.max(0,wait)+length(key)};
         return {key,id:tag,lap:f.lap,zone:z.n,target:exit?.t??m.t,lead:advance,wait:Math.max(0,wait),priority:4};
       }
     }

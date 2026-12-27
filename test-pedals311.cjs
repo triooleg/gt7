@@ -125,3 +125,34 @@ function replay(race,profile,audio){
   }
 }
 if(process.argv[2])replay(...process.argv.slice(2));
+
+{
+  const d=new Guide(g,true).driver,z=g.zones[0],lead={gas:.43};
+  const f={mono:3.5,t:3.5,gas:22,brake:0,lap:1},prev={gas:0,mono:3.45};
+  assert(d.canAdvance(f,lead));
+  assert.equal(d.gasLead(z,f,prev,3.5,1,lead),.43);
+  const next={...f,lap:2,gas:0};
+  assert(Math.abs(d.gasLead(z,next,prev,3.2,1,lead)-.69)<1e-6);
+  assert.equal(d.gasLead(z,{...next,lap:3},prev,3.2,1,lead),.43);
+  assert.equal(d.gasLead(z,next,prev,3.2,1,{gas:.9}),.9);
+  assert(!d.canAdvance(next,{...lead,autoGas:false}));
+  for(const flag of ['pitExit','offTrack','trafficConfirmed','pitActive'])
+    assert(!d.canAdvance({...next,[flag]:true},lead));
+  d.surface='wet';assert(!d.canAdvance(next,lead));
+  d.surface='dry';d.progress=false;assert(!d.canAdvance(next,lead));
+  d.tyreChange(2);assert.equal(d.exits.size,0);
+}
+{
+  const z=zone(1,2);
+  z.marks[1]={key:'release',t:3.35,s:134};
+  const {step,cues}=trial({...g,zones:[z]});
+  for(let i=22;i<=100;i++)step(i,{brake:i>40&&i<61?40:0},.13);
+  assert.deepEqual(cues,['brake','gas','full']);
+}
+{
+  const {step,cues,skips}=trial();
+  for(let i=22;i<=100;i++)step(i,{gas:i>=63?i>=84?94:15:0});
+  assert(!cues.includes('gas')&&!cues.includes('quick'));
+  assert(skips.includes('gas:gas'));
+}
+console.log('Exit prediction, release spacing and throttle suppression OK');
