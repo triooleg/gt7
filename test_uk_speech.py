@@ -64,7 +64,8 @@ class Diction(unittest.TestCase):
         from prepare_voices import pack_lines
         with TemporaryDirectory() as d:
             for key in pack_lines(Path(d)):
-                self.assertEqual(cue_name("denis", key), "cue-"+key+".wav")
+                prefix = "split391" if key.startswith("lost") or key in ("gain", "loss") else ""
+                self.assertEqual(cue_name("denis", key), "cue-"+prefix+key+".wav")
                 for name in UK_NAMES:
                     self.assertNotEqual(cue_name(name, key), cue_name("denis", key))
 

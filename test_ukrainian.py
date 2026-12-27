@@ -23,7 +23,7 @@ class UkrainianSpeech(unittest.TestCase):
         self.assertEqual(translate(lines["brake"]), "Гальмуй")
         self.assertEqual(translate(lines["release"]), "Відпускай гальмо")
         self.assertEqual(translate(lines["win1"]), "Виграв одну десяту")
-        self.assertEqual(translate(lines["lost2"]), "Втратив дві десяті")
+        self.assertEqual(translate(lines["lost2"]), "Програв дві десяті")
         self.assertEqual(translate(lines["win9"]), "Виграв дев’ять десятих")
         for phrase in [TEST, *lines.values(), *WEATHER.values()]:
             self.check_phrases(phrase)

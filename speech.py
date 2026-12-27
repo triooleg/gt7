@@ -102,6 +102,8 @@ def cue_name(name, key):
     prefix = "uk35" if name in UK_NAMES else ""
     if re.fullmatch(r"in[0-9]+", key):
         prefix += "entry37"
+    if re.fullmatch(r"gain|loss|(?:lost|plus|slower|faster)[0-9]+", key):
+        prefix += "split391"
     return f"cue-{prefix}{key}.wav"
 
 

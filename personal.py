@@ -43,8 +43,8 @@ def common_lines():
         quick="Газ",
         gas="Плавно газ",
         full="Полный газ",
-        gain="Участок быстрее",
-        loss="Участок медленнее",
+        gain="Выиграл больше девяти секунд",
+        loss="Проиграл больше девяти секунд",
         same="В темпе",
         lift="Сбрось газ",
     )
@@ -64,7 +64,7 @@ def common_lines():
     ):
         if n:
             lines["win" + str(n)] = "Выиграл " + w
-            lines["lost" + str(n)] = "Потерял " + w
+            lines["lost" + str(n)] = "Проиграл " + w
     return lines
 
 

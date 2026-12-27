@@ -33,6 +33,10 @@ def variant(zone, shift=0):
 def read_guide(path):
     # Keep the recorded geometry and lap intact, including on existing installations.
     guide = json.loads(path.read_text(encoding="utf8"))
+    # Existing profiles contain spoken text alongside the geometry.
+    for key, text in common_lines().items():
+        if key in guide["lines"] and (key.startswith("lost") or key in ("gain", "loss")):
+            guide["lines"][key] = text
     for zone in guide["zones"]:
         key = "in" + str(zone["n"])
         if key in guide["lines"]:
