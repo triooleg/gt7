@@ -144,7 +144,8 @@ class Race(asyncio.DatagramProtocol):
             for name in installed():
                 if name != "denis" and all(
                     (folder / name / cue_name(name, k)).is_file() or
-                    (folder / name / f"cue-{k}.wav").is_file() for k in keys
+                    (folder / name / f"cue-{k}.wav").is_file() or
+                    (name in UK_NAMES and (folder / name / f"cue-uk35{k}.wav").is_file()) for k in keys
                 ):
                     self.voices[name] = Speech(name)
         self.frozen = FrozenGuard()
@@ -935,7 +936,7 @@ def make_app():
     allowed = adaptive.WEATHER | adaptive.common_lines() | LINES
     guide_path = data / "sugo107376" / "guide.json"
     if source == "live" and guide_path.is_file():
-        allowed.update(json.loads(guide_path.read_text(encoding="utf8"))["lines"])
+        allowed.update(adaptive.read_guide(guide_path)["lines"])
     render_lock, profile_lock = asyncio.Lock(), asyncio.Lock()
     profiles, analyses, last_profile = {}, {}, {}
 
@@ -996,7 +997,7 @@ def make_app():
         path = data / "sugo107376" / "guide.json"
         if source != "live":
             raise web.HTTPNotFound()
-        base = json.loads(path.read_text(encoding="utf8")) if path.is_file() else adaptive.starter()
+        base = adaptive.read_guide(path) if path.is_file() else adaptive.starter()
         engine = race.engine
         stable = r.query.get("mode") == "stable"
         all_points = getattr(engine, "points", [])
@@ -1212,7 +1213,7 @@ def make_app():
             raise web.HTTPNotFound()
         if not path.is_file():
             return web.json_response(adaptive.starter(), headers={"Cache-Control": "no-store"})
-        return web.FileResponse(path, headers={"Cache-Control": "no-store"})
+        return web.json_response(adaptive.read_guide(path), headers={"Cache-Control": "no-store"})
 
     async def static(r):
         name = r.match_info.get("file", "index.html")

@@ -1,4 +1,4 @@
-import base64, subprocess, sys, os, shutil, functools
+import base64, subprocess, sys, os, shutil, functools, re
 from pathlib import Path
 from threading import Lock
 
@@ -100,6 +100,8 @@ def synthesizer(key, ukrainian=False):
 def cue_name(name, key):
     # Keep earlier packs intact for rollback and never reuse their old stress.
     prefix = "uk35" if name in UK_NAMES else ""
+    if re.fullmatch(r"in[0-9]+", key):
+        prefix += "entry37"
     return f"cue-{prefix}{key}.wav"
 
 

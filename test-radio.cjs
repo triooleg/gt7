@@ -70,3 +70,12 @@ fx.finish(4);
 tails[2].onended();
 assert(tails[2].detached);
 console.log('Radio effect, bypass, tail cancellation and cleanup PASS');
+
+fx.finish(8);
+fx.beep(6);
+assert.equal(tails[4].at,6);
+fx.clear();
+assert(tails[3].stopped&&tails[4].stopped&&tails[4].detached);
+fx.set(false);
+fx.beep(9);
+assert.equal(tails.length,5);

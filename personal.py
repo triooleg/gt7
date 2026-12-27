@@ -2,7 +2,7 @@
 
 from pathlib import Path
 import json, sqlite3, wave, io, math, array, os
-from speech import Speech, installed
+from speech import Speech, installed, cue_name
 
 LID = "9f3f911bb9e24817ac3682a9caeb8916"
 VERSION = "sugo107376"
@@ -28,6 +28,10 @@ def first(points, test, span):
         elif p["t"] - a["t"] >= span:
             return a
     return None
+
+
+def entry_line(side, speed):
+    return f"{side} {speed}"
 
 
 def common_lines():
@@ -110,7 +114,7 @@ def profile(data):
         cross = (b[0] - a[0]) * (c[2] - b[2]) - (b[2] - a[2]) * (c[0] - b[0])
         side = "Правый" if cross > 0 else "Левый"
         v = round(at(entry)["speed"])
-        lines["in" + str(n)] = f"{side}. Вход {v}" if n != 4 else "Правый " + str(v)
+        lines["in" + str(n)] = entry_line(side, v)
         marks = [
             dict(key=k, t=p["t"], s=round(p["s"], 2), v=p["speed"])
             for k, p in triggers
@@ -185,7 +189,7 @@ if __name__ == "__main__":
         folder.mkdir(exist_ok=True)
         for k, text in g["lines"].items():
             wav, seconds = trim(voice.wav(text))
-            target = folder / f"cue-{k}.wav"
+            target = folder / cue_name(name, k)
             tmp = target.with_suffix(".tmp")
             tmp.write_bytes(wav)
             tmp.replace(target)

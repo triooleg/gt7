@@ -1,10 +1,9 @@
 """Pre-render local commands without modifying the reference or existing WAV files."""
-import json
 import os
 import re
 from pathlib import Path
 
-from adaptive import WEATHER, common_lines, render, turn_lines
+from adaptive import WEATHER, common_lines, render, turn_lines, read_guide, entry_line
 from speech import UK_NAMES, Speech, installed, cue_name
 from radio import LINES
 
@@ -13,7 +12,7 @@ def pack_lines(folder):
     guide = folder / "guide.json"
     lines = common_lines() | WEATHER
     if guide.exists():
-        profile = json.loads(guide.read_text(encoding="utf8"))
+        profile = read_guide(guide)
         lines.update(profile["lines"])
         lines.update(turn_lines(profile))
     return lines
@@ -34,7 +33,7 @@ def prepare(folder, names=None, output=None):
                 if key in LINES:
                     lines[key] = LINES[key]
                 elif re.fullmatch(r"[rl]\d{2,3}", key) and 20 <= int(key[1:]) <= 450:
-                    lines[key] = ("Правый " if key[0] == "r" else "Левый ") + key[1:]
+                    lines[key] = entry_line("Правый" if key[0] == "r" else "Левый", key[1:])
         for key, text in lines.items():
             if not re.fullmatch("[a-zA-Z0-9]+", key):
                 raise ValueError("Invalid cue")

@@ -136,7 +136,12 @@ async function run(engine){
    assert(await p.evaluate(()=>trainer===runningCoach&&ctx.state==='running'&&enabled&&sockets.length===1));
    assert.equal(await p.getAttribute('#quickCoach','aria-label'),'Вимкнути тренера');
    assert.match(await p.locator('label:has(#radioEffect)').innerText(),/Ефект рації/);
+   assert.match(await p.locator('label:has(#radioBeep)').innerText(),/Сигнал виходу/);
+   await p.uncheck('#radioBeep');
+   assert(await p.evaluate(()=>prefs.getItem('hc80.radioBeep')==='off'));
+   await p.check('#radioBeep');
    await p.uncheck('#radioEffect');
+   assert(await p.isDisabled('#radioBeep'));
    assert(await p.evaluate(()=>prefs.getItem('hc80.radioEffect')==='off'&&trainer===runningCoach));
    await p.check('#radioEffect');
    assert.equal(await p.textContent('#cornerMode option[value=tones]'),'Три сигнали');

@@ -200,18 +200,18 @@ assert.equal(outZone.marks[0].s,200);
 console.log('Confirmed pit exit, convergence, braking reserve and late suppression OK');
 
 // The reference warning belongs between the speed preview and the brake, never in the exit report.
-function longRun({rate=1,hold=2,free=true,clip=1.15,practice,early=false}={}){
+function longRun({rate=1,hold=2,free=true,clip=1.15,practice,early=false,entry=1,introFree=true}={}){
  const marks=zone.marks.map((m,i)=>{
   const t=[7,7+hold,9.3,9.6][i];
   return {...m,t,s:40*t};
  });
  const profile={...straight,zones:[{...zone,start:6,end:10,entry:9,marks}]};
  const guide=new TrackGuide(profile,false),result=[];
- const lengths={r90:1,brake:.45,release:.4,short:.25,quick:.2,gas:.3,full:.4,tiplong:clip};
+ const lengths={r90:entry,brake:.45,release:.4,short:.25,quick:.2,gas:.3,full:.4,tiplong:clip};
  for(let i=0;i<145;i++){
   const t=i*.05;
   const c=guide.process({...f,sid:'a',lid:'b',seq:i,pos:[i*2,0,0],t,mono:t,total:1,brake:early&&t>=3?40:0},
-    {brake:.48,gas:.43,full:.67},lengths,rate,.02,practice,free);
+    {brake:.48,gas:.43,full:.67},lengths,rate,.02,practice,free,introFree);
   if(c)result.push({key:c.key,start:t+.02+c.wait});
  }
  return result;
@@ -226,4 +226,32 @@ for(const rate of [.85,1,1.2]){
 for(const options of [{hold:1.4},{clip:3},{early:true},{free:false},{practice:{n:1,mode:'tones'}},
                       {practice:{n:1,mode:'silent'}},{practice:{n:1,mode:'voice',detail:'minimal'}}]){
  assert(!longRun(options).some(c=>c.key==='tiplong'));
+}
+
+for(const rate of [.8,1,1.4]){
+ const [entry,brake]=longRun({hold:1,rate,entry:1.6});
+ assert.equal(entry.key,'in1');
+ assert.equal(brake.key,'brake');
+ assert(brake.start-entry.start<=3.2&&brake.start-entry.start>=1.6/rate+.4);
+ const [first,warning,stop]=longRun({rate,entry:1.6});
+ assert.equal(warning.key,'tiplong');
+ assert(warning.start-first.start>=1.6/rate+.4);
+ assert(stop.start-warning.start>=1.15/rate+.5);
+}
+for(const options of [{entry:6},{introFree:false}]){
+ const calls=longRun(options);
+ assert(!calls.some(c=>c.key==='in1'));
+ assert(calls.some(c=>c.key==='brake'));
+}
+
+// A busy channel can postpone speech, never a brake-plan decision.
+{
+ const guide=new TrackGuide(straight,true);
+ for(let i=0;i<35;i++){
+  const t=i*.05;
+  guide.process({...f,sid:'a',lid:'b',total:1,seq:i,t,mono:t,pos:[40*t,0,0]},
+   {brake:.48,gas:.55},{r90:1,brake:.45},1,.02,null,false,false);
+ }
+ assert(guide.sent.has('1:entryPlan1'));
+ assert(!guide.sent.has('1:in1'));
 }

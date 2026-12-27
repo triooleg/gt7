@@ -9,6 +9,16 @@ from test_learn_track import lap
 
 
 class SelectionTests(unittest.TestCase):
+    def test_entry_on_installed_guide(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "guide.json"
+            data = dict(zones=[dict(n=4, side="Правый", v=90), dict(n=5, side="Левый", v=120)],
+                        lines=dict(in4="Правый 90", in5="Левый. Вход 120", brake="Тормози"))
+            path.write_text(json.dumps(data), encoding="utf8")
+            self.assertEqual(adaptive.read_guide(path)["lines"],
+                             dict(in4="Правый 90", in5="Левый 120", brake="Тормози"))
+            self.assertEqual(json.loads(path.read_text(encoding="utf8")), data)
+
     def test_selection(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "laps.db"

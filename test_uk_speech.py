@@ -27,6 +27,14 @@ class Diction(unittest.TestCase):
         ]:
             self.assertEqual(prepare(src, number), expected)
 
+    def test_new_entry(self):
+        self.assertEqual(prepare("Правый 90", number), "пра́вий, дев'яно́сто.")
+        self.assertEqual(prepare("Левый 103", number), "лі́вий, сто три.")
+        for name in ["denis", "irina", "dmitri", *UK_NAMES]:
+            for key in ("in1", "in4", "in6"):
+                self.assertIn("entry37", cue_name(name, key))
+            self.assertNotIn("entry37", cue_name(name, "release"))
+
     def test_time_and_turn(self):
         self.assertEqual(prepare("Правый. Вход 103", number), "пра́вий, вхід сто три.")
         self.assertEqual(prepare("Левый 90", number), "лі́вий, дев'яно́сто.")

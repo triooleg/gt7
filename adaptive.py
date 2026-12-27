@@ -4,7 +4,7 @@ import json
 import math
 import sqlite3
 
-from personal import trim, common_lines
+from personal import trim, common_lines, entry_line
 
 WEATHER = {
     "rainsoon": "По твоей оценке скоро дождь. Проверь радар.",
@@ -27,7 +27,17 @@ def variant(zone, shift=0):
     speed = int(zone["v"]) + shift
     side = zone["side"]
     key = ("r" if side == "Правый" else "l") + str(speed)
-    return key, f"{side} {speed}"
+    return key, entry_line(side, speed)
+
+
+def read_guide(path):
+    # Keep the recorded geometry and lap intact, including on existing installations.
+    guide = json.loads(path.read_text(encoding="utf8"))
+    for zone in guide["zones"]:
+        key = "in" + str(zone["n"])
+        if key in guide["lines"]:
+            guide["lines"][key] = variant(zone)[1]
+    return guide
 
 
 def turn_lines(guide, shifts=SHIFTS):

@@ -91,8 +91,22 @@ function createRadioEffect(ctx,output,enabled){
  }
  const band=filter('bandpass',2050,.8);
  band.connect(wet);
- let tail=null;
+ const chirp=ctx.createBuffer(1,Math.round(ctx.sampleRate*.068),ctx.sampleRate);
+ const tone=chirp.getChannelData(0);
+ for(let i=0;i<tone.length;i++){
+  const envelope=Math.min(1,i/(ctx.sampleRate*.005),(tone.length-1-i)/(ctx.sampleRate*.012));
+  tone[i]=.15*Math.sin(2*Math.PI*1480*i/ctx.sampleRate)*envelope;
+ }
+ let tail=null,opening=null;
+ function beep(at){
+  if(!enabled||opening)return;
+  const source=ctx.createBufferSource();source.buffer=chirp;
+  source.connect(output);opening=source;
+  source.onended=()=>{source.disconnect();if(opening===source)opening=null};
+  source.start(at);
+ }
  function clear(){
+  if(opening){opening.onended=null;opening.stop();opening.disconnect();opening=null}
   if(tail){tail.onended=null;tail.stop();tail.disconnect();tail=null}
  }
  function set(on,initial=false){
@@ -112,5 +126,5 @@ function createRadioEffect(ctx,output,enabled){
   noise.start(at);
  }
  set(enabled,true);
- return {input,set,finish,clear};
+ return {input,set,finish,beep,clear};
 }

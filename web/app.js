@@ -124,7 +124,12 @@ async function keepAwake(){
 let voiceFilter=null;
 const radioEffect=$('radioEffect');
 radioEffect.checked=prefs.getItem('hc80.radioEffect')!=='off';
+const radioBeep=$('radioBeep');
+radioBeep.checked=prefs.getItem('hc80.radioBeep')!=='off';
+radioBeep.disabled=!radioEffect.checked;
+radioBeep.onchange=()=>prefs.setItem('hc80.radioBeep',radioBeep.checked?'on':'off');
 radioEffect.onchange=()=>{
+ radioBeep.disabled=!radioEffect.checked;
  prefs.setItem('hc80.radioEffect',radioEffect.checked?'on':'off');
  voiceFilter?.set(radioEffect.checked);
 };
@@ -162,11 +167,11 @@ function audioStatus(value){
 async function resumeAudio(gesture=false){
  if(radio.paused&&!gesture)throw Error('blocked');
  if(!ctx||ctx.state==='closed'){
-  radioFreeAt=0;
+  radioFreeAt=0;lastSpeechEnd=-Infinity;
   ctx=new (window.AudioContext||window.webkitAudioContext)();
   volume=ctx.createGain();volume.gain.value=+$('volume').value;volume.connect(ctx.destination);
   try{voiceFilter=createRadioEffect(ctx,volume,radioEffect.checked)}
-  catch{voiceFilter=null;radioEffect.checked=false;radioEffect.disabled=true}
+  catch{voiceFilter=null;radioEffect.checked=false;radioEffect.disabled=radioBeep.disabled=true}
   ctx.onstatechange=()=>{
    if(!enabled||audioHidden()||radio.paused)return;
    if(ctx.state==='running'){audioStatus(false);if(retryCoach&&!loading&&!trainer)startCoach();return}
@@ -223,7 +228,7 @@ function queueUpdate(event){
 // rely on the observed straight and cut radio as soon as conditions change.
 let radioFrame=null,lastRadio=-Infinity;
 const speechGap=.40;
-let radioFreeAt=0;
+let radioFreeAt=0,lastSpeechEnd=-Infinity;
 function betweenCalls(){
  return !!ctx&&ctx.currentTime<radioFreeAt;
 }
@@ -403,6 +408,7 @@ async function speak(e,test=false){
   node.onended=()=>{
    if(token!==epoch)return;
    // Web Audio time stops while suspended. Include the radio tail in the gap.
+   if(speech)lastSpeechEnd=ctx.currentTime;
    if(speech&&!test)radioFreeAt=ctx.currentTime+speechGap;
    logVoice(e,'end',undefined,{elapsed_ms:Math.round(performance.now()-current.began)});
    current=null;
@@ -412,14 +418,19 @@ async function speak(e,test=false){
    txt('speaker',enabled?'ИНЖЕНЕР　/　НА СВЯЗИ':'ПРОВЕРКА ЗАВЕРШЕНА');
   };
   guideSound=!!e.cue;
-  const wait=Math.max(0,(e.when||0)-ctx.currentTime);
   const offset=report?lapReport.offset:e.resumeAt||0;
-  if(report){lapReport.buffer=buffer;lapReport.start=ctx.currentTime}
-  current.audioStart=ctx.currentTime+wait;
+  // Omit the optional radio opener whenever it would take time from the driving plan.
+  const beep=voiceFilter&&radioEffect.checked&&radioBeep.checked&&speech&&!e.cue&&!offset&&
+    (test||e.priority<3&&e.logKind!=='corner'&&ctx.currentTime-lastSpeechEnd>=8&&
+     fitsRadio(remaining+.09)&&(!e.longRadio||clearStraight(radioFrame,remaining+speechGap+.09)));
+  const now=ctx.currentTime,wait=beep ? .09 : Math.max(0,(e.when||0)-now);
+  current.audioStart=now+wait;
+  if(report){lapReport.buffer=buffer;lapReport.start=current.audioStart}
   current.audioEnd=current.audioStart+(buffer.duration-offset)/node.playbackRate.value;
   pilotQuestions.stop();
   node.start(current.audioStart,offset);
   if(speech&&!e.cue&&e.priority!==4)voiceFilter?.finish(current.audioEnd);
+  if(beep)voiceFilter.beep(now);
   if(e.logKind==="question")e.meta?.started();
   if(e.kind==='straight'&&!offset)lastRadio=performance.now();
   const timing=telemetry.audio(e,start,wait);
@@ -1063,9 +1074,9 @@ function updateCoach(m,f,age){
  }
  const base=ctx.currentTime;
  if(m.pitStop?.exitLap===f.lap)f.pitExit=true;
- const channelFree=!!clips.tiplong&&!priority&&!betweenCalls()&&!testing&&!blocked&&!audioHidden()&&
+ const channelFree=!priority&&!betweenCalls()&&!testing&&!blocked&&!audioHidden()&&
    !$('historyDialog').open&&ctx.state==='running';
- const cue=trainer.process(f,lead,duration,+$('rate').value,age,drill,channelFree);
+ const cue=trainer.process(f,lead,duration,+$('rate').value,age,drill,channelFree&&!!clips.tiplong,channelFree);
  if(current?.pulse&&!trainer.canPulse(f,age))cancel(true,'change');
  if(trainer.locked!==wasLocked)systemLog(trainer.locked?'ready':'off',trainer.locked?'locked':'lost','Привязка');
  statusCoach(!trainer.locked&&m.pitStop?.exitLap===f.lap?'Выезд из боксов':'');

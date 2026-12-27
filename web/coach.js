@@ -108,7 +108,7 @@ class Driver {
     const diff=eligible?best.entry_kmh-z.v:0;
     let delta=wet||slip?(wet>=2?-6:-3):Math.abs(diff)<=6&&diff<=-2?-3:diff>=2&&diff<=6?3:0;
     if(delta>0&&(this.gripLoss>=4||f.speed>ref+1||this.coldUntil>f.mono))delta=0;
-    if(last&&last.lap===f.lap&&sent.has(f.lap+':in'+z.n))delta=Math.min(delta,last.v-z.v);
+    if(last&&last.lap===f.lap&&sent.has(f.lap+':entryPlan'+z.n))delta=Math.min(delta,last.v-z.v);
     const v=clamp(z.v+delta,20,450),audio=(z.side==='Правый'?'r':'l')+v;
     const distance=this.interpolate(z.entry,3,4)-br.s;
     const a=clamp((br.v**2-z.v**2)/(25.92*Math.max(1,distance)),3,18);
@@ -274,7 +274,7 @@ class TrackGuide {
       return {id,zone,step,wait:Math.max(0,wait)};
     }
   }
-  process(f,lead,duration,rate,age,practice,channelFree=false){
+  process(f,lead,duration,rate,age,practice,channelFree=false,introFree=true){
     this.nextPulse=null;
     if(practice?.mode!=='tones')this.pulseRun=null;
     this.reversed=false;
@@ -386,15 +386,26 @@ class TrackGuide {
       if(untilZone>0)this.radioRoom=Math.min(this.radioRoom,untilZone);
       if(left>0&&left<7 || (t>=z.start-1&&t<full.t+.6))this.quiet=true;
       const previous=g.zones[z.n-2];
-      const roomForIntro=g.version!=='learned1'||!previous||t>previous.marks[3].t-fullLead+length('full')+.08;
-      if(roomForIntro&&audio&&(g.version!=='sugo107376'||z.n!==4||t>g.zones[2].marks[3].t-fullLead+length("full")+.08)&&!this.sent.has(id)&&left<=5.4&&left>length(audio)+.13&&f.brake<5&&f.speed>60){
+      // Work backwards from the spoken brake deadline, not the physical brake point.
+      const roomForIntro=!previous||t>previous.marks[3].t-fullLead+length('full')+.08;
+      const longBrake=br.key==='brake'&&release.t-br.t>=1.7;
+      const spoken=length('tiplong'), entry=length(audio);
+      const tones=practice?.n===z.n&&practice.mode==='tones';
+      const reserve=tones?1.2:longBrake&&spoken>0?Math.min(2.8,spoken+1):0;
+      // Freeze upward revisions at the original planning point, even if speech
+      // waits for a free channel. The audio schedule must not move a pedal.
+      if(roomForIntro&&audio&&left<=5.4&&left>entry+.13&&f.brake<5&&f.speed>60)
+        this.sent.add(lap+':entryPlan'+z.n);
+      const introWindow=Math.min(5.4,Math.max(3,entry+(reserve?reserve+.55:1.15)));
+      if(introFree&&roomForIntro&&audio&&!this.wide&&!this.sent.has(id)&&
+         left<=introWindow&&left>=entry+(tones?1.6:.45)&&f.brake<5&&f.speed>60){
         preview={id,audio,key:intro,zone:z.n,lap,target:br.t,lead:lead.brake,wait:0,priority:2};
       }
       // left already includes frame age, the speed ratio and the driver's reaction lead.
       // Never queue a warning past the deadline or play it over the entry speed.
-      const warnId=lap+':long'+z.n, spoken=length('tiplong');
+      const warnId=lap+':long'+z.n;
       if(channelFree&&!this.wide&&!this.exiting&&!f.pitActive&&f.brake<5&&f.speed>60&&
-         br.key==='brake'&&release.t-br.t>=1.7&&(!previous||t>previous.marks[3].t)&&
+         longBrake&&(!previous||t>previous.marks[3].t)&&
          (!practice||practice.n===z.n&&practice.mode==='voice'&&practice.detail!=='minimal')&&
          !this.sent.has(warnId)&&!this.sent.has(lap+':'+z.n+':brake')&&
          spoken>0&&left<=Math.min(2.8,spoken+1)&&left>=spoken+.55){
