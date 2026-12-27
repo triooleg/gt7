@@ -123,6 +123,7 @@ async function run(engine){
    await p.click('#quickCoach');
    await p.waitForFunction(()=>!!trainer&&!loading&&confirmed===sample.f.lid);
    assert(await p.evaluate(()=>enabled&&!panel.open&&sockets.length===1&&!node&&ctx.state==='running'));
+   await p.waitForFunction(()=>radio.active,{},{timeout:5000});
    await p.waitForSelector('#quickCoach[aria-pressed=true]');
    await p.evaluate(()=>{
     window.runningCoach=trainer;
@@ -143,6 +144,10 @@ async function run(engine){
    await p.evaluate(()=>{
     clearInterval(pump);
     const f=sample.f;
+    window.initialWS=ws;
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    if(ws!==initialWS||ws.readyState!==1||audioHidden())throw Error('lost background stream');
     guide.path=Array.from({length:150},(_,i)=>[2*i,0,0,i*.05,2*i,144]);
     attachGuide(guide);
     for(let i=0;i<8;i++){
@@ -154,6 +159,10 @@ async function run(engine){
    });
    assert(await p.evaluate(()=>trainer.locked&&logs.some(e=>e.key==='brake'&&e.lead_ms===480&&e.phase==='start')));
    await p.evaluate(()=>{
+    if(!guideSound||!document.hidden||!radio.active)throw Error('no brake on lock screen');
+    Object.defineProperty(document,'hidden',{configurable:true,value:false});
+    document.dispatchEvent(new Event('visibilitychange'));
+    if(ws!==initialWS||!guideSound)throw Error('unlock interrupted voice');
     Object.assign(sample.f,{t:3.55,pos:[138,0,0],seq:9,mono:(performance.now()-15)/1000});push();
     if(!trainer.reversed||trainer.locked||guideSound||!logs.some(e=>e.reason==='reverse'))throw Error('reverse');
     sample.f.speed=182;sample.f.delta=-137;
@@ -638,8 +647,17 @@ async function run(engine){
    await p.waitForFunction(()=>!!trainer);
    await p.evaluate(()=>{
     Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    const connection=ws,driver=trainer;
     document.onvisibilitychange();
+    if(ws.readyState!==1||audioHidden()||trainer!==driver)throw Error('lost driver');
+    ws.close();
+    returnToRace();
+    if(ws===connection||ws.readyState!==1)throw Error('no reconnect while hidden');
+    backgroundVoice.click();
+    document.onvisibilitychange();
+    if(ws.readyState===1||radio.active)throw Error('background opt-out');
     Object.defineProperty(document,'hidden',{configurable:true,value:false});
+    backgroundVoice.click();
     document.onvisibilitychange();
    });
    await p.waitForFunction(()=>ws.readyState===1&&!!trainer&&ctx.state==='running'&&enabled);

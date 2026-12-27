@@ -9,7 +9,7 @@ function tyreHeat(t,lo,hi,state){
  const status=state||(t<lo?'cold':t>hi?'hot':'ok');
  return status==='cold'?['#59caff','Холодная','↓']:status==='hot'?['#ff655f','Перегрев','↑']:['#baff46','Прогрета','✓'];
 }
-function createRaceUI(demo=false,onStale=()=>{}){
+function createRaceUI(demo=false,onStale=()=>{},audioHidden=()=>document.hidden){
  const host=document.createElement('div'),root=host.attachShadow({mode:'open'});
  document.body.append(host);
  host.hidden=!demo;
@@ -270,7 +270,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
      const i=side==='front'?0:2;
      ranges[i]=ranges[i+1]=(key&&bounds(key))||shared;
    }
-   thermal=heat?.frame(m,ranges,age,notify&&q('heatVoice').checked&&!document.hidden&&!!(s||bounds(common)));
+   thermal=heat?.frame(m,ranges,age,notify&&q('heatVoice').checked&&!audioHidden()&&!!(s||bounds(common)));
    if(notify&&thermal?.alerts.length)view.onHeat?.(thermal.alerts,m.f);
  }
  q('limits').onsubmit=e=>{
@@ -612,6 +612,6 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
    catch{console.warn('Homecat 80 · классическая панель')}
  }
  const view={position:e=>dashboard?.position(e),host,frame,refresh,clear,cue,icon,q,modal,history:a=>history=a,
-   heatValid:indices=>!!(heat&&q('heatVoice').checked&&!document.hidden&&performance.now()-received<=180&&heat.valid(indices))};
+   heatValid:indices=>!!(heat&&q('heatVoice').checked&&!audioHidden()&&performance.now()-received<=180&&heat.valid(indices))};
  return view;
 }

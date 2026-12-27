@@ -121,6 +121,30 @@ async function keepAwake(){
   if(!enabled||document.hidden)await lock.release();else wake=lock;
  }catch{}
 }
+const backgroundVoice=$('backgroundVoice');
+backgroundVoice.checked=prefs.getItem('hc80.backgroundVoice')!=='off';
+let sleeping=false;
+function audioHidden(){
+ return sleeping||document.hidden&&!(enabled&&backgroundVoice.checked);
+}
+function radioStatus(state){
+ txt('radioStatus',!backgroundVoice.checked?'Фоновый звук отключён.':
+   state==='ready'?'Фоновый звук включён. Можно заблокировать экран.':
+   state==='error'?'Фоновый звук недоступен. Оставьте экран включённым.':
+   state==='paused'?'Звук на паузе. Нажмите «Вернуть звук».':'Включите голос перед блокировкой телефона.');
+}
+const radio=createRaceRadio({
+ status:radioStatus,
+ pause(){cancel(false,'suspended');audioStatus(true);radioStatus('paused')},
+ resume(){if(enabled)recover(true)}
+});
+backgroundVoice.onchange=()=>{
+ prefs.setItem('hc80.backgroundVoice',backgroundVoice.checked?'on':'off');
+ if(!backgroundVoice.checked)radio.stop();
+ radioStatus('off');
+ if(enabled)recover(true);
+};
+radioStatus('off');
 function audioStatus(value){
  if(blocked===value)return;
  blocked=value;
@@ -128,32 +152,34 @@ function audioStatus(value){
  syncCoach();
  if(value)txt('line','Нажмите «Вернуть звук»');
 }
-async function resumeAudio(){
+async function resumeAudio(gesture=false){
+ if(radio.paused&&!gesture)throw Error('blocked');
  if(!ctx||ctx.state==='closed'){
   ctx=new (window.AudioContext||window.webkitAudioContext)();
   volume=ctx.createGain();volume.gain.value=+$('volume').value;volume.connect(ctx.destination);
   ctx.onstatechange=()=>{
-   if(!enabled||document.hidden)return;
+   if(!enabled||audioHidden()||radio.paused)return;
    if(ctx.state==='running'){audioStatus(false);if(retryCoach&&!loading&&!trainer)startCoach();return}
    cancel(true,'suspended');
    recover();
   };
  }
+ if(enabled&&backgroundVoice.checked)radio.start(ctx,volume,gesture);
  if(ctx.state!=='running')await bounded(ctx.resume(),1500);
- if(ctx.state!=='running')throw Error('blocked');
+ if(ctx.state!=='running'||radio.paused)throw Error('blocked');
  audioStatus(false);
 }
 async function recover(gesture=false){
- if(!enabled||document.hidden||recovering&&!gesture)return;
+ if(!enabled||audioHidden()||radio.paused&&!gesture||recovering&&!gesture)return;
  recovering=true;
  try{
-  await resumeAudio();
-  if(enabled&&!document.hidden){
+  await resumeAudio(gesture);
+  if(enabled&&!audioHidden()){
    keepAwake();systemLog('resume','device');
    if(retryCoach&&!trainer&&!loading)startCoach();
   }
  }catch{
-  if(enabled&&!document.hidden){audioStatus(true);systemLog('error','blocked')}
+  if(enabled&&!audioHidden()){audioStatus(true);systemLog('error','blocked')}
  }finally{recovering=false}
 }
 let lapReport=null,completedReport=null;
@@ -213,7 +239,7 @@ function playUpdate(f,onlyPit=false){
   if(stale||event.load&&(!event.valid()||!item.loading&&!item.buffer)){
    logVoice(event,'skip',ttl<=0?'expired':'session');raceUpdates.delete(kind);continue;
   }
-  if(item.loading||blocked||priority||testing||document.hidden||$('historyDialog').open||state!=='running'||
+  if(item.loading||blocked||priority||testing||audioHidden()||$('historyDialog').open||state!=='running'||
      performance.now()-last>750||trainer?.quiet||(kind!=='grid'&&f.brake>15))continue;
   // A brief position update can use the exit after acceleration stabilises.
   // Never wait for it to finish at the expense of an approaching turn.
@@ -285,7 +311,12 @@ async function speak(e,test=false){
     current.audioEnd<=e.when+.035&&current.audioEnd-ctx.currentTime<=.125){
    // Let the last syllable finish when the next pedal is scheduled in the future.
    const active=current,session=generation,revision=epoch;
-   await new Promise(resolve=>setTimeout(resolve,Math.ceil(1000*(active.audioEnd-ctx.currentTime))));
+   await new Promise(resolve=>{
+    const source=node;
+    const done=()=>{clearTimeout(limit);source.removeEventListener('ended',done);resolve()};
+    const limit=setTimeout(done,Math.ceil(1000*(active.audioEnd-ctx.currentTime)));
+    source.addEventListener('ended',done,{once:true});
+   });
    if(epoch!==revision||(current&&current!==active)||session!==generation||!trainer||!trainer.locked||
       performance.now()-last>180||ctx.currentTime-e.when>.08){logVoice(e,'skip','late');return}
  }
@@ -295,7 +326,7 @@ async function speak(e,test=false){
  }
  if(test)e={...e,logKind:'test',logId:'test-'+Date.now()};
  if(!test){
-  const reason=$('historyDialog').open?'history':!enabled?'off':document.hidden?'hidden':
+  const reason=$('historyDialog').open?'history':!enabled?'off':audioHidden()?'hidden':
    state!=='running'&&!finishAllowed(e)?'pause':blocked?'blocked':testing&&e.priority!==4?'busy':
    !report&&e.resumeAt==null&&e.id===seen?'duplicate':$('important').checked&&e.priority<2?'important':
    priority>=e.priority&&e.priority!==4&&!(e.cue&&e.priority===2&&priority<=2&&!current?.cue)?'busy':null;
@@ -378,10 +409,12 @@ function setVoice(on,preview=true){
  send(enabled?'voice-on':'voice-off');
  if(enabled){
   systemLog('ready','start');
+  if(preview&&ctx?.state==='running'&&backgroundVoice.checked)radio.start(ctx,volume,true);
   if(preview)check();
   keepAwake();
  }else{
   pilotQuestions.reset();if(loading)disableCoach();cancel(false,'off');blocked=false;
+  radio.stop();
   wake?.release().catch(()=>{});wake=null;
   systemLog('off','off');txt('speaker','ГОЛОС ВЫКЛЮЧЕН');txt('line','Озвучивание остановлено');
  }
@@ -412,7 +445,7 @@ function playLapReport(f){
   lapReport=null;return;
  }
  const parked=pausedResult(r.event);
- if(r.playing||r.loading||blocked||priority||testing||document.hidden||$('historyDialog').open||
+ if(r.playing||r.loading||blocked||priority||testing||audioHidden()||$('historyDialog').open||
     (!r.event.finished&&!parked&&(state!=='running'||performance.now()-last>750||trainer?.quiet)))return;
  if(!r.event.finished&&!parked&&!clearStraight(f,((r.buffer?.duration||2)-r.offset)/(+$('rate').value)))return;
  speak({...r.event,ttl,longRadio:!r.event.finished&&!parked});
@@ -542,7 +575,7 @@ function frame(m){
  draw(m.f)
 }
 function connect(){
- clearTimeout(timer);if(document.hidden||ws?.readyState<=1)return;
+ clearTimeout(timer);if(audioHidden()||ws?.readyState<=1)return;
  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+api+'live'+voiceQuery());
  offsets=[];fastestTransit=Infinity;
  ws.onopen=()=>{send('voice:'+selector.value);ping();flushLog();if(enabled)recover()};
@@ -550,7 +583,11 @@ function connect(){
   retry=1;
   const m=JSON.parse(msg.data);
   if(m.type==='pong'){sync(m);return}
-  if(m.type!=='event'){frame(m);return}
+  if(m.type!=='event'){
+   // Hidden tabs may throttle timers. Keep the clock fresh on live packets.
+   if(document.hidden&&performance.now()-lastPing>=2000)ping();
+   frame(m);return
+  }
   m.receivedAt=performance.now();
   if(m.voice&&m.voice!==selector.value){logVoice(m,'skip','change');return}
 
@@ -576,20 +613,30 @@ function connect(){
 }
 setInterval(()=>{if(state==='running'&&performance.now()-last>(guideSound?250:750)){if(!testing)cancel(guideSound,'stale');$('dash').style.opacity=.35;txt('link','Данные устарели');if(performance.now()-last>3000)frame({state:'offline',stats:{},hz:0,err:'Проверьте соединение'})}},150);
 function returnToRace(){
- if(document.hidden)return;
+ if(audioHidden())return;
  if(!ws||ws.readyState>1)connect();
  if(enabled){keepAwake();recover()}
 }
 document.onvisibilitychange=()=>{
- if(document.hidden){
+ if(document.hidden&&wake){wake.release().catch(()=>{});wake=null}
+ if(audioHidden()){
   raceView.frame({state:'offline'});trainer?.reset();cancel(false,'hidden');
   ws?.close();
- }else if(!$('live').hidden)returnToRace();
+ }else if(!document.hidden&&!$('live').hidden)returnToRace();
 };
-window.addEventListener('pageshow',e=>{if(e.persisted&&!$('live').hidden)returnToRace()});
+function suspendPage(){
+ sleeping=true;trainer?.reset();cancel(false,'hidden');ws?.close();
+}
+function resumePage(){
+ sleeping=false;if(!$('live').hidden)returnToRace();
+}
+document.addEventListener('freeze',suspendPage);
+document.addEventListener('resume',resumePage);
+window.addEventListener('pagehide',()=>{suspendPage();radio.stop()});
+window.addEventListener('pageshow',e=>{if(e.persisted)resumePage()});
 window.addEventListener('online',()=>{if(!$('live').hidden)returnToRace()});
 setInterval(()=>{
- if(enabled&&!document.hidden&&!blocked&&ctx&&ctx.state!=='running')recover();
+ if(enabled&&!audioHidden()&&!blocked&&ctx&&ctx.state!=='running')recover();
 },2500);
 let launched=false;
 async function start(){
@@ -700,7 +747,7 @@ function playWeather(m,f,age){
    alerts.shift();return
  }
  if(!item.buffer||m.state!=='running'||!f.sid||item.sid!==f.sid||age>180||priority||trainer?.quiet||
-    f.brake>5||document.hidden||blocked||$('historyDialog').open)return;
+    f.brake>5||audioHidden()||blocked||$('historyDialog').open)return;
  alerts.shift();
  speak({id:'weather-'+Date.now(),logKind:'weather',priority:2,buffer:item.buffer,text:weatherLines[item.key],ttl:1});
 }
@@ -807,7 +854,8 @@ async function refreshTraining(f){
 }
 let trainer=null,guide=null,clips={},duration={},job=0,loading=false;
 let offsets=[];
-const ping=()=>send('ping:'+performance.now());
+let lastPing=-Infinity;
+const ping=()=>{lastPing=performance.now();send('ping:'+lastPing)};
 setInterval(ping,2000);
 function sync(m){
  const now=performance.now(),rtt=now-Number(m.stamp);
@@ -999,9 +1047,9 @@ function updateCoach(m,f,age){
 }
 navigator.mediaDevices?.addEventListener('devicechange',()=>{if(enabled){cancel(true,'device');recover()}});
 
-const raceView=createRaceUI(false,()=>{if(guideSound)cancel(true,"stale");cornerView.update(null,trainer,"")});
+const raceView=createRaceUI(false,()=>{if(guideSound)cancel(true,"stale");cornerView.update(null,trainer,"")},audioHidden);
 const drivePanel=DriverProfile.create(api,(f,valid)=>{
- if(!enabled||testing||blocked||priority||trainer?.quiet||document.hidden||ctx?.state!=='running'||
+ if(!enabled||testing||blocked||priority||trainer?.quiet||audioHidden()||ctx?.state!=='running'||
     $('historyDialog').open||performance.now()-last>180)return false;
  const buffer=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.075),ctx.sampleRate);
  const samples=buffer.getChannelData(0);
@@ -1044,7 +1092,7 @@ const fillSummary=document.createElement('p');
 fillSummary.hidden=true;
 raceView.q('fuelDetail').appendChild(fillSummary);
 const refuelGuide=createRefuelGuide([pitPanel.refuel,fillSummary],call=>{
- if(!enabled||document.hidden||testing)return;
+ if(!enabled||audioHidden()||testing)return;
  const {f,code,n,add,valid,revision,plan_id,id}=call,cfg=strategyView.config();
  const url=api+'audio/answer'+voiceQuery()+'&'+new URLSearchParams({sid:f.sid,code,n,add});
  queueUpdate({id:'fill-'+id,stopId:id,kind:'pit_entry',voice:selector.value,audio:true,
@@ -1104,7 +1152,7 @@ function joinAdvice(buffers){
  return result;
 }
 function enqueueAdvice(key,kind,text,f,valid,life=15000,ready,meta){
- if(!enabled||!f?.sid||state!=='running'||document.hidden)return false;
+ if(!enabled||!f?.sid||state!=='running'||audioHidden())return false;
  const keys=Array.isArray(key)?key:[key];
  if(!keys.length)return;
  const item={ready,meta,id:keys.join('-')+'-'+Date.now(),logKind:kind,text,seq:f.seq,lap:f.lap,sid:f.sid,
@@ -1141,7 +1189,7 @@ function playAdvice(m,f,age){
    logVoice(a,'skip',age>180?'stale':!a.valid()?'superseded':a.failed?'missing':'expired');
   }
  }
- if(priority||testing||blocked||trainer?.quiet||f.brake>5||document.hidden||$('historyDialog').open)return;
+ if(priority||testing||blocked||trainer?.quiet||f.brake>5||audioHidden()||$('historyDialog').open)return;
  for(const a of adviceQueue){
   const corner=a.logKind==='corner';
   if(corner&&!trainer?.locked)continue;
