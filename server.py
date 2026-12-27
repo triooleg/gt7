@@ -7,6 +7,7 @@ from aiohttp import web, WSMsgType
 from adapter import Decoder
 from capture import Recorder
 import diagnostics
+from discord_control import DiscordControl
 import data_usage
 from frozen import FrozenGuard
 from grip import Grip
@@ -134,6 +135,7 @@ class Race(asyncio.DatagramProtocol):
         self.timing_at = -1.
         self.timings = {}
         self.clients = {}
+        self.discord = None
         self.voices = {}
         if not replay:
             self.speech = Speech()
@@ -596,6 +598,7 @@ class Race(asyncio.DatagramProtocol):
     async def ws(self, r):
         ws = web.WebSocketResponse(heartbeat=12, max_msg_size=2048)
         await ws.prepare(r)
+        relay = r.get("relay", False)
         q = self.clients[ws] = asyncio.Queue(5)
 
         q.voice = r.query.get("voice", "denis")
@@ -607,6 +610,10 @@ class Race(asyncio.DatagramProtocol):
         async def sender():
             while not ws.closed:
                 snapshot = self.snapshot()
+                if self.discord and not relay and snapshot["state"] == "running":
+                    cue = self.discord.current_cue(snapshot["f"])
+                    if cue:
+                        snapshot["relayCue"] = cue
                 snapshot["sentMono"] = clock()
                 if self.last and self.last != getattr(ws, "last_timestamp", 0):
                     ws.last_timestamp = self.last
@@ -647,6 +654,8 @@ class Race(asyncio.DatagramProtocol):
                         continue
                     if self.engine.sid and self.state()=="running":
                         lap,zone,seq,target,lead,age,wait = map(int,parts[2:])
+                        if relay and self.discord:
+                            self.discord.mark_cue(self.frame, parts[1], lap, zone, seq)
                         self.stats["coach-scheduled"] += 1
                         self.save("event", dict(id=secrets.token_hex(16),sid=self.engine.sid,
                             type="coach-scheduled",voice=q.voice,key=parts[1],lap=lap,zone=zone,seq=seq,
@@ -783,6 +792,7 @@ class Race(asyncio.DatagramProtocol):
 
 def make_app():
     race = Race()
+    discord = race.discord = DiscordControl(data, race.voices)
     attempts = collections.deque()
     sessions = data / "sessions.json"
     tokens = json.loads(sessions.read_text()) if sessions.exists() else {}
@@ -809,7 +819,9 @@ def make_app():
             "Origin"
         ) != trusted:
             raise web.HTTPForbidden(text="403 REQUEST")
-        if (
+        if "hc_relay" in r.cookies:
+            discord.authorize(r)
+        elif (
             r.path.startswith("/api/")
             and not r.path.endswith("/pair")
             and tokens.get(r.cookies.get("__Host-hc" if r.secure else "hc"), 0) < time.time()
@@ -1098,6 +1110,8 @@ def make_app():
             raise web.HTTPBadRequest()
         try:
             payload = await r.json()
+            if r.get("relay") and (not isinstance(payload, dict) or payload.get("action") != "read"):
+                raise web.HTTPForbidden()
             if (source != "live" or not isinstance(payload, dict) or not race.engine.sid
                     or payload.get("sid") != race.engine.sid):
                 raise web.HTTPForbidden()
@@ -1276,7 +1290,9 @@ def make_app():
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|radio|data-usage|questions|answers|wake|wake-input|road|approach|locale|uk|vision|analysis|cockpit|strategy-view|driver-profile|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|data-usage)\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|discord|radio|data-usage|questions|answers|wake|wake-input|road|approach|locale|uk|vision|analysis|cockpit|strategy-view|driver-profile|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|data-usage|discord)\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get("/api/v1/discord", discord.control),
+            web.post("/api/v1/discord", discord.control),
             web.get("/api/v1/compare", compare),
             web.post("/api/v1/reference", reference),
             web.post("/api/v1/tyres", tyres),

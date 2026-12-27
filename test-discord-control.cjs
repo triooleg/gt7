@@ -1,0 +1,122 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {collect}=require('./web/discord.js');
+const values={engineerVoice:'irina_uk',volume:'0.75',rate:'1.15',trimBrake:'100',trimGas:'-50',
+  frequency29:'60',detail29:'minimal',cornerInput:'wheel'};
+const checked=new Set(['autoReaction','radioEffect','important','cornerEnabled']);
+const control=id=>({value:values[id],checked:checked.has(id)});
+const store={'hc80.tyre.v1':'[40,100]','hc80.tyre.v1.front.RS':'[45,98]',
+ 'hc80.tyre.v1.rear.RS':'[50,10]','hc80.tyre.v1.private':'sensitive',
+ 'hc80.cockpit.v1.training':'sensitive','hc80.vision.profile.v1':'sensitive',pin:'sensitive',getItem(k){return this[k]}};
+const picks=collect(control,true,store,true);
+assert.equal(picks.coach,'1');
+assert.equal(picks.engineerVoice,'irina_uk');
+assert.equal(picks['hc80.heatVoice.v1'],'true');
+assert.equal(picks['hc80.radioBeep'],'off');
+assert.equal(picks.coachProgress,'off');
+assert.equal(picks.trimGas,'-50');
+assert.equal(picks['hc80.tyre.v1.front.RS'],'[45,98]');
+assert(!('hc80.tyre.v1.rear.RS' in picks));
+assert(!JSON.stringify(picks).includes('sensitive'));
+assert(Object.values(picks).every(s=>typeof s==='string'));
+assert.deepEqual(JSON.parse(picks['hc80.cockpit.v1.training']),
+ {serviceVoice:false,frequency:60,detail:'minimal',important:true,volume:.75});
+assert.equal(collect(control,false,null,false).coach,'0');
+console.log('Discord control · voice, trainer, cockpit, tyre bounds and storage isolation OK');
+
+async function run(engine){
+ const browser=await engine.launch();
+ try{
+  const {setupPortrait}=require('./test-portrait.cjs');
+  const p=await (await browser.newContext({hasTouch:true,isMobile:true,viewport:{width:390,height:844}})).newPage();
+  p.setDefaultTimeout(5500);
+  const writes=[],errors=[],reads=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  await setupPortrait(p,false);
+  let state={enabled:false,delay:180,settings:{},online:true,status:'off'},fail=false;
+  await p.route('http://localhost/api/v1/discord',async r=>{
+   const req=r.request();
+   if(req.method()==='POST'){
+    if(fail)return r.fulfill({status:503});
+    const edit=req.postDataJSON();
+    writes.push(edit);
+    if(!edit.test)state={...state,...edit,status:edit.enabled?'live':'off'};
+   }else reads.push(req.method());
+   return r.fulfill({json:state});
+  });
+  await p.goto('http://localhost/');
+  await p.waitForSelector('#pair');
+  assert.equal(reads.length,0);
+  await p.fill('#pin','000000');
+  await p.click('#pair form button');
+  await p.click('#toggle');
+  await p.click('#discordControl summary');
+  await p.waitForSelector('#discordApply:enabled');
+  assert(reads.includes('GET'));
+  assert.equal(writes.length,0);
+  await p.selectOption('#uiLanguage','uk');
+  await p.waitForFunction(()=>document.getElementById('discordApply').textContent==='Увімкнути Discord');
+  await p.selectOption('#speechLanguage','uk');
+  await p.selectOption('#engineerVoice','lada');
+  await p.evaluate(()=>{
+   $('discordDelay').value='230';$('discordDelay').dispatchEvent(new Event('input'));
+   $('serviceVoice').checked=false;
+   localStorage.setItem('test-only-private','sensitive');
+  });
+  await p.click('#discordApply');
+  await p.waitForSelector('#discordTest:enabled');
+  assert.equal(writes[0].settings.engineerVoice,'lada');
+  assert.equal(writes[0].settings.coach,'1');
+  assert.equal(writes[0].delay,230);
+  assert.equal(JSON.parse(writes[0].settings['hc80.cockpit.v1.training']).serviceVoice,false);
+  assert(!JSON.stringify(writes).includes('sensitive'));
+  await p.click('#discordTest');
+  await p.waitForSelector('#discordTest:enabled');
+  assert.deepEqual(writes.at(-1),{test:true});
+  await p.click('#backToRace');
+  await p.click('#quickCoach');
+  await p.waitForFunction(()=>!discordRemote.coach());
+  assert.equal(writes.at(-1).settings.coach,'0');
+  assert(!await p.evaluate(()=>enabled||trainer||loading));
+  const count=writes.length;
+  await p.reload();
+  await p.waitForFunction(()=>window.discordRemote?.active());
+  assert.equal(writes.length,count);
+  assert.equal(await p.inputValue('#discordDelay'),'230');
+  await p.click('#raceVoice');
+  await p.waitForSelector('#discordStop');
+  const saved=state;
+  for(const status of ['waiting','connecting','error','live']){
+   state={...saved,status};
+   await p.evaluate(()=>window.dispatchEvent(new Event('online')));
+   await p.waitForFunction(key=>document.getElementById('discordControl').dataset.state===key,status);
+   assert.equal(await p.isDisabled('#discordTest'),status!=='live');
+  }
+  assert.equal(writes.length,count);
+  for(const [width,height] of [[390,844],[360,560],[844,390]]){
+   await p.setViewportSize({width,height});
+   assert(await p.evaluate(()=>$('panelBody').scrollWidth<=$('panelBody').clientWidth+1));
+  }
+  fail=true;
+  await p.click('#discordStop');
+  await p.waitForSelector('#discordNotice[data-error=yes]');
+  assert(await p.evaluate(()=>discordRemote.active()));
+  fail=false;
+  await p.click('#discordStop');
+  await p.waitForFunction(()=>!discordRemote.active());
+  assert.deepEqual(writes.at(-1),{enabled:false});
+  const workerWrites=writes.length,workerReads=reads.length;
+  await p.addInitScript(()=>{window.homecatRelay=true});
+  await p.reload();
+  await p.waitForSelector('#toggle');
+  assert(await p.evaluate(()=>!window.discordRemote&&document.getElementById('discordControl').hidden));
+  assert.equal(writes.length,workerWrites);
+  assert.equal(reads.length,workerReads);
+  assert.deepEqual(errors,[]);
+  console.log(engine.name(),'Discord control PASS');
+ }finally{await browser.close()}
+}
+if(process.argv.includes('--browser')){
+ const {chromium,webkit}=require('playwright-core');
+ (async()=>{for(const engine of [chromium,webkit])await run(engine)})().catch(e=>{console.error(e);process.exitCode=1});
+}

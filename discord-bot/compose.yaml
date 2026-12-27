@@ -7,6 +7,7 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:18099:8099"]
     mem_limit: 256m
     cpus: 0.75
     volumes:
@@ -14,3 +15,22 @@ services:
       - ./audio:/audio:ro
     logging:
       options: {max-size: "2m", max-file: "2"}
+  runner:
+    build: ./runner
+    depends_on: [bot]
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=192m"]
+    mem_limit: 768m
+    cpus: 1.5
+    environment:
+      HOME: /tmp
+    volumes:
+      - ./relay:/run/relay:ro
+    logging:
+      options: {max-size: "5m", max-file: "2"}

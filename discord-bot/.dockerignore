@@ -1,5 +1,6 @@
 *
 !package*.json
 !bot.cjs
+!live.cjs
 !test.cjs
 !Dockerfile

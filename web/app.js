@@ -168,7 +168,7 @@ async function resumeAudio(gesture=false){
  if(radio.paused&&!gesture)throw Error('blocked');
  if(!ctx||ctx.state==='closed'){
   radioFreeAt=0;lastSpeechEnd=-Infinity;
-  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  ctx=new (window.AudioContext||window.webkitAudioContext)(window.homecatRelay?{sampleRate:48000,latencyHint:'interactive'}:undefined);
   volume=ctx.createGain();volume.gain.value=+$('volume').value;volume.connect(ctx.destination);
   try{voiceFilter=createRadioEffect(ctx,volume,radioEffect.checked)}
   catch{voiceFilter=null;radioEffect.checked=false;radioEffect.disabled=radioBeep.disabled=true}
@@ -344,6 +344,7 @@ function cancel(keepReport=false,reason='superseded'){
  if(node){node.onended=null;node.stop();node=null}
 }
 async function speak(e,test=false){
+ if(window.discordRemote?.active())return;
  if(!test&&!cockpit.serviceVoice()&&serviceMessage(e))return;
  const report=e.kind==='lap_result';
  // Priority four describes several pedals. Only an imminent brake can cut another pedal.
@@ -444,7 +445,7 @@ async function speak(e,test=false){
   const timing=telemetry.audio(e,start,wait);
   current.began=performance.now();
   if(e.cue){
-   if(volume.gain.value>0)trainer?.driver?.heard(e.cue,e.mono+e.age+wait+(performance.now()-start)/1000);
+   if(volume.gain.value>0)trainer?.driver?.heard(e.cue,e.mono+e.age+wait+(performance.now()-start)/1000+relayDelay());
    const c=e.cue,ms=x=>Math.round(x*1000);
    send(['cue',c.key,c.lap,c.zone,e.seq,ms(c.target),ms(c.lead),ms(e.age),ms(wait)].join(':'));
   }
@@ -460,10 +461,15 @@ async function speak(e,test=false){
   if(reason==='blocked')recover();
  }
 }
-function check(){speak({text:'Связь проверена. Гоночный инженер на связи.',id:'test',priority:9},true)}
+function check(){
+ if(window.discordRemote?.active())return window.discordRemote.test();
+ if(window.homecatRelay&&(priority||trainer?.quiet||state==='running'&&radioFrame?.speed>5))return;
+ return speak({text:'Связь проверена. Гоночный инженер на связи.',id:'test',priority:9},true)
+}
 $('check').onclick=check;
 $('voice').onclick=()=>enabled&&blocked?recover(true):setVoice(!enabled);
 function setVoice(on,preview=true){
+ if(on&&window.discordRemote?.active())return window.discordRemote.open();
  enabled=on;
  $('voice').classList.toggle('on',enabled);
  send(enabled?'voice-on':'voice-off');
@@ -602,6 +608,7 @@ function frame(m){
  if(guideSound&&(m.pitStop?.active||f.finished||f.car!==guide?.car))cancel(true,'session');
  radioFrame=f;
  updateCoach(m,f,clock&&f.mono?age/1000:Infinity);
+ if(m.relayCue||relayBanner&&!relayBanner.hidden)showRelayCue(m,f,age);
  if((current?.kind==='position'&&(f.brake>2||f.gridPosition!==current.position||trainer&&!trainer.locked))||
     (current?.longRadio&&radioUnsafe(f,age))||
     (trainer?.quiet&&!pausedResult(current)&&!current?.cue&&current?.priority<=2&&!testing))
@@ -676,6 +683,7 @@ function connect(){
    return
   }
   if(trainer&&m.priority<3&&(trainer.quiet||!trainer.locked||m.priority===1||m.text.includes('Скорость'))){logVoice(m,'skip','quiet');return}
+  if(window.discordRemote?.active())return;
   if(enabled)queueUpdate({...m,kind:'notice',finishNotice:!!radioFrame?.finished,lap:radioFrame?.lap});else{logVoice(m,'skip','off');txt('line',m.text)}
  };
  const socket=ws;
@@ -962,10 +970,10 @@ for(const key of ['Brake','Gas']){
 }
 function syncCoach(){
  const button=raceView.q('quickCoach');
- const active=!!trainer||loading;
+ const active=window.discordRemote?.active()?window.discordRemote.coach():!!trainer||loading;
  button.setAttribute('aria-pressed',String(active));
  button.setAttribute('aria-label',active?'Выключить тренера':'Включить тренера');
- button.textContent=loading?'… Тренер':trainer?'■ Тренер':'▶ Тренер';
+ button.textContent=loading?'… Тренер':active?'■ Тренер':'▶ Тренер';
  txt('coachStart',active?'Выключить тренера':'Включить тренера');
  button.dataset.status=blocked?'Вернуть звук':loading?'Загрузка…':coachStatus;
  raceView.refresh();
@@ -984,6 +992,7 @@ function disableCoach(){
  txt('trainingState','Тренер выключен');syncCoach();
 }
 async function startCoach(){
+ if(window.discordRemote?.active())return window.discordRemote.toggleCoach();
  if(trainer||loading){disableCoach();return}
  retryCoach=false;
  if(!enabled)setVoice(true,false);
@@ -1047,6 +1056,8 @@ function pulseBuffer(step){
  }
  return clips[step]=buffer;
 }
+// The phone's audio trim and driver reaction are independent of Discord transport.
+function relayDelay(){return window.homecatRelay?Math.max(0,Math.min(450,Number(window.homecatDelay)||0))/1000:0}
 function updateCoach(m,f,age){
  if(!trainer)return;
  const drill=activeDrill(m,f);
@@ -1069,6 +1080,10 @@ function updateCoach(m,f,age){
  d.surface=weather.surface;
  const correction=key=>autoReaction.checked?d.correction(key):0;
  const lead={autoGas:autoReaction.checked,brake:.48+$('trimBrake').value/1000+correction('brake'),gas:.55+$('trimGas').value/1000+correction('gas'),full:.55+$('trimGas').value/1000+correction('full')};
+ if(window.homecatRelay){
+   lead.transport=relayDelay();
+   for(const key of ['brake','gas','full'])lead[key]+=lead.transport;
+ }
  txt('adaptiveStatus',weather.status+(autoReaction.checked?' · замеров реакции '+d.reactions.brake.length+' / '+d.reactions.gas.length:'')+(f.t<d.slipUntil&&d.gripBlocked(f)?' · скольжение':''));
  const summary=(d.progress?' · Скорость':' · Стабильность')+' · тормоз '+Math.round(lead.brake*1000)+' мс · газ '+Math.round(lead.gas*1000)+' мс · полный газ '+Math.round(lead.full*1000)+' мс';
  const waiting=f.finished?'Финиш':m.state!=='running'||!f.lid||m.source!=='live'?'Жду заезд':
@@ -1129,6 +1144,29 @@ function updateCoach(m,f,age){
 navigator.mediaDevices?.addEventListener('devicechange',()=>{if(enabled){cancel(true,'device');recover()}});
 
 const raceView=createRaceUI(false,()=>{if(guideSound)cancel(true,"stale");cornerView.update(null,trainer,"")},audioHidden);
+let relayBanner,relayTimer;
+function showRelayCue(m,f,age){
+ const c=m.relayCue;
+ const words={brake:['ТОРМОЗ','ГАЛЬМУЙ'],soft:['МЯГКО ТОРМОЗИ','ПЛАВНО ГАЛЬМУЙ'],
+  release:['ОТПУСКАЙ ТОРМОЗ','ВІДПУСКАЙ ГАЛЬМО'],short:['ОТПУСКАЙ','ВІДПУСКАЙ'],
+  gas:['ПЛАВНО ГАЗ','ПЛАВНО ГАЗ'],quick:['ГАЗ','ГАЗ'],full:['ПОЛНЫЙ ГАЗ','ПОВНИЙ ГАЗ']};
+ if(!window.discordRemote?.coach()||!c||!Object.hasOwn(words,c.key)||m.state!=='running'||
+    m.source!=='live'||f.lap!==c.lap||f.finished||m.pitStop?.active||f.pitActive||age>180){
+   if(relayBanner)relayBanner.hidden=true;
+   return;
+ }
+ if(!relayBanner){
+   relayBanner=document.createElement('div');
+   relayBanner.id='discordCue';
+   relayBanner.style.cssText='position:absolute;top:19%;left:50%;transform:translateX(-50%);padding:.35em .8em;border-radius:.4em;background:#080b0ef5;font:bold min(6vw,6vh) Arial;white-space:nowrap;pointer-events:none;z-index:4';
+   raceView.host.shadowRoot.append(relayBanner);
+ }
+ relayBanner.textContent=words[c.key][Number(document.documentElement.lang==='uk')];
+ relayBanner.style.color=braking(c)?'#ff675e':'#bdff43';
+ relayBanner.hidden=false;
+ clearTimeout(relayTimer);
+ relayTimer=setTimeout(()=>{relayBanner.hidden=true},190);
+}
 const drivePanel=DriverProfile.create(api,(f,valid)=>{
  if(!enabled||testing||blocked||priority||betweenCalls()||trainer?.quiet||audioHidden()||ctx?.state!=='running'||
     $('historyDialog').open||performance.now()-last>180)return false;
@@ -1406,6 +1444,15 @@ openRace.onclick=()=>{
 };
 
 function syncRaceVoice(){
+ if(window.discordRemote?.active()){
+  for(const id of ['voice','panelVoice'])txt(id,'Discord · PS5');
+  $('panelVoice').setAttribute('aria-pressed','true');
+  raceView.q('restoreSound').hidden=true;
+  const b=raceView.q('raceVoice');
+  b.setAttribute('aria-pressed','true');b.setAttribute('aria-label','Discord · PS5');
+  raceView.q('waves').setAttribute('d','M17 8Q21 12 17 16M20 5Q27 12 20 19');
+  return;
+ }
  txt('voice',blocked?'Вернуть звук':enabled?'■ Выключить голос':'▶ Включить голос');
  txt('panelVoice',blocked?'Вернуть звук':enabled?'Выключить голос':'Включить голос');
  $('panelVoice').setAttribute('aria-pressed',String(enabled));
@@ -1429,6 +1476,7 @@ cockpit=Cockpit.create({
    running:['running','pause','stale'].includes(state)&&radioFrame?.lap>0&&!radioFrame.finished,
    audio:!enabled&&!testing?'off':blocked?'blocked':ctx?.state||'off'})
 });
+window.addEventListener('discord-state',()=>{syncRaceVoice();syncCoach()});
 start();
 
 // Settings travel separately from server data. Never copy cookies or pairing.

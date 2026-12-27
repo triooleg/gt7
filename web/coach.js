@@ -111,7 +111,7 @@ class Driver {
       const early=(gas.t-t)*ratio;
       this.exits.set(z.n,{lap:f.lap,extra:clamp(early-.08,0,.26)});
     }
-    return lead.gas+(last?.lap===f.lap-1?Math.min(last.extra,Math.max(0,.85-lead.gas)):0);
+    return lead.gas+(last?.lap===f.lap-1?Math.min(last.extra,Math.max(0,.85+(lead.transport||0)-lead.gas)):0);
   }
   tyreChange(set){
     if(this.tyreSet!==set)this.clearTrials();

@@ -1,0 +1,171 @@
+"""Private voice-output control. Only the TLS relay can publish its health."""
+import asyncio
+import json
+from pathlib import Path
+import re
+import secrets
+import tempfile
+import time
+
+from aiohttp import web
+
+
+_SWITCH = ("on", "off")
+_OPTIONS = {
+    "coach": ("0", "1"),
+    "coachProgress": _SWITCH, "autoReaction": _SWITCH,
+    "hc80.radioEffect": _SWITCH, "hc80.radioBeep": _SWITCH,
+    "important": ("true", "false"), "hc80.heatVoice.v1": ("true", "false"),
+    "hc80.corners.v1": _SWITCH,
+    "hc80.corners.v1.input": ("unknown", "stick", "gyro", "wheel"),
+    "hc80.cockpit.v1.active": ("training",),
+}
+_GET = re.compile(r"/api/v1/(?:discord|status|live|guide|training|corners|audio/[\w-]+|sessions/[\w-]+/identity)")
+_POST = ("/api/v1/discord", "/api/v1/strategy", "/api/v1/drive-profile")
+
+
+def valid_setting(key, value, voices):
+    if not isinstance(value, str) or len(value) > 512:
+        return False
+    if key == "engineerVoice":
+        return value in voices
+    if key in _OPTIONS:
+        return value in _OPTIONS[key]
+    if key in ("volume", "rate"):
+        return bool(re.fullmatch(r"[01]|[01]?\.\d{1,6}", value)
+                    and (0 <= float(value) <= 1 if key == "volume" else .8 <= float(value) <= 1.4))
+    if key in ("trimBrake", "trimGas"):
+        return bool(re.fullmatch("-?[0-9]{1,3}", value) and -200 <= int(value) <= 350)
+    if re.fullmatch(r"hc80\.tyre\.v1(?:\.(?:front|rear)\.[a-zA-Z0-9_-]{1,16})?", key):
+        b = json.loads(value)
+        return (isinstance(b, list) and len(b) == 2 and all(type(v) in (int, float) for v in b)
+                and 0 <= b[0] < b[1] <= 200)
+    if key == "hc80.cockpit.v1.training":
+        p = json.loads(value)
+        return (isinstance(p, dict) and set(p) == {"frequency", "detail", "volume", "serviceVoice", "important"}
+                and type(p["frequency"]) is int and p["frequency"] in (0, 35, 60, 120)
+                and p["detail"] in ("minimal", "normal", "detail")
+                and type(p["volume"]) in (int, float) and 0 <= p["volume"] <= 1
+                and type(p["serviceVoice"]) is bool and type(p["important"]) is bool)
+    return False
+
+
+def save(path, record):
+    with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as f:
+        tmp = Path(f.name)
+    try:
+        tmp.write_text(json.dumps(record), encoding="ascii")
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+class DiscordControl:
+    def __init__(self, data, voices):
+        self.path = data / "discord.json"
+        self.voices = voices
+        self.lock = asyncio.Lock()
+        self.test_id = 0
+        self.last = -float("inf")
+        self.status, self.voice = "off", ""
+        self.cue = None
+        self.config = dict(enabled=False, delay=180, settings={}, revision=0)
+        try:
+            key = (data / "discord-relay.key").read_bytes().strip()
+        except OSError:
+            key = b""
+        self.key = key if re.fullmatch(b"[a-f0-9]{64}", key) else None
+        try:
+            cfg = json.loads(self.path.read_text(encoding="ascii"))
+            if (isinstance(cfg, dict) and set(cfg) == set(self.config)
+                    and type(cfg["revision"]) is int and cfg["revision"] >= 0
+                    and type(cfg["enabled"]) is bool and self.valid(cfg)):
+                self.config = cfg
+        except (OSError, ValueError, RecursionError):
+            pass
+
+    def valid(self, cfg):
+        return (type(cfg["delay"]) is int and 0 <= cfg["delay"] <= 450
+                and isinstance(cfg["settings"], dict)
+                and all(valid_setting(k, v, self.voices) for k, v in cfg["settings"].items()))
+
+    def authorize(self, request):
+        if (not self.key or not request.secure or
+                not secrets.compare_digest(request.cookies["hc_relay"].encode(), self.key)):
+            raise web.HTTPUnauthorized()
+        if not (request.method == "GET" and _GET.fullmatch(request.path)
+                or request.method == "POST" and request.path in _POST):
+            raise web.HTTPForbidden()
+        request["relay"] = True
+
+    def snapshot(self):
+        online = time.monotonic() - self.last < 5
+        status = self.status if online else "error"
+        return dict(self.config, testId=self.test_id, online=online,
+                    status=status if self.config["enabled"] else "off",
+                    voice=self.voice if online else "")
+
+    def mark_cue(self, f, key, lap, zone, seq):
+        if (not f or not f.get("sid") or not f.get("lid") or f.get("finished")
+                or f.get("lap") != lap or not 1 <= zone <= 999
+                or key not in ("brake", "soft", "release", "short", "gas", "quick", "full")
+                or (f["seq"] - seq) % 2**32 > 24 or self.snapshot()["status"] != "live"):
+            return
+        self.cue = (f["sid"], f["lid"], time.monotonic() + .9,
+                    dict(key=key, zone=zone, lap=lap, id=f"{lap}:{zone}:{seq}:{key}", priority=4, wait=0))
+
+    def current_cue(self, f):
+        if self.cue:
+            sid, lid, expires, cue = self.cue
+            if (f and not f.get("finished") and f.get("sid") == sid and f.get("lid") == lid
+                    and f.get("lap") == cue["lap"] and time.monotonic() < expires
+                    and self.snapshot()["status"] == "live"):
+                return cue
+            self.cue = None
+
+    async def update(self, msg, relay):
+        if not isinstance(msg, dict):
+            raise web.HTTPBadRequest()
+        if relay:
+            if set(msg) != {"status", "voice"}:
+                raise web.HTTPForbidden()
+            if (msg["status"] not in ("off", "waiting", "connecting", "live", "error")
+                    or not isinstance(msg["voice"], str)
+                    or msg["voice"] and msg["voice"] not in self.voices):
+                raise web.HTTPBadRequest()
+            self.status, self.voice = msg["status"], msg["voice"]
+            if self.status != "live":
+                self.cue = None
+            self.last = time.monotonic()
+            return
+        if "status" in msg or "voice" in msg:
+            raise web.HTTPForbidden()
+        async with self.lock:
+            if set(msg) == {"test"} and msg["test"] is True:
+                if not self.config["enabled"] or not self.snapshot()["online"]:
+                    raise web.HTTPConflict()
+                self.test_id += 1
+                return
+            if set(msg) == {"enabled"} and msg["enabled"] is False:
+                cfg = dict(self.config, enabled=False)
+            elif (set(msg) == {"enabled", "delay", "settings"}
+                  and msg["enabled"] is True and self.valid(msg)):
+                cfg = dict(msg, revision=self.config["revision"])
+            else:
+                raise web.HTTPBadRequest()
+            if cfg != self.config:
+                cfg["revision"] += 1
+                await asyncio.to_thread(save, self.path, cfg)
+                self.config = cfg
+                self.cue = None
+                self.status = "connecting" if cfg["enabled"] else "off"
+
+    async def control(self, request):
+        if request.method == "POST":
+            if request.content_type != "application/json":
+                raise web.HTTPBadRequest()
+            try:
+                await self.update(await request.json(), request.get("relay", False))
+            except (ValueError, RecursionError):
+                raise web.HTTPBadRequest()
+        return web.json_response(self.snapshot(), headers={"Cache-Control": "no-store"})

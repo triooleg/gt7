@@ -1,5 +1,6 @@
 'use strict';
 const fs=require('node:fs');
+const {startRelay}=require('./live.cjs');
 const {Readable}=require('node:stream');
 const {Client,Events,GatewayIntentBits,ChannelType,MessageFlags,SlashCommandBuilder,
   InteractionContextType,PermissionFlagsBits:P}=require('discord.js');
@@ -57,7 +58,7 @@ async function play(ch,resource,stillHere){
 
 async function main(){
   const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildVoiceStates]});
-  let busy=false,owner;
+  let busy=false,owner,relay;
   client.on(Events.Error,()=>console.error('Ошибка подключения Discord'));
   client.once(Events.ClientReady,async()=>{
     try{
@@ -66,6 +67,11 @@ async function main(){
       if(!owner||app.owner.members)throw Error('personal application required');
       await app.commands.create(command.toJSON());
       console.log('Готов к /radio');
+      if(fs.existsSync('/run/homecat/relay')&&fs.existsSync('/run/homecat/channel')){
+        const read=key=>fs.readFileSync('/run/homecat/'+key,'utf8').trim();
+        relay=startRelay(client,owner,read('channel'),read('relay'),()=>busy);
+        console.log('Приём звука инженера включён');
+      }
     }catch{console.error('Ошибка настройки. Нужен личный бот с поддержкой команд.');client.destroy()}
   });
   client.on(Events.InteractionCreate,async i=>{
@@ -73,6 +79,10 @@ async function main(){
     let acquired=false;
     try{
       const ch=allowed(i,owner);
+      if(relay?.live.enabled){
+        await i.reply({content:'Включена передача инженера. Используйте проверку звука в Homecat 80.',flags:MessageFlags.Ephemeral});
+        return;
+      }
       if(!ch||busy){
         await i.reply({content:busy?'Проверка уже идёт.':'Владелец бота должен войти в доступный голосовой канал. Проверь права подключения и речи.',flags:MessageFlags.Ephemeral});
         return;
@@ -84,7 +94,7 @@ async function main(){
       await i.editReply('Передача завершена. Проверь, слышен ли голос вместе с игрой.');
     }catch{
       if(i.deferred)await i.editReply('Передача не удалась. Проверь доступ к голосовому каналу и сеть.').catch(()=>{});
-    }finally{if(acquired)busy=false}
+    }finally{if(acquired){busy=false;relay?.live.check()}}
   });
   const secret='/run/homecat/token';
   if(!fs.existsSync(secret)){
