@@ -4,9 +4,10 @@ const emptyReactions=()=>({brake:[],gas:[],full:[]});
 class Driver {
   constructor(g){
     this.g=g;this.enabled=true;this.progress=true;this.surface='dry';
-    this.reactions=emptyReactions();this.samples=[];this.reset();
+    this.reactions=emptyReactions();this.samples=[];this.clearTrials();this.reset();
   }
   reset(){
+    this.turn=null;
     this.pending=this.braking=null;this.hardAt=-Infinity;this.plans={};this.slip=0;this.slipUntil=0;
     this.spinUntil=0;this.rolling=null;
   }
@@ -92,6 +93,65 @@ class Driver {
     if(!(target>br.s&&target>s&&target<z.marks[1].s))return;
     return {t:this.interpolate(target,4,3),seconds:2*(target-s)/(v+Math.sqrt(v*v+2*accel*(target-s)))};
   }
+  clearTrials(){
+    this.turn=null;this.trials??=new Map();this.trials.clear();
+  }
+  tyreChange(set){
+    if(this.tyreSet!==set)this.clearTrials();
+    this.tyreSet=set;
+  }
+  // Compare the same section of the reference line, including acceleration out.
+  // An interrupted trace cannot establish an improvement.
+  measure(z,f,prev,p){
+    const br=z.marks[0];
+    if(br.key!=='brake'||p.time<z.start||prev.time>=z.end)return;
+    if(!this.progress||!this.enabled||this.surface!=='dry'||this.gripLoss>=4||
+       this.coldUntil>f.mono||this.slip||f.t<this.slipUntil||f.offTrack||f.trafficConfirmed||
+       f.pitActive||f.pitExit||p.offset>6||prev.offset>6||!(p.time>prev.time)||
+       !(p.elapsed>prev.elapsed&&p.elapsed-prev.elapsed<=.15)||
+       !Number.isFinite(f.mono)||!Number.isFinite(f.brake)){
+      this.turn=null;return;
+    }
+    const at=(t,k)=>prev[k]+(p[k]-prev[k])*(t-prev.time)/(p.time-prev.time);
+    if(prev.time<z.start){
+      const approach=at(z.start,'speed')-this.interpolate(z.start,3,5);
+      this.turn=Math.abs(approach)<=5&&prev.brake<10?
+        {n:z.n,lap:f.lap,start:at(z.start,'elapsed'),approach}:null;
+    }
+    const run=this.turn;
+    if(!run||run.n!==z.n||run.lap!==f.lap)return;
+    if(!run.held&&p.brake<10)run.press=null;
+    if(run.press==null&&prev.brake<10&&p.brake>=10&&p.time<z.entry){
+      run.pressedAt=p.elapsed;
+      run.press=prev.s+(p.s-prev.s)*(10-prev.brake)/(p.brake-prev.brake)-br.s;
+    }
+    if(run.press!=null&&p.brake>=10&&p.elapsed-run.pressedAt>=.09)run.held=true;
+    if(prev.time<z.entry&&p.time>=z.entry)run.entry=at(z.entry,'speed')-z.v;
+    if(p.time<z.end)return;
+    this.turn=null;
+    if(!run.held||!Number.isFinite(run.press)||Math.abs(run.press)>16||!Number.isFinite(run.entry))return;
+    const loss=at(z.end,'elapsed')-run.start-(z.end-z.start);
+    const exit=at(z.end,'speed')-this.interpolate(z.end,3,5);
+    const plan=this.plans[z.n];
+    if(plan?.lap!==f.lap||!Number.isFinite(loss)||!Number.isFinite(exit))return;
+    const prior=this.trials.get(z.n);
+    const used=plan.trial||0;
+    let next=0;
+    if(used&&prior?.lap===f.lap-1){
+      // Retain a change only when it beats the preceding run without losing exit speed.
+      const improved=loss<=prior.loss-.025;
+      const holding=loss<0&&loss<=prior.loss+.015;
+      if((improved||holding)&&exit>=prior.exit-1&&Math.abs(run.approach-prior.approach)<=4){
+        next=used;
+        if(loss>.04&&used>0&&run.entry<-3&&exit>=-2)next=Math.min(3,used+.75);
+      }
+    }else if(loss>.04){
+      const step=clamp(br.v/3.6*.035,.75,2);
+      if(run.entry<=-3&&run.press<-1&&exit>=-3)next=Math.min(step,-run.press);
+      if(run.entry>=3&&run.press>0&&exit<=-2)next=-Math.min(step,run.press);
+    }
+    this.trials.set(z.n,{lap:f.lap,loss,exit,approach:run.approach,next});
+  }
   plan(z,f,ref,t,duration,sent){
     const br=z.marks[0],last=this.plans[z.n];
     if(!this.progress||!this.enabled||!Number.isFinite(br.v)||!(z.entry>br.t)||br.t-t>10||t>z.end+2)return z;
@@ -123,7 +183,17 @@ class Driver {
       !(this.coldUntil>f.mono)&&Math.abs(diff)<=10;
     const brakeOffset=weight?clamp((br.s-best.brake_m)*weight,canPush?-3:0,4):0;
     const delayLimit=Math.max(0,Math.min(3,z.marks[1].s-br.s-1,distance*.1));
-    const shift=clamp(extra/25.92+brakeOffset,canPush?-delayLimit:0,Math.min(br.s,35,br.v*.22));
+    const limit=Math.min(br.s,35,br.v*.22);
+    const baseline=clamp(extra/25.92+brakeOffset,canPush?-delayLimit:0,limit);
+    const result=this.trials.get(z.n);
+    const comparable=result?.lap===f.lap-1&&br.key==='brake'&&!wet&&!slip&&!this.slip&&
+      !f.pitActive&&!f.pitExit&&!f.offTrack&&!f.trafficConfirmed&&!(this.coldUntil>f.mono)&&
+      !(this.gripLoss>=4)&&grip>=.95;
+    // A later trial may not offset extra braking distance or a faster section's earlier marker.
+    const later=comparable&&result.next>0&&!faster&&extra<=0&&brakeOffset<=0&&
+      Math.abs(f.speed-ref)<=5&&delta>=0;
+    const trial=comparable&&(result.next<0||later)?result.next:0;
+    const shift=clamp(baseline-trial,canPush||later?-delayLimit:0,limit);
     const marks=z.marks.map((m,i)=>{
       let s=m.s;
       if(!i)s-=shift;
@@ -139,7 +209,7 @@ class Driver {
     if(marks[3].s<=marks[2].s){
       marks[2]=z.marks[2];marks[3]=z.marks[3];
     }
-    return this.plans[z.n]={...z,marks,v,shift,gain:weight?gain:0,lap:f.lap,surface:this.surface,audio:v===z.v?'in'+z.n:duration[audio]?audio:null};
+    return this.plans[z.n]={...z,marks,v,shift,trial:baseline-shift,gain:weight?gain:0,lap:f.lap,surface:this.surface,audio:v===z.v?'in'+z.n:duration[audio]?audio:null};
   }
 }
 // Metres, seconds and cosine of the angle to the tangent. See adaptive.matches.
@@ -279,6 +349,8 @@ class TrackGuide {
     if(practice?.mode!=='tones')this.pulseRun=null;
     this.reversed=false;
     if(f?.pitActive)this.lastPit={sid:f.sid,lid:f.lid,mono:f.mono};
+    if(this.driver&&(this.sid!==f?.sid||f?.pitActive||!this.driver.progress||
+       this.driver.surface!=='dry'||f?.finished))this.driver.clearTrials();
     const pit=this.lastPit;
     this.exiting=!!(f?.lid&&f.t<15&&(f.pitExit===true||
       pit&&pit.sid===f.sid&&pit.lid===f.lid&&f.mono>=pit.mono&&f.mono-pit.mono<12));
@@ -372,6 +444,7 @@ class TrackGuide {
     let preview,warning,feedback;
     this.quiet=false;
     for(const original of g.zones){
+      if(this.driver&&prev&&!crossingLap)this.driver.measure(original,f,prev,this.before);
       const wrap=original.n===1 && t>g.duration-10 && (!f.total||f.lap<f.total);
       const z=this.driver?.plan(original,wrap?{...f,lap:f.lap+1}:f,g.path[this.index][5],
         wrap?t-g.duration:t,duration,this.sent)||original;

@@ -824,7 +824,7 @@ autoReaction.onchange=()=>prefs.setItem('autoReaction',autoReaction.checked?'on'
 function renderMode(){
  const speed=progressSwitch.checked;
  txt('modeTitle',speed?'Тренировка скорости':'Тренировка стабильности');
- txt('modeHint',speed?'Улучшаем время по лучшим участкам с учётом темпа и сцепления.':
+ txt('modeHint',speed?'Сравниваю повороты с лучшим кругом. Корректирую торможение по времени участка и скорости на выходе.':
    'Повторяем лучший полный круг. Скорость входа и точки педалей фиксированы, даже при смене покрытия.');
  $('idealPanel').hidden=!speed;
 }
@@ -838,7 +838,7 @@ progressSwitch.onchange=()=>{
  txt('ideal','Лучшие участки');txt('sectors','');
  if(!trainer)return;
  const d=trainer.driver;
- d.progress=speed;d.plans={};d.ideal=null;
+ d.progress=speed;d.plans={};d.ideal=null;d.clearTrials();
  if(guide.car===baseGuide.car)confirmed='';
 };
 function attachGuide(profile){
@@ -1055,6 +1055,8 @@ function updateCoach(m,f,age){
  if(m.pitStop?.done&&m.pitStop.id!==d.lastStop){
    d.lastStop=m.pitStop.id;d.samples=[];d.coldUntil=f.mono+30;
  }
+ d.tyreChange(m.stint?.setId);
+ if(m.pitStop?.active)d.clearTrials();
  d.gripLoss=m.stint?.loss||0;
  d.surface=weather.surface;
  const correction=key=>autoReaction.checked?d.correction(key):0;

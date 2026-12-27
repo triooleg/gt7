@@ -255,3 +255,42 @@ for(const options of [{entry:6},{introFree:false}]){
  assert(guide.sent.has('1:entryPlan1'));
  assert(!guide.sent.has('1:in1'));
 }
+
+// Brake training is local to a comparable turn and can move the cue in either direction.
+{
+ const driver=new TrackGuide(straight,true).driver;
+ const target=(lap,extra={})=>driver.plan(zone,{...f,lap,mono:100,...extra},144,1,{},new Set());
+ function observe(lap,{press=3.9,entry=84,exit=144,loss=.12,gap=false}={}){
+  let prev;
+  for(let i=38;i<=181;i++){
+   const time=i*.05,elapsed=time+Math.max(0,time-zone.start)*loss/(zone.end-zone.start);
+   const p={time,elapsed,s:40*time,offset:0,brake:time>=press&&time<5?80:0,
+    speed:Math.abs(time-zone.entry)<.1?entry:time>8.8?exit:144};
+   if(prev)driver.measure(zone,{...f,lap,t:elapsed,mono:elapsed,brake:p.brake,offTrack:gap&&i===100},prev,p);
+   prev=p;
+  }
+ }
+ driver.tyreChange('first');
+ target(1);observe(1);
+ const later=target(2);
+ assert(later.shift<0&&later.shift>=-2);
+ assert.equal(later.marks[2].s,zone.marks[2].s);
+ assert(target(2,{speed:160}).shift>0);
+ driver.gripLoss=6;assert(target(2).shift>0);driver.gripLoss=0;
+ driver.coldUntil=105;assert.equal(target(2).shift,0);driver.coldUntil=0;
+ assert.equal(target(2,{pitExit:true}).shift,0);
+ assert.equal(target(2,{trafficConfirmed:true}).shift,0);
+ target(2);observe(2,{loss:.06});
+ assert(target(3).shift<later.shift);
+ observe(3,{loss:.01,exit:137});
+ assert.equal(target(4).shift,0,'worse exit cancels a trial despite time gain');
+ observe(4,{press:4.15,entry:99,exit:138});
+ assert(target(5).shift>0,'late braking with exit loss calls for an earlier cue');
+ observe(5,{loss:.25});
+ assert.equal(target(6).shift,0);
+ observe(6,{gap:true});assert.equal(target(7).shift,0);
+ observe(7);assert(target(8).shift<0);
+ driver.tyreChange('next');assert.equal(target(8).shift,0);
+ observe(8);driver.progress=false;assert.equal(target(9),zone);
+}
+console.log('Turn feedback, traction guards, rollback and stability PASS');
