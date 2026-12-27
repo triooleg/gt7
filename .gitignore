@@ -32,3 +32,6 @@ src-saved-*/
 *.tar
 *.tar.gz
 *.hc7
+
+discord-bot/secrets/
+discord-bot/audio/

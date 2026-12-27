@@ -1,0 +1,16 @@
+name: homecat80-discord
+services:
+  bot:
+    build: .
+    restart: unless-stopped
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 0.75
+    volumes:
+      - ./secrets:/run/homecat:ro
+      - ./audio:/audio:ro
+    logging:
+      options: {max-size: "2m", max-file: "2"}
