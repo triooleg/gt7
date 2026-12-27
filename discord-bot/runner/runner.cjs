@@ -1,5 +1,6 @@
 'use strict';
 const fs=require('node:fs');
+const {isDeepStrictEqual}=require('node:util');
 const crypto=require('node:crypto');
 const https=require('node:https');
 const {chromium}=require('playwright-core');
@@ -119,9 +120,22 @@ function link(secret){
   };
 }
 
+// A voice change reloads the coach and its audio buffers. Keep the current
+// coach through the lap, even if the phone locks after submitting the change.
+async function deferVoice(worker,previous,next){
+  if(!worker||!previous?.enabled||!next.enabled||previous.delay!==next.delay)return false;
+  const {engineerVoice,...before}=previous.settings;
+  const {engineerVoice:requested,...after}=next.settings;
+  if(!isDeepStrictEqual(before,after))return false;
+  return worker.page.evaluate(()=>{
+    const parked=radioFrame?.lap===0&&radioFrame.total===0&&radioFrame.speed===0;
+    return state==='stale'||(state==='running'&&!parked&&!radioFrame?.finished);
+  });
+}
+
 async function run(cfg){
   const bot=link(cfg.secret);
-  let worker,browser,active,revision,testId,ready=false,attempt=0,opening,reported;
+  let worker,browser,active,revision,testId,ready=false,attempt=0,opening,reported,applied;
   let heartbeat=Date.now();
   const watchdog=setInterval(()=>{if(Date.now()-heartbeat>12000)process.exit(1)},2000);
   const close=async()=>{
@@ -135,7 +149,8 @@ async function run(cfg){
     for(;;){
       heartbeat=Date.now();
       const c=await control(cfg);
-      if(active!==c.enabled||revision!==c.revision){
+      if((active!==c.enabled||revision!==c.revision)&&!(await deferVoice(worker,applied,c))){
+        applied=c;
         active=c.enabled;revision=c.revision;testId=c.testId;
         bot.send({enabled:active});
         bot.send({flush:true});
@@ -197,4 +212,4 @@ if(require.main===module){
     try{await run(cfg)}catch{console.error('Relay reconnect');await sleep(2500)}
   }})();
 }
-module.exports={control,openCoach,launch,probe,link};
+module.exports={control,openCoach,launch,probe,link,deferVoice};

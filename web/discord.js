@@ -31,6 +31,11 @@
  const q=id=>document.getElementById(id);
  const box=q('discordControl'),apply=q('discordApply'),stop=q('discordStop'),testButton=q('discordTest');
  const coachChoice=q('discordCoach'),delay=q('discordDelay'),note=q('discordNotice');
+ const voiceNote=document.createElement('p');
+ voiceNote.setAttribute('role','status');
+ voiceNote.setAttribute('translate','no');
+ voiceNote.hidden=true;
+ q('voiceHelp').after(voiceNote);
  const style=document.createElement('style');
  style.textContent=`
  #discordControl{margin:0 0 12px;background:#10161b;border:1px solid #35414c;border-radius:14px;padding:0 13px}
@@ -64,6 +69,9 @@
     'Discord вимкнено. Для звуку на телефоні натисни «Увімкнути голос».')
  });
  let state=null,editing=false,busy=false,loadingState=false,failed=false,notice='',serial=0;
+ let pendingVoice='',names={},ukVoices=[];
+ const switching=()=>!!(state?.enabled&&state.settings?.engineerVoice&&state.voice&&state.voice!==state.settings.engineerVoice);
+ const labelFor=id=>id&&[names[id]||id,ukVoices.includes(id)?'UK':'RU'].join(' · ');
  const active=()=>!!state?.enabled;
  const coach=()=>active()&&state.settings?.coach==='1';
  function render(){
@@ -72,25 +80,30 @@
   box.dataset.state=key==='offline'?'error':key;
   q('discordBadge').textContent=w[key]||w.error;
   const voice=state?.voice||state?.settings?.engineerVoice;
-  const label=Array.from(q('engineerVoice').options).find(o=>o.value===voice)?.textContent||voice;
+  const label=labelFor(voice);
   const current=on?[label,coach()?text('с тренером','з тренером'):text('без тренера','без тренера'),state.delay+' мс'].filter(Boolean).join(' · '):'';
   const info=failed?w.failed:key==='live'?text('Минисервер передаёт звук. Телефон можно заблокировать.','Мінісервер передає звук. Телефон можна заблокувати.'):
    key==='error'||key==='offline'?text('Передача недоступна. Проверь бота и голосовой канал.','Передача недоступна. Перевір бота та голосовий канал.'):
    text('На PS5 войди в голосовой канал «Гоночный инженер» на сервере Homecat 80.',
      'На PS5 увійди в голосовий канал «Гоночный инженер» на сервері Homecat 80.');
-  const status=[current,info].filter(Boolean).join('. ');
+  const pending=switching()?text('На паузе или финише голос сменится на ','На паузі або фініші голос зміниться на ')+labelFor(state.settings.engineerVoice)+'.':'';
+  q('voiceHelp').hidden=on;
+  voiceNote.hidden=!on;
+  const message=notice==='refused'?w.refused:failed?w.failed:pending||['Discord',w[key],label].filter(Boolean).join(' · ');
+  if(voiceNote.textContent!==message)voiceNote.textContent=message;
+  const status=[current,pending||info].filter(Boolean).join('. ');
   if(q('discordStatus').textContent!==status)q('discordStatus').textContent=status;
   q('discordCoachLabel').textContent=text('Тренер в Discord','Тренер у Discord');
   q('discordDelayLabel').textContent=text('Компенсация задержки','Компенсація затримки');
-  q('discordHelp').textContent=text('180 мс — начальная оценка. Больше — команды раньше. Голос и настройки с телефона передаются при включении и применении.',
-    '180 мс — початкова оцінка. Більше — команди раніше. Голос і налаштування з телефона передаються під час увімкнення та застосування.');
+  q('discordHelp').textContent=text('180 мс — начальная оценка. Больше — команды раньше. Язык голоса и голос передаются автоматически. Во время заезда смена ждёт паузы или финиша. Для остальных настроек нажми «Применить настройки».',
+    '180 мс — початкова оцінка. Більше — команди раніше. Мова голосу та голос передаються автоматично. Під час заїзду зміна чекає паузи або фінішу. Для решти налаштувань натисни «Застосувати налаштування».');
   apply.textContent=on?text('Применить настройки','Застосувати налаштування'):text('Включить Discord','Увімкнути Discord');
   stop.textContent=text('Отключить Discord · На телефон','Вимкнути Discord · На телефон');
   testButton.textContent=text('Проверить голос в Discord','Перевірити голос у Discord');
   stop.hidden=testButton.hidden=!on;
   stop.disabled=delay.disabled=coachChoice.disabled=busy;
   apply.disabled=busy||!state;
-  testButton.disabled=busy||failed||!state?.online||key!=='live';
+  testButton.disabled=busy||failed||switching()||!state?.online||key!=='live';
   q('discordMs').value=delay.value+' мс';
   if(note.textContent!==(w[notice]||''))note.textContent=w[notice]||'';
   note.dataset.error=notice==='refused'?'yes':'no';
@@ -122,7 +135,7 @@
    if(!response.ok)throw Error('response');
    const data=await response.json();
    if(ticket!==serial)return;
-   if(body&&!body.test)editing=false;
+   if(body&&'enabled' in body)editing=false;
    accept(data);
    if(body)notice=ok;
   }catch(error){
@@ -133,6 +146,10 @@
    clearTimeout(timer);
    if(body)busy=false;else loadingState=false;
    if(ticket===serial)render();
+   if(!busy&&pendingVoice&&state){
+    const voice=pendingVoice;pendingVoice='';
+    selectVoice(voice);
+   }
   }
  }
  function open(){
@@ -143,14 +160,19 @@
   request();
  }
  function test(){
-  if(!active()||state.status!=='live'||!state.online||failed)return open();
+  if(!active()||state.status!=='live'||!state.online||failed||switching())return open();
   return request({test:true},'test');
  }
  function toggleCoach(){
   if(!active()||busy)return;
   return request({enabled:true,delay:state.delay,settings:{...state.settings,coach:coach()?'0':'1'}},'applied');
  }
- window.discordRemote={active,coach,open,test,toggleCoach};
+ function selectVoice(voice){
+  if(busy||!state){pendingVoice=voice;return}
+  if(active()&&state.settings?.engineerVoice!==voice)return request({engineerVoice:voice},'applied');
+ }
+ function voiceNames(all,uk){names=all;ukVoices=uk;render()}
+ window.discordRemote={active,coach,open,test,toggleCoach,selectVoice,voiceNames};
  apply.onclick=()=>{
   let store;
   try{store=localStorage}catch{}

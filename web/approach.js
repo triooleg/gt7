@@ -20,24 +20,6 @@ const Approach = (() => {
     }
     return full.t-gas.t>=1.25?'gradual':'';
   }
-  function parts(row,tip){
-    // Bit flags also identify the actual composition in the voice log.
-    const clips={};
-    if(row){
-      const time=Math.round(row.ms/100), d=Math.round(Math.abs(row.loss_ms)/100);
-      if(time>=10&&time<=300)clips[1]='clock'+time;
-      if(!d)clips[2]='same';
-      else if(d<10)clips[2]=(row.loss_ms>0?'slower':'faster')+d;
-      else if(d<100)clips[2]=(row.loss_ms>0?'plus':'minus')+d;
-      else clips[2]=row.loss_ms>0?'loss':'gain';
-    }
-    if(tip)clips[4]='tip'+tip.replaceAll('_','');
-    // Never announce a bare time without context. A short pair can fit even
-    // when the neutral reference reminder would make the full call too long.
-    const available=(clips[1]?1:0)|(clips[2]?2:0)|(clips[4]?4:0);
-    return [7,3,6,4,2].filter(mask=>(mask&available)===mask)
-      .map(mask=>({mask,keys:[1,2,4].filter(bit=>bit&mask).map(bit=>clips[bit])}));
-  }
   // A missed sector elsewhere must not invalidate a complete turn. Retain only
   // uninterrupted crossings of both boundaries, for one subsequent lap.
   function localTiming(){
@@ -149,7 +131,7 @@ const Approach = (() => {
       if(!tip)tip=referenceTip(z.marks);
       const text=tips[tip]||'';
       const caption=left<=15.5&&left>5.4?text:'';
-      if(left<=7.5||trainer.quiet||(!tip&&!row))return caption;
+      if(left<=7.5||trainer.quiet||!tip)return caption;
       const id=f.lid+':'+z.n, sid=f.sid, reference=g.reference;
       const origin=reviewed?report:previous||null;
       const now=performance.now();
@@ -176,23 +158,16 @@ const Approach = (() => {
           const gap=performance.now()-point.at;
           return gap<=1000&&point.left-gap/1000>7.5;
         };
-        // One turn goal per lap. Short windows favour its instruction.
-        const options=parts(drill&&drill.detail!=='detail'?null:row,tip);
-        if(drill){
-          const cue=options.findIndex(o=>o.mask===4);
-          if(cue>1)options.splice(1,0,options.splice(cue,1)[0]);
-        }
-        if(!options.length)return caption;
-        const paired=options.some(o=>o.mask===3);
-        const waitForFull=()=>paired&&valid()&&current.left>11&&performance.now()-now<450;
-        const ready=(seconds,mask)=>{
+        // Preview only the instruction. The previous lap stays on the HUD.
+        // TrackGuide announces the actual gain/loss once the car exits.
+        const keys=['tip'+tip.replaceAll('_','')];
+        const ready=seconds=>{
           if(!valid()||!(seconds>0)||current.left>15.5||current.left-seconds<7.5)return false;
-          if(paired&&mask!=null&&(mask&3)!==3&&current.left>12.5)return false;
           item.offered=true;
           return true;
         };
-        const meta={zone:z.n,options,keep,waitForFull,tip,timeMs,deltaMs};
-        enqueue(options[0].keys,'corner',text||('Зона '+z.n),f,valid,15000,ready,meta);
+        const meta={zone:z.n,options:[{mask:4,keys}],keep,tip,timeMs,deltaMs};
+        enqueue(keys,'corner',text,f,valid,15000,ready,meta);
       }
       return caption;
     }

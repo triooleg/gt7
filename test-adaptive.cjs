@@ -51,6 +51,25 @@ console.log('Speed, water, slip, reaction, sectors and original guide OK');
 // Rejoining from the pits must establish a fresh lock. A passing line can
 // retain a previous lock on approach, but cannot establish one on its own.
 const straight={...g,path:Array.from({length:221},(_,i)=>[i*2,0,0,i*.05,i*2,144])};
+// Compare the actual crossings to the reference, never the previous lap.
+function exitFeedback(delta,freeAt=9.7,drop=false){
+ const track=new TrackGuide(straight),out=[];
+ for(let i=1;i<=220;i++){
+  const position=i*.05,time=position*(1+delta/(zone.end-zone.start));
+  const frame={...f,sid:'race',lid:'lap',seq:i,total:1,gas:100,pos:[i*2,0,0],t:time,mono:time};
+  const cue=track.process(frame,{brake:.48,gas:.55},{brake:.45},1,drop&&i===100 ? .3 : .02,
+    null,false,position>=freeAt);
+  if(cue?.priority===1)out.push([cue.detailKey||cue.key,i]);
+ }
+ return out;
+}
+assert.deepEqual(exitFeedback(.106),[['lost1',194]]);
+assert.deepEqual(exitFeedback(-.22),[['win2',194]]);
+assert.deepEqual(exitFeedback(.04),[['same',194]]);
+assert.deepEqual(exitFeedback(1.21),[['plus12',194]]);
+assert.deepEqual(exitFeedback(-1.02),[['minus10',194]]);
+assert.deepEqual(exitFeedback(.106,11.5),[],'never replay a stale result');
+assert.deepEqual(exitFeedback(.106,9.7,true),[],'no timing across an interrupted trace');
 const tracker=new TrackGuide(straight,true);
 const tick=(i,z,extra={})=>tracker.process({...f,sid:'a',lid:'b',seq:i,pos:[i*2,0,z],t:i*.05,...extra},
   {brake:.48,gas:.55},{r90:1,brake:.45},1,.02);

@@ -17,6 +17,7 @@ function configureVoices(names,pairs={},ukVoices=Object.values(pairs)){
  const language=$('speechLanguage');
  const pair=Object.entries(pairs).filter(([ru,uk])=>names[ru]&&names[uk]);
  const available=uk=>Object.entries(names).filter(([id])=>ukVoices.includes(id)===uk);
+ window.discordRemote?.voiceNames(names,ukVoices);
  function populate(uk,selected){
   selector.replaceChildren(...available(uk).map(([key,name])=>new Option(name,key)));
   if([...selector.options].some(o=>o.value===selected))selector.value=selected;
@@ -41,6 +42,7 @@ selector.onchange=()=>{
  $('directTest').href=api+'audio/test'+voiceQuery();
  txt('speaker','ИНЖЕНЕР　/　'+voiceLabel());
  txt('voiceHelp',saved?'Выбор сохранён на этом устройстве.':'Применено до закрытия страницы.');
+ window.discordRemote?.selectVoice(selector.value);
  if(reset)startCoach();
 };
 $('listenVoice').onclick=check;
@@ -1138,6 +1140,16 @@ function updateCoach(m,f,age){
      priority:3,ttl:.12,when:base+pulse.wait,buffer:pulseBuffer(pulse.step),logKind:'coach',seq:f.seq,
      pulse,lid:f.lid,lap:f.lap,valid:()=>trainer?.locked&&trainer.lid===f.lid&&performance.now()-last<=180});
  }
+ if(cue?.detailKey&&!$('important').checked){
+   // Longer splits use the existing on-demand clips. Never wait for synthesis
+   // in the telemetry loop or carry feedback into the next approach.
+   const owner=trainer,keys=[cue.detailKey];
+   const valid=()=>trainer===owner&&owner.locked&&!owner.wide&&!owner.exiting&&
+     owner.before.time>=cue.target&&owner.before.time<=cue.target+2;
+   enqueueAdvice(keys,'corner',guide.lines[key],f,valid,1500,null,
+     {zone:cue.zone,deltaMs:cue.deltaMs,options:[{mask:2,keys}]});
+   return;
+ }
  if(cue&&clips[key])speak({text:key==='tiplong'?'Длинное торможение.':guide.lines[key],id:f.lid+cue.id,buffer:clips[key],mono:f.mono,priority:cue.priority,ttl:.18,
    when:base+cue.wait,cue,age,seq:f.seq});
 }
@@ -1316,7 +1328,6 @@ function playAdvice(m,f,age){
   if(!a.urgent&&(f.gas<35||f.speed<35))continue;
   if(age>180||!a.valid())continue;
   for(const {buffer,mask} of a.options||[]){
-   if((mask&3)!==3&&a.meta?.waitForFull?.())continue;
    const seconds=buffer.duration/(+$('rate').value);
 
    const longRadio=!a.urgent&&(corner||a.logKind==='question'||a.logKind==='strategy'||seconds>2);

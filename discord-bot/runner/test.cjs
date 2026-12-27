@@ -6,7 +6,7 @@ const {WebSocketServer}=require('ws');
 const http=require('node:http');
 const fs=require('node:fs');
 const path=require('node:path');
-const {openCoach}=require('./runner.cjs');
+const {openCoach,deferVoice}=require('./runner.cjs');
 
 function wave(){
   const b=Buffer.alloc(44+9600);
@@ -27,7 +27,7 @@ test('Server coach generates real PCM without any phone. Delay is added once.',a
    const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
    if(name.startsWith('api/v1/audio/')){res.setHeader('Content-Type','audio/wav');return res.end(wave())}
    if(name.startsWith('api/'))return res.end(JSON.stringify(name.endsWith('guide')?g:
-     name.endsWith('status')?{voices:{denis:'Денис',irina:'Ирина'}}:{}));
+     name.endsWith('status')?{voices:{denis:'Денис',irina:'Ирина',irina_uk:'Ірина'},ukrainian:{irina:'irina_uk'}}:{}));
    if(!/^[\w.-]+$/.test(name)||!fs.existsSync(path.resolve(__dirname,'../../web',name))){res.writeHead(404);return res.end()}
    res.setHeader('Content-Type',name.endsWith('.js')?'application/javascript':name.endsWith('.css')?'text/css':'text/html');
    res.end(fs.readFileSync(path.resolve(__dirname,'../../web',name)));
@@ -59,6 +59,9 @@ test('Server coach generates real PCM without any phone. Delay is added once.',a
      b=>{assert.equal(b.length,1920);frames.push(mono())});
    w.page.on('pageerror',e=>errors.push(e.message));
    assert.deepEqual(await w.inspect(),{ok:true,voice:'irina'});
+   const ru={enabled:true,delay:180,settings:{coach:'1',engineerVoice:'irina'}};
+   const uk={...ru,settings:{...ru.settings,engineerVoice:'irina_uk'}};
+   assert.equal(await deferVoice(w,ru,uk),false);
    start=mono();
    await new Promise(r=>setTimeout(r,5000));
    console.log(calls.map(c=>[c[1],c[6]]),frames.length,errors);
@@ -69,5 +72,15 @@ test('Server coach generates real PCM without any phone. Delay is added once.',a
      assert(frames.some(t=>Math.abs(t-start-(call[5]-lead)/1000)<.25),key);
    }
    assert(frames.length>20);
+   assert.equal(await deferVoice(w,ru,uk),true);
+   assert.equal(await deferVoice(w,ru,{...uk,enabled:false}),false);
+   assert.equal(await deferVoice(w,ru,{...uk,settings:{...uk.settings,coach:'0'}}),false);
+   start=null;
+   await w.page.waitForFunction(()=>state==='menu');
+   assert.equal(await deferVoice(w,ru,uk),false);
+   await w.context.close();
+   const changed=await openCoach(browser,cfg,uk,()=>{});
+   assert.deepEqual(await changed.inspect(),{ok:true,voice:'irina_uk'});
+   assert.equal(await changed.page.inputValue('#speechLanguage'),'uk');
  }finally{await browser.close();sock.close();httpd.close()}
 });

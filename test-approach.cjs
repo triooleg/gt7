@@ -30,9 +30,8 @@ function fixture(loss=213,code='brake_earlier'){
   assert.equal(q.calls.length,0);
   q.frame(2);
   const a=q.calls[0];
-  assert.deepEqual(a.keys,['clock57','slower2','tipbrakeearlier']);
-  assert.deepEqual(a.meta.options.map(o=>o.mask),[7,3,6,4,2]);
-  assert.deepEqual(a.meta.options[1].keys,['clock57','slower2']);
+  assert.deepEqual(a.keys,['tipbrakeearlier']);
+  assert.deepEqual(a.meta.options.map(o=>o.mask),[4]);
   assert.equal(a.meta.zone,1);
   assert.equal(a.meta.tip,'brake_earlier');
   assert.equal(a.meta.timeMs,5742);assert.equal(a.meta.deltaMs,213);
@@ -57,7 +56,7 @@ function fixture(loss=213,code='brake_earlier'){
   q.g.zones[0].marks[1].t=20.5;
   q.frame(3);q.load();q.frame(4);
   assert(!q.calls[0].valid());
-  assert.deepEqual(q.calls[1].keys,['clock57','slower2','tipbrakeearlier']);
+  assert.deepEqual(q.calls[1].keys,['tipbrakeearlier']);
   q.frame(7);assert(q.calls[1].ready(5.5));
   q.load();q.frame(8);assert.equal(q.calls.length,2);
 }
@@ -65,9 +64,9 @@ function fixture(loss=213,code='brake_earlier'){
   const q=fixture(-1189,null);
   q.load();q.frame(10);
   assert.equal(q.m.turnTime,'5,742 с · Δ −1,189 с');
-  assert.deepEqual(q.calls[0].keys,['clock57','minus12']);
+  assert.equal(q.calls.length,0,'no previous result on the radio');
   q.m.stint.front='RH';q.frame(10);
-  assert(!q.calls[0].valid());assert.equal(q.m.turnTime,'');
+  assert.equal(q.m.turnTime,'');
 }
 {
   const q=fixture();
@@ -94,13 +93,13 @@ for(const change of [q=>q.driver.slipUntil=10,q=>q.driver.coldUntil=40,
     q=>q.driver.gripLoss=6,q=>q.driver.surface=q.r.surface='wet',q=>q.row.confirmations=2]){
   const q=fixture(0,'brake_later');
   change(q);q.load();q.frame(10);
-  assert.deepEqual(q.calls[0].keys,['clock57','same']);
+  assert.equal(q.calls.length,0);assert(q.m.turnTime);
 }
 {
   const q=fixture(-105);
   let active=true;
   q.load(()=>active);q.frame(9,181);assert.equal(q.calls.length,0);
-  q.frame(9);assert.equal(q.calls[0].keys[1],'faster1');
+  q.frame(9);assert.equal(q.calls[0].keys[0],'tipbrakeearlier');
   active=false;assert(!q.calls[0].ready(1));
 }
 for(const change of [q=>q.row.reason='gap',q=>q.row.quality=.5,q=>q.row.kind='fast',q=>q.row.loss_ms=null]){
@@ -124,7 +123,7 @@ function measure(interrupt=()=>{}){
 {
   const q=measure();
   assert.equal(q.m.turnTime,'≈ 5,280 с · Δ +0,480 с');
-  assert.deepEqual(q.calls.at(-1).keys,['clock53','slower5']);
+  assert.equal(q.calls.length,0,'measured previous split is visual only');
   q.view.load(q.r,q.f,()=>true);q.frame(9);
   assert.equal(q.m.turnTime,'5,742 с · Δ +0,213 с','server row supersedes the local estimate');
   q.trainer.lid=q.f.lid='third';q.f.lap++;q.frame(10);
@@ -142,19 +141,17 @@ for(const change of [q=>q.m.state='pause',q=>q.f.pitActive=true,q=>q.trainer.loc
   assert.equal(q.calls.length,1,'duplicate report must reuse the queued clips');
   assert(a.valid());
   q.frame(4.5);
-  assert(a.meta.waitForFull());
-  assert(!a.ready(1,4)&&!a.ready(1,2)&&a.ready(2.5,3));
+  assert(a.ready(2.5,4));
   q.frame(5,240);
-  assert(!a.valid()&&!a.ready(1,3)&&a.meta.keep());
+  assert(!a.valid()&&!a.ready(1,4)&&a.meta.keep());
   q.trainer.locked=false;
   q.frame(5.1);
   assert(!a.valid()&&a.meta.keep());
   q.trainer.locked=true;
   q.frame(5.2);
-  assert(a.valid()&&a.ready(2.5,3));
+  assert(a.valid()&&a.ready(2.5,4));
   q.frame(9.1);
-  assert(!a.meta.waitForFull());
-  assert(a.ready(1,4)&&a.ready(1,2)&&!a.ready(3.5,7));
+  assert(a.ready(1,4)&&!a.ready(3.5,4));
   q.frame(12.6);assert(!a.valid()&&!a.meta.keep());
   assert.equal(q.calls.length,1);
 }
@@ -169,13 +166,10 @@ for(const change of [q=>q.trainer.reversed=true,q=>q.f.gear='R',q=>q.m.state='pa
   const q=fixture(-263,null);
   q.g.zones[0].marks[1].t=21;
   q.load();q.frame(6);
-  const a=q.calls[0];
-  assert.deepEqual(a.keys,['clock57','faster3']);
-  assert.deepEqual(a.meta.options.map(o=>o.mask),[3,2]);
-  assert.equal(a.meta.tip,'');
-  assert.equal(a.meta.deltaMs,-263);
+  assert.equal(q.calls.length,0);
+  assert.equal(q.m.turnTime,'5,742 с · Δ −0,263 с');
 }
-console.log('Approach timing, alternatives, dropout recovery, preloading, cancellation and HUD checks passed.');
+console.log('Approach timing, visual splits, dropout recovery, preloading, cancellation and HUD checks passed.');
 
 {
  const q=fixture();q.load();q.trainer.before.time=8;

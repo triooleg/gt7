@@ -146,7 +146,13 @@ class DiscordControl:
                     raise web.HTTPConflict()
                 self.test_id += 1
                 return
-            if set(msg) == {"enabled"} and msg["enabled"] is False:
+            if set(msg) == {"engineerVoice"}:
+                if not self.config["enabled"]:
+                    raise web.HTTPConflict()
+                if not valid_setting("engineerVoice", msg["engineerVoice"], self.voices):
+                    raise web.HTTPBadRequest()
+                cfg = dict(self.config, settings={**self.config["settings"], **msg})
+            elif set(msg) == {"enabled"} and msg["enabled"] is False:
                 cfg = dict(self.config, enabled=False)
             elif (set(msg) == {"enabled", "delay", "settings"}
                   and msg["enabled"] is True and self.valid(msg)):

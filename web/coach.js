@@ -506,11 +506,18 @@ class TrackGuide {
       if(prev.time<z.start&&t>=z.start)this.split={n:z.n,start:crossing(z.start)};
       if(this.split?.n===z.n){
         if(prev.time<z.end&&t>=z.end)this.split.diff=crossing(z.end)-this.split.start-(z.end-z.start);
-        if(t>z.end+.3&&Number.isFinite(this.split.diff)&&f.gas>55&&f.brake<4){
+        // Keep the measured result briefly while the exit cue is playing.
+        // The zone guard above expires it two seconds after the exit.
+        const outId=f.lap+':out'+z.n;
+        if(introFree&&!this.wide&&!this.exiting&&!this.sent.has(outId)&&
+           t>z.end+.3&&Number.isFinite(this.split.diff)&&f.gas>55&&f.brake<4){
           const d=this.split.diff,n=Math.round(Math.abs(d)*10);
           const key=!n?'same':n>9?(d<0?'gain':'loss'):(d<0?'win':'lost')+n;
-          feedback={key,id:f.lap+':out'+z.n,zone:z.n,lap:f.lap,target:z.end,lead:0,wait:0,priority:1};
-          this.split=null;
+          feedback={key,id:outId,zone:z.n,lap:f.lap,target:z.end,lead:0,wait:0,priority:1};
+          if(n>=10&&n<100){
+            feedback.detailKey=(d<0?'minus':'plus')+n;
+            feedback.deltaMs=Math.round(d*1000);
+          }
         }
       }
       // Reserve space for pedal commands. Avoid queuing instructions past their stations.
@@ -591,6 +598,7 @@ class TrackGuide {
       }
     }
     const cue=preview||warning||(!this.quiet&&feedback);
+    if(feedback&&cue===feedback&&this.split?.n===feedback.zone)this.split=null;
     if(cue)this.sent.add(cue.id);
     return cue;
   }

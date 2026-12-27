@@ -60,6 +60,21 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
         c.path.write_text("{")
         self.assertFalse(DiscordControl(self.folder, {"denis"}).snapshot()["enabled"])
 
+    async def test_voice_only(self):
+        c = DiscordControl(self.folder, {"denis", "denis_uk"})
+        change = {"engineerVoice": "denis_uk"}
+        with self.assertRaises(web.HTTPConflict):
+            await c.update(change, False)
+        await c.update(ENABLE, False)
+        with self.assertRaises(web.HTTPForbidden):
+            await c.update(change, True)
+        with self.assertRaises(web.HTTPBadRequest):
+            await c.update({"engineerVoice": "bad"}, False)
+        await c.update(change, False)
+        await c.update(change, False)
+        self.assertEqual(c.config, dict(ENABLE, settings={**SETTINGS, **change}, revision=2))
+        self.assertEqual(DiscordControl(self.folder, c.voices).config, c.config)
+
     async def test_reject_bad_settings(self):
         c = self.control
         for x in (None, True, -1, 451, 2.5, "10"):
