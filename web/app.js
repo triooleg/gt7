@@ -121,6 +121,13 @@ async function keepAwake(){
   if(!enabled||document.hidden)await lock.release();else wake=lock;
  }catch{}
 }
+let voiceFilter=null;
+const radioEffect=$('radioEffect');
+radioEffect.checked=prefs.getItem('hc80.radioEffect')!=='off';
+radioEffect.onchange=()=>{
+ prefs.setItem('hc80.radioEffect',radioEffect.checked?'on':'off');
+ voiceFilter?.set(radioEffect.checked);
+};
 const backgroundVoice=$('backgroundVoice');
 backgroundVoice.checked=prefs.getItem('hc80.backgroundVoice')!=='off';
 let sleeping=false;
@@ -157,6 +164,8 @@ async function resumeAudio(gesture=false){
  if(!ctx||ctx.state==='closed'){
   ctx=new (window.AudioContext||window.webkitAudioContext)();
   volume=ctx.createGain();volume.gain.value=+$('volume').value;volume.connect(ctx.destination);
+  try{voiceFilter=createRadioEffect(ctx,volume,radioEffect.checked)}
+  catch{voiceFilter=null;radioEffect.checked=false;radioEffect.disabled=true}
   ctx.onstatechange=()=>{
    if(!enabled||audioHidden()||radio.paused)return;
    if(ctx.state==='running'){audioStatus(false);if(retryCoach&&!loading&&!trainer)startCoach();return}
@@ -285,6 +294,7 @@ function cancel(keepReport=false,reason='superseded'){
      raceUpdates.set(event.kind,{event,expires:current.expires});
    }
  }
+ voiceFilter?.clear();
  if(current){
   logVoice(current,'cancel',reason,{elapsed_ms:Math.round(performance.now()-current.began)});
   current=null;
@@ -361,7 +371,8 @@ async function speak(e,test=false){
   if(e.longRadio&&!clearStraight(radioFrame,(buffer.duration-(report?lapReport.offset:e.resumeAt||0))/(+$('rate').value))){
    cancel(true,'superseded');return
   }
-  node=ctx.createBufferSource();node.buffer=buffer;node.playbackRate.value=+$('rate').value;node.connect(volume);
+  node=ctx.createBufferSource();node.buffer=buffer;node.playbackRate.value=+$('rate').value;const speech=!e.pulse&&e.logKind!=='system';
+  node.connect(speech&&voiceFilter?voiceFilter.input:volume);
   node.onended=()=>{
    if(token!==epoch)return;
    logVoice(e,'end',undefined,{elapsed_ms:Math.round(performance.now()-current.began)});
@@ -379,6 +390,7 @@ async function speak(e,test=false){
   current.audioEnd=current.audioStart+(buffer.duration-offset)/node.playbackRate.value;
   pilotQuestions.stop();
   node.start(current.audioStart,offset);
+  if(speech&&!e.cue&&e.priority!==4)voiceFilter?.finish(current.audioEnd);
   if(e.logKind==="question")e.meta?.started();
   if(e.kind==='straight'&&!offset)lastRadio=performance.now();
   const timing=telemetry.audio(e,start,wait);

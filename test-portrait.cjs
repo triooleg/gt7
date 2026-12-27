@@ -124,6 +124,7 @@ async function run(engine){
    await p.waitForFunction(()=>!!trainer&&!loading&&confirmed===sample.f.lid);
    assert(await p.evaluate(()=>enabled&&!panel.open&&sockets.length===1&&!node&&ctx.state==='running'));
    await p.waitForFunction(()=>radio.active,{},{timeout:5000});
+   assert(await p.evaluate(()=>voiceFilter&&radioEffect.checked&&!radioEffect.disabled));
    await p.waitForSelector('#quickCoach[aria-pressed=true]');
    await p.evaluate(()=>{
     window.runningCoach=trainer;
@@ -134,6 +135,10 @@ async function run(engine){
    await p.selectOption('#uiLanguage','uk');
    assert(await p.evaluate(()=>trainer===runningCoach&&ctx.state==='running'&&enabled&&sockets.length===1));
    assert.equal(await p.getAttribute('#quickCoach','aria-label'),'Вимкнути тренера');
+   assert.match(await p.locator('label:has(#radioEffect)').innerText(),/Ефект рації/);
+   await p.uncheck('#radioEffect');
+   assert(await p.evaluate(()=>prefs.getItem('hc80.radioEffect')==='off'&&trainer===runningCoach));
+   await p.check('#radioEffect');
    assert.equal(await p.textContent('#cornerMode option[value=tones]'),'Три сигнали');
    await p.selectOption('#uiLanguage','ru');
    await p.click('#backToRace');

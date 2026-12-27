@@ -41,3 +41,32 @@ radio.start({},gain);
 assert.equal(events.at(-1),'error');
 assert(!radio.active);
 console.log('Media controls, audio focus loss, manual return, stop and fallback PASS');
+
+// A closing burst cannot hold the channel when a new pedal command arrives.
+const links=[],tails=[];
+function gainNode(){
+ const gain={value:0,setTargetAtTime(v){this.value=v}};
+ return {gain,connect(to){links.push(to);return to}};
+}
+const output=gainNode(),fx=env.createRadioEffect({
+ sampleRate:48000,currentTime:0,createGain:gainNode,
+ createBiquadFilter:()=>({...gainNode(),frequency:{},Q:{}}),
+ createWaveShaper:gainNode,createBuffer:(_,n)=>({getChannelData:()=>new Float32Array(n)}),
+ createBufferSource:()=>({...gainNode(),start(t){this.at=t;tails.push(this)},
+  stop(){this.stopped=true},disconnect(){this.detached=true}})
+},output,true);
+assert.equal(links.filter(n=>n===output).length,2);
+fx.finish(1.25);
+assert.equal(tails[0].at,1.25);
+fx.clear();
+assert(tails[0].stopped&&tails[0].detached);
+fx.finish(2);
+fx.set(false);
+assert(tails[1].stopped&&tails[1].detached);
+fx.finish(3);
+assert.equal(tails.length,2);
+fx.set(true);
+fx.finish(4);
+tails[2].onended();
+assert(tails[2].detached);
+console.log('Radio effect, bypass, tail cancellation and cleanup PASS');

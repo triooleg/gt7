@@ -66,3 +66,51 @@ function createRaceRadio({pause,resume,status}){
  }
  return {start,stop,get paused(){return paused},get active(){return !!entry?.started&&!entry.audio.paused}};
 }
+
+// Parallel dry and band-limited paths share the original start time.
+// No compressor look-ahead or playback queue in the path of a pedal cue.
+function createRadioEffect(ctx,output,enabled){
+ const input=ctx.createGain(),dry=ctx.createGain(),wet=ctx.createGain();
+ function filter(type,hz,q,boost=0){
+  const f=ctx.createBiquadFilter();
+  f.type=type;f.frequency.value=hz;f.Q.value=q;f.gain.value=boost;
+  return f;
+ }
+ const lowCut=filter('highpass',390,-2),presence=filter('peaking',1760,.9,4.7);
+ const shape=ctx.createWaveShaper(),curve=new Float32Array(2049);
+ for(let i=0;i<curve.length;i++)curve[i]=.77*Math.tanh(2.3*(i/1024-1));
+ shape.curve=curve;
+ const highCut=filter('lowpass',3020,-2);
+ input.connect(dry).connect(output);
+ input.connect(lowCut).connect(presence).connect(shape).connect(highCut).connect(wet).connect(output);
+ const burst=ctx.createBuffer(1,Math.round(ctx.sampleRate*.082),ctx.sampleRate);
+ const pcm=burst.getChannelData(0);
+ for(let i=0;i<pcm.length;i++){
+  const t=i/pcm.length;
+  pcm[i]=(Math.random()*2-1)*.24*Math.min(1,t*35)*Math.pow(1-t,1.3);
+ }
+ const band=filter('bandpass',2050,.8);
+ band.connect(wet);
+ let tail=null;
+ function clear(){
+  if(tail){tail.onended=null;tail.stop();tail.disconnect();tail=null}
+ }
+ function set(on,initial=false){
+  enabled=on;
+  if(!on)clear();
+  for(const [param,target] of [[dry.gain,on ? .07 : 1],[wet.gain,on ? .93 : 0]]){
+   if(initial)param.value=target;
+   else param.setTargetAtTime(target,ctx.currentTime,.004);
+  }
+ }
+ function finish(at){
+  clear();
+  if(!enabled)return;
+  const noise=ctx.createBufferSource();noise.buffer=burst;
+  noise.connect(band);tail=noise;
+  noise.onended=()=>{noise.disconnect();if(tail===noise)tail=null};
+  noise.start(at);
+ }
+ set(enabled,true);
+ return {input,set,finish,clear};
+}
