@@ -45,7 +45,7 @@ VOICE_FIELDS = {
         "muted test disabled session error complete retry"
     ).split()),
     "key": frozenset(
-        "test brake soft release short quick gas full gain loss same lift".split()
+        "test brake soft release short quick gas full gain loss same lift tiplong".split()
     ) | {f"in{i}" for i in range(1, 33)} | set(adaptive.WEATHER)
       | {f"{p}{i}" for p in ("win", "lost") for i in range(1, 10)},
 }

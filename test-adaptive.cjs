@@ -198,3 +198,32 @@ for(const options of [{observed:false},{brake:15},{brake:3},{gas:0},{pit:true},{
 }
 assert.equal(outZone.marks[0].s,200);
 console.log('Confirmed pit exit, convergence, braking reserve and late suppression OK');
+
+// The reference warning belongs between the speed preview and the brake, never in the exit report.
+function longRun({rate=1,hold=2,free=true,clip=1.15,practice,early=false}={}){
+ const marks=zone.marks.map((m,i)=>{
+  const t=[7,7+hold,9.3,9.6][i];
+  return {...m,t,s:40*t};
+ });
+ const profile={...straight,zones:[{...zone,start:6,end:10,entry:9,marks}]};
+ const guide=new TrackGuide(profile,false),result=[];
+ const lengths={r90:1,brake:.45,release:.4,short:.25,quick:.2,gas:.3,full:.4,tiplong:clip};
+ for(let i=0;i<145;i++){
+  const t=i*.05;
+  const c=guide.process({...f,sid:'a',lid:'b',seq:i,pos:[i*2,0,0],t,mono:t,total:1,brake:early&&t>=3?40:0},
+    {brake:.48,gas:.43,full:.67},lengths,rate,.02,practice,free);
+  if(c)result.push({key:c.key,start:t+.02+c.wait});
+ }
+ return result;
+}
+for(const rate of [.85,1,1.2]){
+ const calls=longRun({rate});
+ assert.deepEqual(calls.map(c=>c.key),['in1','tiplong','brake']);
+ const lead=calls[2].start-calls[1].start;
+ assert(lead<=2.8&&lead>=1.15/rate+.5);
+ assert.deepEqual(calls.filter(c=>c.key!=='tiplong'),longRun({rate,free:false}));
+}
+for(const options of [{hold:1.4},{clip:3},{early:true},{free:false},{practice:{n:1,mode:'tones'}},
+                      {practice:{n:1,mode:'silent'}},{practice:{n:1,mode:'voice',detail:'minimal'}}]){
+ assert(!longRun(options).some(c=>c.key==='tiplong'));
+}

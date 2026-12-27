@@ -54,6 +54,7 @@ function fixture(loss=213,code='brake_earlier'){
 }
 {
   const q=fixture();
+  q.g.zones[0].marks[1].t=20.5;
   q.frame(3);q.load();q.frame(4);
   assert(!q.calls[0].valid());
   assert.deepEqual(q.calls[1].keys,['clock57','slower2','tipbrakeearlier']);
@@ -64,17 +65,18 @@ function fixture(loss=213,code='brake_earlier'){
   const q=fixture(-1189,null);
   q.load();q.frame(10);
   assert.equal(q.m.turnTime,'5,742 с · Δ −1,189 с');
-  assert.deepEqual(q.calls[0].keys,['clock57','minus12','tiplong']);
+  assert.deepEqual(q.calls[0].keys,['clock57','minus12']);
   q.m.stint.front='RH';q.frame(10);
   assert(!q.calls[0].valid());assert.equal(q.m.turnTime,'');
 }
 {
   const q=fixture();
-  assert.equal(q.frame(10),'Длинное торможение.');
-  assert.deepEqual(q.calls[0].keys,['tiplong']);
-  assert.deepEqual(q.calls[0].meta.options.map(o=>o.mask),[4]);
-  assert.equal(q.calls[0].meta.deltaMs,null);
-  assert.equal(q.calls[0].meta.timeMs,null);
+  assert.equal(q.frame(10),'');
+  assert.equal(q.calls.length,0,'no long-brake warning on exit from previous turn');
+  q.g.zones[0].marks[1].t=20.5;q.g.zones[1].marks[1].t=40.5;
+  q.trainer.lid=q.f.lid='next';
+  q.frame(10);
+  assert.deepEqual(q.calls[0].keys,['tipshort']);
   q.frame(25,0,1);assert.equal(q.calls.length,1);
   q.frame(25,0,2);assert.equal(q.calls.length,2);
   q.frame(30,0,2);assert(q.calls[1].ready(2));
@@ -92,7 +94,7 @@ for(const change of [q=>q.driver.slipUntil=10,q=>q.driver.coldUntil=40,
     q=>q.driver.gripLoss=6,q=>q.driver.surface=q.r.surface='wet',q=>q.row.confirmations=2]){
   const q=fixture(0,'brake_later');
   change(q);q.load();q.frame(10);
-  assert.deepEqual(q.calls[0].keys,['clock57','same','tiplong']);
+  assert.deepEqual(q.calls[0].keys,['clock57','same']);
 }
 {
   const q=fixture(-105);
@@ -103,7 +105,7 @@ for(const change of [q=>q.driver.slipUntil=10,q=>q.driver.coldUntil=40,
 }
 for(const change of [q=>q.row.reason='gap',q=>q.row.quality=.5,q=>q.row.kind='fast',q=>q.row.loss_ms=null]){
   const q=fixture();change(q);q.load();q.frame(9);
-  assert.deepEqual(q.calls[0].keys,['tiplong']);assert.equal(q.m.turnTime,'');
+  assert.equal(q.calls.length,0);assert.equal(q.m.turnTime,'');
 }
 function measure(interrupt=()=>{}){
   const q=fixture();
@@ -122,7 +124,7 @@ function measure(interrupt=()=>{}){
 {
   const q=measure();
   assert.equal(q.m.turnTime,'≈ 5,280 с · Δ +0,480 с');
-  assert.deepEqual(q.calls.at(-1).keys,['clock53','slower5','tiplong']);
+  assert.deepEqual(q.calls.at(-1).keys,['clock53','slower5']);
   q.view.load(q.r,q.f,()=>true);q.frame(9);
   assert.equal(q.m.turnTime,'5,742 с · Δ +0,213 с','server row supersedes the local estimate');
   q.trainer.lid=q.f.lid='third';q.f.lap++;q.frame(10);

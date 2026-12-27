@@ -6,7 +6,7 @@ const Approach = (() => {
     gas_earlier:'Начни разгон чуть раньше.', gas_smooth:'Открывай газ плавнее.',
     release_smooth:'Отпускай тормоз плавнее.',
     apex:'Сохраняй скорость в апексе.', early_lift:'Сверь точку сброса газа.',
-    long:'Длинное торможение.', short:'Короткое торможение.',
+    short:'Короткое торможение.',
     soft:'Лёгкое торможение.', gradual:'Плавный разгон.'
   };
   const reliable = item => item && !item.reason && item.quality>=.6 && item.quality<=1;
@@ -15,7 +15,7 @@ const Approach = (() => {
     if(br.key==='soft')return 'soft';
     if(br.key==='brake'){
       const hold=release.t-br.t;
-      if(hold>=1.7)return 'long';
+      if(hold>=1.7)return ''; // TrackGuide schedules this just before the brake call.
       if(hold>=.15&&hold<=.65)return 'short';
     }
     return full.t-gas.t>=1.25?'gradual':'';

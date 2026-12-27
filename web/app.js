@@ -978,6 +978,10 @@ async function startCoach(){
   if(token!==job)return;
   if(!guide)throw Error('profile');
   const keys=Object.keys(baseGuide.lines),query=voiceQuery();
+  // An unavailable optional clip must never prevent the pedal pack from loading.
+  if(!clips.tiplong)audioBuffer(api+'audio/cue-tiplong'+query,6000).then(b=>{
+   if(token===job&&query===voiceQuery()){clips.tiplong=b;duration.tiplong=b.duration}
+  }).catch(()=>{});
   async function worker(){
    while(keys.length&&token===job){
     const key=keys.pop();
@@ -1059,7 +1063,9 @@ function updateCoach(m,f,age){
  }
  const base=ctx.currentTime;
  if(m.pitStop?.exitLap===f.lap)f.pitExit=true;
- const cue=trainer.process(f,lead,duration,+$('rate').value,age,drill);
+ const channelFree=!!clips.tiplong&&!priority&&!betweenCalls()&&!testing&&!blocked&&!audioHidden()&&
+   !$('historyDialog').open&&ctx.state==='running';
+ const cue=trainer.process(f,lead,duration,+$('rate').value,age,drill,channelFree);
  if(current?.pulse&&!trainer.canPulse(f,age))cancel(true,'change');
  if(trainer.locked!==wasLocked)systemLog(trainer.locked?'ready':'off',trainer.locked?'locked':'lost','Привязка');
  statusCoach(!trainer.locked&&m.pitStop?.exitLap===f.lap?'Выезд из боксов':'');
@@ -1096,7 +1102,7 @@ function updateCoach(m,f,age){
      priority:3,ttl:.12,when:base+pulse.wait,buffer:pulseBuffer(pulse.step),logKind:'coach',seq:f.seq,
      pulse,lid:f.lid,lap:f.lap,valid:()=>trainer?.locked&&trainer.lid===f.lid&&performance.now()-last<=180});
  }
- if(cue&&clips[key])speak({text:guide.lines[key],id:f.lid+cue.id,buffer:clips[key],mono:f.mono,priority:cue.priority,ttl:.18,
+ if(cue&&clips[key])speak({text:key==='tiplong'?'Длинное торможение.':guide.lines[key],id:f.lid+cue.id,buffer:clips[key],mono:f.mono,priority:cue.priority,ttl:.18,
    when:base+cue.wait,cue,age,seq:f.seq});
 }
 navigator.mediaDevices?.addEventListener('devicechange',()=>{if(enabled){cancel(true,'device');recover()}});

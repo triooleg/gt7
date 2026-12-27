@@ -274,7 +274,7 @@ class TrackGuide {
       return {id,zone,step,wait:Math.max(0,wait)};
     }
   }
-  process(f,lead,duration,rate,age,practice){
+  process(f,lead,duration,rate,age,practice,channelFree=false){
     this.nextPulse=null;
     if(practice?.mode!=='tones')this.pulseRun=null;
     this.reversed=false;
@@ -369,7 +369,7 @@ class TrackGuide {
     const crossing=point=>prev.elapsed+(f.t-prev.elapsed)*(point-prev.time)/(t-prev.time);
     // Short reports must finish before the same quiet window as long ones.
     this.radioRoom=Infinity;
-    let preview,feedback;
+    let preview,warning,feedback;
     this.quiet=false;
     for(const original of g.zones){
       const wrap=original.n===1 && t>g.duration-10 && (!f.total||f.lap<f.total);
@@ -389,6 +389,16 @@ class TrackGuide {
       const roomForIntro=g.version!=='learned1'||!previous||t>previous.marks[3].t-fullLead+length('full')+.08;
       if(roomForIntro&&audio&&(g.version!=='sugo107376'||z.n!==4||t>g.zones[2].marks[3].t-fullLead+length("full")+.08)&&!this.sent.has(id)&&left<=5.4&&left>length(audio)+.13&&f.brake<5&&f.speed>60){
         preview={id,audio,key:intro,zone:z.n,lap,target:br.t,lead:lead.brake,wait:0,priority:2};
+      }
+      // left already includes frame age, the speed ratio and the driver's reaction lead.
+      // Never queue a warning past the deadline or play it over the entry speed.
+      const warnId=lap+':long'+z.n, spoken=length('tiplong');
+      if(channelFree&&!this.wide&&!this.exiting&&!f.pitActive&&f.brake<5&&f.speed>60&&
+         br.key==='brake'&&release.t-br.t>=1.7&&(!previous||t>previous.marks[3].t)&&
+         (!practice||practice.n===z.n&&practice.mode==='voice'&&practice.detail!=='minimal')&&
+         !this.sent.has(warnId)&&!this.sent.has(lap+':'+z.n+':brake')&&
+         spoken>0&&left<=Math.min(2.8,spoken+1)&&left>=spoken+.55){
+        warning={id:warnId,key:'tiplong',zone:z.n,lap,target:br.t,lead:lead.brake+left,wait:0,priority:2};
       }
       if(t<z.start-2.5 || t>z.end+2)continue;
       if(prev.time<z.start&&t>=z.start)this.split={n:z.n,start:crossing(z.start)};
@@ -462,7 +472,7 @@ class TrackGuide {
         return {key,id:tag,lap:f.lap,zone:z.n,target:exit?.t??m.t,lead:advance,wait:Math.max(0,wait),priority:4};
       }
     }
-    const cue=preview||(!this.quiet&&feedback);
+    const cue=preview||warning||(!this.quiet&&feedback);
     if(cue)this.sent.add(cue.id);
     return cue;
   }
