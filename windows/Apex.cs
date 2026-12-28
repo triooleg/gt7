@@ -93,17 +93,17 @@ class Apex : Form {
         MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
         Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(15,19,25);
         TextAt("APEX RADIO",24,17,266,44,21,lime);
-        power=Btn("Остановить сервер",279,17,212,ToggleServer);
-        status=TextAt("Проверка лицензии…",24,68,469,28,14,Color.White);
-        details=TextAt("Включите консоль в вашей домашней сети",25,97,470,39,10,Color.Silver);
+        power=Btn("Зупинити сервер",279,17,212,ToggleServer);
+        status=TextAt("Перевірка ліцензії…",24,68,469,28,14,Color.White);
+        details=TextAt("Увімкни консоль у домашній мережі",25,97,470,39,10,Color.Silver);
         licenseText=TextAt("",25,140,285,25,10,lime);
-        licenseButton=Btn("Лицензия",319,135,172,LicenseDialog);
+        licenseButton=Btn("Ліцензія",319,135,172,LicenseDialog);
         licenseButton.Height=32;
         ip=new ComboBox{Bounds=new Rectangle(25,180,282,36),Font=new Font("Segoe UI",12),MaxLength=15};
         Controls.Add(ip);
-        connectButton=Btn("Подключить PS5",319,173,172,Connect);
-        panel=Btn("Открыть пульт",25,234,282,Open,true);panel.Enabled=false;
-        scanButton=Btn("Найти заново",319,234,172,()=>Scan("scan",true));
+        connectButton=Btn("Підключити PS5",319,173,172,Connect);
+        panel=Btn("Відкрити пульт",25,234,282,Open,true);panel.Enabled=false;
+        scanButton=Btn("Знайти знову",319,234,172,()=>Scan("scan",true));
         addressTitle=TextAt("Пульт на ПК і телефоні",25,291,292,28,13,Color.White);
         address=new LinkLabel{Bounds=new Rectangle(25,323,291,27),Font=new Font("Segoe UI",10,FontStyle.Bold),
             AccessibleName="Адреса пульта",TabStop=true,LinkColor=Color.LightSkyBlue,
@@ -119,18 +119,18 @@ class Apex : Form {
         Controls.Add(qr);
         unpairButton=Btn("Відв’язати всі пульти",319,441,172,Unpair);
         Btn("Discord",25,503,132,()=>Discord(false));
-        upgrade=Btn("Обновить",168,503,323,UpdateClick);
+        upgrade=Btn("Оновити",168,503,323,UpdateClick);
         var menu=new ContextMenuStrip();
-        menu.Items.Add("Открыть Apex Radio",null,(s,e)=>Reveal());
-        menuPower=new ToolStripMenuItem("Остановить сервер",null,(s,e)=>ToggleServer());
+        menu.Items.Add("Відкрити Apex Radio",null,(s,e)=>Reveal());
+        menuPower=new ToolStripMenuItem("Зупинити сервер",null,(s,e)=>ToggleServer());
         menuPanel=new ToolStripMenuItem("Пульт",null,(s,e)=>Open());
-        menuSound=new ToolStripMenuItem("Проверить звук",null,(s,e)=>Sound());
+        menuSound=new ToolStripMenuItem("Перевірити звук",null,(s,e)=>Sound());
         menu.Items.AddRange(new ToolStripItem[]{menuPower,menuPanel,menuSound});
-        menuLicense=new ToolStripMenuItem("Лицензия",null,(s,e)=>LicenseDialog());
+        menuLicense=new ToolStripMenuItem("Ліцензія",null,(s,e)=>LicenseDialog());
         menu.Items.Add(menuLicense);
-        menuUpdate=new ToolStripMenuItem("Обновить",null,(s,e)=>UpdateClick());menu.Items.Add(menuUpdate);
-        menu.Items.Add("Отключить Discord",null,(s,e)=>Discord(true));
-        menu.Items.Add("Выход",null,(s,e)=>Quit(false));
+        menuUpdate=new ToolStripMenuItem("Оновити",null,(s,e)=>UpdateClick());menu.Items.Add(menuUpdate);
+        menu.Items.Add("Відключити Discord",null,(s,e)=>Discord(true));
+        menu.Items.Add("Вийти",null,(s,e)=>Quit(false));
         tray.ContextMenuStrip=menu;tray.Text="Apex Radio "+current;tray.Icon=normal;tray.Visible=true;
         tray.DoubleClick+=(s,e)=>Reveal();tray.BalloonTipClicked+=(s,e)=>Reveal();
         FormClosing+=(s,e)=>{if(!quitting&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}
@@ -143,17 +143,17 @@ class Apex : Form {
     bool Licensed {get{return license!=null&&license.allowed;}}
     static readonly DateTime Epoch=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc);
     string LicenseSummary(){
-        if(license==null)return "Проверка лицензии…";
+        if(license==null)return "Перевірка ліцензії…";
         if(license.status=="storage_error")return "Немає доступу до профілю ліцензії";
-        if(!license.allowed)return license.status=="expired"?"Срок действия истёк":"Нужна проверка лицензии";
-        if(license.failures>0)return "Не удалось проверить • "+license.failures+" из 3";
-        string kind=license.status=="trial"?"Пробный период":"Лицензия";
+        if(!license.allowed)return license.status=="expired"?"Термін дії минув":"Потрібно перевірити ліцензію";
+        if(license.failures>0)return "Перевірка не пройшла • "+license.failures+" із 3";
+        string kind=license.status=="trial"?"Пробний період":"Ліцензія";
         return license.expires_at.HasValue?kind+" до "+Epoch.AddSeconds(license.expires_at.Value)
             .ToLocalTime().ToString("dd.MM.yyyy HH:mm"):kind+" активна";
     }
     void ShowLicenseBlock(){
-        status.Text="Для запуска нужна лицензия";
-        details.Text="Откройте «Лицензия» и введите код. Заезды и настройки сохранены.";
+        status.Text="Для запуску потрібна ліцензія";
+        details.Text="Відкрий «Ліцензія» та введи код. Заїзди й налаштування збережено.";
     }
     void ApplyLicense(Entitlement result){
         bool notify=!result.allowed&&(license==null||Licensed||license.status!=result.status);
@@ -168,9 +168,9 @@ class Apex : Form {
         if(!Licensed){
             if(host!=null||relay!=null)Stop();
             ShowLicenseBlock();
-            if(notify)tray.ShowBalloonTip(10000,"Apex Radio • лицензия",
-                license.failures>=3?"Три проверки не пройдены. Проверьте лицензию.":
-                licenseText.Text+". Откройте «Лицензия» в меню сервера.",ToolTipIcon.Warning);
+            if(notify)tray.ShowBalloonTip(10000,"Apex Radio • ліцензія",
+                license.failures>=3?"Три невдалі перевірки. Перевір ліцензію.":
+                licenseText.Text+". Відкрий «Ліцензія» в меню сервера.",ToolTipIcon.Warning);
         }
         RefreshPower();
     }
@@ -222,35 +222,35 @@ class Apex : Form {
     async void PollLicense(){await CheckLicense(null);}
     void LicenseDialog(){
         if(licensing||installing||quitting)return;
-        using(var f=new Form{Text="Apex Radio • Лицензия",Icon=Icon,Font=Font,BackColor=BackColor,
+        using(var f=new Form{Text="Apex Radio • Ліцензія",Icon=Icon,Font=Font,BackColor=BackColor,
             ClientSize=new Size(465,286),StartPosition=FormStartPosition.CenterScreen,
             AutoScaleMode=AutoScaleMode.Dpi,FormBorderStyle=FormBorderStyle.FixedDialog,
             MaximizeBox=false,MinimizeBox=false}){
             var summary=new Label{Bounds=new Rectangle(20,18,425,33),Text=LicenseSummary(),
                 ForeColor=licenseText.ForeColor,Font=new Font("Segoe UI",12,FontStyle.Bold)};
             var note=new Label{Bounds=new Rectangle(20,55,425,68),ForeColor=Color.Silver,
-                Text="Пробный период длится 15 дней. Проверка кода на ap-radio.yoleotard.com выполняется каждые 3 часа. После трёх неудачных проверок сервер приостанавливается."};
-            var caption=new Label{Bounds=new Rectangle(20,125,425,24),ForeColor=Color.White,Text="Код лицензии"};
+                Text="Пробний період — 15 днів. Перевірка коду на ap-radio.yoleotard.com кожні 3 години. Три невдалі перевірки поспіль призупиняють роботу сервера."};
+            var caption=new Label{Bounds=new Rectangle(20,125,425,24),ForeColor=Color.White,Text="Код ліцензії"};
             var field=new TextBox{Bounds=new Rectangle(20,150,425,28),MaxLength=160,UseSystemPasswordChar=true};
             var feedback=new Label{Bounds=new Rectangle(20,184,425,44),ForeColor=Color.Orange,
                 Text=!Licensed&&license!=null?license.message:""};
-            var activate=new Button{Bounds=new Rectangle(20,233,262,38),Text="Активировать",
+            var activate=new Button{Bounds=new Rectangle(20,233,262,38),Text="Активувати",
                 BackColor=lime,ForeColor=Color.Black,FlatStyle=FlatStyle.Flat,Enabled=false};
-            var done=new Button{Bounds=new Rectangle(292,233,153,38),Text="Закрыть",ForeColor=Color.White,
+            var done=new Button{Bounds=new Rectangle(292,233,153,38),Text="Закрити",ForeColor=Color.White,
                 BackColor=Color.FromArgb(41,49,58),FlatStyle=FlatStyle.Flat,DialogResult=DialogResult.Cancel};
             f.Controls.AddRange(new Control[]{summary,note,caption,field,feedback,activate,done});
             f.AcceptButton=activate;f.CancelButton=done;
             field.TextChanged+=(s,e)=>activate.Enabled=field.Text.Trim().Length>0;
             activate.Click+=async (s,e)=>{
-                if(licensing){feedback.Text="Подождите завершения проверки и повторите попытку.";return;}
+                if(licensing){feedback.Text="Дочекайся завершення перевірки та спробуй ще раз.";return;}
                 string code=field.Text.Trim();
                 field.Clear();field.Enabled=false;
-                feedback.Text="Проверка кода…";
+                feedback.Text="Перевірка коду…";
                 var result=await CheckLicense(code);
                 if(f.IsDisposed||quitting)return;
                 summary.Text=LicenseSummary();summary.ForeColor=licenseText.ForeColor;
                 feedback.ForeColor=result!=null&&result.success?lime:Color.Orange;
-                feedback.Text=result==null?"Не удалось проверить код. Повторите попытку.":result.message;
+                feedback.Text=result==null?"Не вдалося перевірити код. Спробуй ще раз.":result.message;
                 field.Enabled=true;
             };
             f.ShowDialog(this);
@@ -259,7 +259,7 @@ class Apex : Form {
     void RefreshPower(){
         if(quitting)return;
         bool idle=stopped&&host==null;
-        power.Text=menuPower.Text=idle?"Запустить сервер":demo&&host!=null?"Остановить демо":"Остановить сервер";
+        power.Text=menuPower.Text=idle?"Запустити сервер":demo&&host!=null?"Зупинити демо":"Зупинити сервер";
         power.BackColor=idle?lime:Color.FromArgb(41,49,58);
         power.ForeColor=idle?Color.Black:Color.White;
         licenseButton.Enabled=menuLicense.Enabled=!licensing&&!installing;
@@ -277,8 +277,8 @@ class Apex : Form {
         copyAddress.Text=online&&DateTime.UtcNow<copiedUntil?"Посилання скопійовано":"Копіювати посилання";
     }
     void ShowStopped(){
-        status.Text="Сервер остановлен";
-        details.Text="Поиск PS5 и голос выключены. Для продолжения нажмите «Запустить сервер».";
+        status.Text="Сервер зупинено";
+        details.Text="Пошук PS5 і голос вимкнено. Натисни «Запустити сервер».";
         RefreshPower();
     }
     void ToggleServer(){
@@ -290,8 +290,8 @@ class Apex : Form {
                 Directory.CreateDirectory(store);
                 File.WriteAllText(StopFlag,"1");
             }
-        }catch(IOException){Warn("Не удалось сохранить режим сервера.");return;}
-         catch(UnauthorizedAccessException){Warn("Нет доступа к папке настроек.");return;}
+        }catch(IOException){Warn("Не вдалося зберегти режим сервера.");return;}
+         catch(UnauthorizedAccessException){Warn("Немає доступу до папки налаштувань.");return;}
         if(start){
             stopped=false;retry=DateTime.MinValue;
             Scan("scan",true);
@@ -303,10 +303,24 @@ class Apex : Form {
     }
     void Reveal(){WindowState=FormWindowState.Normal;Show();Activate();}
     void Warn(string msg){MessageBox.Show(this,msg,"Apex Radio",MessageBoxButtons.OK,MessageBoxIcon.Information);}
+    bool Confirm(string message,string action){
+        using(var f=new Form{Text="Apex Radio • Підтвердження",Icon=Icon,Font=Font,BackColor=BackColor,
+            ClientSize=new Size(456,180),StartPosition=FormStartPosition.CenterParent,AutoScaleMode=AutoScaleMode.Dpi,
+            FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
+            var note=new Label{Bounds=new Rectangle(20,16,416,96),ForeColor=Color.White,Text=message};
+            var cancel=new Button{Bounds=new Rectangle(20,123,152,38),Text="Скасувати",ForeColor=Color.White,
+                BackColor=Color.FromArgb(41,49,58),FlatStyle=FlatStyle.Flat,DialogResult=DialogResult.Cancel};
+            var confirm=new Button{Bounds=new Rectangle(184,123,252,38),Text=action,ForeColor=Color.Black,
+                BackColor=lime,FlatStyle=FlatStyle.Flat,DialogResult=DialogResult.Yes};
+            f.Controls.AddRange(new Control[]{note,cancel,confirm});
+            f.AcceptButton=cancel;f.CancelButton=cancel;f.ActiveControl=cancel;
+            return f.ShowDialog(this)==DialogResult.Yes;
+        }
+    }
     bool Racing(){return !demo&&(state=="running"||state=="pause"||state=="stale");}
     bool CanChange(){if(changing||installing||quitting||unpairId!="")return false;
-        if(Racing()){Warn("Сначала завершите заезд. Сервер продолжает работать.");return false;}return true;}
-    void Quit(bool system){if(!system&&Racing()&&MessageBox.Show("Остановить подсказки и выйти?","Apex Radio",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+        if(Racing()){Warn("Спершу заверши заїзд. Сервер продовжує працювати.");return false;}return true;}
+    void Quit(bool system){if(!system&&Racing()&&!Confirm("Зупинити підказки й вийти?","Вийти"))return;
         if(system&&Racing())return;quitting=true;Close();}
     Process Child(string args){
         string path=args.StartsWith("apex_license.py ")?args:"windows/"+args;
@@ -337,7 +351,7 @@ class Apex : Form {
             try{
                 string line;
                 while((line=await p.StandardOutput.ReadLineAsync())!=null)
-                    if(args=="voices.py")details.Text="Подготовка голосов    "+line;
+                    if(args=="voices.py")details.Text="Підготовка голосів    "+line;
                 await Task.Run(()=>p.WaitForExit());return p.ExitCode;
             }finally{preparing=null;}
         }
@@ -354,10 +368,10 @@ class Apex : Form {
         RefreshPower();
         if(!Licensed||changing||quitting||installing||(stopped&&host==null))return;
         if(host!=null&&host.HasExited){
-            Stop();status.Text="Сервер остановлен";details.Text="Проверьте порты и подключение. Повтор через 30 с.";
+            Stop();status.Text="Сервер зупинено";details.Text="Перевір порти та з’єднання. Наступна спроба через 30 с.";
             retry=DateTime.Now.AddSeconds(30);
         }
-        if(relay!=null&&relay.HasExited){relay.Dispose();relay=null;details.Text="Discord отключён. Проверьте настройки.";}
+        if(relay!=null&&relay.HasExited){relay.Dispose();relay=null;details.Text="Discord відключено. Перевір налаштування.";}
         if(!demo&&unpairId==""&&!ip.DroppedDown&&seconds%15==0&&DateTime.Now>=retry&&(host==null||state=="offline"||state=="waiting"))Scan("scan",false);
     }
     void Connect(){
@@ -365,14 +379,14 @@ class Apex : Form {
         if(target!=null&&target.id!=""){Scan("select "+target.id,true);return;}
         System.Net.IPAddress v;
         if(!System.Net.IPAddress.TryParse(ip.Text.Trim(),out v)||v.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork||v.ToString()!=ip.Text.Trim()){
-            Warn("Выберите консоль или введите её IPv4 в поле слева.");return;}
+            Warn("Вибери консоль або введи її IPv4-адресу в полі ліворуч.");return;}
         Scan("manual "+v,true);
     }
     async void Scan(string cmd,bool explicitAction){
         if(!Licensed||stopped||changing||quitting||installing||Racing())return;
         changing=true;RefreshPower();
         try{
-            if(host==null)status.Text="Поиск PlayStation 5…";
+            if(host==null)status.Text="Пошук PlayStation 5…";
             var r=await Helper(cmd);if(quitting||!Licensed)return;
             if(explicitAction||ip.Items.Count!=r.found.Length){
                 var old=ip.Text;ip.Items.Clear();ip.Items.AddRange(r.found);
@@ -381,14 +395,14 @@ class Apex : Form {
             var d=r.selected;
             if(d==null){
                 if(host==null){
-                    status.Text=r.found.Length==0?"Ожидание включённой PS5":"Выберите свою PS5";
-                    details.Text="Поиск каждые 15 с. Можно ввести IPv4 вручную или открыть демо.";
+                    status.Text=r.found.Length==0?"Очікування ввімкнення PS5":"Вибери свою PS5";
+                    details.Text="Пошук кожні 15 с. Можна ввести IPv4 вручну або відкрити демо.";
                 }
                 return;
             }
             if(host!=null&&!demo&&active.ip==d.ip&&active.bind==d.bind)return;
             changing=false;await Start(d,false);
-        }catch{if(host==null)status.Text="Проверьте адрес PS5 и локальную сеть";}
+        }catch{if(host==null)status.Text="Перевір адресу PS5 і локальну мережу";}
         finally{changing=false;RefreshPower();}
     }
     void Stop(){
@@ -410,21 +424,21 @@ class Apex : Form {
             Stop();active=d;demo=simulate;
             data=Path.Combine(store,demo?"demo":"data");Directory.CreateDirectory(data);
             if(!demo){ip.SelectedIndex=-1;ip.Text=d.ip;}
-            status.Text="Подготовка голосов…";
-            details.Text="При первом запуске потребуется интернет (около 255 МБ).";
+            status.Text="Підготовка голосів…";
+            details.Text="Голоси Piper із Hugging Face · близько 255 МіБ";
             string stamp=Path.Combine(data,"voices-version");
             if(!File.Exists(Path.Combine(data,"sugo107376","cue-brake.wav"))||!File.Exists(stamp)||File.ReadAllText(stamp)!=current||!Directory.Exists(Path.Combine(store,"model"))||Directory.GetFiles(Path.Combine(store,"model"),"*.onnx*").Length<8){
-                if(await Run("voices.py")!=0)throw new Exception("Не удалось подготовить голоса. Проверьте интернет и место на диске.");
+                if(await Run("voices.py")!=0)throw new Exception("Не вдалося підготувати голоси. Перевір інтернет і місце на диску.");
                 File.WriteAllText(stamp,current);
             }
             if(quitting||!Licensed)return;
             bool bot=!demo&&File.Exists(Path.Combine(data,"discord-win.dpapi"));
-            if(bot&&await Run("relay.py --prepare")!=0){bot=false;Warn("Discord недоступен. Запускаю обычный режим.");}
+            if(bot&&await Run("relay.py --prepare")!=0){bot=false;Warn("Discord недоступний. Запускаю звичайний режим.");}
             if(quitting||!Licensed)return;
             status.Text="Запуск сервера…";
             var proc=host=Child("host.py");
             string line=await proc.StandardOutput.ReadLineAsync();
-            if(line==null)throw new Exception("Сервер не запустился. Проверьте порты и доступ к папке данных.");
+            if(line==null)throw new Exception("Сервер не запустився. Перевір порти й доступ до папки даних.");
             if(quitting||!Licensed||host!=proc)return;
             url=demo?"http://127.0.0.1:18787/":"http://"+d.bind+":8787/";
             ShowStatus(line);
@@ -432,7 +446,8 @@ class Apex : Form {
             if(paired==0)Pair(false);
             Monitor(proc);
         }catch(Exception e){
-            if(!quitting){Stop();retry=DateTime.Now.AddSeconds(60);status.Text="Ошибка запуска";details.Text=e.Message;}
+            if(!quitting){Stop();retry=DateTime.Now.AddSeconds(60);status.Text="Помилка запуску";
+                details.Text=e.GetType()==typeof(Exception)?e.Message:"Перевір папку даних, вільне місце та порти. Повтор через хвилину.";}
         }finally{changing=false;if(!Licensed&&!quitting)ShowLicenseBlock();RefreshPower();}
     }
     void ShowStatus(string line){
@@ -445,8 +460,9 @@ class Apex : Form {
             HidePin();
         }
         RefreshPower();
-        status.Text=demo?"Демо • тестовая телеметрия":state=="running"?"GT7 • заезд":state=="pause"?"GT7 • пауза":
-            state=="waiting"?"PS5 • ожидание GT7":state=="offline"?"GT7 • нет сигнала":"GT7 • "+state;
+        status.Text=demo?"Демо • тестова телеметрія":state=="running"?"GT7 • заїзд":state=="pause"?"GT7 • пауза":
+            state=="waiting"?"PS5 • очікування GT7":state=="offline"?"GT7 • немає сигналу":
+            state=="menu"?"GT7 • меню":state=="stale"?"GT7 • затримка даних":"GT7 • очікування даних";
         details.Text="Сервер працює   /   Голоси "+s.voices+"   /   Клієнти "+s.clients+(relay!=null?"   /   Discord: перевір у пульті":"");
     }
     async void Monitor(Process proc){
@@ -493,8 +509,8 @@ class Apex : Form {
     void Unpair(){
         if(!unpairButton.Enabled||!CanChange())return;
         var owner=host;
-        if(MessageBox.Show(this,"Відв’язати всі пульти на телефонах і в браузерах? Для повторного входу знадобиться новий код. Історія заїздів збережеться, Discord залишиться підключеним.",
-            "Apex Radio",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+        if(!Confirm("Відв’язати всі пульти на телефонах і в браузерах? Для повторного входу знадобиться новий код. Історія заїздів збережеться, Discord залишиться підключеним.",
+            "Відв’язати всі пульти"))return;
         if(host!=owner||!unpairButton.Enabled||!CanChange())return;
         RequestUnpair();
     }
@@ -525,8 +541,8 @@ class Apex : Form {
     }
     async void Discord(bool disable){
         if(!CanChange())return;
-        if(demo){Warn("Сначала подключите PS5.");return;}
-        if(disable&&MessageBox.Show("Удалить подключение Discord на этом ПК?","Apex Radio",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+        if(demo){Warn("Спершу підключи PS5.");return;}
+        if(disable&&!Confirm("Видалити підключення Discord на цьому ПК?","Відключити Discord"))return;
         changing=true;RefreshPower();
         try{
             bool running=host!=null;
@@ -534,30 +550,30 @@ class Apex : Form {
             Directory.CreateDirectory(data);
             int code=await Run("relay.py "+(disable?"--disable":"--setup"));
             if(code==2)return;if(code!=0)throw new IOException();
-            changing=false;if(running)await Start(active,false);else Warn("Настройки сохранены.");
-        }catch{Warn("Не удалось сохранить настройки Discord.");}
+            changing=false;if(running)await Start(active,false);else Warn("Налаштування збережено.");
+        }catch{Warn("Не вдалося зберегти налаштування Discord.");}
         finally{changing=false;RefreshPower();}
     }
     async void Sound(){
         if(host==null||Racing()||changing||installing||preparing!=null)return;
-        try{if(await Run("listen.py")!=0)Warn("Не удалось воспроизвести голос.");}catch{Warn("Проверьте звуковое устройство.");}
+        try{if(await Run("listen.py")!=0)Warn("Не вдалося відтворити голос.");}catch{Warn("Перевір звуковий пристрій.");}
     }
     void UpdateState(string progress=null){
         if(quitting)return;
         RefreshPower();
         upgrade.Enabled=menuUpdate.Enabled=progress==null;
-        string title=pending==""?"Обновить":"Обновить до v"+pending;
+        string title=pending==""?"Оновити":"Оновити до v"+pending;
         string caption=progress==null?title:pending==""?progress:title+" • "+progress;
         if(upgrade.Text!=caption)upgrade.Text=caption;
         menuUpdate.Text=caption;
         upgrade.BackColor=pending==""?Color.FromArgb(41,49,58):Color.DarkGreen;
         tray.Icon=pending==""?normal:update;
         tray.Text=progress!=null?"Apex Radio • "+progress:
-            pending==""?"Apex Radio "+current:"Apex Radio • доступно обновление "+pending;
+            pending==""?"Apex Radio "+current:"Apex Radio • доступне оновлення "+pending;
     }
     void UpdateClick(){
         if(checking||installing||quitting)return;
-        if(changing||preparing!=null){Warn("Дождитесь завершения текущей операции и нажмите «Обновить» ещё раз.");return;}
+        if(changing||preparing!=null){Warn("Дочекайся завершення поточної операції та знову натисни «Оновити».");return;}
         if(CanChange())Check(true);
     }
     async void Check(bool manual){
@@ -569,29 +585,29 @@ class Apex : Form {
         bool downloaded=false;
         try{
             if(!manual||pending==""){
-                UpdateState("Проверка на GitHub…");
+                UpdateState("Перевірка на GitHub…");
                 var release=await Helper("check");
                 if(quitting)return;
                 bool notify=pending!=release.version;
                 pending=release.version??"";
                 if(!manual){
                     if(notify&&pending!="")tray.ShowBalloonTip(9000,"Apex Radio "+pending,
-                        "Нажмите «Обновить» в меню значка. После установки сервер перезапустится.",ToolTipIcon.Info);
+                        "Натисни «Оновити» в меню значка. Після встановлення сервер перезапуститься.",ToolTipIcon.Info);
                     return;
                 }
             }
-            if(pending==""){Warn("Установлена актуальная версия "+current+".");return;}
-            if(Racing()){Warn("Начался заезд. Повторите обновление после финиша.");return;}
-            UpdateState("Загрузка…");
+            if(pending==""){Warn("Установлено актуальну версію "+current+".");return;}
+            if(Racing()){Warn("Заїзд розпочався. Повтори оновлення після фінішу.");return;}
+            UpdateState("Завантаження…");
             var r=await Helper("download "+pending);
             if(quitting)return;
             downloaded=true;
-            if(Racing()){Warn("Начался заезд. Повторите обновление после финиша.");return;}
+            if(Racing()){Warn("Заїзд розпочався. Повтори оновлення після фінішу.");return;}
             string file=Path.GetFullPath(r.file),folder=Path.Combine(store,"updates");
             if(!String.Equals(Path.GetDirectoryName(file),folder,StringComparison.OrdinalIgnoreCase)||
                !String.Equals(Path.GetExtension(file),".exe",StringComparison.OrdinalIgnoreCase)||!File.Exists(file))
                 throw new IOException();
-            UpdateState("Установка…");
+            UpdateState("Встановлення…");
             // The installer requests a graceful exit via Pulse after staging.
             // Keep processing telemetry and Exit while preventing another click.
             using(var installer=Process.Start(new ProcessStartInfo(file,"/update"){
@@ -600,11 +616,11 @@ class Apex : Form {
             }
         }catch{
             if(!manual||quitting)return;
-            if(downloaded)Warn("Не удалось запустить обновление. Повторите попытку.");
-            else if(pending=="")Warn("Не удалось проверить версию на GitHub. Повторите попытку позже.");
+            if(downloaded)Warn("Не вдалося запустити оновлення. Спробуй ще раз.");
+            else if(pending=="")Warn("Не вдалося перевірити версію на GitHub. Спробуй пізніше.");
             else{
                 pending="";
-                Warn("Не удалось загрузить или проверить обновление. Повторите попытку позже.");
+                Warn("Не вдалося завантажити або перевірити оновлення. Спробуй пізніше.");
             }
         }finally{checking=false;installing=false;UpdateState();}
     }

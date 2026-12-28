@@ -46,28 +46,28 @@ internal static class Setup
             else if (arg.StartsWith("/test=", StringComparison.OrdinalIgnoreCase))
             {
                 string path = arg.Substring(6);
-                Require(path.Length > 3 && path.Substring(1, 2) == @":\", "Укажите полный путь теста.");
+                Require(path.Length > 3 && path.Substring(1, 2) == @":\", "Укажіть повний шлях для тесту.");
                 target = Path.GetFullPath(path).TrimEnd('\\');
                 Require(target.IndexOf(@"\runtime\", StringComparison.OrdinalIgnoreCase) > 0 &&
                         !(target + "\\").StartsWith(Path.Combine(UserRoot, "ApexRadio") + "\\",
                             StringComparison.OrdinalIgnoreCase) &&
                         !(target + "\\").StartsWith(Path.Combine(UserRoot, "Programs", "ApexRadio") + "\\",
-                            StringComparison.OrdinalIgnoreCase), "Тест разрешён только внутри runtime.");
+                            StringComparison.OrdinalIgnoreCase), "Тест дозволено лише в каталозі runtime.");
                 isolated = true;
                 noLaunch = true;
             }
-            else throw new ArgumentException("Неизвестный параметр установки.");
+            else throw new ArgumentException("Невідомий параметр встановлення.");
         }
         if (Same(Application.ExecutablePath, Path.Combine(target, Remover))) uninstall = true;
-        Require(!(uninstall && update), "Выберите обновление или удаление.");
-        Require(UserRoot.Length > 0 && Path.IsPathRooted(target), "Нет доступа к профилю Windows.");
+        Require(!(uninstall && update), "Виберіть оновлення або видалення.");
+        Require(UserRoot.Length > 0 && Path.IsPathRooted(target), "Немає доступу до профілю Windows.");
         if (!isolated) autoStart = autoStart || HasStartup();
     }
 
     static void NoLink(string path)
     {
         Require((File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0,
-                "Обнаружена ссылка или точка подключения. Файлы не удалены.");
+                "Знайдено посилання або точку підключення. Файли не видалено.");
     }
 
     static void ValidateTree(string dir)
@@ -89,14 +89,14 @@ internal static class Setup
         }
         if (!Directory.Exists(target))
         {
-            Require(!update && !uninstall, "Установленная версия Apex Radio не найдена.");
+            Require(!update && !uninstall, "Встановленої версії Apex Radio не знайдено.");
             return;
         }
         string marker = Path.Combine(target, Marker);
         Require(File.Exists(marker) && File.Exists(Path.Combine(target, Program)) &&
-                File.Exists(Path.Combine(target, Remover)), "Папка занята другой программой.");
+                File.Exists(Path.Combine(target, Remover)), "Цю папку використовує інша програма.");
         NoLink(marker);
-        Require(File.ReadAllText(marker) == Signature, "Не удалось подтвердить владельца папки.");
+        Require(File.ReadAllText(marker) == Signature, "Не вдалося підтвердити власника папки.");
         ValidateTree(target);
     }
 
@@ -106,7 +106,7 @@ internal static class Setup
         string prefix = target + ".tmp-";
         Guid id;
         Require(Path.GetFullPath(dir).StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
-                Guid.TryParseExact(dir.Substring(prefix.Length), "N", out id), "Неизвестная папка.");
+                Guid.TryParseExact(dir.Substring(prefix.Length), "N", out id), "Невідома папка.");
         ValidateTree(dir);
         Directory.Delete(dir, true);
     }
@@ -116,7 +116,7 @@ internal static class Setup
         Directory.CreateDirectory(dir);
         using (var payload = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
         {
-            Require(payload != null, "Архив установки отсутствует.");
+            Require(payload != null, "Архів інсталятора відсутній.");
             using (var zip = new ZipArchive(payload, ZipArchiveMode.Read))
             {
                 foreach (var item in zip.Entries)
@@ -127,17 +127,17 @@ internal static class Setup
                     foreach (string part in name.Split('\\'))
                         Require(part.Length > 0 && !part.EndsWith(".") && !part.EndsWith(" ") &&
                                 part.IndexOfAny(Path.GetInvalidFileNameChars()) < 0,
-                                "Недопустимое имя в архиве.");
+                                "Неприпустиме ім’я в архіві.");
                     string path = Path.GetFullPath(Path.Combine(dir, name));
                     Require(path.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase),
-                            "Путь вне папки установки.");
+                            "Шлях за межами папки інсталяції.");
                     Directory.CreateDirectory(folder ? path : Path.GetDirectoryName(path));
                     if (folder) continue;
                     using (var stream = item.Open())
                     using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
                     {
                         stream.CopyTo(file);
-                        Require(file.Length == item.Length, "Архив установки повреждён.");
+                        Require(file.Length == item.Length, "Архів інсталятора пошкоджено.");
                     }
                 }
             }
@@ -153,18 +153,18 @@ internal static class Setup
             string dst = Path.GetFullPath(Path.Combine(dir, rel));
             Require(src.StartsWith(target + "\\", StringComparison.OrdinalIgnoreCase) &&
                     dst.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase),
-                    "Недопустимый путь компонента.");
+                    "Неприпустимий шлях до компонента.");
             Directory.CreateDirectory(Path.GetDirectoryName(dst));
             File.Copy(src, dst);
             using (var file = File.OpenRead(dst))
                 Require(Same(BitConverter.ToString(sha.ComputeHash(file)).Replace("-", ""), row.Substring(0,64)),
-                        "Компонент программы изменён. Повторите обновление из трея.");
+                        "Компонент програми змінено. Повторіть оновлення з меню в треї.");
         }
 #endif
         foreach (var name in new[] { Program, Remover, "apex_license.py" })
         {
             var file = new FileInfo(Path.Combine(dir, name));
-            Require(file.Exists && file.Length > 0, "В архиве отсутствует " + name);
+            Require(file.Exists && file.Length > 0, "В архіві немає " + name);
         }
         // Validate dependencies before stopping the previous installation.
         var probe = new ProcessStartInfo(Path.Combine(dir, @"py\python.exe"),
@@ -174,14 +174,14 @@ internal static class Setup
         using (var child = Process.Start(probe)) {
             if (!child.WaitForExit(60000)) {
                 child.Kill();
-                throw new IOException("Проверка голосового движка заняла больше минуты.");
+                throw new IOException("Перевірка синтезатора мовлення тривала понад хвилину.");
             }
             if (child.ExitCode != 0) {
                 if (!quiet && !File.Exists(Path.Combine(Environment.SystemDirectory, "msvcp140.dll")) &&
-                    MessageBox.Show("Для голосов нужен Microsoft Visual C++ x64. Открыть страницу Microsoft? После установки повторите запуск.",
+                    MessageBox.Show("Для голосів потрібен Microsoft Visual C++ x64. Відкрити сторінку Microsoft? Після встановлення повторіть запуск.",
                         Product, MessageBoxButtons.YesNo) == DialogResult.Yes)
                     Process.Start(new ProcessStartInfo("https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist") { UseShellExecute = true });
-                throw new IOException("Не удалось загрузить модули сервера. Проверьте Microsoft Visual C++ x64 и повторите установку.");
+                throw new IOException("Не вдалося завантажити модулі сервера. Перевірте Microsoft Visual C++ x64 і повторіть встановлення.");
             }
         }
         File.WriteAllText(Path.Combine(dir, Marker), Signature);
@@ -204,7 +204,7 @@ internal static class Setup
             }
             Thread.Sleep(180);
         }
-        throw new IOException("Завершите Apex Radio через значок в трее и повторите попытку.");
+        throw new IOException("Закрийте Apex Radio через значок у треї та повторіть спробу.");
     }
 
     static bool HasStartup()
@@ -338,12 +338,12 @@ internal static class Setup
                 MinimizeBox = false, FormBorderStyle = FormBorderStyle.FixedDialog })
         {
             var label = new Label { Left = 22, Top = 22, Width = 440, Height = 65,
-                Text = uninstall ? "Удалить Apex Radio? Заезды, настройки и голоса сохранятся."
-                    : "Голосовой тренер для Gran Turismo 7\nПробный период — 15 дней с первой установки.\n" + target };
+                Text = uninstall ? "Видалити Apex Radio? Заїзди, налаштування та голоси збережуться."
+                    : "Голосовий тренер для Gran Turismo 7\nПробний період — 15 днів із першого встановлення.\n" + target };
             var startup = new CheckBox { Left = 22, Top = 90, Width = 440, Checked = autoStart,
-                Text = "Запускать при входе в Windows", Visible = !uninstall };
+                Text = "Запускати під час входу у Windows", Visible = !uninstall };
             var action = new Button { Left = 310, Top = 140, Width = 150, Height = 32,
-                Text = uninstall ? "Удалить" : Directory.Exists(target) ? "Обновить" : "Установить" };
+                Text = uninstall ? "Видалити" : Directory.Exists(target) ? "Оновити" : "Встановити" };
             var progress = new ProgressBar { Left = 22, Top = 90, Width = 438,
                 Style = ProgressBarStyle.Marquee, Visible = false };
             form.Controls.AddRange(new Control[] { label, startup, action, progress });
@@ -355,7 +355,7 @@ internal static class Setup
                 autoStart = startup.Checked;
                 startup.Visible = false;
                 progress.Visible = true;
-                label.Text = uninstall ? "Удаление программы…" : "Подготовка Apex Radio…";
+                label.Text = uninstall ? "Видалення програми…" : "Підготовка Apex Radio…";
                 var worker = new Thread(() =>
                 {
                     Exception problem = null;
@@ -383,7 +383,7 @@ internal static class Setup
         {
             Parse(args);
 #if COMPACT
-            Require(update, "Запустите обновление из меню сервера Apex Radio. Для новой установки используйте ApexRadioSetup.exe.");
+            Require(update, "Запустіть оновлення з меню сервера Apex Radio. Для нового встановлення використовуйте ApexRadioSetup.exe.");
 #endif
             ValidateOwner();
             if (uninstall && Same(Path.GetDirectoryName(Application.ExecutablePath), target))
@@ -398,7 +398,7 @@ internal static class Setup
             bool acquired;
             using (var gate = new Mutex(true, isolated ? @"Local\ApexRadio.TestSetup" : @"Local\ApexRadio.Setup", out acquired))
             {
-                Require(acquired, "Установщик Apex Radio уже запущен.");
+                Require(acquired, "Інсталятор Apex Radio вже запущено.");
                 if (quiet) { Apply(); return 0; }
                 Application.EnableVisualStyles();
                 Dialog();

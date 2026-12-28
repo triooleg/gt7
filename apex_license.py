@@ -144,4 +144,21 @@ if __name__ == '__main__':
     except Exception:
         value = dict(allowed=False, status='storage_error', failures=0, expires_at=0, success=False,
                      message='Проверьте доступ к папке лицензии.')
+    # The native Windows shell is Ukrainian. The web API keeps both UI languages.
+    messages = {
+        UNAVAILABLE: 'Сервер ліцензій недоступний. Перевірте з’єднання й повторіть спробу.',
+        ERRORS['expired']: 'Строк дії ліцензії минув.',
+        ERRORS['revoked']: 'Ліцензію відкликано.',
+        ERRORS['invalid']: 'Неправильний код ліцензії.',
+        ERRORS['bound']: 'Код уже прив’язано до іншої інсталяції.',
+        'Пробные 15 дней закончились. Введите код лицензии.': 'Пробні 15 днів закінчилися. Введіть код ліцензії.',
+        'Три проверки не пройдены. Проверьте лицензию. ': 'Три невдалі перевірки. Перевірте ліцензію. ',
+        'Лицензия подтверждена.': 'Ліцензію підтверджено.',
+        'Пробный период — 15 дней.': 'Пробний період — 15 днів.',
+        'Проверьте доступ к папке лицензии.': 'Перевірте доступ до папки ліцензії.',
+    }
+    for source, translation in messages.items():
+        value['message'] = value['message'].replace(source, translation)
+    if value['status'] == 'warning' and value['success']:
+        value['message'] = f"Перевірку не пройдено ({value['failures']} з 3). Повтор через 3 години."
     print(json.dumps(value))

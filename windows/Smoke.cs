@@ -11,6 +11,14 @@ class Smoke {
     static object Get(string field){
         return app.GetField(field,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(window);
     }
+    static void CheckLabels(){
+        foreach(Control c in window.Controls){
+            if(!(c is Button||c is Label)||c.Text.Length==0)continue;
+            var size=TextRenderer.MeasureText(c.Text,c.Font,c.ClientSize,TextFormatFlags.WordBreak);
+            if(size.Height>c.ClientSize.Height||size.Width>c.ClientSize.Width)
+                throw new Exception("Clipped control: "+c.GetType().Name);
+        }
+    }
     static void CheckLink(bool online){
         var link=(LinkLabel)Get("address");
         if(link.Enabled!=online||((Button)Get("copyAddress")).Enabled!=online||
@@ -82,28 +90,30 @@ class Smoke {
             if(stage==0 && (string)Get("state")=="running" && ((Button)Get("panel")).Enabled &&
                ((Label)Get("pin")).Text.Length==6 && tray.Visible && !(bool)Get("checking")){
                 var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+                CheckLabels();
                 CheckBindings();
                 var refresh=app.GetMethod("UpdateState",flags);
                 var pending=app.GetField("pending",flags);
                 tray.Visible=false;
                 pending.SetValue(window,"99.0.0");
                 refresh.Invoke(window,new object[]{null});
-                const string title="Обновить до v99.0.0";
+                const string title="Оновити до v99.0.0";
                 if(tray.Icon!=Get("update")||!tray.Text.Contains("99.0.0")||
                     ((ToolStripMenuItem)Get("menuUpdate")).Text!=title||
                     ((Button)Get("upgrade")).Text!=title)throw new Exception("Update badge");
-                refresh.Invoke(window,new object[]{"Загрузка…"});
+                refresh.Invoke(window,new object[]{"Завантаження…"});
+                CheckLabels();
                 if(!((Button)Get("upgrade")).Text.Contains(title)||
                    !((ToolStripMenuItem)Get("menuUpdate")).Text.Contains(title))throw new Exception("Lost update number");
                 pending.SetValue(window,"");
                 refresh.Invoke(window,new object[]{null});
-                if(tray.Icon!=Get("normal")||((Button)Get("upgrade")).Text!="Обновить")throw new Exception("Stale update badge");
+                if(tray.Icon!=Get("normal")||((Button)Get("upgrade")).Text!="Оновити")throw new Exception("Stale update badge");
                 if(!((Button)Get("licenseButton")).Enabled||!((ToolStripMenuItem)Get("menuLicense")).Enabled||
                    !File.Exists(Path.Combine(args[1],"license-start")))throw new Exception("License profile");
                 power.PerformClick();
                 CheckLink(false);
                 if(Get("host")!=null||!File.Exists(flag)||((Button)Get("panel")).Enabled||
-                   button.Text!="Запустить сервер"||button.Text!=power.Text)throw new Exception("Stop");
+                   button.Text!="Запустити сервер"||button.Text!=power.Text)throw new Exception("Stop");
                 app.GetField("seconds",flags).SetValue(window,14);
                 app.GetMethod("Pulse",flags).Invoke(window,null);
                 if((bool)Get("changing")||Get("host")!=null)throw new Exception("Unexpected restart");
@@ -117,7 +127,7 @@ class Smoke {
                 result=0;
             }else if(stage==1 && Get("host")!=null && (string)Get("state")=="waiting" && button.Enabled&&
                      ((Label)Get("pin")).Text.Length==6){
-                if(button.Text!="Остановить сервер"||power.Text!=button.Text)throw new Exception("Power state");
+                if(button.Text!="Зупинити сервер"||power.Text!=button.Text)throw new Exception("Power state");
                 PairLoopback();stage=2;return;
             }else if(stage==2 && ((Button)Get("unpairButton")).Enabled){
                 CheckLink(true);
