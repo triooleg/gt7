@@ -6,7 +6,7 @@ import re
 from aiohttp import web, WSMsgType
 from adapter import Decoder
 from capture import Recorder
-from race_position import rank_line
+from race_position import grid_pair, rank_line
 from debrief import BrakeHold
 from exercises import Exercises, phrase as exercise_phrase
 from race_audio import RaceAudio
@@ -204,6 +204,8 @@ class Race(asyncio.DatagramProtocol):
         self.arrivals = collections.deque(maxlen=200)
         self.audio = {}
         self.voice_task = None
+        self.grid_candidate = None
+        self.grid_audio = {}
         self.pending = None
         self.recent_result = None
         self.lap_pending = None
@@ -326,6 +328,34 @@ class Race(asyncio.DatagramProtocol):
                         and self.frame.get("lap") == event.get("lap", -1) + 1)
         return generation == self.generation and self.state() == "running"
 
+    def prepare_grid(self, f, now):
+        rank, cars = grid_pair(f.get("gridPosition"), f.get("totalCars"))
+        if f.get("state") != "running" or f.get("lap") != 0 or not cars or cars <= 2:
+            self.grid_candidate = None
+            return
+        pair = (rank, cars)
+        if not self.grid_candidate or self.grid_candidate[0] != pair:
+            self.grid_candidate = pair, now
+            return
+        if now - self.grid_candidate[1] < 1 or not self.clients:
+            return
+        # Only prepare speech. The live grid tracker must still confirm the rank.
+        names = {client_voice(q, {"kind": "grid"}) for q in self.clients.values()}
+        for name in names:
+            if name not in self.voices:
+                continue
+            prev = self.grid_audio.get(name)
+            if prev and (prev[0] == rank or not prev[1].done()):
+                continue
+            self.grid_audio[name] = rank, asyncio.create_task(self.grid_clip(name, rank))
+
+    async def grid_clip(self, name, rank):
+        try:
+            return await asyncio.to_thread(spoken, self.voices[name], f"Старт. Место {rank}.")
+        except Exception:
+            logging.exception("Grid TTS")
+            return None
+
     async def render_voice(self, e, generation, since, name):
         key = e["id"] if name == "denis" else name + "-" + e["id"]
         brief = moving_lap_call(e) if e.get("kind") == "lap_result" and self.state() == "running" else None
@@ -334,10 +364,16 @@ class Race(asyncio.DatagramProtocol):
         if rank:
             line = f"Старт. Место {rank}." if e["kind"] == "grid" else rank_line(rank, e.get("delta", 0))
         try:
-            audio = await asyncio.wait_for(
-                asyncio.to_thread(spoken, self.voices[name], line),
-                12 if e.get("kind") in ("lap_result", "fuel", "position", "pit_stop", "tyre_life") else 4,
-            )
+            cached = self.grid_audio.pop(name, None) if e.get("kind") == "grid" else None
+            audio = None
+            if cached and cached[0] == rank:
+                audio = await asyncio.wait_for(asyncio.shield(cached[1]), 6)
+            if not audio:
+                audio = await asyncio.wait_for(
+                    asyncio.to_thread(spoken, self.voices[name], line),
+                    12 if e.get("kind") in ("lap_result", "fuel", "position", "pit_stop", "tyre_life")
+                    else 6 if e.get("kind") == "grid" else 4,
+                )
         except Exception:
             logging.exception("TTS")
             audio = None
@@ -457,6 +493,8 @@ class Race(asyncio.DatagramProtocol):
             f["pitActive"] = True
         self.engine.feed(f, now)
         if source == "live" and not self.replay:
+            if f.get("lap") == 0 or self.grid_candidate:
+                self.prepare_grid(f, now)
             self.hold.update(f, now)
         if self.engine.sid and f["state"] == "pause" and f["lap"] == self.engine.lap:
             f["sid"] = self.engine.sid

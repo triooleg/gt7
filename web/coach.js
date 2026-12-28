@@ -539,7 +539,18 @@ class TrackGuide {
       const move=f.pos.map((x,i)=>x-prev.pos[i]),dist=Math.hypot(...move);
       const dot=move.reduce((n,x,i)=>n+x*prev.unit[i],0);
       const elapsed=t-prev.time+(this.loop&&t-prev.time < -this.g.duration/2?this.g.duration:0);
-      if(!(dt>0&&dt<=direction.gap)||dist>dt*f.speed/2+3){this.reset();return}
+      if(!(dt>0&&dt<=direction.gap)){this.reset();return}
+      // A burst of UDP frames compresses receive time. Check both measured
+      // distances and headings against the console cadence before keeping lock.
+      const cadenceOK=()=>{
+        const packets=f.seq-prev.seq,seconds=packets/60;
+        return this.locked&&!crossingLap&&this.g.version==='learned1'&&
+          Number.isInteger(packets)&&packets>=2&&packets<=10&&
+          dt<seconds&&seconds-dt<=.12&&Math.abs(f.speed-prev.speed)<12&&
+          f.mono>prev.mono&&Math.abs(f.mono-prev.mono-dt)<.01&&
+          this.follows({...prev,elapsed:f.t-seconds,mono:f.mono-seconds},f,point);
+      };
+      if(dist>dt*f.speed/2+3&&!cadenceOK()){this.reset();return}
       if(!crossingLap&&this.locked&&dist<.001){this.suspend();return}
       // A single doubtful frame blocks cues. Only sustained backward travel
       // discards learning from this fragment and stops audio already playing.
@@ -554,7 +565,7 @@ class TrackGuide {
       const timeJump=elapsed>dt*2.2+.12;
       if(ds<=0||dot<alignment*dist||elapsed<0||
          (merging&&(point.d>=prev.offset||Math.abs(ds-dist)>.2*dist+.25))||
-         (timeJump&&!(this.locked&&elapsed<=.35&&this.follows(prev,f,point)))){
+         (timeJump&&!(this.locked&&elapsed<=.35&&(this.follows(prev,f,point)||cadenceOK())))){
         this.pulseRun=null;this.driver?.reset();this.locked=false;this.good=0;this.split=this.delta=null;this.quiet=false;
         if(this.travel>0)this.travel=0;
       }
@@ -693,7 +704,10 @@ class TrackGuide {
       // the deadline on confirmed pressure decay, not a fixed lap time.
       const trail=easing&&relay&&released&&prev.brake-f.brake>=6&&full.t-gas.t>1.5&&
         gas.t-release.t<.9&&f.speed<=g.path[this.index][5]+8;
+      const compact=easing&&relay&&released&&full.t-gas.t<.3&&t>=release.t&&
+        this.driver.surface==='dry'&&f.speed<=g.path[this.index][5]+8&&prev.brake-f.brake>=5;
       const gasLead=trail?Math.max(plannedGasLead,lead.transport+1.5):
+        compact?Math.max(plannedGasLead,Math.min(baseGas+.28,lead.transport+.97)):
         earlyExit?Math.min(plannedGasLead+.36,1.25+lead.transport):
         easing?Math.max(plannedGasLead,Math.min(baseGas+.18,(lead.transport||0)+.97)):plannedGasLead;
       const inside=relay&&released&&predict&&t>=release.t&&f.brake<2&&prev.brake<2&&
@@ -730,8 +744,11 @@ class TrackGuide {
       for(const m of z.marks){
         let advance=m===br?brakeLead:m===release?releaseLead:m===full?fullLead+boost:
           f.brake>=60?baseGas:Math.min(gasLead,Math.max(baseGas,eta(gas.t)));
-        if(relay&&predict&&m===full&&f.gas<20&&full.t-gas.t<.65&&!inside&&f.brake<2)
-          advance-=(1-f.gas/20)*Math.min(.27,Math.max(0,advance-lead.transport-.24));
+        if(relay&&predict&&m===full&&f.gas<20&&full.t-gas.t<.65&&!inside&&f.brake<2){
+          const cautious=advance-(1-f.gas/20)*Math.min(.27,Math.max(0,advance-lead.transport-.24));
+          const squeeze=f.gas>=2&&prev.gas>0&&f.gas>=prev.gas&&prev.brake<2&&t>=release.t&&this.driver.surface==='dry';
+          advance=squeeze?clamp(eta(m.t),cautious,advance):cautious;
+        }
         const exit=this.exiting&&m===br&&!this.wide&&this.driver?.exitBrake(z,f,point.s,advance);
         let wait=(exit?exit.seconds-age:eta(m.t))-advance;
         let arcTriggered=false;
@@ -808,6 +825,8 @@ class TrackGuide {
           if(room<length(key)+pedalGap)key='quick';
         }
         // Suppress a redundant call if the pedal will already be down at playback.
+        if(m===full&&relay&&rising&&f.gas>=15&&f.gas<25&&prev.gas>=5&&
+           f.brake<2&&prev.brake<2&&projected>=95){skip('gas');continue}
         if(m===full&&relay&&rising&&f.gas>=25&&f.gas<40&&full.t-gas.t>1.5&&
            projected+(f.gas-prev.gas)*.15/Math.max(.016,dt)>=95){skip('gas');continue}
         if(m===full&&(f.gas>=95||g.version==='learned1'&&f.gas>=25&&projected>=95||predict&&f.gas>=50&&f.gas>prev.gas&&

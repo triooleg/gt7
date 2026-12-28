@@ -449,6 +449,30 @@ class VoiceLogTests(unittest.IsolatedAsyncioTestCase):
 
 
 class VoiceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_grid_clip_ready_before_start_and_bound_to_rank(self):
+        r = server.Race()
+        q = server.asyncio.Queue()
+        q.roles = {"spotter": None}
+        r.clients["driver"] = q
+        calls = []
+        r.voices = {"denis_uk": SimpleNamespace(wav=lambda line: calls.append(line) or line.encode())}
+        r.state = lambda: "running"
+        f = dict(state="running", lap=0, gridPosition=7, totalCars=12)
+        r.prepare_grid(f, 0)
+        r.prepare_grid(f, 2)
+        self.assertFalse(r.grid_audio)
+        q.roles["spotter"] = "denis_uk"
+        for rank in (7, 6):
+            r.prepare_grid(f, 3)
+            r.prepare_grid(f, 4)
+            await r.grid_audio["denis_uk"][1]
+            self.assertTrue(q.empty())
+            e = dict(id="grid", kind="grid", position=rank, text="", ttl=9)
+            await r.render_voice(e, r.generation, server.clock(), "denis_uk")
+            self.assertTrue(q.get_nowait()[0]["audio"])
+            self.assertEqual(r.audio["denis_uk-grid"], f"Старт. Место {rank}.".encode())
+        self.assertEqual(calls, ["Старт. Место 7.", "Старт. Место 7.", "Старт. Место 6."])
+
     async def test_lap_survives_simultaneous_pit_call(self):
         r = server.Race()
         r.clients["driver"] = object()

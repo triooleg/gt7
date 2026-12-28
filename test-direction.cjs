@@ -20,6 +20,15 @@ function run(points=straight,zones=[]){
   }
   return {guide,tick,calls};
 }
+// A short receive interval is credible only with matching console sequence,
+// speed, distance and heading. An actual jump must still drop lock.
+for(const [packets,meters,locked] of [[6,4,true],[2,4,false],[6,9,false]]){
+  const {guide,tick}=run();
+  guide.g.version='learned1';
+  for(let i=0;i<=10;i++)tick(straight[i],{seq:3*i});
+  assert(guide.locked);
+  assert.equal(tick([20+meters,0,0],{seq:30+packets,t:.503,mono:.503}),locked);
+}
 {
   const {tick,calls}=run(straight,[zone]);
   for(let i=0;i<50;i++)assert.equal(tick([150-2*i,0,0]),false);
