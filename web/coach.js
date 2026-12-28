@@ -743,8 +743,25 @@ class TrackGuide {
         f.brake<2&&prev.brake<2&&full.t-gas.t>1.5&&gas.t-release.t<.9&&
         f.speed<=full.v&&f.gas<90&&!this.wide&&!this.exiting&&!crossingLap&&this.driver?.canAdvance(f,lead,true);
       const extension=sustained?(f.gas>=70&&full.t-gas.t>3 ? .76 : .6):0;
-      const boost=(predict||sustained)&&free&&f.brake<2?
-        clamp(eta(full.t)-fullLead,0,Math.max(learned,extra,rush?.42:0,extension)):0;
+      // On a clean, fast opening the first pedal movement may be the last
+      // usable sample before the sound would arrive behind the driver.
+      const clearExit=relay&&free&&released&&t>=release.t&&f.brake<2&&prev.brake<10&&
+        this.sent.has(f.lap+':'+z.n+':'+gas.key)&&!this.wide&&!this.exiting&&!crossingLap;
+      // After a lock-up, only restore a cue when all four wheels are
+      // rolling again. The longer cooldown still applies to pace planning.
+      const recovered=clearExit&&this.driver?.enabled&&this.driver.progress&&lead.autoGas!==false&&
+        f.t<this.driver.slipUntil&&!this.driver.gripBlocked(f)&&
+        !f.offTrack&&!f.trafficConfirmed&&!f.pitActive&&!f.pitExit&&f.speed<=full.v;
+      const squeezeExit=clearExit&&f.gas<45&&f.gas>=prev.gas&&
+        (f.gas>0||prev.brake>=2||f.t-this.driver?.hardAt<.65)&&
+        (predict||recovered);
+      const reactionRoom=squeezeExit?clamp(fullLead-lead.transport,0,.55):0;
+      const boost=(predict||sustained||squeezeExit)&&free&&f.brake<2?
+        clamp(eta(full.t)-fullLead,0,Math.max(learned,extra,rush?.42:0,extension,reactionRoom)):0;
+      // A downshift under pressure can precede the real exit. Recheck the
+      // brake during the reaction part of the lead, never the transport part.
+      const retryExit=relay&&predict&&released&&t>=br.t&&f.brake>=5&&full.t-gas.t>length('quick')+.1&&
+        f.t-this.driver.hardAt<1.2&&f.speed<=g.path[this.index][5]+15;
       const room=interval-boost;
       const gap=(gas.t-release.t)*ratio+releaseLead-gasLead+Math.min(0,room);
       // A late frame and changing speed under braking can eat into this gap.
@@ -768,12 +785,32 @@ class TrackGuide {
             advance=arrival-age;wait=0;arcTriggered=true;
           }
         }
-        if(m===full&&relay&&predict&&!free&&this.gasEnd.at>f.mono+age+Math.max(0,wait)+.07&&wait>=0)continue;
+        if(m===full&&relay&&!free&&wait>=-grace&&wait<=.09){
+          const pause=this.gasEnd.at+.05-f.mono-age;
+          if(pause>.09)continue;
+          wait=Math.max(wait,pause);
+        }
         const tag=f.lap+':'+z.n+':'+m.key;
         if(wait>.09||this.sent.has(tag))continue;
         this.sent.add(tag);
         const skip=reason=>this.onSkip?.({key:m.key,id:tag,lap:f.lap,zone:z.n,target:m.t,lead:advance},reason,f,age);
         const blocked=this.held.get(tag);
+        // A falling brake that is still well above zero delays the physical
+        // throttle point. Credit at most one scheduling window, and only
+        // when measured pressure decay supports that much time.
+        const releaseTime=m===gas&&retryExit&&prev.brake>f.brake&&f.brake>=30?
+          clamp(f.brake*(f.mono-prev.mono)/(prev.brake-f.brake)-age,0,.09):0;
+        if(m===gas&&retryExit&&eta(gas.t)+releaseTime>=lead.transport&&
+           (f.brake>=60||f.brake>prev.brake+3||f.t-this.driver.lastDrive<Math.min(.25,lead.transport))){
+          this.sent.delete(tag);this.held.set(tag,'release');continue;
+        }
+        if(blocked==='release'){
+          if(!retryExit||f.brake>=60||prev.brake-f.brake<3||f.gas>=3||
+             eta(gas.t)+releaseTime<lead.transport){
+            this.held.delete(tag);skip('brake');continue;
+          }
+          advance=eta(gas.t)+releaseTime;wait=0;
+        }
         this.held.delete(tag);
         if(blocked&&wait<0){skip(blocked);continue}
         if(!Number.isFinite(wait)||wait < (this.exiting&&m===br?0:-grace)){skip('late');continue}
@@ -834,8 +871,8 @@ class TrackGuide {
           if(room<length(key)+pedalGap)key='quick';
         }
         // Suppress a redundant call if the pedal will already be down at playback.
-        if(m===full&&relay&&rising&&f.gas>=15&&f.gas<25&&prev.gas>=5&&
-           f.brake<2&&prev.brake<2&&projected>=95){skip('gas');continue}
+        if(m===full&&relay&&rising&&f.gas>=10&&projected>=95&&f.brake<2&&prev.brake<2&&
+           (predict||recovered||f.gas>=15&&f.gas<25&&prev.gas>=5)){skip('gas');continue}
         if(m===full&&relay&&rising&&f.gas>=25&&f.gas<40&&full.t-gas.t>1.5&&
            projected+(f.gas-prev.gas)*.15/Math.max(.016,dt)>=95){skip('gas');continue}
         if(m===full&&(f.gas>=95||g.version==='learned1'&&f.gas>=25&&projected>=95||predict&&f.gas>=50&&f.gas>prev.gas&&
@@ -857,8 +894,8 @@ class TrackGuide {
         const earlyGas=m===gas&&f.gas<3&&f.brake<60&&prev.brake>=f.brake&&
           (easing||gasLead>baseGas+.15&&(f.gas>0||deficit>5));
         const earlyFull=m===full&&opening&&f.brake<2&&boost>.15&&deficit>5;
-        const urgent=m===full&&sustained||predict&&(earlyGas||earlyFull||m===full&&rush||m===gas&&earlyExit);
-        if(relay&&wait>0&&urgent){advance+=wait;wait=0}
+        const urgent=m===full&&(sustained||squeezeExit)||predict&&(earlyGas||earlyFull||m===full&&rush||m===gas&&earlyExit);
+        if(relay&&wait>0&&urgent&&(m!==full||free)){advance+=wait;wait=0}
         if(m===release)this.releaseEnd={lid:f.lid,at:f.mono+age+Math.max(0,wait)+length(key)};
         if(m===gas)this.gasEnd={lid:f.lid,at:f.mono+age+Math.max(0,wait)+length(key)};
         return {key,id:tag,lap:f.lap,zone:z.n,target:exit?.t??m.t,lead:advance,wait:Math.max(0,wait),priority:4};

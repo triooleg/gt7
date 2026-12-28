@@ -277,3 +277,42 @@ console.log('Exit prediction, release spacing and throttle suppression OK');
   d.rolling.start=3.5;
   assert(!d.canAdvance(f,lead,true));
 }
+{
+  // The first gas deadline falls under heavy braking. The next frames
+  // show a genuine release with time left for Discord to carry the cue.
+  function exit(delay,mode){
+    const lead={autoGas:mode!=='off',transport:delay,gas:.55+delay,full:.55+delay,brake:.48+delay};
+    const {trainer,timing,step}=trial(g,lead);
+    if(mode==='wet')trainer.driver.surface='wet';
+    for(let i=18;i<100;i++){
+      const brake=i<48?0:i<65?85:i===65?50:i===66?25:0;
+      step(i,{brake,gas:i>=72?30:0,trafficConfirmed:mode==='traffic'});
+    }
+    return timing;
+  }
+  for(const delay of [.33,.37]){
+    const cues=exit(delay,'clear');
+    const gas=cues.find(c=>c.key==='gas'||c.key==='quick');
+    assert.equal(gas?.i,65);
+    assert.equal(gas.wait,0);
+    assert.equal(cues.filter(c=>c.key==='brake').length,1);
+    const full=cues.find(c=>c.key==='full');
+    assert(full&&full.i/20+full.wait>=gas.i/20+duration[gas.key]+.049);
+    for(const mode of ['wet','off','traffic'])
+      assert(!exit(delay,mode).some(c=>c.key==='gas'||c.key==='quick'));
+  }
+}
+{
+  // Early throttle on an exit where the gas call was suppressed.
+  function opening(autoGas,trafficConfirmed){
+    const lead={autoGas,transport:.33,brake:.81,gas:.88,full:.88};
+    const {step,timing}=trial(g,lead);
+    for(let i=18;i<100;i++){
+      const brake=i<50||i>=74?0:80;
+      step(i,{brake,gas:i<75?0:5,trafficConfirmed});
+    }
+    return timing.find(c=>c.key==='full');
+  }
+  assert(opening(true,false).i<opening(false,false).i);
+  assert.equal(opening(true,true).i,opening(false,false).i);
+}
