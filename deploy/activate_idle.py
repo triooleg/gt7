@@ -31,7 +31,7 @@ def activate():
     if not idle():
         return False
     for path in Path("stage").rglob("*"):
-        if path.is_file() and (path.name in ("VERSION", "cars.json", "CARS_NOTICE.md") or path.suffix in (".py", ".js", ".html", ".css", ".webmanifest", ".png", ".svg")):
+        if path.is_file() and (path.name in ("VERSION", "cars.json", "CARS_NOTICE.md", "LAME-NOTICE.txt") or path.suffix in (".py", ".js", ".html", ".css", ".webmanifest", ".png", ".svg")):
             dest = Path("src") / path.relative_to("stage")
             new = dest.with_suffix(".update")
             shutil.copy2(path, new)
