@@ -49,7 +49,7 @@ function createDashboard({root,q,put,refresh,fmt}){
  function fallback(){
   if(failed)return;
   failed=true;select.value='classic';select.disabled=true;configure(false);
-  console.warn('Homecat 80 · классическая панель');
+  console.warn('Apex Radio · классическая панель');
  }
  function paint(m,x,c,u){
   const {f,z,mark,pt}=x;
@@ -184,7 +184,7 @@ main>section{display:contents}
 main>header{grid-area:head;display:grid;grid-template-columns:minmax(0,1fr) auto repeat(3,44px);grid-template-rows:44px 44px;gap:0;border:none}
 main header button,main #wait31 button{min-height:44px;min-width:44px}
 main header .logo{grid-area:1/1;gap:.28em;font-size:clamp(14px,4.55vw,19px)}
-main .logo svg{width:1.72em}
+main .logo img{height:auto;width:1.72em}
 main #link{grid-area:1/2;margin-right:3px;font-size:11px;padding:.4em .62em;color:var(--green);background:#151d20;max-width:24vw;line-height:1.12;gap:.4em;white-space:normal;text-align:center}
 main #link:before{flex:none}
 main #toggle{grid-area:1/3}
@@ -272,7 +272,7 @@ main #wait31 button{background:var(--green);color:#101709;padding:0 1.2em}
 @media(max-width:365px){
  main[data-screen]{--pad:8px;--gap:6px;padding-inline:max(6px,env(safe-area-inset-left)) max(6px,env(safe-area-inset-right))}
  main #link{font-size:10px;max-width:21vw;padding:.3em}
- main .logo svg{width:1.48em}
+ main .logo img{height:auto;width:1.48em}
  main article:not(.core) small,main .target small,main #result,main #zone{font-size:10px}
  main #quickCoach,main #restoreSound{font-size:11px;max-width:46%;padding:0 4px}
  main .title{gap:4px}

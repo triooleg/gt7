@@ -1,0 +1,27 @@
+// Bootstrap 5.3.3, Sass 1.83.4. Build instructions in PROJECT_MAP.md.
+@import "functions";
+$primary:#beff46;
+$body-color:#edf2f6;
+$body-bg:#10161b;
+$input-border-color:#35424c;
+$input-focus-border-color:$primary;
+$input-focus-box-shadow:0 0 0 .15rem rgba($primary,.16);
+$form-check-input-checked-color:#0d1418;
+$form-switch-color:#a6b1be;
+$form-select-indicator-color:#b6c2ce;
+$enable-dark-mode:false;
+$enable-validation-icons:false;
+@import "variables";
+@import "variables-dark";
+@import "maps";
+@import "mixins";
+#raceSettings {
+ --bs-border-width:1px; --bs-border-color:#34424c; --bs-border-radius:.7rem;
+ --bs-body-color:#edf2f6; --bs-body-bg:#10161b; --bs-emphasis-color:#fff;
+ --bs-secondary-bg:#29343d; --bs-secondary-color:#a8b6c4;
+ @import "forms/form-control";
+ @import "forms/form-select";
+ @import "forms/form-check";
+ @import "forms/form-range";
+ @import "buttons";
+}

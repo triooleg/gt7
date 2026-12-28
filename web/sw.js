@@ -5,8 +5,8 @@ self.addEventListener('fetch',event=>{
   if(r.mode!=='navigate'||new URL(r.url).pathname!=='/')return;
   event.respondWith(fetch(r).catch(()=>new Response(`<!doctype html><html lang="ru">
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Homecat 80</title><body style="background:#101216;color:white;font:18px system-ui;padding:12vh 8vw">
-    <h1>Homecat 80</h1><p>Нет связи с минисервером. Подключитесь к домашней сети Wi-Fi.</p>
+    <title>Apex Radio</title><body style="background:#101216;color:white;font:18px system-ui;padding:12vh 8vw">
+    <h1>Apex Radio</h1><p>Нет связи с минисервером. Подключитесь к домашней сети Wi-Fi.</p>
     <a style="color:#c0fc45" href="/">Повторить подключение</a><script>
     let language;
     try{language=sessionStorage.getItem('hc80.cockpit.v1.language')}catch{}

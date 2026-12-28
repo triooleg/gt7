@@ -139,7 +139,7 @@ window.StrategyView=(()=>{
 
   function create(raceView,openPanel){
     const root=document.createElement('section');
-    root.id='strategyView';
+    root.id='strategyView';root.className='teamCard';
     root.innerHTML=`<style>
      #strategyView{margin:8px 0;padding:8px 0;border-bottom:1px solid #35434b}
      #strategyView label:not(.check){display:grid;gap:4px;min-width:0;margin:6px 0;font-size:14px}
@@ -151,6 +151,7 @@ window.StrategyView=(()=>{
      #strategyView #strategyApply{margin:10px 0;width:100%;background:var(--lime);color:#0d1519}
      #strategyView #strategyNotice{color:#ffd88f}
     </style>${cardStyle}
+    <h3 data-icon="track">Стратегия гонки</h3>
     <div id="strategyEconomy"></div>
     <label class="check"><input type="checkbox" id="strategyEnabled">Расширенная стратегия</label>
     ${planHelp}

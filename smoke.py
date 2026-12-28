@@ -39,7 +39,7 @@ async def smoke():
                 assert manifest.content_type == "application/manifest+json"
                 config = await manifest.json(content_type=None)
                 assert config["display"] == "standalone" and config["start_url"] == "/"
-                for name in ["icon-180.png","icon-192.png","icon-512.png","sw.js","install.js","race.js","race-model.js","race-context.js","dashboard.js"]:
+                for name in ["remote.css","bootstrap.css","remote.js","panel.js","icon-180.png","icon-192.png","icon-512.png","sw.js","install.js","race.js","race-model.js","race-context.js","dashboard.js"]:
                     asset = await c.get(u + "/" + name)
                     assert asset.status == 200 and len(await asset.read()) > 200
                 assert (await c.get(u + "/appXjs")).status == 404

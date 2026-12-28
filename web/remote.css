@@ -1,0 +1,113 @@
+/* Apex Radio · the mobile remote uses the scoped Bootstrap forms bundle. */
+.apexBrand{display:flex;align-items:center;gap:9px;text-align:left;white-space:nowrap;font:italic 900 21px/1 Arial,sans-serif;letter-spacing:-.8px}
+.apexBrand img{border-radius:12px;background:#05080a}
+.apexBrand em{color:#c1ff35}
+.apexBrand small{display:block;color:#bbc8d3;font:500 12px/1.4 system-ui,sans-serif;letter-spacing:0;margin-top:3px}
+#raceSettings{--lime:#c2fc46;--card:#161e25;--line:#2a3641;--soft:#a8b8c6;
+ width:min(100vw,510px);max-width:100vw;height:min(100dvh,900px);max-height:100dvh;
+ border:none;border-radius:22px;background:#0a1016;font:15px/1.38 system-ui,sans-serif;
+ color:#f4f7fa;box-sizing:border-box}
+#raceSettings *{box-sizing:border-box;min-width:0}
+#raceSettings .srOnly{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;margin:0}
+#raceSettings .panelHead{padding:calc(11px + env(safe-area-inset-top)) 15px 10px;gap:6px}
+#raceSettings .apexBrand{flex:1}
+#raceSettings .panelHead button{width:42px;height:44px;padding:0;display:grid;place-items:center;background:#19232c;border-radius:14px;flex:none}
+#raceSettings .panelHead svg{color:white}
+#raceSettings #searchSettings{margin:0 14px 8px;padding:3px;max-height:38dvh;overflow:auto;flex-shrink:0}
+#raceSettings #matches button{display:block;width:100%;text-align:left;background:transparent;border-bottom:1px solid var(--line);border-radius:0}
+#raceSettings .panelTabs{border-radius:14px;background:#18212a;margin:0 14px 4px;padding:4px}
+#raceSettings .panelTabs button{min-height:44px;font-weight:650;font-size:15px;border-radius:11px}
+#raceSettings .panelTabs button[aria-pressed=true]{background:var(--lime);color:#12190a}
+#raceSettings #panelBody{padding:8px 14px 15px;scrollbar-width:thin;scrollbar-color:#455466 transparent}
+#panelBody :is(#config,#training){padding:0;margin:0;border:none;background:none}
+#panelBody :is(.teamCard,#discordControl,#racePage>details,:where(#referenceSlot:has(#candidate:not([hidden])))){
+ border:1px solid var(--line);border-radius:18px;background:var(--card);padding:14px;margin:0 0 12px;overflow-wrap:anywhere}
+#raceSettings #panelBody :is(#discordControl,#racePage>details){padding-block:4px}
+#raceSettings #panelBody :is(#discordControl,#racePage>details)[open]{padding-bottom:14px}
+#raceSettings #panelBody #discordControl{background:linear-gradient(100deg,#202944,#161f30);border-color:#354161}
+#panelBody #discordControl summary{font-weight:700}
+#raceSettings #panelBody #discordBadge{margin-left:auto;font-size:12px;background:#0c1425;padding:5px 9px;border-radius:10px}
+#raceSettings #panelBody #config>summary{display:none}
+#raceSettings #panelBody summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:48px;margin:0;cursor:pointer}
+#raceSettings #panelBody #discordControl summary{padding-block:6px}
+#panelBody summary::-webkit-details-marker{display:none}
+#panelBody summary:after{content:"";flex:none;margin:0 4px 3px auto;width:8px;height:8px;border:solid #95a8ba;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#panelBody #discordControl summary:after{margin-left:5px}
+#panelBody details[open]>summary:after{transform:rotate(225deg);margin-top:6px}
+#raceSettings #panelBody h3,#panelBody #roleTitle{display:flex;align-items:center;gap:8px;font:700 17px/1.3 system-ui,sans-serif;color:#fff;letter-spacing:-.3px;white-space:normal;margin:0 0 10px}
+#panelBody #roleTitle{margin:0}
+#panelBody p,#panelBody .teamHelp{color:var(--soft);margin:7px 0 9px;font-size:13px;line-height:1.45}
+#panelBody p:last-child{margin-bottom:0}
+#panelBody #roleControls{border:none;margin:0;padding:0}
+#panelBody #roleRoute{font-size:13px;color:#bacad9}
+#panelBody #roleControls .teamRole{grid-template-columns:minmax(125px,.95fr) minmax(0,1.2fr);gap:8px;margin:0;padding:7px 0;border-top:1px solid var(--line)}
+#panelBody #roleControls .teamRole label{font-weight:600;gap:7px}
+#panelBody #roleControls span,#panelBody #trainingState{color:#e5edf4}
+#panelBody #roleControls #roleHelp{margin-top:4px}
+#panelBody .voices{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+#panelBody #speechChoice{flex:1 1 auto;justify-content:space-between;font-size:14px}
+#panelBody .voices #listenVoice{flex:auto}
+#panelBody label{justify-content:space-between;gap:10px;margin:0;min-height:50px;font-size:15px}
+#panelBody label.form-switch{display:flex;align-items:center;padding:0;margin:0;cursor:pointer}
+#panelBody label.form-switch:not(:has(span)) input{order:2}
+#panelBody #roleControls .teamRole label input{order:0}
+#raceSettings #panelBody input.form-check-input[type=checkbox]{
+ width:42px;height:25px;min-height:25px;border:0;border-radius:30px;
+ background-color:#3c4955;background-size:25px 25px;margin:0;float:none;padding:0;flex:none}
+#raceSettings #panelBody #coachProgress:before{content:none}
+#raceSettings #panelBody input.form-check-input[type=checkbox]{background-image:radial-gradient(circle,#e0eaf1 53%,transparent 56%);background-repeat:no-repeat;background-position:left center}
+#raceSettings #panelBody input.form-check-input[type=checkbox]:checked{background-color:var(--lime);background-image:radial-gradient(circle,#15200b 53%,transparent 56%);background-position:right center}
+#raceSettings #panelBody .form-switch:not(.teamRole label){justify-content:space-between}
+#raceSettings #panelBody .form-switch:not(.teamRole label)>input{order:2}
+#raceSettings #panelBody #strategyApply,#raceSettings #panelBody button.btn[aria-pressed=true]{background:var(--lime);color:#12190a}
+#raceSettings #panelBody #discordStop{background:#44282e;color:#ffd1d3}
+#raceSettings #panelBody .teamCard>label+label{border-top:1px solid var(--line)}
+#raceSettings #panelBody .teamCard>label:has(select){padding:6px 0}
+#raceSettings #panelBody .teamCard>label:has(.form-range){display:grid;grid-template-columns:1fr auto;gap:0}
+#raceSettings #panelBody .teamCard>label .form-range{grid-area:2/1/3/3;width:100%}
+#raceSettings #panelBody input[type=range]::-webkit-slider-thumb{height:20px;width:20px;margin-top:-6px}
+#raceSettings #panelBody input[type=range]::-webkit-slider-runnable-track{background:#3a4a56}
+#raceSettings #panelBody .voices #speechChoice{margin:0;width:100%}
+#raceSettings #panelBody .voices #speechLanguage{width:48%;max-width:none}
+#raceSettings #panelBody .voices #listenVoice{width:100%}
+#raceSettings .panelFoot #panelVoice[aria-pressed=true]{color:var(--lime);background:#26361f}
+#raceSettings #panelBody :is(select.form-select,input.form-control),#raceSettings #searchField{
+ font:500 15px/1.25 system-ui,sans-serif;min-height:44px;max-width:100%;color:#f5f8fb;background-color:#0c131a;
+ border:1px solid #354451;border-radius:11px;padding:9px 10px}
+#raceSettings #panelBody select.form-select{padding-right:30px;background-position:right 9px center;background-size:14px 12px}
+#raceSettings #panelBody label>select{width:auto;max-width:57%}
+#raceSettings #panelBody :is(#pitPanel,#strategyView) label>select{max-width:100%;width:100%}
+#raceSettings #panelBody label>input.form-control{max-width:63%}
+#raceSettings #panelBody #strategyView input.form-control{max-width:100%}
+#raceSettings #panelBody .form-range{height:44px;margin:0;background-color:transparent;min-width:42px}
+#raceSettings #panelBody output{font-variant-numeric:tabular-nums;font-weight:600}
+#raceSettings #panelBody button.btn,#raceSettings .panelFoot button{background-color:#283541;color:#f6faff;border-radius:12px;min-height:46px;font:600 14px/1.3 system-ui,sans-serif;padding:10px 12px;white-space:normal;overflow-wrap:anywhere}
+#raceSettings #panelBody button.btn:disabled{opacity:.5}
+#raceSettings #panelBody #coachStart,#raceSettings #panelBody #discordApply{background:var(--lime);color:#11180a;font-size:16px}
+#raceSettings #panelBody #trainingState{display:block;text-align:center;margin:8px 0}
+#panelBody #modeCard{padding:0;background:none;border:0}
+#panelBody #modeCard label{display:flex}
+#panelBody #weather .choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+#panelBody :is(#weather,#cornerView,#cockpit){margin:0;padding:0;border:0;background:none}
+#raceSettings #panelBody #pitPanel [data-economy]{display:none}
+#raceSettings :is(button,input,summary,select):focus-visible,#matches button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+#raceSettings .panelFoot{padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:9px;background:#111920}
+#raceSettings .panelFoot button{height:100%;min-height:50px}
+#raceSettings .panelFoot #backToRace{background:var(--lime);color:#0a1304}
+@media(max-width:520px){#raceSettings{border-radius:0;margin:auto}}
+@media(max-width:369px){
+ #raceSettings #panelBody{padding-inline:9px}
+ #raceSettings .panelHead{padding-inline:10px}
+ #raceSettings #panelBody .teamCard{padding:11px}
+ #raceSettings #panelBody #roleControls .teamRole{grid-template-columns:120px minmax(0,1fr);gap:5px}
+ #raceSettings #panelBody select.form-select{font-size:14px;padding-left:7px;padding-right:24px}
+ #raceSettings #panelBody .choices button.btn{padding:8px 5px}
+}
+@media(max-height:500px){
+ #raceSettings .panelHead{padding-block:3px}
+ #raceSettings .apexBrand small{display:none}
+ #raceSettings .panelFoot{padding-block:4px}
+ #raceSettings .panelTabs{padding:2px}
+ #raceSettings .panelTabs button{min-height:39px}
+ #raceSettings .apexBrand img{width:39px;height:39px}
+}

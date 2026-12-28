@@ -57,7 +57,7 @@ function createRaceRadio({pause,resume,status}){
     };
     audio.onerror=()=>{if(entry===item)status('error')};
     if(session&&window.MediaMetadata)try{
-     session.metadata=new MediaMetadata({title:'Homecat 80',artist:'GT7',artwork:[{src:'/icon-192.png',sizes:'192x192',type:'image/png'}]});
+     session.metadata=new MediaMetadata({title:'Apex Radio',artist:'GT7',artwork:[{src:'/icon-192.png',sizes:'192x192',type:'image/png'}]});
     }catch{}
    }
    const item=entry;

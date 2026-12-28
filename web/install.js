@@ -31,7 +31,7 @@
  let promptEvent;
  function refresh(){
   panel.hidden=standalone.matches||navigator.standalone===true;
-  button.textContent=promptEvent?'Установить Homecat 80':'На экран «Домой»';
+  button.textContent=promptEvent?'Установить Apex Radio':'На экран «Домой»';
  }
  help.textContent=ios?'В Safari нажмите «Поделиться» → «На экран Домой». Включите «Открывать как веб-приложение», если этот переключатель есть, и нажмите «Добавить».':
  'В Chrome откройте меню ⋮ → «Добавить на главный экран» → «Установить». Если доступен только ярлык, он откроет сайт в браузере.';

@@ -1515,6 +1515,8 @@ function openPanel(id){
  $('noProfile').hidden=!!guide;
  $('panelFull').hidden=!document.fullscreenEnabled;
  txt('panelFull',document.fullscreenElement?'Выйти из полного экрана':'Полный экран');
+ TeamPanel.mount();
+ ApexControls.open();
  syncRaceVoice();
  section(id);
  panel.showModal();
@@ -1528,6 +1530,7 @@ function restorePanel(){
  vision?.stop();
  telemetry.close();
  if(!moved.length)return;
+ ApexControls.close();TeamPanel.restore();
  for(const [control,slot] of moved.reverse())slot.replaceWith(control);
  moved.length=0;
  $('config').open=configOpen;
@@ -1536,7 +1539,7 @@ function dismissPanel(){
  panel.close();
  restorePanel();
 }
-panel.oncancel=e=>{e.preventDefault();dismissPanel()};
+panel.oncancel=e=>{if(!e.defaultPrevented){e.preventDefault();dismissPanel()}};
 panel.onclose=()=>{if(!panel.open)restorePanel()};
 panel.onclick=e=>{
  if(e.target!==panel)return;
@@ -1601,7 +1604,7 @@ function syncRaceVoice(){
 raceView.q('restoreSound').onclick=()=>recover(true);
 raceView.q('raceVoice').onclick=()=>$('voice').onclick();
 const versionLabel=document.createElement('small');
-versionLabel.textContent='Homecat 80 · v'+document.querySelector('meta[name="app-version"]').content;
+versionLabel.textContent='Apex Radio · v'+document.querySelector('meta[name="app-version"]').content;
 raceView.q('tools').appendChild(versionLabel);
 $('diagnostics').appendChild(versionLabel.cloneNode(true));
 HomecatLocale.start(raceView.host.shadowRoot);

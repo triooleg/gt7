@@ -23,7 +23,7 @@ header,.row,.center,button,.between,footer,.title,.chip{display:flex;align-items
 .between{justify-content:space-between}.center,button{justify-content:center}header{min-width:0;border-bottom:1px solid #354047;gap:1em}
 .logo{font-size:1.27em;font-weight:700;letter-spacing:-.055em;font-style:italic;white-space:nowrap}
 em,.plus{color:var(--green)}.space{flex:1}
-svg{display:block}.logo svg{width:2em;stroke:var(--green)}.title{min-width:0;padding-left:1em;border-left:1px solid #344047;flex:1}
+svg{display:block}.logo img{width:1.95em;height:1.95em;border-radius:22%}.title{min-width:0;padding-left:1em;border-left:1px solid #344047;flex:1}
 #name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:1.14em}
 button,a{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 button{background:#1a2026;border:1px solid #303940;border-radius:.6em;min-width:3em;min-height:2.9em;padding:0 .75em;font-weight:700}
@@ -71,7 +71,7 @@ dialog::backdrop{background:#030509de}dialog h2{margin:0;font-size:1.35em}dialog
 main{inset:max(1dvh,env(safe-area-inset-top)) max(3vw,env(safe-area-inset-right)) max(1.4dvh,env(safe-area-inset-bottom)) max(3vw,env(safe-area-inset-left));grid-template-columns:1fr 1fr;grid-template-rows:11fr 33fr 20fr 32fr;gap:1.2% 2.2%;font-size:min(3.5vw,1.78dvh)}
 section{display:contents}
 header{grid-area:1/1/2/3;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;grid-template-rows:56% 44%;column-gap:.05em;row-gap:0;border:none}
-.logo{grid-column:1;gap:.35em;font-size:1.3em}.logo svg{width:1.85em}
+.logo{grid-column:1;gap:.35em;font-size:1.3em}.logo img{height:auto;width:1.85em}
 .chip{grid-column:2;font-size:.76em;padding:.45em .66em;margin-right:.4em}
 .title{grid-area:2/1/3/4;border:0;padding-left:.12em}#name{font-size:1.12em;letter-spacing:-.025em}
 header>.row:not(.logo){grid-area:2/4/3/6;justify-self:end;font-size:.94em}
@@ -168,7 +168,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 #tools button{width:100%;margin:.5em 0}
 </style>
 <main>
-<header><div class="row logo"><svg viewBox="0 0 44 36" fill="none" stroke-width="3"><path d="M3 4L14 10Q22 7 30 10L41 4L39 23Q22 43 5 23Z M10 17L18 20M34 17L26 20M20 25H24"/></svg><div>HOMECAT <em>80</em></div></div>
+<header><div class="row logo"><img src="/icon-192.png?v=1.44.0" width="38" height="38" alt=""><div>APEX <em>RADIO</em></div></div>
 <div class="title"><button id="quickCoach" hidden aria-pressed="false" aria-label="Включить тренера">▶ Тренер</button><button id="restoreSound" hidden>Вернуть звук</button><div class="names"><b id="name"></b><div id="vehicle"></div></div></div><span class="chip" id="link"></span><div class="row"><b hidden id="place31"></b><small>Круг</small><b id="lap" style="font-size:1.3em"></b></div>
 <button id="toggle" aria-label="Пауза"></button>
 <button id="raceVoice" hidden aria-label="Включить голос" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3Z"/><path id="waves" d="M17 9L23 15M23 9L17 15"/></svg></button>
@@ -204,7 +204,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 <div id="wait31" hidden><small id="waitSource31"></small><strong id="waitTitle31"></strong><span id="waitInfo31"></span><button id="waitAction31"></button></div>
 <dialog id="more31"><p id="moreText31"></p><form method="dialog"><button>Закрыть</button></form></dialog>
 </main>
-<dialog id="toolsDialog"><div class="between"><h2>Homecat 80 · Экран гонки</h2><button id="close">Закрыть</button></div><div id="tools"></div>
+<dialog id="toolsDialog"><div class="between"><h2>Apex Radio · Экран гонки</h2><button id="close">Закрыть</button></div><div id="tools"></div>
 <p>Минус — выигрыш к эталону. График показывает последние 12 секунд, выше — быстрее. Температуры показаны по колёсам, Δ — разница между самым горячим и холодным.</p>
 <p>Под машиной показано расчётное сцепление передней и задней оси. Нажмите на машину, чтобы увидеть прогноз.</p>
 <p>Голубое число сверху — разница скоростей в одной точке трассы, км/ч. Вход — скорость в точке поворота на эталонном круге. Расстояние по эталону приблизительное. Полоска оборотов показывает долю от наблюдаемого максимума за сессию.</p></dialog>
@@ -663,7 +663,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  },25);
  if(!demo&&typeof createDashboard==='function'&&document.getElementById('panelMode31')){
    try{dashboard=createDashboard({root,q,put,refresh,fmt})}
-   catch{console.warn('Homecat 80 · классическая панель')}
+   catch{console.warn('Apex Radio · классическая панель')}
  }
  const view={position:e=>dashboard?.position(e),host,frame,refresh,clear,cue,icon,q,modal,history:a=>history=a,
    heatValid:indices=>!!(heat&&q('heatVoice').checked&&!audioHidden()&&performance.now()-received<=180&&heat.valid(indices))};
