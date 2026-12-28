@@ -33,10 +33,6 @@ async function setupPortrait(p,initialPair=false){
      denis_uk:'Денис',irina_uk:'Ірина',dmitri_uk:'Дмитро',mykyta:'Микита',lada:'Лада',tetiana:'Тетяна'},
      ukrainian:{denis:'denis_uk',irina:'irina_uk',dmitri:'dmitri_uk'},
      ukVoices:['denis_uk','irina_uk','dmitri_uk','mykyta','lada','tetiana']}});
-   // The panel polls the relay even when local playback is selected.
-   if(file==='api/v1/discord'&&route.request().method()==='GET'){
-    return route.fulfill({status:paired?200:401,json:{enabled:false,delay:180,settings:{},online:true,status:'off'}});
-   }
    if(file==='api/v1/captures'){
     return route.fulfill({json:{capture:{active:false,count:60,bytes:19920,overflow:0},
      format:{actual:'A',requested:'A',status:'ready'},files:[{id:'a',mode:'A',created:Date.UTC(2026,11,26,10,0)/1000,bytes:19920}]}});
@@ -88,6 +84,21 @@ async function run(engine){
    if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-'+hash+'.png')});
   }
   await setupPortrait(p);
+  await p.context().addInitScript(()=>{
+   // Keep periodic relay reads synchronous with the fixture. WebKit can
+   // cancel a routed fetch during reload before Playwright fulfils it.
+   // Transport and failed requests are exercised in test-discord-control.
+   const network=window.fetch.bind(window);
+   window.fetch=(input,init)=>{
+    const u=new URL(input.url||input,location.href);
+    if(u.origin===location.origin&&u.pathname==='/api/v1/discord'&&
+       (init?.method||input.method||'GET')==='GET'){
+     const state={enabled:false,delay:180,settings:{},online:true,status:'off'};
+     return Promise.resolve(new Response(JSON.stringify(state),{headers:{'Content-Type':'application/json'}}));
+    }
+    return network(input,init);
+   };
+  });
   // The real service keeps reporting even during pauses in the UI tests.
   await p.addInitScript(()=>{window.simulatePong=true});
   await p.goto('http://localhost/');
