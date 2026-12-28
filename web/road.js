@@ -41,6 +41,9 @@ const RadioRoad={
  },
  rankWindow(e,f,t,seconds){
   if(e.kind==='grid'&&f.lap===1&&f.t<=5&&f.speed<=5)return !t?.reversed;
+  // A rolling start can look straight while the first brake is already due.
+  // Wait for the profile or the end of the initial acquisition window.
+  if(e.kind==='grid'&&f.lap===1&&f.t<=5&&t&&!t.locked)return false;
   return this.lapWindow(f,t,seconds);
  },
  holdBrake(c,f,t,age,until){

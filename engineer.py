@@ -681,7 +681,7 @@ class Engineer:
             return
         self.grid_done = True
         self.last_voice = self.now
-        self.emit(dict(id=uuid4().hex, sid=self.sid, kind="grid", lap=1, priority=2, ttl=9,
+        self.emit(dict(id=uuid4().hex, sid=self.sid, kind="grid", lap=1, priority=2, ttl=15,
                        position=place, delta=0, totalCars=cars,
                        text=f"Стартовая позиция {place} из {cars}."))
 
