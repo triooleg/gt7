@@ -1656,11 +1656,14 @@ cockpit=Cockpit.create({
    running:['running','pause','stale'].includes(state)&&radioFrame?.lap>0&&!radioFrame.finished,
    audio:!enabled&&!testing?'off':blocked?'blocked':ctx?.state||'off'})
 });
+const refreshPresets=RacePresets.mount(()=>({identity,f:radioFrame,
+ locked:['running','stale'].includes(state)&&!radioFrame?.finished}),prefs);
+setInterval(()=>{if(panel.open&&$('presetBox').open)refreshPresets()},1000);
 window.addEventListener('discord-state',()=>{syncRaceVoice();syncCoach()});
 start();
 
 // Settings travel separately from server data. Never copy cookies or pairing.
-const prefKey=/^(uiLanguage|engineerVoice|coachVoice|spotterVoice|engineerRole|spotterRole|(?:engineer|coach|spotter)(?:Level|Radio)|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|vision\.profile|strategy\.templates)\.v1[\w.-]*)$/;
+const prefKey=/^(hc80\.pairs\.v1|uiLanguage|engineerVoice|coachVoice|spotterVoice|engineerRole|spotterRole|(?:engineer|coach|spotter)(?:Level|Radio)|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|vision\.profile|strategy\.templates)\.v1[\w.-]*)$/;
 $('exportPrefs').onclick=()=>{
  const items=Object.fromEntries(Object.keys(localStorage).filter(k=>prefKey.test(k)).map(k=>[k,prefs.getItem(k)]));
  const link=document.createElement('a');

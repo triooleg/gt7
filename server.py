@@ -1352,7 +1352,7 @@ def make_app():
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|panel|remote|discord|radio|data-usage|questions|answers|wake|wake-input|road|approach|locale|uk|vision|analysis|cockpit|strategy-view|driver-profile|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|remote|bootstrap|data-usage|discord)\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|presets|panel|remote|discord|radio|data-usage|questions|answers|wake|wake-input|road|approach|locale|uk|vision|analysis|cockpit|strategy-view|driver-profile|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|remote|bootstrap|data-usage|discord)\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/discord", discord.control),
             web.post("/api/v1/discord", discord.control),
             web.get("/api/v1/compare", compare),
