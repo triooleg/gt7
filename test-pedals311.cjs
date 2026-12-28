@@ -157,6 +157,31 @@ if(process.argv[2])replay(...process.argv.slice(2));
 }
 console.log('Exit prediction, release spacing and throttle suppression OK');
 {
+  const d=new Guide(g,true).driver;
+  for(const key of ['brake','gas']){
+    const base=key==='gas'?.55:.48;
+    d.reactions[key]=Array(6).fill(base);
+    for(const lap of [1,2,2,3]){
+      const f={lap,mono:lap*10+base+.1,t:1,gas:0,brake:0,[key]:12};
+      d.heard({key,zone:1,lap},lap*10);
+      d.observe(f);
+      if(lap<3)assert.equal(d.turnAdjustment(1,key),0);
+    }
+    assert(Math.abs(d.turnAdjustment(1,key)-.05)<.001);
+    assert.equal(d.turnAdjustment(2,key),0);
+  }
+  d.tyreChange(4);
+  assert.equal(d.turnAdjustment(1,'gas'),0);
+  assert.equal(d.turnAdjustment(1,'brake'),0);
+}
+{
+  for(const autoGas of [true,false]){
+    const {cues,step}=trial(g,{brake:.48,gas:.55,full:.55,autoGas});
+    for(let i=22;i<=64;i++)step(i,{brake:i===64?37:i>=54?84:0},.08);
+    assert.equal(cues.some(k=>k==='gas'||k==='quick'),autoGas);
+  }
+}
+{
   const lead={brake:.81,gas:.88,full:.88,transport:.33};
   for(const mode of ['smooth','rising','held','blip']){
     const {step,cues,skips}=trial(g,lead);

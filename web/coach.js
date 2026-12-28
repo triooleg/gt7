@@ -13,13 +13,35 @@ class Driver {
   }
   heard(c,when,frame){
     const pedal=({soft:'soft',brake:'brake',release:'release',short:'release',quick:'gas',gas:'gas',full:'full'})[c.key];
-    if(this.enabled&&pedal&&Number.isFinite(when))this.pending={when,pedal,peak:frame?.brake};
+    if(this.enabled&&pedal&&Number.isFinite(when))
+      this.pending={when,pedal,peak:frame?.brake,zone:c.zone,lap:c.lap};
   }
   correction(key){
     const a=this.reactions[key];
     if(!this.enabled||!a||a.length<3)return 0;
     const median=[...a].sort((x,y)=>x-y)[Math.floor(a.length/2)];
     return clamp(median-(key==='gas'||key==='full'?.55:.48),-.12,.12);
+  }
+  // Only compare independent laps of this guide. A new guide can renumber
+  // its turns, so unlike the global reaction this history is never transferred.
+  rememberTurn(pending,dt,f){
+    const {zone,lap,pedal}=pending;
+    if(!Number.isInteger(zone)||zone<1||!Number.isInteger(lap)||lap!==f.lap||
+       !['brake','soft','gas'].includes(pedal)||!this.canAdvance(f,{}))return;
+    const key=zone+':'+pedal;
+    const rows=this.turnReactions.get(key)||[];
+    if(rows.at(-1)?.lap===lap)return;
+    this.turnReactions.set(key,[...rows.slice(-4),{lap,dt}]);
+  }
+  turnAdjustment(zone,pedal){
+    const rows=this.turnReactions.get(zone+':'+pedal);
+    if(!rows||rows.length<3)return 0;
+    const times=rows.map(r=>r.dt).sort((a,b)=>a-b);
+    const center=times[times.length>>1];
+    if(times.filter(t=>Math.abs(t-center)<=.09).length<3)return 0;
+    const local=clamp(center-(pedal==='gas'?.55:.48),-.12,.12);
+    // Blend instead of summing two corrections for the same response.
+    return clamp((local-this.correction(pedal))*.5,-.06,.06);
   }
   observe(f){
     if(!this.enabled){this.reset();return}
@@ -39,7 +61,10 @@ class Driver {
         this.pending=null;
       }else if(crossed||dt>.95){
         const a=this.reactions[pedal];
-        if(dt>=.15&&dt<=.95&&!(throttle&&f.brake>=30)){a.push(dt);if(a.length>9)a.shift()}
+        if(dt>=.15&&dt<=.95&&!(throttle&&f.brake>=30)){
+          a.push(dt);if(a.length>9)a.shift();
+          this.rememberTurn(this.pending,dt,f);
+        }
         this.pending=null;
       }else this.pending.last=f.mono;
     }
@@ -103,6 +128,7 @@ class Driver {
     return {t:this.interpolate(target,4,3),seconds:2*(target-s)/(v+Math.sqrt(v*v+2*accel*(target-s)))};
   }
   clearTrials(){
+    this.turnReactions??=new Map();this.turnReactions.clear();
     this.exits??=new Map();this.exits.clear();
     this.fullExits??=new Map();this.fullExits.clear();
     this.linked=new Map();
@@ -399,6 +425,7 @@ class TrackGuide {
     if(this.driver&&this.checkpoint){
       this.driver.samples=this.checkpoint.samples;
       this.driver.reactions=this.checkpoint.reactions;
+      this.driver.turnReactions=this.checkpoint.turnReactions;
     }
     this.reset();
     this.reversed=true;
@@ -513,7 +540,8 @@ class TrackGuide {
     this.locked=true;
     if(this.driver&&!this.checkpoint){
       const {samples,reactions}=this.driver;
-      this.checkpoint={samples:samples.slice(),reactions:Object.fromEntries(Object.entries(reactions).map(([k,v])=>[k,v.slice()]))};
+      this.checkpoint={samples:samples.slice(),turnReactions:new Map(this.driver.turnReactions),
+        reactions:Object.fromEntries(Object.entries(reactions).map(([k,v])=>[k,v.slice()]))};
     }
     this.driver?.observe(f);
     if(t<2&&f.t<2&&Math.abs(t-f.t)<.65)this.fromStart=f.lid;
@@ -527,13 +555,16 @@ class TrackGuide {
     this.radioRoom=Infinity;
     let preview,warning,feedback;
     this.quiet=false;
+    const predict=!this.wide&&!this.exiting&&!crossingLap&&this.driver?.canAdvance(f,lead);
+    const brakeAdvance=(marker,n)=>(marker.key==='soft'?(lead.soft??lead.brake):lead.brake)+
+      (predict?this.driver.turnAdjustment(n,marker.key):0);
     for(const original of g.zones){
       if(this.driver&&prev&&!crossingLap)this.driver.measure(original,f,prev,this.before);
       const wrap=original.n===1 && t>g.duration-10 && (!f.total||f.lap<f.total);
       const z=this.driver?.plan(original,wrap?{...f,lap:f.lap+1}:f,g.path[this.index][5],
         wrap?t-g.duration:t,duration,this.sent)||original;
       const [br,release,gas,full]=z.marks;
-      const brakeLead=br.key==='soft'?(lead.soft??lead.brake):lead.brake;
+      const brakeLead=brakeAdvance(br,z.n);
       const releaseLead=lead.release??lead.brake;
       const lap=f.lap+Number(wrap),left=eta(br.t+(wrap?g.duration:0))-brakeLead;
       if(!wrap&&practice)this.nextPulse??=this.pulse(practice,f,z.n,left,age);
@@ -593,15 +624,17 @@ class TrackGuide {
         }
       }
       // Reserve space for pedal commands. Avoid queuing instructions past their stations.
-      const predict=!this.wide&&!this.exiting&&!crossingLap&&this.driver?.canAdvance(f,lead);
-      const plannedGasLead=predict?this.driver.gasLead(z,f,prev,t,ratio,lead):lead.gas;
+      const baseGas=lead.gas+(predict?this.driver.turnAdjustment(z.n,'gas'):0);
+      const plannedGasLead=predict?this.driver.gasLead(z,f,prev,t,ratio,baseGas===lead.gas?lead:{...lead,gas:baseGas}):lead.gas;
       const relay=lead.transport>0&&g.version==='learned1';
       // Aim at the beginning of throttle application, not a downshift blip.
       // A fast brake release may consume the normal advance before the next
       // frame. Move the cue up only as the brake is actually coming off.
-      const easing=relay&&predict&&f.brake>=5&&f.brake<60&&prev.brake-f.brake>=3&&
-        f.mono>prev.mono&&f.mono-prev.mono<=.12&&f.gas<3;
-      const gasLead=easing?Math.max(plannedGasLead,Math.min(lead.gas+.18,lead.transport+.97)):plannedGasLead;
+      const rapid=predict&&g.version==='learned1'&&age>=.05&&f.t-this.driver.hardAt<.4&&
+        prev.brake>35&&f.brake<=55&&prev.brake-f.brake>=10;
+      const easing=(relay||rapid)&&predict&&f.brake>=5&&f.brake<60&&prev.brake-f.brake>=3&&
+        f.mono>prev.mono&&f.mono-prev.mono<=.12&&f.gas<(relay?3:6);
+      const gasLead=easing?Math.max(plannedGasLead,Math.min(baseGas+.18,(lead.transport||0)+.97)):plannedGasLead;
       const interval=(full.t-gas.t)*ratio+gasLead-fullLead;
       // Only use spare time after a complete gas cue, with the throttle opening.
       const free=!this.gasEnd||this.gasEnd.lid!==f.lid||this.gasEnd.at+.05<=f.mono+age;
@@ -619,10 +652,11 @@ class TrackGuide {
       const pedalGap=.20+Math.max(0,age-.05);
       const rk=length('release')+pedalGap<gap?'release':'short';
       for(const m of z.marks){
-        const advance=m===br?brakeLead:m===release?releaseLead:m===full?fullLead+boost:
-          f.brake>=60?lead.gas:Math.min(gasLead,Math.max(lead.gas,eta(gas.t)));
+        let advance=m===br?brakeLead:m===release?releaseLead:m===full?fullLead+boost:
+          f.brake>=60?baseGas:Math.min(gasLead,Math.max(baseGas,eta(gas.t)));
         const exit=this.exiting&&m===br&&!this.wide&&this.driver?.exitBrake(z,f,point.s,advance);
-        const wait=(exit?exit.seconds-age:eta(m.t))-advance,tag=f.lap+':'+z.n+':'+m.key;
+        let wait=(exit?exit.seconds-age:eta(m.t))-advance;
+        const tag=f.lap+':'+z.n+':'+m.key;
         if(wait>.09||this.sent.has(tag))continue;
         this.sent.add(tag);
         const skip=reason=>this.onSkip?.({key:m.key,id:tag,lap:f.lap,zone:z.n,target:m.t,lead:advance},reason,f,age);
@@ -685,11 +719,15 @@ class TrackGuide {
         if(m!==br&&g.zones[z.n]){
           const next=g.zones[z.n],planned=this.driver?.plans[next.n];
           const marker=(planned?.lap===f.lap?planned:next).marks[0];
-          const nextLead=marker.key==='soft'?(lead.soft??lead.brake):lead.brake;
+          const nextLead=brakeAdvance(marker,next.n);
           if(eta(marker.t)-nextLead<=Math.max(0,wait)+length(key)+.05){skip('short');continue}
         }
         // Independent reaction times can invert very closely spaced deadlines.
         if(m===full)this.sent.add(f.lap+':'+z.n+':'+gas.key);
+        // With a learned early exit and a small pedal preload, spend the
+        // remaining scheduling window on transit, not Web Audio waiting.
+        if(m===gas&&relay&&predict&&wait>0&&f.gas>0&&f.gas<3&&
+           f.brake<60&&prev.brake>=f.brake&&gasLead>baseGas+.15){advance+=wait;wait=0}
         if(m===gas)this.gasEnd={lid:f.lid,at:f.mono+age+Math.max(0,wait)+length(key)};
         return {key,id:tag,lap:f.lap,zone:z.n,target:exit?.t??m.t,lead:advance,wait:Math.max(0,wait),priority:4};
       }
