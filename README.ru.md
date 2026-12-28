@@ -1,8 +1,12 @@
 # Apex Radio · Голосовой тренер GT7
 
-[Скачать Apex Radio для Windows x64](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe) · [Проверки и ограничения](docs/Windows-QA.md)
+[Скачать Apex Radio для Windows x64](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe) · [Установка Windows в картинках](docs/windows/README.ru.md) · [Проверки и ограничения](docs/Windows-QA.md)
 
-Для Windows теперь есть отдельный EXE с поиском PS5 и обновлением из трея. Ниже сохранено руководство по серверу для Linux.
+**Для Windows 10 и 11 x64** запустите EXE, включите PS5 в той же сети и дождитесь автоматического поиска. Нажмите **«Открыть пульт»** или отсканируйте QR-код телефоном. Введите код из своего окна и включите голос. Docker и WSL не требуются. Установка проверена в отдельной папке Windows 10. Windows 11 пока не проверена.
+
+<img src="docs/windows/pair.png" width="390" alt="Сервер ожидает GT7, тестовый пример">
+
+Адреса и код на иллюстрации тестовые. [Настройка звука, Discord и обновлений](docs/windows/README.ru.md). Ниже сохранено руководство по серверу для Linux.
 
 [Карта проекта](PROJECT_MAP.md) · [Агенты](AGENTS.md) · [История версий](CHANGELOG.md) · [Версия](VERSION)
 
