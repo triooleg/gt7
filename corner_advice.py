@@ -19,6 +19,10 @@ LINES = {
     "release_smooth": "Отпускай тормоз плавнее.",
     "exit_focus": "Сохрани скорость на выходе.",
     "release_earlier": "Начни отпускать тормоз чуть раньше.",
+    "line_entry_left": "На входе держись левее.",
+    "line_entry_right": "На входе держись правее.",
+    "line_exit_left": "На выходе чуть левее.",
+    "line_exit_right": "На выходе чуть правее.",
     "line_left": "В апексе чуть левее.",
     "line_right": "В апексе чуть правее.",
 }
@@ -111,15 +115,22 @@ def _signal(row):
     # Match strategy.line_tip and optimal._trace: positive is right of reference.
     # Never guess free asphalt from GPS or suggest moving in traffic.
     if (not causes and worse and row.get("kind") == "corner"
-            and not a.get("slip") and not lifted and row.get("quality", 0) >= .8
-            and all(isinstance(x.get("line_m"), list) and len(x["line_m"]) == 3
-                    and all(_number(v) for v in x["line_m"]) for x in (a, r))):
-        lateral = [x-y for x,y in zip(a["line_m"], r["line_m"])]
-        if max(map(abs, lateral)) <= 3:
-            if min(lateral) > 1.2:
-                return "line_left"
-            if max(lateral) < -1.2:
-                return "line_right"
+            and not a.get("slip") and not lifted and row.get("quality", 0) >= .8):
+        choices = []
+        for field, phase in (("entry_line_m", "entry_"), ("line_m", ""), ("exit_line_m", "exit_")):
+            if not all(isinstance(x.get(field), list) and len(x[field]) == 3
+                       and all(_number(v) for v in x[field]) for x in (a, r)):
+                continue
+            offsets = [x-y for x, y in zip(a[field], r[field])]
+            if max(map(abs, offsets)) > 3:
+                return None
+            if min(offsets) > 1.2:
+                choices.append(phase+"left")
+            elif max(offsets) < -1.2:
+                choices.append(phase+"right")
+        # Prioritise the earliest confirmed deviation. Never combine opposite corrections.
+        if choices and len({c.split("_")[-1] for c in choices}) == 1:
+            return "line_"+choices[0]
     return causes[0] if len(causes) == 1 else None
 
 
@@ -275,7 +286,7 @@ def _practice(history, exits):
         code = "exit_focus" if row.get("code") == "exit_focus" else _practice_signal(row)
         if not code or (code != "exit_focus" and any(_practice_signal(r) != code for r in rows[:PASSES])):
             continue
-        if code in ("brake_later", "gas_earlier", "release_earlier", "line_left", "line_right") and row.get("code") != code:
+        if (code in ("brake_later", "gas_earlier", "release_earlier") or code.startswith("line_")) and row.get("code") != code:
             continue
         robust = center - variation
         if robust <= score:
@@ -337,7 +348,7 @@ def advise(history):
         goal = _goal(history, row, exits)
         if goal:
             score, code, target = goal
-            if code in ("release_earlier", "line_left", "line_right") and latest.get("surface") != "dry":
+            if (code == "release_earlier" or code.startswith("line_")) and latest.get("surface") != "dry":
                 continue
             ranked.append((score, row, code, target))
     selected = []

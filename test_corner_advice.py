@@ -28,6 +28,25 @@ class CornerAdviceTests(unittest.TestCase):
             reports[-1]["rows"][0]["chain_loss_ms"] = loss
             self.assertEqual(codes(reports), [])
 
+    def test_line_phases_and_conflicts(self):
+        from ukrainian import translate
+        for phase in ("entry", "exit"):
+            for sign, side in ((1, "left"), (-1, "right")):
+                field = phase+"_line_m"
+                reports = history(exit_kmh=114)
+                for report in reports:
+                    report["surface"] = "dry"
+                    row = report["rows"][0]
+                    row["kind"] = "corner"
+                    row["ref"][field] = [0]*3
+                    row["actual"][field] = [sign*1.8]*3
+                code = "line_"+phase+"_"+side
+                self.assertEqual(codes(reports), [code])
+                self.assertIn("лівіше" if sign > 0 else "правіше", translate(LINES[code]))
+                row["actual"]["line_m"] = [-sign*1.5]*3
+                row["ref"]["line_m"] = [0]*3
+                self.assertFalse(codes(reports))
+
     def test_consistent_lateral_error_only(self):
         from ukrainian import translate
         for sign, expected in ((1, "line_left"), (-1, "line_right")):

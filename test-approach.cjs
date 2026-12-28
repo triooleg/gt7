@@ -189,3 +189,12 @@ console.log('Approach timing, visual splits, dropout recovery, preloading, cance
  q.view.frame(q.m,q.trainer,0,null,goal);
  assert.deepEqual(q.calls[0].keys,['tipapex']);
 }
+
+for(const phase of ['entry','exit'])for(const side of ['left','right']){
+ const q=fixture(280,'line_'+phase+'_'+side);
+ q.load();q.frame(9);
+ assert.deepEqual(q.calls[0].keys,['tipline'+phase+side]);
+ assert(q.calls[0].ready(1.5));
+ q.f.trafficConfirmed=true;q.frame(9.1);
+ assert(!q.calls[0].valid());
+}

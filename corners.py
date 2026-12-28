@@ -120,14 +120,20 @@ def _metrics(run, points, entry, apex, end, apex_ms, zone=None):
                              and near[0] in {str(i) for i in range(1, 11)}) else None
     # Signed centreline offset in the reference frame, not track-edge clearance.
     # Require a consistent displacement on both sides of the estimated apex.
-    lateral = ([round(run.at(apex+d, "offset"), 2) for d in (-5, 0, 5)]
-               if "offset" in slow and points[0]["s"] <= apex-5 and points[-1]["s"] >= apex+5 else None)
+    def line(center):
+        if ("offset" in slow and points[0]["s"] <= center-5 and points[-1]["s"] >= center+5
+                and all(_p.get("offset") is not None for _p in points)):
+            return [round(run.at(center+d, "offset"), 2) for d in (-5, 0, 5)]
+
+    lateral = line(apex)
     return dict(entry_gear=gear, pad=pedals.measure(points), brake_m=None if brake is None else round(brake, 2),
                 entry_kmh=round(run.at(entry, "speed"), 1),
                 min_kmh=round(slow["speed"], 1), min_m=round(slow["s"], 2),
                 gas_m=None if gas is None else round(gas, 2),
                 exit_kmh=round(run.at(end, "speed"), 1), slip=slip, lift=lift,
-                apex_ms=apex_ms, line_m=lateral, offset_m=round(run.at(apex, "offset"), 2)
+                apex_ms=apex_ms, line_m=lateral,
+                entry_line_m=line(entry) if apex-entry >= 12 else None,
+                exit_line_m=line(end-10) if end-apex >= 22 else None, offset_m=round(run.at(apex, "offset"), 2)
                 if "offset" in slow else None)
 
 
