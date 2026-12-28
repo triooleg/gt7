@@ -269,7 +269,13 @@ async function run(engine){
    assert.deepEqual(writes.at(-1),{recordAudio:enabled});
   }
   fail=true;
-  await p.click('#discordEarlier');
+  // Exercise the 503 rollback independently of WebKit's landscape scroll animation.
+  const [rejectedDelay]=await Promise.all([
+   p.waitForResponse(r=>r.url().endsWith('/api/v1/discord')&&r.request().method()==='POST'),
+   p.locator('#discordEarlier').evaluate(button=>button.click())
+  ]);
+  assert.equal(rejectedDelay.status(),503);
+  assert.equal(rejectedDelay.request().postDataJSON().delay,260);
   await p.waitForSelector('#discordNotice[data-error=yes]');
   assert.equal(await p.inputValue('#discordDelay'),'230');
   // A fast 503 can restore the value before Playwright's check/uncheck

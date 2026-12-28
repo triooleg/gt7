@@ -8,7 +8,7 @@
  font-variant-numeric:tabular-nums;
 }
 .exercise-plan h3 {margin:0 0 6px;font:700 17px/1.3 system-ui}
-.exercise-plan strong {display:block;font:600 16px/1.4 system-ui;color:var(--lime)}
+.exercise-plan strong {display:block;white-space:normal;overflow-wrap:anywhere;font:600 16px/1.4 system-ui;color:var(--lime)}
 #list .exercise-plan p,#panelBody .exercise-plan p {font:14px/1.45 system-ui;color:#c6d1da;margin:7px 0}
 #list .exercise-plan p[role=alert],#panelBody .exercise-plan p[role=alert] {color:#ffc2ad}
 .plan-marks {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}

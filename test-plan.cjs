@@ -82,6 +82,7 @@ async function check(engine){
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    });
    for(const card of [history,coach]){
+    assert.equal(await card.locator('strong').first().evaluate(el=>getComputedStyle(el).whiteSpace),'normal');
     const bounds=await card.evaluate(el=>({content:el.scrollWidth,box:el.clientWidth,
      items:[...el.querySelectorAll('*')].filter(n=>n.scrollWidth>n.clientWidth+1)
        .map(n=>[n.tagName,n.className,n.scrollWidth,n.clientWidth])}));
