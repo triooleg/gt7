@@ -8,7 +8,7 @@
 
 ## 2.3.0 · Выдача и проверка лицензий
 
-[licensing/](licensing/README.md) — изолированный контейнер выдачи, два HTTP-приложения на разных портах, отдельная SQLite. Публичная страница public.html использует переводы strings.json (украинский по умолчанию, русский по ?lang=ru), примеры речи, иллюстрацию и снимок пульта из media/, статистику /v1/stats. apex_license.py хранит состояние установки для server.py и оболочки Windows. Дата установки записывается в windows/Setup.cs. Пульт обращается к локальному API после сопряжения. Проверки — test_license_client.py, licensing/test_service.py, test-license.cjs --browser, windows/Smoke.cs.
+[licensing/](licensing/README.md) — изолированный контейнер выдачи, два HTTP-приложения на разных портах, отдельная SQLite. Страницы public.html и discord.html работают на украинском языке. Главная страница использует строки strings.json, примеры речи, иллюстрацию и снимок пульта из media/, статистику /v1/stats. apex_license.py хранит состояние установки для server.py и оболочки Windows. Дата установки записывается в windows/Setup.cs. В windows/host.py локальный запрос unpair-request отзывает сессии пультов через server.py без сброса Discord. web/install.js предлагает установку из раздела заезда. Проверки — test_unpair.py и windows/Smoke.cs. Пульт обращается к локальному API после сопряжения. Проверки — test_license_client.py, licensing/test_service.py, test-license.cjs --browser, windows/Smoke.cs.
 
 ## 2.2.0 · Запуск и остановка Windows
 

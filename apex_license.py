@@ -142,6 +142,6 @@ if __name__ == '__main__':
             raise ValueError()
         value = Entitlement(home).status(sys.stdin.readline(256).strip() if action == 'activate' else None)
     except Exception:
-        value = dict(allowed=False, status='unconfirmed', failures=3, expires_at=0, success=False,
+        value = dict(allowed=False, status='storage_error', failures=0, expires_at=0, success=False,
                      message='Проверьте доступ к папке лицензии.')
     print(json.dumps(value))

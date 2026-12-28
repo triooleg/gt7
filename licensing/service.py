@@ -189,6 +189,45 @@ class Licenses:
             return result("ok", expires, license_id)
 
 
+class AdminAccount:
+    """Import the legacy bootstrap once. Future starts use only the database."""
+    def __init__(self, data, path):
+        self.path = path
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("""CREATE TABLE IF NOT EXISTS admin_account(
+                         id INTEGER PRIMARY KEY CHECK(id=1), username TEXT NOT NULL,
+                         salt BLOB NOT NULL, pwd_hash BLOB NOT NULL)""")
+            if not db.execute("SELECT 1 FROM admin_account").fetchone():
+                password = (data / "admin-password").read_bytes().strip()
+                if not re.fullmatch(rb"[!-~]{24,256}", password):
+                    raise RuntimeError("Expected 24–256 printable non-space ASCII characters in admin-password")
+                salt = secrets.token_bytes(16)
+                db.execute("INSERT INTO admin_account VALUES(1, 'admin', ?, ?)",
+                           (salt, self.derive(password, salt)))
+
+    @staticmethod
+    def derive(password, salt):
+        return hashlib.pbkdf2_hmac("sha256", password, salt, 600_000)
+
+    def verify(self, password, username=None):
+        if not isinstance(password, str) or not password.isprintable() or len(password) > 256:
+            return False
+        with closing(sqlite3.connect(self.path)) as db:
+            login, salt, saved = db.execute("SELECT username,salt,pwd_hash FROM admin_account").fetchone()
+        valid = secrets.compare_digest(self.derive(password.encode(), salt), saved)
+        return valid and (username is None or username == login)
+
+    def change(self, username, password):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            if password:
+                salt = secrets.token_bytes(16)
+                db.execute("UPDATE admin_account SET username=?,salt=?,pwd_hash=?",
+                           (username, salt, self.derive(password.encode(), salt)))
+            else:
+                db.execute("UPDATE admin_account SET username=?", (username,))
+
+
 class Limit:
     """Bounded per-peer counters. Do not trust client-supplied proxy headers."""
     def __init__(self, count):
@@ -237,9 +276,8 @@ async def no_cache(request, handler):
 
 def applications(data):
     db = Licenses(data)
-    password = (data / "admin-password").read_bytes().strip()
-    if not re.fullmatch(rb"[!-~]{24,256}", password):
-        raise RuntimeError("Expected 24–256 printable non-space ASCII characters in admin-password")
+    account = AdminAccount(data, db.path)
+    account_lock = asyncio.Lock()
     sessions = {}
     login_limit = Limit(8)
     checks = Limit(600)
@@ -249,10 +287,8 @@ def applications(data):
     document = Path(__file__).with_name("admin.html").read_text("utf-8")
     public_document = Path(__file__).with_name("public.html").read_text("utf-8")
     strings = json.loads(Path(__file__).with_name("strings.json").read_text("utf-8"))
-    pages = {
-        lang: re.sub(r"\{\{(\w+)\}\}", lambda m: strings[m[1]][lang], public_document)
-        for lang in ("uk", "ru")
-    }
+    page_document = re.sub(r"\{\{(\w+)\}\}", lambda m: strings[m[1]]["uk"], public_document)
+    discord_document = Path(__file__).with_name("discord.html").read_text("utf-8")
     logo = Path(__file__).with_name("icon-192.png")
     if not logo.is_file():
         logo = Path(__file__).resolve().parents[1] / "web" / "icon-192.png"
@@ -285,18 +321,21 @@ def applications(data):
                   "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
         if images:
             policy += "; img-src 'self'; media-src 'self'"
+        if template is discord_document:
+            policy = policy.replace("img-src 'self'", "img-src 'self' https://support.discord.com")
         return web.Response(text=template.replace("__NONCE__", nonce), content_type="text/html",
-                            headers={"Content-Security-Policy": policy})
+                            headers={"Content-Security-Policy": policy, "Content-Language": "uk"})
 
     async def landing(request):
-        lang = "ru" if request.query.get("lang") == "ru" else "uk"
-        response = html(pages[lang], images=True)
-        response.headers["Content-Language"] = lang
-        return response
+        return html(page_document, images=True)
+
+    async def discord(request):
+        return html(discord_document, images=True)
 
     async def media(request):
         name = request.match_info["name"]
-        if name not in {"seaside.jpg", "remote.png", "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav", "coach.wav", "engineer.wav", "spotter.wav"}:
+        if name not in {"seaside.jpg", "remote.png", "discord.png", "pair.png",
+                        "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav"}:
             raise web.HTTPNotFound()
         return web.FileResponse(Path(__file__).with_name("media") / name)
 
@@ -321,10 +360,12 @@ def applications(data):
 
     async def login(request):
         login_limit.take(request)
-        value = (await body(request)).get("password")
-        if not isinstance(value, str) or not value.isascii() or not secrets.compare_digest(
-                value.encode("ascii"), password):
-            raise web.HTTPUnauthorized()
+        value = await body(request)
+        username = value.get("username")
+        async with account_lock:
+            if not isinstance(username, str) or not await asyncio.to_thread(
+                    account.verify, value.get("password"), username):
+                raise web.HTTPUnauthorized()
         now = time.monotonic()
         for key in list(sessions):
             if sessions[key] <= now:
@@ -334,6 +375,27 @@ def applications(data):
         token = secrets.token_urlsafe(32)
         sessions["Bearer " + token] = now + SESSION_SECONDS
         return web.json_response({"token": token})
+
+    async def credentials(request):
+        login_limit.take(request)
+        value = await body(request)
+        username, password = value.get("username"), value.get("new_password", "")
+        if not isinstance(username, str) or not re.fullmatch(r"[a-zA-Z0-9._-]{3,48}", username):
+            raise web.HTTPBadRequest()
+        if not isinstance(password, str) or (password and (
+                not 12 <= len(password) <= 256 or not password.isprintable() or not password.strip())):
+            raise web.HTTPBadRequest()
+        async with account_lock:
+            token = request.headers.get("Authorization")
+            if sessions.get(token, 0) <= time.monotonic():
+                raise web.HTTPUnauthorized()
+            if not await asyncio.to_thread(account.verify, value.get("current_password")):
+                raise web.HTTPForbidden()
+            if sessions.get(token, 0) <= time.monotonic():
+                raise web.HTTPUnauthorized()
+            await asyncio.to_thread(account.change, username, password)
+            sessions.clear()
+        return web.json_response({"ok": True})
 
     async def logout(request):
         sessions.pop(request.headers["Authorization"], None)
@@ -357,10 +419,11 @@ def applications(data):
         return web.json_response({"ok": True})
 
     public = web.Application(client_max_size=2048, middlewares=[no_cache])
-    public.add_routes([web.get("/", landing), web.get("/media/{name}", media), web.get("/icon-192.png", icon), web.get("/healthz", health),
+    public.add_routes([web.get("/", landing), web.get("/discord", discord),
+                       web.get("/media/{name}", media), web.get("/icon-192.png", icon), web.get("/healthz", health),
                        web.get("/v1/stats", stats), web.post("/v1/check", check)])
     admin = web.Application(client_max_size=2048, middlewares=[no_cache, auth])
-    admin.add_routes([web.get("/", index), web.post("/api/login", login),
+    admin.add_routes([web.get("/", index), web.post("/api/login", login), web.post("/api/credentials", credentials),
                       web.post("/api/logout", logout), web.post("/api/licenses", issue),
                       web.get("/api/licenses", listing),
                       web.post(r"/api/licenses/{id:[0-9]{1,18}}/revoke", revoke)])

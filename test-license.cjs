@@ -38,6 +38,20 @@ async function run(engine){
     await p.goto('http://localhost/');
     await p.waitForFunction(()=>sockets.length===1);
     await p.evaluate(()=>openPanel('racePage'));
+    await p.waitForSelector('#racePage #installBtn');
+    await p.click('#installBtn');
+    assert(await p.isVisible('#installHelp'));
+    assert.equal(await p.getAttribute('#installHelp a','href'),'https://ap-radio.yoleotard.com/#phone');
+    await p.evaluate(()=>{
+      const install=new Event('beforeinstallprompt',{cancelable:true});
+      install.prompt=async()=>{window.installCount=(window.installCount||0)+1};
+      install.userChoice=Promise.resolve({outcome:'accepted'});
+      dispatchEvent(install);
+    });
+    assert.equal(await p.evaluate(()=>window.installCount),undefined);
+    await p.click('#installBtn');
+    await p.waitForSelector('#installation',{state:'hidden'});
+    assert.equal(await p.evaluate(()=>window.installCount),1);
     await p.click('#licenseCard summary');
     await p.waitForSelector('#licenseCode');
     assert.match(await p.textContent('#licenseStatus'),/15/);

@@ -747,11 +747,16 @@ class Race(asyncio.DatagramProtocol):
         self.save("event", event)
 
     async def ws(self, r):
+        generation = getattr(self, "pair_generation", 0)
         ws = web.WebSocketResponse(heartbeat=12, max_msg_size=2048)
         await ws.prepare(r)
         relay = r.get("relay", False)
+        if not relay and generation != getattr(self, "pair_generation", 0):
+            await ws.close(code=1008)
+            return ws
         scheduled = None
         q = self.clients[ws] = asyncio.Queue(5)
+        q.is_relay = relay
 
         q.voice = r.query.get("voice", "denis")
         if q.voice not in self.voices:
@@ -985,6 +990,28 @@ def make_app(race=None):
     sessions = data / "sessions.json"
     tokens = json.loads(sessions.read_text()) if sessions.exists() else {}
 
+    def save_tokens(values):
+        tmp = sessions.with_suffix(".tmp")
+        tmp.write_text(json.dumps(values))
+        tmp.replace(sessions)
+
+    def paired():
+        now = time.time()
+        return sum(expires > now for expires in tokens.values())
+
+    async def unpair():
+        # Local desktop action only. Never expose this through a web route.
+        (data / "pin").unlink(missing_ok=True)
+        save_tokens({})
+        tokens.clear()
+        attempts.clear()
+        race.pair_generation = getattr(race, "pair_generation", 0) + 1
+        await asyncio.gather(*(ws.close(code=1008) for ws, queue in list(race.clients.items())
+                               if not getattr(queue, "is_relay", False)), return_exceptions=True)
+
+    race.paired = paired
+    race.unpair = unpair
+
     @web.middleware
     async def auth(r, handler):
         trusted = f"https://{bind}:{port+1}" if r.secure else origin
@@ -1044,8 +1071,11 @@ def make_app(race=None):
             raise web.HTTPForbidden()
         pin.unlink()
         token = secrets.token_urlsafe(32)
-        tokens[token] = now + 2592000
-        sessions.write_text(json.dumps(tokens))
+        valid = {key: exp for key, exp in tokens.items() if exp > now}
+        valid[token] = now + 2592000
+        save_tokens(valid)
+        tokens.clear()
+        tokens.update(valid)
         res = web.json_response({"ok": True})
         res.set_cookie("__Host-hc" if r.secure else "hc", token, secure=r.secure, max_age=2592000, httponly=True, samesite="Strict")
         return res
@@ -1603,6 +1633,8 @@ def make_app(race=None):
         headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
         if name == "manifest.webmanifest":
             headers["Content-Type"] = "application/manifest+json"
+            if source == "live" and (data / "tls/server.pem").is_file():
+                headers["X-Apex-Https-Port"] = str(port + 1)
         if name == "index.html":
             headers["Content-Security-Policy"] = "frame-ancestors 'none'"
             headers["X-Frame-Options"] = "DENY"

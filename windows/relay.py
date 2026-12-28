@@ -153,7 +153,6 @@ def browser():
 
 
 def prepare(data, ip):
-    from cryptography import x509
     address = ipaddress.IPv4Address(ip)
     if not address.is_private or address.is_unspecified:
         raise ValueError("Local bind address required")
@@ -163,6 +162,11 @@ def prepare(data, ip):
             f.write(secrets.token_hex(32))
     if not re.fullmatch(rb"[0-9a-f]{64}", key.read_bytes().strip()):
         raise ValueError("Invalid existing engineer key")
+    prepare_tls(data, address)
+
+
+def prepare_tls(data, address):
+    from cryptography import x509
     tls = data / "tls"
     marker = tls / "apex-win.sha256"
     cert = tls / "server.pem"

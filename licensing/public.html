@@ -58,13 +58,13 @@ summary:after{content:'+';color:#c2ff40;font-size:23px}details[open] summary:aft
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.trace{animation:none}}
 main{padding-top:0}html{scroll-padding-top:85px}
 header{position:sticky;top:0;z-index:5;background:#0b0e13f5;box-shadow:0 0 0 100vmax #0b0e13f5;clip-path:inset(0 -100vmax);backdrop-filter:blur(14px);padding:14px 0}
-.language{font-size:14px;color:#f4f7fb;padding:8px 10px;border:1px solid #424953;border-radius:10px}
+
 .links a:hover,.links [aria-current]{color:#c2ff40;text-decoration:none}
 @media(max-width:930px){
- html{scroll-padding-top:115px}header{padding:10px 0;row-gap:8px}.language{margin-left:auto}.pill{margin:0}
+ html{scroll-padding-top:115px}header{padding:10px 0;row-gap:8px}.pill{margin-left:auto}
  .links{order:1;display:flex;justify-content:space-between;width:100%;gap:5px}.links a{font-size:clamp(11px,3.2vw,15px);padding:5px 0}
 }
-@media(max-width:380px){header img{width:30px;height:30px}header strong{font-size:17px}.language{padding:7px}.pill{font-size:12px}.actions a{font-size:15px}}
+@media(max-width:380px){header img{width:30px;height:30px}header strong{font-size:17px}.pill{font-size:12px}.actions a{font-size:15px}}
 @media(prefers-reduced-motion:no-preference){
  @keyframes appear{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
  .copy,.visual,.entered{animation:appear .55s ease-out backwards}
@@ -100,11 +100,12 @@ body{overflow-x:clip}
 .tg-link{display:inline-flex;align-items:center;justify-content:center;gap:9px;color:white;font-weight:bold;border-radius:12px;padding:12px 18px;background:#066ba6;white-space:nowrap}
 .tg-link:hover{background:#075d93}.tg-link svg{flex-shrink:0}
 @media(max-width:740px){.telegram{display:grid;gap:18px;padding:20px}.tg-link{white-space:normal}}
+#phone{background:none;border:0;border-top:1px solid #29333d;border-radius:0}#phone h2{font-size:clamp(30px,4vw,44px);margin:15px 0 18px}#phone code{overflow-wrap:anywhere}#phone ul li{padding:0 0 14px}#phone ul li:before{content:none}#phone ol{margin-bottom:26px}
 </style></head>
 <body><main>
 <header><img src="/icon-192.png" width="50" height="50" alt=""><strong>APEX <em>RADIO</em></strong>
-<div class="links"><a href="#team">{{team}}</a><a href="#discord">Discord</a><a href="#start">{{install}}</a><a href="#faq">{{questions}}</a><a href="#stats">{{stats}}</a></div>
-<a class="language" href="?lang={{other}}" hreflang="{{other}}" lang="{{other}}" aria-label="{{switchLang}}">{{label}}</a><a class="pill" href="#start">{{start}}</a></header>
+<div class="links"><a href="#team">{{team}}</a><a href="/discord">Discord</a><a href="#start">{{install}}</a><a href="#phone">Пульт</a><a href="#stats">{{stats}}</a></div>
+<a class="pill" href="#start">{{start}}</a></header>
 <div class="hero">
 <div class="copy">
 <div class="eyebrow"><u></u> {{assistant}}</div>
@@ -128,8 +129,8 @@ body{overflow-x:clip}
 </div><audio id="sample" preload="none"></audio><small id="audioError" role="status"></small></div>
 <div id="discord" class="block"><div>
 <div class="dc-mark"><svg viewBox="0 0 40 32" width="38" height="32" aria-hidden="true" fill="currentColor"><path d="M8 5Q12 2 16 2L17 5H23L24 2Q30 3 33 5Q39 14 39 25L30 30L27 26L31 23Q20 28 9 23L13 26L10 30L1 25Q1 14 8 5Z"/><g fill="#0b0e13"><ellipse cx="14" cy="16" rx="3.3" ry="4"/><ellipse cx="26" cy="16" rx="3.3" ry="4"/></g></svg>Discord &nbsp; × &nbsp; PS5</div>
-<h2>{{channel}}</h2><p>{{howDiscord}}</p><p>{{phone}}</p>
-<a class="discord-link" href="https://github.com/triooleg/gt7/blob/main/docs/Discord-Setup.ru.md">{{discordLink}} ↗</a>
+<h2>{{channel}}</h2><p>{{howDiscord}}</p><p>{{phone}}</p><p><small>{{ps4}}</small></p>
+<a class="discord-link" href="/discord">{{discordLink}} ↗</a>
 </div><div class="visual">
 <svg class="track" viewBox="0 0 580 640" fill="none" aria-hidden="true">
 <defs><path id="road" d="M-20 512L98 394Q134 357 89 314L37 264Q-3 226 43 181L157 67Q208 17 260 70L331 141Q364 177 406 134L447 93Q498 42 538 95Q569 134 535 171L406 298Q379 326 415 364L483 432Q522 475 475 523L385 613"/></defs>
@@ -143,11 +144,29 @@ body{overflow-x:clip}
 <aside class="telegram" id="telegram" aria-labelledby="tg-title">
 <div><h2 id="tg-title">{{telegramTitle}}</h2><p>{{telegramText}}</p></div>
 <a class="tg-link" href="https://t.me/ApexRadioGT7" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 3.3c.8-.3 1.4.2 1.2 1.3L19.5 20c-.2 1-1 1.3-1.8.7l-5.1-3.8-2.5 2.4c-.4.4-.7.6-1.1.6l.4-5.6 10.2-9c.5-.4.2-.6-.4-.3L6.7 12.9l-5.2-1.6c-1.1-.4-1.1-1.1.2-1.6Z"/></svg>{{telegramAction}}</a></aside>
-<div id="start" class="block split"><div><div class="eyebrow">{{startLabel}}</div><h2>{{setup}}<br>{{firstLap}}</h2><p>{{needs}}</p><a href="https://github.com/triooleg/gt7/blob/main/{{windows}}">{{guide}}</a></div>
+<div id="start" class="block split"><div><div class="eyebrow">{{startLabel}}</div><h2>{{setup}}<br>{{firstLap}}</h2><p>{{needs}}</p><a href="https://github.com/triooleg/gt7/blob/main/{{windows}}">{{guide}}</a><br><a href="#phone">Пульт на телефоні ↘</a></div>
 <ol><li><h3>{{installServer}}</h3><a href="https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe">{{getInstaller}}</a> {{requirements}}</li>
 <li><h3>{{console}}</h3>{{search}}</li>
-<li><h3>{{enable}}</h3>{{select}} <a href="https://github.com/triooleg/gt7/blob/main/docs/Discord-Setup.ru.md">{{discord}}</a> {{join}}</li>
+<li><h3>{{enable}}</h3>{{select}} <a href="/discord">{{discord}}</a> {{join}}</li>
 <li><h3>{{clean}}</h3>{{drive}}</li></ol></div>
+<section id="phone" class="block">
+<div class="eyebrow">ПУЛЬТ &nbsp; / &nbsp; ANDROID ТА iPHONE</div>
+<h2>Як додати пульт на телефон</h2>
+<p>Збережи на головному екрані локальну адресу свого сервера. Ця сторінка з інструкціями та пульт мають різні адреси.</p>
+<ol><li><h3>Відкрий локальний пульт</h3>Увімкни сервер, підключи телефон до домашнього Wi-Fi. Відскануй QR-код у вікні Apex Radio або відкрий адресу зі свого ПК в Chrome чи Safari. На Windows можна скопіювати адресу навіть після прив’язки. У деморежимі пульт доступний лише на ПК.</li>
+<li><h3>Прив’яжи телефон</h3>Введи одноразовий код із вікна сервера. Він діє 15 хвилин. Якщо пульт уже відкривається, повторне введення не потрібне. Залиш сервер увімкненим. Для стабільної адреси закріпи IP комп’ютера на роутері.</li>
+<li><h3>Додай іконку</h3>Відкрий у пульті «Заїзд» і натисни «Додати пульт на головний екран» або «Встановити Apex Radio». Коли браузер дозволяє встановлення, пульт автоматично показує відповідну кнопку. Підтвердь дію на телефоні.</li></ol>
+<details open><summary>Android без сертифіката · ярлик у Chrome</summary><p>Відкрий адресу пульта в повній вкладці Chrome, натисни ⋮ → «Додати на головний екран» → «Створити ярлик» → «Додати». Ярлик відкриває пульт у браузері. HTTP працює без шифрування, тому користуйся ним лише у власній довіреній мережі. Не відкривай порти пульта в інтернет.</p></details>
+<details><summary>Android · окремий застосунок через HTTPS</summary>
+<p>Якщо твій локальний пульт уже відкривається через довірений HTTPS, переходь одразу до останнього кроку. Для звичайного локального IP Windows-сервер 2.4 готує власний сертифікат під час запуску з консоллю.</p>
+<ul><li>На ПК відкрий у Провіднику <code>%LOCALAPPDATA%\ApexRadio\data\tls</code>. На Linux файл лежить у <code>data/tls</code> каталогу проєкту після налаштування TLS. Передавай через USB лише власний публічний <b>Homecat80.crt</b>. Ніколи не копіюй server.key.</li>
+<li>Звір відбиток SHA-256 сертифіката з файлом на сервері. На Windows його показує команда PowerShell <code>Get-FileHash "$env:LOCALAPPDATA\ApexRadio\data\tls\Homecat80.crt"</code>. Не встановлюй чужі сертифікати. Довіра до центру сертифікації змінюється для пристрою.</li>
+<li>У налаштуваннях Android знайди «Установити сертифікат» → «Сертифікат ЦС» і вибери свій файл. Якщо цей пункт недоступний або не хочеш змінювати довіру, залиш ярлик.</li>
+<li>Відкрий HTTPS-посилання з підказки пульта. Типово це та сама IP-адреса з портом 8788 замість 8787. Якщо браузер попереджає про сертифікат, зупинись і перевір IP, дату й відбиток. Для HTTPS може знадобитися новий код прив’язки.</li>
+<li>У Chrome натисни «Встановити Apex Radio» або ⋮ → «Додати на головний екран» → «Установити». Після зміни адреси сервера або поновлення сертифіката перевір підключення знову.</li></ul></details>
+<details><summary>iPhone · через Safari</summary><p>Відкрий пульт у Safari. Натисни «Поділитися» → «На Початковий екран». Якщо доступно, увімкни «Відкривати як вебпрограму» та натисни «Додати». При першому запуску з іконки може знадобитися новий код. Не обходь попередження про сертифікат.</p></details>
+<details><summary>Як замінити або відв’язати телефон у Windows</summary><p>Після завершення заїзду натисни у вікні сервера «Відв’язати всі пульти» та підтвердь. Усі браузери й телефони втратять доступ, включно зі старим телефоном. Історія та профіль Discord залишаться. Відкрий посилання на новому телефоні й введи свіжий код. Щоб додати ще один телефон без відключення інших, просто отримай новий код.</p></details>
+</section>
 <div id="faq" class="block"><div class="eyebrow">{{faqLabel}}</div><h2>{{before}}</h2>
 <details><summary>{{modes}}</summary><p>{{modeInfo}}</p></details>
 <details><summary>{{demo}}</summary><p>{{demoInfo}}</p></details>
@@ -226,8 +245,7 @@ async function refresh(){
  }
 }
 refresh();setInterval(refresh,60000);
-const links=document.querySelectorAll('.links a');
-for(const a of document.querySelectorAll('.language'))a.onclick=()=>{a.hash=location.hash};
+const links=document.querySelectorAll('.links a[href^="#"]');
 if('IntersectionObserver' in window){
  const reveal=new IntersectionObserver(entries=>{
   for(const e of entries)if(e.isIntersecting){

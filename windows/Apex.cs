@@ -18,7 +18,9 @@ class Result {
     public Device[] found;
     public Device selected;
     public string code, qr, version, file, state;
-    public int clients, voices;
+    public int clients, voices, paired;
+    public bool has_pin;
+    public string unpaired;
 }
 class Entitlement {
     public bool allowed, success;
@@ -34,15 +36,21 @@ class Apex : Form {
     static string current=File.ReadAllText(Path.Combine(root,"VERSION")).Trim();
     string data=Path.Combine(store,"data"), url="", pending="", state="";
     Device active;
-    Process host,relay,preparing;
-    bool changing, quitting, checking, demo, pairing, installing;
+    Process host,relay,preparing,pairOwner;
+    bool changing, quitting, checking, demo, installing;
     NotifyIcon tray=new NotifyIcon();
     Icon normal=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     Icon update=new Icon(Path.Combine(root,"available.ico"));
-    Label status,details,pin,address,licenseText;
+    Label status,details,pin,addressTitle,licenseText;
+    LinkLabel address;
+    Button copyAddress,unpairButton;
+    DateTime copiedUntil,unpairDeadline;
+    string unpairId="";
+    int paired;
     Entitlement license;
     bool licensing;
     DateTime licenseCheck;
+    int storageErrors;
     PictureBox qr;
     ComboBox ip;
     Button panel,upgrade,power,connectButton,scanButton,codeButton,demoButton,licenseButton;
@@ -96,13 +104,20 @@ class Apex : Form {
         connectButton=Btn("Подключить PS5",319,173,172,Connect);
         panel=Btn("Открыть пульт",25,234,282,Open,true);panel.Enabled=false;
         scanButton=Btn("Найти заново",319,234,172,()=>Scan("scan",true));
-        TextAt("Подключение телефона",25,307,292,28,13,Color.White);
-        address=TextAt("Адрес появится после запуска",25,343,292,42,10,Color.Silver);
-        pin=TextAt("—",25,382,275,51,22,lime);
-        codeButton=Btn("Новый код",25,441,132,()=>Pair(true));
+        addressTitle=TextAt("Пульт на ПК і телефоні",25,291,292,28,13,Color.White);
+        address=new LinkLabel{Bounds=new Rectangle(25,323,291,27),Font=new Font("Segoe UI",10,FontStyle.Bold),
+            AccessibleName="Адреса пульта",TabStop=true,LinkColor=Color.LightSkyBlue,
+            ActiveLinkColor=lime,VisitedLinkColor=Color.LightSkyBlue,DisabledLinkColor=Color.Silver};
+        address.LinkClicked+=(s,e)=>Open();
+        Controls.Add(address);
+        copyAddress=Btn("Копіювати посилання",25,354,282,CopyAddress);
+        copyAddress.Height=32;
+        pin=TextAt("—",25,390,292,47,22,lime);
+        codeButton=Btn("Новий код",25,441,132,()=>Pair(true));
         demoButton=Btn("Демо",168,441,139,async ()=>await Start(null,true));
-        qr=new PictureBox{Bounds=new Rectangle(320,310,171,171),SizeMode=PictureBoxSizeMode.Zoom};
+        qr=new PictureBox{Bounds=new Rectangle(332,286,146,146),SizeMode=PictureBoxSizeMode.Zoom};
         Controls.Add(qr);
+        unpairButton=Btn("Відв’язати всі пульти",319,441,172,Unpair);
         Btn("Discord",25,503,132,()=>Discord(false));
         upgrade=Btn("Обновить",168,503,323,UpdateClick);
         var menu=new ContextMenuStrip();
@@ -129,6 +144,7 @@ class Apex : Form {
     static readonly DateTime Epoch=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc);
     string LicenseSummary(){
         if(license==null)return "Проверка лицензии…";
+        if(license.status=="storage_error")return "Немає доступу до профілю ліцензії";
         if(!license.allowed)return license.status=="expired"?"Срок действия истёк":"Нужна проверка лицензии";
         if(license.failures>0)return "Не удалось проверить • "+license.failures+" из 3";
         string kind=license.status=="trial"?"Пробный период":"Лицензия";
@@ -138,7 +154,6 @@ class Apex : Form {
     void ShowLicenseBlock(){
         status.Text="Для запуска нужна лицензия";
         details.Text="Откройте «Лицензия» и введите код. Заезды и настройки сохранены.";
-        address.Text="Пульт отключён";
     }
     void ApplyLicense(Entitlement result){
         bool notify=!result.allowed&&(license==null||Licensed||license.status!=result.status);
@@ -178,12 +193,24 @@ class Apex : Form {
                 result=new JavaScriptSerializer().Deserialize<Entitlement>(await output);
                 if(result==null||String.IsNullOrEmpty(result.status))throw new IOException();
             }
+            if(result.status=="storage_error")throw new IOException();
+            storageErrors=0;
             if(!quitting)ApplyLicense(result);
         }catch{
             result=null;
             if(!quitting){
-                if(code==null)ApplyLicense(new Entitlement{status="error"});
                 licenseCheck=DateTime.UtcNow.AddSeconds(15);
+                if(code==null){
+                    // A local read error is not a rejected licence. Never extend the known expiry.
+                    if(!Licensed||!license.expires_at.HasValue||Epoch.AddSeconds(license.expires_at.Value)<=DateTime.UtcNow||++storageErrors>=3){
+                        ApplyLicense(new Entitlement{status="storage_error"});
+                        licenseCheck=DateTime.UtcNow.AddSeconds(15);
+                    }else{
+                        var expiry=Epoch.AddSeconds(license.expires_at.Value);
+                        if(expiry<licenseCheck)licenseCheck=expiry;
+                        licenseText.Text="Повторне читання профілю ліцензії…";
+                    }
+                }
             }
         }finally{licensing=false;RefreshPower();}
         if(!quitting&&resume&&Licensed){
@@ -238,12 +265,20 @@ class Apex : Form {
         licenseButton.Enabled=menuLicense.Enabled=!licensing&&!installing;
         power.Enabled=menuPower.Enabled=demoButton.Enabled=Licensed&&!changing&&!installing&&preparing==null;
         ip.Enabled=connectButton.Enabled=scanButton.Enabled=Licensed&&!stopped&&!changing&&!installing;
-        menuSound.Enabled=menuPanel.Enabled=codeButton.Enabled=panel.Enabled=Licensed&&host!=null&&url!=""&&!changing&&!installing;
+        bool online=Licensed&&host!=null&&url!=""&&!host.HasExited;
+        menuSound.Enabled=menuPanel.Enabled=panel.Enabled=online&&!changing&&!installing;
+        codeButton.Enabled=panel.Enabled&&pairOwner==null&&unpairId=="";
+        unpairButton.Enabled=codeButton.Enabled&&paired>0&&!Racing();
+        unpairButton.Text=unpairId==""?"Відв’язати всі пульти":"Відв’язування…";
+        address.Enabled=copyAddress.Enabled=online&&!installing;
+        addressTitle.Text=online&&demo?"Демо лише на цьому ПК":
+            online&&paired>0?"Прив’язано пультів: "+paired:"Пульт на ПК і телефоні";
+        address.Text=online?url:(stopped||license!=null&&!Licensed)?"Пульт вимкнено":"Адреса з’явиться після запуску";
+        copyAddress.Text=online&&DateTime.UtcNow<copiedUntil?"Посилання скопійовано":"Копіювати посилання";
     }
     void ShowStopped(){
         status.Text="Сервер остановлен";
         details.Text="Поиск PS5 и голос выключены. Для продолжения нажмите «Запустить сервер».";
-        address.Text="Пульт отключён";
         RefreshPower();
     }
     void ToggleServer(){
@@ -269,7 +304,7 @@ class Apex : Form {
     void Reveal(){WindowState=FormWindowState.Normal;Show();Activate();}
     void Warn(string msg){MessageBox.Show(this,msg,"Apex Radio",MessageBoxButtons.OK,MessageBoxIcon.Information);}
     bool Racing(){return !demo&&(state=="running"||state=="pause"||state=="stale");}
-    bool CanChange(){if(changing||installing||quitting)return false;
+    bool CanChange(){if(changing||installing||quitting||unpairId!="")return false;
         if(Racing()){Warn("Сначала завершите заезд. Сервер продолжает работать.");return false;}return true;}
     void Quit(bool system){if(!system&&Racing()&&MessageBox.Show("Остановить подсказки и выйти?","Apex Radio",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
         if(system&&Racing())return;quitting=true;Close();}
@@ -312,6 +347,10 @@ class Apex : Form {
         seconds++;
         if(seconds%21600==0)Check(false);
         if(!licensing&&DateTime.UtcNow>=licenseCheck)PollLicense();
+        if(unpairId!=""&&DateTime.UtcNow>=unpairDeadline){
+            CancelUnpair();
+            Warn("Сервер не підтвердив відв’язування. Перевір кількість пультів і повтори спробу.");
+        }
         RefreshPower();
         if(!Licensed||changing||quitting||installing||(stopped&&host==null))return;
         if(host!=null&&host.HasExited){
@@ -319,12 +358,7 @@ class Apex : Form {
             retry=DateTime.Now.AddSeconds(30);
         }
         if(relay!=null&&relay.HasExited){relay.Dispose();relay=null;details.Text="Discord отключён. Проверьте настройки.";}
-        if(host!=null&&seconds%3==0){
-            var code=Path.Combine(data,"pin");
-            if(!File.Exists(code))pin.Text="Код принят";
-            else if(DateTime.UtcNow-File.GetLastWriteTimeUtc(code)>TimeSpan.FromMinutes(15))pin.Text="Код истёк";
-        }
-        if(!demo&&!ip.DroppedDown&&seconds%15==0&&DateTime.Now>=retry&&(host==null||state=="offline"||state=="waiting"))Scan("scan",false);
+        if(!demo&&unpairId==""&&!ip.DroppedDown&&seconds%15==0&&DateTime.Now>=retry&&(host==null||state=="offline"||state=="waiting"))Scan("scan",false);
     }
     void Connect(){
         var target=ip.SelectedItem as Device;
@@ -358,13 +392,16 @@ class Apex : Form {
         finally{changing=false;RefreshPower();}
     }
     void Stop(){
+        CancelUnpair();
         if(preparing!=null&&!preparing.HasExited)preparing.Kill();
         if(relay!=null){if(!relay.HasExited)relay.Kill();relay.Dispose();relay=null;}
         if(host!=null){
             try{host.StandardInput.Close();if(!host.WaitForExit(8000))host.Kill();}catch{}
             host.Dispose();host=null;
         }
-        url="";state="";panel.Enabled=false;address.Text="Сервер остановлен";pin.Text="—";qr.Image=null;
+        url="";state="";paired=0;pairOwner=null;copiedUntil=DateTime.MinValue;pin.Text="—";
+        var old=qr.Image;qr.Image=null;if(old!=null)old.Dispose();
+        RefreshPower();
     }
     async Task Start(Device d,bool simulate){
         if(!Licensed||!CanChange()||(!simulate&&stopped))return;
@@ -390,37 +427,102 @@ class Apex : Form {
             if(line==null)throw new Exception("Сервер не запустился. Проверьте порты и доступ к папке данных.");
             if(quitting||!Licensed||host!=proc)return;
             url=demo?"http://127.0.0.1:18787/":"http://"+d.bind+":8787/";
-            ShowStatus(line);Monitor(proc);panel.Enabled=true;
-            address.Text=demo?"Демо на этом ПК":url;
+            ShowStatus(line);
             if(bot)relay=Child("relay.py");
-            Pair(false);
+            if(paired==0)Pair(false);
+            Monitor(proc);
         }catch(Exception e){
             if(!quitting){Stop();retry=DateTime.Now.AddSeconds(60);status.Text="Ошибка запуска";details.Text=e.Message;}
         }finally{changing=false;if(!Licensed&&!quitting)ShowLicenseBlock();RefreshPower();}
     }
     void ShowStatus(string line){
         var s=new JavaScriptSerializer().Deserialize<Result>(line);state=s.state;
+        paired=s.paired;
+        if(unpairId!=""&&s.unpaired==unpairId){
+            unpairId="";
+            Pair(true);
+        }else if(pairOwner==null&&!s.has_pin&&!CurrentPin(pin.Text)){
+            HidePin();
+        }
+        RefreshPower();
         status.Text=demo?"Демо • тестовая телеметрия":state=="running"?"GT7 • заезд":state=="pause"?"GT7 • пауза":
             state=="waiting"?"PS5 • ожидание GT7":state=="offline"?"GT7 • нет сигнала":"GT7 • "+state;
-        details.Text="Сервер работает    /    Голоса "+s.voices+"    /    Клиенты "+s.clients+(relay!=null?"    /    Discord":"");
+        details.Text="Сервер працює   /   Голоси "+s.voices+"   /   Клієнти "+s.clients+(relay!=null?"   /   Discord: перевір у пульті":"");
     }
     async void Monitor(Process proc){
         try{while(host==proc&&!quitting){
             string line=await proc.StandardOutput.ReadLineAsync();if(line==null||host!=proc)return;ShowStatus(line);
         }}catch(ObjectDisposedException){}catch(IOException){}
     }
+    // An older status sample may still be queued when the helper finishes.
+    bool CurrentPin(string value){
+        if(value==null||value.Length!=6)return false;
+        string path=Path.Combine(data,"pin");
+        try{
+            return File.Exists(path)&&DateTime.UtcNow-File.GetLastWriteTimeUtc(path)<TimeSpan.FromMinutes(15)&&
+                   File.ReadAllText(path).Trim()==value;
+        }catch(IOException){return false;}
+        catch(UnauthorizedAccessException){return false;}
+    }
+    void HidePin(){
+        pin.Text=paired>0?"Прив’язано":pin.Text=="—"?"—":"Код не діє";
+        var old=qr.Image;qr.Image=null;if(old!=null)old.Dispose();
+    }
     async void Pair(bool renew){
-        if(url==""||pairing)return;pairing=true;
+        if(url==""||pairOwner!=null||host==null)return;
+        var owner=pairOwner=host;
+        pin.Text="…";RefreshPower();
         try{
             string start=url;
             var r=await Helper("pair "+url+(renew?" new":""));
-            if(url!=start||host==null)return;
+            if(url!=start||host==null||host!=owner)return;
+            if(!CurrentPin(r.code)){HidePin();return;}
             pin.Text=r.code;
             using(var stream=new MemoryStream(Convert.FromBase64String(r.qr)))
             using(var img=Image.FromStream(stream)){var old=qr.Image;qr.Image=demo?null:new Bitmap(img);if(old!=null)old.Dispose();}
-        }catch{if(host!=null)pin.Text="Повторите запрос";}finally{pairing=false;}
+        }catch{if(host==owner)pin.Text="Спробуй ще";}finally{if(pairOwner==owner)pairOwner=null;RefreshPower();}
     }
-    void Open(){if(url!="")Process.Start(new ProcessStartInfo(url+"?race=1"){UseShellExecute=true});else Reveal();}
+    string UnpairPath{get{return Path.Combine(data,"unpair-request");}}
+    void CancelUnpair(){
+        if(unpairId=="")return;
+        try{
+            if(File.Exists(UnpairPath)&&File.ReadAllText(UnpairPath)==unpairId)File.Delete(UnpairPath);
+        }catch(IOException){}catch(UnauthorizedAccessException){}
+        unpairId="";
+    }
+    void Unpair(){
+        if(!unpairButton.Enabled||!CanChange())return;
+        var owner=host;
+        if(MessageBox.Show(this,"Відв’язати всі пульти на телефонах і в браузерах? Для повторного входу знадобиться новий код. Історія заїздів збережеться, Discord залишиться підключеним.",
+            "Apex Radio",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+        if(host!=owner||!unpairButton.Enabled||!CanChange())return;
+        RequestUnpair();
+    }
+    void RequestUnpair(){
+        string id=Guid.NewGuid().ToString("N");
+        string tmp=UnpairPath+"."+id;
+        try{
+            File.WriteAllText(tmp,id);
+            File.Move(tmp,UnpairPath);
+            unpairId=id;unpairDeadline=DateTime.UtcNow.AddSeconds(10);
+            RefreshPower();
+        }catch(IOException){Warn("Не вдалося передати запит серверу.");}
+        catch(UnauthorizedAccessException){Warn("Немає доступу до папки даних.");}
+        finally{try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}}
+    }
+    void CopyAddress(){
+        if(!copyAddress.Enabled||url==""||host==null||host.HasExited)return;
+        try{
+            Clipboard.SetText(url);
+            copiedUntil=DateTime.UtcNow.AddSeconds(3);
+            RefreshPower();
+        }catch(System.Runtime.InteropServices.ExternalException){Warn("Буфер обміну зайнято. Спробуй ще раз.");}
+    }
+    void Open(){
+        if(!address.Enabled||url==""||host==null||host.HasExited){Reveal();return;}
+        try{Process.Start(new ProcessStartInfo(url+"?race=1"){UseShellExecute=true});}
+        catch(System.ComponentModel.Win32Exception){Warn("Не вдалося відкрити браузер. Скопіюй посилання та відкрий його вручну.");}
+    }
     async void Discord(bool disable){
         if(!CanChange())return;
         if(demo){Warn("Сначала подключите PS5.");return;}

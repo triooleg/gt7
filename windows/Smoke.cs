@@ -11,6 +11,56 @@ class Smoke {
     static object Get(string field){
         return app.GetField(field,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(window);
     }
+    static void CheckLink(bool online){
+        var link=(LinkLabel)Get("address");
+        if(link.Enabled!=online||((Button)Get("copyAddress")).Enabled!=online||
+           (online?link.Text!=(string)Get("url"):link.Text.Contains("http")))
+            throw new Exception("Panel address state");
+        if(online&&TextRenderer.MeasureText("http://192.168.100.200:8787/",link.Font).Width>link.Width)
+            throw new Exception("Panel address clipped");
+    }
+    // Exercise transitions on the disposable demo host without touching the
+    // clipboard, inviting any real device, or changing its authorisations.
+    static void CheckBindings(){
+        const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
+        var render=app.GetMethod("ShowStatus",flags);
+        var unlink=(Button)Get("unpairButton");
+        var title=(Label)Get("addressTitle");
+        var demo=app.GetField("demo",flags);
+        var url=app.GetField("url",flags);
+        var old=url.GetValue(window);
+        if(!title.Text.Contains("ПК")||!title.Text.Contains("Демо")||unlink.Enabled)
+            throw new Exception("Demo address");
+        CheckLink(true);
+        demo.SetValue(window,false);
+        url.SetValue(window,"http://192.0.2.10:8787/");
+        var pinPath=Path.Combine((string)Get("data"),"pin");
+        var issued=File.GetLastWriteTimeUtc(pinPath);
+        render.Invoke(window,new object[]{"{\"state\":\"offline\",\"has_pin\":false}"});
+        if(((Label)Get("pin")).Text.Length!=6)throw new Exception("Stale status hid fresh PIN");
+        try{
+            File.SetLastWriteTimeUtc(pinPath,DateTime.UtcNow.AddMinutes(-16));
+            render.Invoke(window,new object[]{"{\"state\":\"offline\",\"paired\":2,\"has_pin\":false}"});
+        }finally{File.SetLastWriteTimeUtc(pinPath,issued);}
+        CheckLink(true);
+        if(!title.Text.Contains("2")||!unlink.Enabled||((Label)Get("pin")).Text.Length==6)
+            throw new Exception("Consumed PIN or unpair state");
+        render.Invoke(window,new object[]{"{\"state\":\"running\",\"paired\":2}"});
+        if(unlink.Enabled)throw new Exception("Unpair during race");
+        demo.SetValue(window,true);
+        url.SetValue(window,old);
+        render.Invoke(window,new object[]{"{\"state\":\"running\",\"paired\":0}"});
+        Console.WriteLine("Demo URL, offline pairing count, PIN hiding, race guard OK");
+    }
+    static void PairLoopback(){
+        const string url="http://127.0.0.1:8787/";
+        if((string)Get("url")!=url)throw new Exception("Expected disposable loopback server");
+        using(var client=new System.Net.WebClient()){
+            client.Proxy=null;
+            client.Headers["Origin"]=url.TrimEnd('/');
+            client.UploadString(url+"api/v1/pair",((Label)Get("pin")).Text);
+        }
+    }
     [STAThread] static int Main(string[] args){
         if(args.Length!=2||args[0]!="/demo"||!Path.GetFullPath(args[1]).Contains(@"\runtime\"))return 2;
         var file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ApexRadio.exe");
@@ -32,6 +82,7 @@ class Smoke {
             if(stage==0 && (string)Get("state")=="running" && ((Button)Get("panel")).Enabled &&
                ((Label)Get("pin")).Text.Length==6 && tray.Visible && !(bool)Get("checking")){
                 var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+                CheckBindings();
                 var refresh=app.GetMethod("UpdateState",flags);
                 var pending=app.GetField("pending",flags);
                 tray.Visible=false;
@@ -50,6 +101,7 @@ class Smoke {
                 if(!((Button)Get("licenseButton")).Enabled||!((ToolStripMenuItem)Get("menuLicense")).Enabled||
                    !File.Exists(Path.Combine(args[1],"license-start")))throw new Exception("License profile");
                 power.PerformClick();
+                CheckLink(false);
                 if(Get("host")!=null||!File.Exists(flag)||((Button)Get("panel")).Enabled||
                    button.Text!="Запустить сервер"||button.Text!=power.Text)throw new Exception("Stop");
                 app.GetField("seconds",flags).SetValue(window,14);
@@ -63,8 +115,21 @@ class Smoke {
                     return;
                 }
                 result=0;
-            }else if(stage==1 && Get("host")!=null && (string)Get("state")=="waiting" && button.Enabled){
+            }else if(stage==1 && Get("host")!=null && (string)Get("state")=="waiting" && button.Enabled&&
+                     ((Label)Get("pin")).Text.Length==6){
                 if(button.Text!="Остановить сервер"||power.Text!=button.Text)throw new Exception("Power state");
+                PairLoopback();stage=2;return;
+            }else if(stage==2 && ((Button)Get("unpairButton")).Enabled){
+                CheckLink(true);
+                if((int)Get("paired")!=1||((Label)Get("pin")).Text.Length==6)
+                    throw new Exception("Expected a single paired browser and hidden PIN");
+                app.GetMethod("RequestUnpair",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(window,null);
+                if(((Button)Get("unpairButton")).Enabled)throw new Exception("Duplicate unpair enabled");
+                stage=3;return;
+            }else if(stage==3 && (int)Get("paired")==0 && ((Label)Get("pin")).Text.Length==6){
+                PairLoopback();stage=4;return;
+            }else if(stage==4 && ((Button)Get("unpairButton")).Enabled){
+                Console.WriteLine("Loopback pairing, unpair acknowledgement and new code OK");
                 power.PerformClick();
                 if(Get("host")!=null||!File.Exists(flag))throw new Exception("Second stop");
                 Console.WriteLine("Loopback restart and second stop OK");

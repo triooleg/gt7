@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ru">
+<html lang="uk">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Лицензии · Apex Radio</title>
+<title>Ліцензії · Apex Radio</title>
 <style nonce="__NONCE__">
 *{box-sizing:border-box}
 :root{--lime:#bffc39;--muted:#aeb9c7;--edge:#343e4a;--card:#181f29}
@@ -23,6 +23,11 @@ form,article,#result{padding:clamp(16px,3vw,24px);border:1px solid var(--edge);b
 #login{max-width:420px;margin:clamp(24px,10vh,110px) auto}
 #login h2{margin-bottom:20px}
 #login button{margin-top:20px;width:100%}
+#login label+label,#credentials>*+*{margin-top:14px}
+details{margin:0 0 20px}
+summary{cursor:pointer;color:var(--lime);margin:10px 0}
+#credentials{max-width:560px}
+#credentials button{width:100%}
 button,input{font:inherit;border-radius:10px;padding:11px 14px;min-height:46px}
 button{cursor:pointer;background:#293441;color:#f5f7fa;border:1px solid transparent;font-weight:600}
 button:hover{border-color:var(--lime)}
@@ -62,32 +67,46 @@ nav{margin-top:18px}
 <path d="M29 15v8M35 7v24M41 12v14M47 17v4"/>
 </svg>
 APEX <em>RADIO</em></div>
-<button id="logout" hidden>Выйти</button>
+<button id="logout" hidden>Вийти</button>
 </header>
 <form id="login" method="post">
-<h2>Управление лицензиями</h2>
-<label>Пароль администратора<input type="password" id="password" required maxlength="256" autocomplete="current-password"></label>
-<button type="submit">Войти</button>
+<h2>Керування ліцензіями</h2>
+<label>Логін<input id="username" name="username" required maxlength="48" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+<label>Пароль адміністратора<input type="password" id="password" required maxlength="256" autocomplete="current-password"></label>
+<button type="submit">Увійти</button>
 </form>
 <div id="notice" role="alert"></div>
 <section id="desk" hidden>
-<h1>Лицензии</h1>
+<h1>Ліцензії</h1>
+<details id="security">
+<summary>Змінити логін або пароль</summary>
+<form id="credentials" method="post">
+<label>Логін<input id="newUsername" name="username" required minlength="3" maxlength="48" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+<p>Від 3 до 48 символів. Латинські літери, цифри, крапка, дефіс і знак підкреслення.</p>
+<label>Поточний пароль<input id="currentPassword" type="password" required maxlength="256" autocomplete="current-password"></label>
+<label>Новий пароль<input id="newPassword" type="password" minlength="12" maxlength="256" autocomplete="new-password"></label>
+<p>Від 12 до 256 символів. Щоб змінити лише логін, залиште обидва поля нового пароля порожніми.</p>
+<label>Повторіть новий пароль<input id="confirmPassword" type="password" minlength="12" maxlength="256" autocomplete="new-password"></label>
+<p>Після збереження всі сеанси адміністратора завершаться. Заздалегідь скопіюйте щойно виданий код ліцензії.</p>
+<button type="submit">Зберегти й вийти</button>
+</form>
+</details>
 <form id="issue" method="post">
 <div class="grid">
-<label>Для кого <input id="label" placeholder="Имя или номер заказа" maxlength="96" autocomplete="off"></label>
-<label>Срок в днях<input id="days" type="number" min="1" max="36500" value="30" required></label>
-<button type="submit">Создать лицензию</button>
+<label>Для кого <input id="label" placeholder="Ім’я або номер замовлення" maxlength="96" autocomplete="off"></label>
+<label>Термін у днях<input id="days" type="number" min="1" max="36500" value="30" required></label>
+<button type="submit">Створити ліцензію</button>
 </div>
-<p>Срок начнётся при первой активации. Код привязывается к одному устройству.</p>
+<p>Термін дії починається з першої активації. Код прив’язується до однієї інсталяції.</p>
 </form>
 <div id="result" hidden aria-live="polite">
-<strong>Лицензия создана</strong>
-<div class="row"><span id="code"></span><button id="copy">Скопировать</button></div>
-<p>Сохраните код сейчас. После выхода или следующей выдачи в списке останутся только последние пять символов.</p>
+<strong>Ліцензію створено</strong>
+<div class="row"><span id="code"></span><button id="copy">Скопіювати</button></div>
+<p>Збережіть код зараз. Після виходу або наступної видачі в списку залишаться лише останні п’ять символів.</p>
 </div>
-<div class="row heading"><h2>Выданные лицензии</h2><button id="refresh">Обновить</button></div>
+<div class="row heading"><h2>Видані ліцензії</h2><button id="refresh">Оновити</button></div>
 <div id="list"></div>
-<nav hidden><button id="back">Назад</button><small id="page"></small><button id="next">Далее</button></nav>
+<nav hidden><button id="back">Назад</button><small id="page"></small><button id="next">Далі</button></nav>
 </section>
 </main>
 <script nonce="__NONCE__">
@@ -97,12 +116,13 @@ let token='',page=0,timer,revision=0;
 function clearCode(){
   $('result').hidden=true;
   $('code').textContent='';
-  $('copy').textContent='Скопировать';
+  $('copy').textContent='Скопіювати';
 }
 function exit(){
   revision++;clearTimeout(timer);token='';page=0;
   $('login').hidden=false;
   $('desk').hidden=$('logout').hidden=true;
+  $('security').open=false;$('credentials').reset();
   $('list').replaceChildren();$('issue').reset();$('login').reset();clearCode();
 }
 function notice(error){$('notice').textContent=error?.message||''}
@@ -115,11 +135,13 @@ async function api(path,data){
   if(!request.ok){
     if(request.status===401){
       exit();
-      throw Error(path==='login'?'Проверьте пароль.':'Время входа истекло. Войдите снова.');
+      throw Error(path==='login'?'Перевірте логін і пароль.':'Сеанс завершено. Увійдіть знову.');
     }
-    if(request.status===429)throw Error('Слишком много запросов. Подождите минуту.');
-    if(request.status===400)throw Error('Проверьте срок и подпись лицензии.');
-    throw Error('Не удалось выполнить запрос. Проверьте связь с сервером.');
+    if(request.status===429)throw Error('Забагато запитів. Зачекайте хвилину.');
+    if(path==='credentials'&&request.status===403)throw Error('Перевірте поточний пароль.');
+    if(path==='credentials'&&request.status===400)throw Error('Перевірте формат логіна та довжину пароля.');
+    if(request.status===400)throw Error('Перевірте термін дії та підпис ліцензії.');
+    throw Error('Запит не виконано. Перевірте з’єднання із сервером.');
   }
   return request.json();
 }
@@ -127,26 +149,26 @@ function node(tag,text,css=''){
   const el=document.createElement(tag);
   el.textContent=text;el.className=css;return el;
 }
-function date(seconds){return new Date(seconds*1000).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'})}
+function date(seconds){return new Date(seconds*1000).toLocaleString('uk-UA',{dateStyle:'short',timeStyle:'short'})}
 async function list(){
   const id=++revision;
   const data=await api('licenses?page='+page);
   if(id!==revision)return;
   $('list').replaceChildren();
-  const status={active:'Действует',unused:'Не активирована',expired:'Срок истёк',revoked:'Отозвана'};
+  const status={active:'Активна',unused:'Не активована',expired:'Термін минув',revoked:'Відкликана'};
   for(const r of data.licenses){
     const item=node('article',''),title=node('div',''),details=node('div','');
-    title.append(node('strong',r.label||'Лицензия №'+r.id),
+    title.append(node('strong',r.label||'Ліцензія №'+r.id),
       node('small','#'+r.id+' · …'+r.suffix+' · '+r.days+' дн.'),
-      node('time','Выдана '+date(r.created)));
+      node('time','Видана '+date(r.created)));
     details.append(node('span',status[r.status],'status '+r.status));
     if(r.expires_at)details.append(node('time','До '+date(r.expires_at)));
-    if(r.revoked)details.append(node('time','Отозвана '+date(r.revoked)));
+    if(r.revoked)details.append(node('time','Відкликана '+date(r.revoked)));
     item.append(title,details);
     if(['unused','active'].includes(r.status)){
-      const button=node('button','Отозвать','danger');
+      const button=node('button','Відкликати','danger');
       button.onclick=async()=>{
-        if(!confirm('Отозвать лицензию №'+r.id+' (…'+r.suffix+')? Восстановить её нельзя.'))return;
+        if(!confirm('Відкликати ліцензію №'+r.id+' (…'+r.suffix+')? Відновити її неможливо.'))return;
         button.disabled=true;notice();
         try{await api('licenses/'+r.id+'/revoke',{});if($('code').textContent.endsWith(r.suffix))clearCode();await list()}
         catch(e){notice(e)}finally{button.disabled=false}
@@ -155,9 +177,9 @@ async function list(){
     }
     $('list').append(item);
   }
-  if(!data.licenses.length)$('list').append(node('p','Пока нет выданных лицензий.'));
+  if(!data.licenses.length)$('list').append(node('p','Виданих ліцензій ще немає.'));
   document.querySelector('nav').hidden=page===0&&!data.more;
-  $('page').textContent='Страница '+(page+1);
+  $('page').textContent='Сторінка '+(page+1);
   $('back').disabled=page===0;$('next').disabled=!data.more;
 }
 function submit(id,action){
@@ -171,10 +193,22 @@ function submit(id,action){
 }
 submit('login',async()=>{
   const password=$('password').value;$('password').value='';
-  token=(await api('login',{password})).token;
+  const username=$('username').value.trim();
+  token=(await api('login',{username,password})).token;
+  $('newUsername').value=username;
   timer=setTimeout(exit,1800000);
   $('login').hidden=true;$('desk').hidden=$('logout').hidden=false;
   await list();
+});
+submit('credentials',async()=>{
+  const username=$('newUsername').value.trim(),new_password=$('newPassword').value;
+  if(new_password!==$('confirmPassword').value)throw Error('Нові паролі не збігаються.');
+  if(!new_password&&username===$('username').value.trim())throw Error('Введіть новий логін або пароль.');
+  const current_password=$('currentPassword').value;$('currentPassword').value='';
+  await api('credentials',{username,current_password,new_password});
+  exit();$('username').value=username;
+  $('notice').textContent='Дані доступу змінено. Увійдіть знову.';
+  $('password').focus();
 });
 submit('issue',async()=>{
   const session=token;
@@ -184,11 +218,11 @@ submit('issue',async()=>{
   $('label').value='';page=0;await list();
 });
 $('copy').onclick=async()=>{
-  try{await navigator.clipboard.writeText($('code').textContent);$('copy').textContent='Скопировано'}
+  try{await navigator.clipboard.writeText($('code').textContent);$('copy').textContent='Скопійовано'}
   catch{
     const range=document.createRange();range.selectNodeContents($('code'));
     const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
-    $('copy').textContent='Код выделен';$('notice').textContent='Скопируйте выделенный код вручную.';
+    $('copy').textContent='Код виділено';$('notice').textContent='Скопіюйте виділений код вручну.';
   }
 };
 $('logout').onclick=()=>{api('logout',{}).catch(()=>{});exit();notice()};

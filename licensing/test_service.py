@@ -29,7 +29,7 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.device = secrets.token_hex(32)
 
     async def login(self):
-        response = await self.admin.post("/api/login", json={"password": self.password},
+        response = await self.admin.post("/api/login", json={"username": "admin", "password": self.password},
                                          headers=self.origin)
         self.assertEqual(response.status, 200)
         self.headers = {**self.origin, "Authorization": "Bearer " + (await response.json())["token"]}
@@ -53,14 +53,24 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(public_page.status, 200)
         self.assertIn("Стеж за трасою", await public_page.text())
         self.assertEqual(public_page.headers["Content-Language"], "uk")
-        russian = await self.public.get("/?lang=ru")
-        self.assertIn("Смотри на трассу", await russian.text())
-        self.assertEqual(russian.headers["Content-Language"], "ru")
-        for page, caption in ((public_page, "Перейти до каналу"), (russian, "Открыть канал")):
+        for page in (public_page, await self.public.get("/?lang=ru")):
             html = await page.text()
-            self.assertIn(caption, html)
+            self.assertEqual(page.headers["Content-Language"], "uk")
+            self.assertIn("Перейти до каналу", html)
+            self.assertNotIn("Смотри на трассу", html)
+            self.assertIn('href="/discord', html)
             self.assertEqual(html.count('href="https://t.me/ApexRadioGT7"'), 2)
-        for name in ("seaside.jpg", "remote.png", "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav", "coach.wav", "engineer.wav", "spotter.wav"):
+        guide = await self.public.get("/discord")
+        self.assertEqual(guide.status, 200)
+        self.assertEqual(guide.headers["Content-Language"], "uk")
+        self.assertIn("img-src 'self'", guide.headers["Content-Security-Policy"])
+        text = await guide.text()
+        self.assertNotIn("__NONCE__", text)
+        self.assertIn("Discord", text)
+        for name in ("coach.wav", "engineer.wav", "spotter.wav"):
+            self.assertEqual((await self.public.get("/media/" + name)).status, 404)
+        for name in ("seaside.jpg", "remote.png", "discord.png", "pair.png",
+                     "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav"):
             asset = await self.public.get("/media/" + name)
             self.assertEqual(asset.status, 200)
             self.assertGreater(len(await asset.read()), 1000)
@@ -71,10 +81,12 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         icon = await self.public.get("/icon-192.png")
         self.assertEqual(icon.content_type, "image/png")
         self.assertTrue((await icon.read()).startswith(b"\x89PNG"))
-        for path in ("/api/licenses", "/api/login", "/api/licenses/1/revoke"):
+        for path in ("/api/licenses", "/api/login", "/api/credentials", "/api/licenses/1/revoke"):
             self.assertEqual((await self.public.get(path)).status, 404)
             self.assertEqual((await self.public.post(path, json={})).status, 404)
         page = await self.admin.get("/")
+        self.assertIn("Змінити логін або пароль", await page.text())
+        self.assertEqual(page.headers["Content-Language"], "uk")
         self.assertIn("frame-ancestors 'none'", page.headers["Content-Security-Policy"])
         self.assertNotIn("__NONCE__", await page.text())
         self.assertEqual((await self.admin.get("/api/licenses")).status, 401)
@@ -89,12 +101,56 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_password_and_limits(self):
         for i in range(9):
-            response = await self.admin.post("/api/login", json={"password": "incorrect"},
+            response = await self.admin.post("/api/login", json={"username": "admin", "password": "incorrect"},
                                              headers={**self.origin, "X-Forwarded-For": f"10.0.0.{i}"})
             self.assertEqual(response.status, 401 if i < 8 else 429)
-        (self.data / "admin-password").write_text("too-short", encoding="ascii")
+        fresh = self.data / "fresh"
+        fresh.mkdir()
+        (fresh / "admin-password").write_text("too-short", encoding="ascii")
         with self.assertRaises(RuntimeError):
-            service.applications(self.data)
+            service.applications(fresh)
+
+    async def test_admin_credential_changes(self):
+        await self.login()
+        first = self.headers
+        await self.login()
+        issued = await self.create()
+        new = secrets.token_urlsafe(25) + "Є"
+        values = dict(username="admin.new", current_password=self.password, new_password=new)
+        for changes, expected in ((dict(current_password="wrong"), 403),
+                                  (dict(username=" "), 400), (dict(new_password="short"), 400),
+                                  (dict(new_password=" " * 24), 400)):
+            result = await self.admin.post("/api/credentials", headers=self.headers, json=values | changes)
+            self.assertEqual(result.status, expected)
+        response = await self.admin.post("/api/credentials", headers=self.headers, json=values)
+        self.assertEqual(response.status, 200)
+        for session in (first, self.headers):
+            self.assertEqual((await self.admin.get("/api/licenses", headers=session)).status, 401)
+        self.assertTrue((await self.check(issued["code"]))["valid"])
+        with closing(sqlite3.connect(self.data / "licenses.sqlite3")) as db:
+            dump = "\n".join(db.iterdump())
+            self.assertNotIn(self.password, dump)
+            self.assertNotIn(new, dump)
+        # Retained legacy file must not reset the account on restart.
+        _, app = service.applications(self.data)
+        async with TestClient(TestServer(app)) as client:
+            origin = {"Origin": str(client.make_url("/")).rstrip("/")}
+            for username, password in [("admin", self.password), ("admin", new),
+                                       ("admin.new", self.password), (None, new)]:
+                result = await client.post("/api/login", headers=origin,
+                                           json=dict(username=username, password=password))
+                self.assertEqual(result.status, 401)
+            result = await client.post("/api/login", headers=origin,
+                                       json=dict(username="admin.new", password=new))
+            self.assertEqual(result.status, 200)
+            headers = {**origin, "Authorization": "Bearer " + (await result.json())["token"]}
+            result = await client.post("/api/credentials", headers=headers,
+                                       json=dict(username="renamed", current_password=new))
+            self.assertEqual(result.status, 200)
+            self.assertEqual((await client.get("/api/licenses", headers=headers)).status, 401)
+            result = await client.post("/api/login", headers=origin,
+                                       json=dict(username="renamed", password=new))
+            self.assertEqual(result.status, 200)
 
     async def test_term_binding_and_revocation(self):
         await self.login()

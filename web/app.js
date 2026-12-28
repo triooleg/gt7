@@ -1887,7 +1887,7 @@ function closeRace(){
  raceView.host.hidden=true;
  document.documentElement.style.overflow=oldOverflow;
  document.body.style.overflow=oldBodyOverflow;
- for(const el of document.querySelectorAll('body > header,body > main,#installation'))el.inert=false;
+ for(const el of document.querySelectorAll('body > header,body > main,body > #installation'))el.inert=false;
  if(!wasFullscreen&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
  (previousFocus||openRace).focus({preventScroll:true});
 }
@@ -1987,7 +1987,7 @@ openRace.onclick=()=>{
  oldBodyOverflow=document.body.style.overflow;
  wasFullscreen=!!document.fullscreenElement;
  document.documentElement.style.overflow=document.body.style.overflow='hidden';
- for(const el of document.querySelectorAll('body > header,body > main,#installation'))el.inert=true;
+ for(const el of document.querySelectorAll('body > header,body > main,body > #installation'))el.inert=true;
  raceView.host.hidden=false;
  raceView.refresh();
  raceView.q('toggle').focus({preventScroll:true});

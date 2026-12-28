@@ -1,9 +1,9 @@
 {
   "id": "/",
-  "name": "Apex Radio · Голосовой тренер GT7",
+  "name": "Apex Radio · Голосовий тренер GT7",
   "short_name": "Apex Radio",
-  "description": "Голосовой помощник GT7 для PS5 в домашней сети",
-  "lang": "ru",
+  "description": "Голосовий помічник GT7 для PS5 у домашній мережі",
+  "lang": "uk",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
