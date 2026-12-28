@@ -249,12 +249,20 @@ async function run(engine){
   await p.click('#discordEarlier');
   await p.waitForSelector('#discordNotice[data-error=yes]');
   assert.equal(await p.inputValue('#discordDelay'),'230');
-  await p.uncheck('#discordSyncDelay');
-  await p.waitForSelector('#discordNotice[data-error=yes]');
-  assert(await p.isChecked('#discordSyncDelay'));
-  await p.check('#engineerRole');
-  await p.waitForSelector('#discordNotice[data-error=yes]');
-  assert(!await p.isChecked('#engineerRole'));
+  // A fast 503 can restore the value before Playwright's check/uncheck
+  // postcondition. Verify the attempted change and its rollback separately.
+  async function rejectedToggle(id,key,expected){
+   const [response]=await Promise.all([
+    p.waitForResponse(r=>r.url().endsWith('/api/v1/discord')&&r.request().method()==='POST'),
+    p.click('#'+id)
+   ]);
+   assert.equal(response.status(),503);
+   assert.equal(response.request().postDataJSON()[key],expected);
+   await p.waitForSelector('#discordNotice[data-error=yes]');
+   assert.equal(await p.isChecked('#'+id),expected==='off');
+  }
+  await rejectedToggle('discordSyncDelay','syncDelay','off');
+  await rejectedToggle('engineerRole','engineerRole','on');
   await p.click('#discordStop');
   await p.waitForSelector('#discordNotice[data-error=yes]');
   assert(await p.evaluate(()=>discordRemote.active()));

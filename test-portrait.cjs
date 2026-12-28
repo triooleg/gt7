@@ -19,7 +19,10 @@ async function setupPortrait(p,initialPair=false){
    window.WebSocket=class {
     constructor(){this.readyState=1;sockets.push(this);setTimeout(()=>this.onopen(),0)}
     close(){this.readyState=3;this.onclose()}
-    send(x){if(x.startsWith('{'))logs.push(JSON.parse(x))}
+    send(x){
+     if(x.startsWith('{'))logs.push(JSON.parse(x));
+     if(window.simulatePong&&x.startsWith('ping:'))this.onmessage({data:JSON.stringify({type:'pong',stamp:x.slice(5),now:performance.now()/1000})});
+    }
    };
    window.confirm=()=>{throw Error('Unexpected confirmation')};
   });
@@ -81,6 +84,8 @@ async function run(engine){
    if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-'+hash+'.png')});
   }
   await setupPortrait(p);
+  // The real service keeps reporting even during pauses in the UI tests.
+  await p.addInitScript(()=>{window.simulatePong=true});
   await p.goto('http://localhost/');
   await p.waitForSelector('#pair');
   assert.equal(await p.locator('#openRace').isVisible(),false);

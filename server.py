@@ -291,6 +291,8 @@ class Race(asyncio.DatagramProtocol):
         await asyncio.gather(*(self.render_voice(e, generation, since, name) for name in selected))
 
     def voice_session(self, event, generation):
+        if self.foreign_pause():
+            return False
         if event.get("kind") == "lap_result" and event.get("finished"):
             return bool(self.finish_sid and event.get("sid") == self.finish_sid
                         and not self.engine.sid and self.state() in ("running", "menu", "pause", "unconfirmed"))
@@ -370,6 +372,12 @@ class Race(asyncio.DatagramProtocol):
             self.recorder.record(packet, now, f["seq"], actual=self.decoder.heartbeat_type)
         self.receive(f, now)
 
+    def foreign_pause(self):
+        """A pause may already show a new car before its first race frame."""
+        prev = getattr(self.engine, "prev", None)
+        return bool(self.engine.sid and prev and self.frame and self.frame.get("state") == "pause"
+                    and self.frame.get("car") != prev.get("car"))
+
     def receive(self, f, now):
         # The pit animation briefly interleaves isolated out-of-race packets.
         # Hold the last good frame only within the existing freshness budget.
@@ -405,6 +413,10 @@ class Race(asyncio.DatagramProtocol):
         self.last = now
         self.arrivals.append(now)
         self.stats["received"] += 1
+        if self.foreign_pause():
+            # Do not mutate the old session or bind it to an unconfirmed car.
+            # The first running frame will either resume it or start a new one.
+            return
         stop = self.detector.update(f, now) if source == "live" or self.replay else None
         if stop and (stop.get("active") or stop.get("done")):
             f["pitActive"] = True
@@ -475,6 +487,7 @@ class Race(asyncio.DatagramProtocol):
 
     def snapshot(self):
         state = self.state()
+        same_car = not self.foreign_pause()
         if clock() - self.timing_at >= 1:
             self.timing_at = clock()
             self.timings = dict(process=percentiles(self.processing), send=percentiles(self.enqueued),
@@ -497,17 +510,17 @@ class Race(asyncio.DatagramProtocol):
             stats=self.stats,
             clients=len(self.clients),
             free=round(self.db.free / 2**30, 1),
-            invalidReason=getattr(self.engine, 'reason', None) or None,
-            plan=self.engine.plan,
-            fuelMetrics=self.fuel_metrics(state),
-            pitStop=self.pit_stop,
+            invalidReason=(getattr(self.engine, 'reason', None) or None) if same_car else None,
+            plan=self.engine.plan if same_car else None,
+            fuelMetrics=self.fuel_metrics(state) if same_car else None,
+            pitStop=self.pit_stop if same_car else None,
             grip=(dict(self.wheel_report, age_ms=max(0, round((clock()-self.last)*1000)))
                   if self.engine.sid and self.wheel_report and state == "running" else None),
-            stint=self.stint.snapshot() if self.engine.sid else None,
-            litres=self.engine.profile.get("litres") is True,
-            reference=bool(self.engine.reference),
-            zones=len(self.engine.zones),
-            candidate=self.engine.candidate[0] if self.engine.candidate else None,
+            stint=self.stint.snapshot() if same_car and self.engine.sid else None,
+            litres=same_car and self.engine.profile.get("litres") is True,
+            reference=same_car and bool(self.engine.reference),
+            zones=len(self.engine.zones) if same_car else 0,
+            candidate=self.engine.candidate[0] if same_car and self.engine.candidate else None,
         )
 
     async def run(self, app):
@@ -1088,12 +1101,12 @@ def make_app():
         points = all_points[:60]
         sid = getattr(engine, "sid", None)
         lid = getattr(engine, "lid", None)
-        if not sid or not lid or lid != r.query.get("lid") or not points:
+        if race.foreign_pause() or not sid or not lid or lid != r.query.get("lid") or not points:
             return web.json_response({"waiting": True})
         car = points[0].get("car")
 
         def current_lap():
-            return (race.engine is engine and engine.sid == sid and engine.lid == lid
+            return (not race.foreign_pause() and race.engine is engine and engine.sid == sid and engine.lid == lid
                     and engine.points is all_points and bool(all_points) and all_points[-1].get("car") == car)
 
         if type(car) is not int or car <= 0 or any(p.get("car") != car for p in points):
@@ -1244,7 +1257,7 @@ def make_app():
         except (ValueError, TypeError):
             raise web.HTTPBadRequest()
         if (source != "live" or not isinstance(req, dict) or race.engine.sid != req.get("sid")
-                or not race.stint.select(req)):
+                or race.foreign_pause() or not race.stint.select(req)):
             raise web.HTTPConflict()
         return web.json_response(race.stint.snapshot())
 

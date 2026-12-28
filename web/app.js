@@ -767,12 +767,17 @@ function frame(m){
  $('candidate').hidden=!!trainer||!m.candidate||m.reference||state!=='running';$('choose').dataset.id=m.candidate||'';
  draw(m.f)
 }
+let lastSocketActivity=0;
 function connect(){
  clearTimeout(timer);if(audioHidden()||ws?.readyState<=1)return;
  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+api+'live'+voiceQuery());
+ const socket=ws;
+ lastSocketActivity=performance.now();
  offsets=[];fastestTransit=Infinity;
- ws.onopen=()=>{send('voice:'+selector.value);syncRoles(true);ping();flushLog();if(enabled)recover()};
+ ws.onopen=()=>{if(socket!==ws)return;lastSocketActivity=performance.now();send('voice:'+selector.value);syncRoles(true);ping();flushLog();if(enabled)recover()};
  ws.onmessage=msg=>{
+  if(socket!==ws)return;
+  lastSocketActivity=performance.now();
   retry=1;
   const m=JSON.parse(msg.data);
   if(m.type==='pong'){sync(m);return}
@@ -803,11 +808,27 @@ function connect(){
   if(window.discordRemote?.active())return;
   if(enabled)queueUpdate({...m,kind:'notice',finishNotice:!!radioFrame?.finished,lap:radioFrame?.lap});else{logVoice(m,'skip','off');txt('line',m.text)}
  };
- const socket=ws;
- ws.onclose=()=>{if(socket!==ws)return;pilotQuestions.reset();strategyLive.disconnect();economyCoach.disconnect();refuelGuide.disconnect();trainer?.reset();raceView.frame({state:'offline'});if(!testing)cancel(false,'disconnect');txt('link','Нет связи с сервером');timer=setTimeout(connect,retry*1000);retry=Math.min(15,retry*2)}
+ ws.onclose=()=>disconnectSocket(socket);
+}
+function disconnectSocket(socket){
+ if(socket!==ws)return;
+ pilotQuestions.reset();strategyLive.disconnect();economyCoach.disconnect();refuelGuide.disconnect();trainer?.reset();raceView.frame({state:'offline'});if(!testing)cancel(false,'disconnect');txt('link','Нет связи с сервером');timer=setTimeout(connect,retry*1000);retry=Math.min(15,retry*2);
 }
 setInterval(()=>{if(state==='running'&&performance.now()-last>(guideSound?250:750)){if(!testing)cancel(guideSound,'stale');$('dash').style.opacity=.35;txt('link','Данные устарели');if(performance.now()-last>3000)frame({state:'offline',stats:{},hz:0,err:'Проверьте соединение'})}},150);
+// The server publishes snapshots even with GT7 closed. A silent TCP
+// connection can stay OPEN when Android switches wireless networks.
+function checkSocket(){
+ if(audioHidden()||$('live').hidden||!ws||ws.readyState>1||
+    performance.now()-lastSocketActivity<6000)return;
+ const stalled=ws;
+ disconnectSocket(stalled);
+ ws=null;
+ stalled.close();
+ connect();
+}
+setInterval(checkSocket,500);
 function returnToRace(){
+ checkSocket();
  if(audioHidden())return;
  if(!ws||ws.readyState>1)connect();
  if(enabled){keepAwake();recover()}
@@ -829,13 +850,20 @@ document.addEventListener('freeze',suspendPage);
 document.addEventListener('resume',resumePage);
 window.addEventListener('pagehide',()=>{suspendPage();radio.stop()});
 window.addEventListener('pageshow',e=>{if(e.persisted)resumePage()});
-window.addEventListener('online',()=>{if(!$('live').hidden)returnToRace()});
+window.addEventListener('online',()=>{
+ if(!$('live').hidden)returnToRace();
+ else if(startTimer)start();
+});
 setInterval(()=>{
  if(enabled&&!audioHidden()&&!blocked&&ctx&&ctx.state!=='running')recover();
 },2500);
-let launched=false;
+let launched=false,startTimer=0,startDelay=1000;
 async function start(){
- try{const status=await get('status');configureVoices(status.voices||{denis:'Денис'},status.ukrainian,status.ukVoices);loadGuide();$('pair').hidden=true;$('live').hidden=false;connect();
+ clearTimeout(startTimer);startTimer=0;
+ try{
+  const status=await bounded(get('status'),6000);
+  startDelay=1000;
+  configureVoices(status.voices||{denis:'Денис'},status.ukrainian,status.ukVoices);loadGuide();$('pair').hidden=true;$('live').hidden=false;connect();
   if(!launched){
    launched=true;
    const mode=new URLSearchParams(location.search).get('race');
@@ -843,7 +871,16 @@ async function start(){
    if(mode==='1'||(mode!=='0'&&mobile))openRace.click();
   }
  }
- catch(err){closeRace();launched=false;$('pair').hidden=false;$('live').hidden=true;txt('link',err.message==='401'?'Сопряжение':'Сервер недоступен')}
+ catch(err){
+  closeRace();launched=false;
+  const auth=['401','403'].includes(err.message);
+  $('pair').hidden=!auth;$('live').hidden=true;
+  txt('link',auth?'Сопряжение':'Сервер недоступен');
+  if(!auth){
+   startTimer=setTimeout(start,startDelay);
+   startDelay=Math.min(15000,startDelay*2);
+  }
+ }
 }
 document.querySelector('form').onsubmit=async e=>{
  e.preventDefault();const r=await fetch(api+'pair',{method:'POST',body:$('pin').value});
@@ -1699,7 +1736,7 @@ window.addEventListener('discord-state',()=>{syncRaceVoice();syncCoach()});
 start();
 
 // Settings travel separately from server data. Never copy cookies or pairing.
-const prefKey=/^(hc80\.pairs\.v1|uiLanguage|engineerVoice|coachVoice|spotterVoice|engineerRole|spotterRole|(?:engineer|coach|spotter)(?:Level|Radio)|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|vision\.profile|strategy\.templates)\.v1[\w.-]*)$/;
+const prefKey=/^(hc80\.(?:pairs\.v1|radioEffect|radioBeep|backgroundVoice|cockpit\.v1\.(?:active|training|engineer|endurance))|uiLanguage|engineerVoice|coachVoice|spotterVoice|engineerRole|spotterRole|(?:engineer|coach|spotter)(?:Level|Radio)|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|vision\.profile|strategy\.templates)\.v1[\w.-]*)$/;
 $('exportPrefs').onclick=()=>{
  const items=Object.fromEntries(Object.keys(localStorage).filter(k=>prefKey.test(k)).map(k=>[k,prefs.getItem(k)]));
  const link=document.createElement('a');
@@ -1720,7 +1757,27 @@ $('importPrefs').onchange=async e=>{
      if(k==='hc80.strategy.templates.v1'&&!Array.isArray(JSON.parse(v)))throw Error();
    }
    if(!confirm(HomecatLocale.translate('Заменить настройки из файла и перезапустить приложение?')))return;
+   const prefix='hc80.cockpit.v1.';
+   const active=items[prefix+'active']||prefs.getItem(prefix+'active')||'training';
+   if(!['training','endurance','engineer'].includes(active))throw Error();
+   const profileKey=prefix+active;
+   // Older exports only carried the three global settings.
+   if(!Object.hasOwn(items,profileKey)&&['uiLanguage','volume','important'].some(k=>Object.hasOwn(items,k))){
+    let profile;
+    try{profile=JSON.parse(prefs.getItem(profileKey))}catch{}
+    if(!profile||typeof profile!=='object'||Array.isArray(profile))profile={};
+    if(['uk','ru'].includes(items.uiLanguage))profile.language=items.uiLanguage;
+    if(items.volume?.trim()&&+items.volume>=0&&+items.volume<=1)profile.volume=+items.volume;
+    if(['true','false'].includes(items.important))profile.important=items.important==='true';
+    entries.push([profileKey,JSON.stringify(profile)]);
+   }
    for(const [k,v] of entries)localStorage.setItem(k,v);
+   // Tab-local overrides must not mask the settings just restored.
+   if(entries.some(([k])=>k.startsWith(prefix))){
+    try{
+     for(const key of ['active','training','engineer','endurance','language'])sessionStorage.removeItem(prefix+key);
+    }catch{}
+   }
    location.reload();
  }catch{txt('prefsNote','Импорт недоступен. Выйдите из заезда и проверьте файл.')}
 };

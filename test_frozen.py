@@ -1,6 +1,7 @@
 """GT7 keeps sending fresh sequence numbers when the simulation is paused."""
 
 import unittest
+from unittest.mock import Mock
 
 from demo import sample
 from frozen import FrozenGuard
@@ -44,6 +45,32 @@ class FrozenTests(unittest.TestCase):
                       packet(0), packet(100)):
             self.assertFalse(guard.hold(frame, old, 1, 0, .75))
         self.assertTrue(guard.hold(packet(0), packet(2**32-1, state="pause"), 1, .99, .75))
+
+    def test_paused_car_cannot_inherit_active_session(self):
+        import server
+        race = Race(replay=True)
+        race.db = Mock(count=0, lost=0, error="", free=0)
+        now = server.clock()
+        race.receive(packet(1), now)
+        sid = race.engine.sid
+        self.assertTrue(race.stint.select(dict(sid=sid, stop=None, front="RH", rear="RS")))
+        race.engine.plan = dict(range=8)
+        race.receive(packet(2, state="pause", car=75), now+.02)
+        snap = race.snapshot()
+        self.assertEqual(snap["state"], "pause")
+        self.assertNotIn("sid", snap["f"])
+        for field in ("plan", "stint", "pitStop", "fuelMetrics", "candidate"):
+            self.assertIsNone(snap[field])
+        self.assertFalse(race.voice_session(dict(kind="lap_result", lap=11, sid=sid), 0))
+        self.assertEqual(race.engine.sid, sid)
+        race.receive(packet(3, state="pause"), now+.04)
+        self.assertEqual(race.frame["sid"], sid)
+        self.assertEqual(race.snapshot()["stint"]["front"], "RH")
+        race.receive(packet(4, state="pause", car=75), now+.06)
+        race.receive(packet(5, car=75, speed=5), now+.08)
+        self.assertNotEqual(race.engine.sid, sid)
+        self.assertEqual(race.snapshot()["stint"]["front"], "unknown")
+        self.assertIsNone(race.snapshot()["plan"])
 
     def test_resume_probe_does_not_record_a_false_lap(self):
         race = Race(replay=True)
