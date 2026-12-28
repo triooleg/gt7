@@ -830,7 +830,7 @@ class Engineer:
         self.prev = f
         if f.get("pitActive"):
             self.reason = "pit"
-            self.positions.reset()
+            self.positions.update(f, now)
             self.grid = None
             self.plan = self.pit = None
             self.save("frame", f)

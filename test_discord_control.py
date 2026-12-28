@@ -34,6 +34,22 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
         (self.folder / "discord-relay.key").write_text(self.secret)
         self.control = DiscordControl(self.folder, {"denis"})
 
+    async def test_recording_is_opt_in_persistent_and_does_not_restart_relay(self):
+        c = self.control
+        self.assertFalse(c.snapshot()["recordAudio"])
+        await c.update(ENABLE, False)
+        await c.update(LIVE, True)
+        rev = c.config["revision"]
+        for enabled in [True, False]:
+            await c.update(dict(recordAudio=enabled), False)
+            self.assertIs(DiscordControl(self.folder, {"denis"}).record_audio, enabled)
+            self.assertEqual(c.snapshot()["status"], "live")
+            self.assertEqual(c.config["revision"], rev)
+        with self.assertRaises(web.HTTPForbidden):
+            await c.update(dict(recordAudio=True), True)
+        with self.assertRaises(web.HTTPBadRequest):
+            await c.update(dict(recordAudio="true"), False)
+
     async def test_role_mix(self):
         moving = False
         c = DiscordControl(self.folder, {"denis"}, moving=lambda: moving)

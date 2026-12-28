@@ -7,7 +7,7 @@ const prefs={
  getItem(key){try{return localStorage.getItem(key)}catch{return null}},
  setItem(key,value){try{localStorage.setItem(key,value);return true}catch{return false}}
 };
-let cockpit;
+let cockpit,recordMix;
 const telemetry=createTelemetry($,txt,api);
 const selector=$('engineerVoice');
 const rolePrefs=Object.fromEntries(['coachVoice','spotterVoice','engineerRole','spotterRole'].map(k=>[k,prefs.getItem(k)]));
@@ -251,6 +251,7 @@ async function resumeAudio(gesture=false){
   radioFreeAt=0;lastSpeechEnd=-Infinity;
   ctx=new (window.AudioContext||window.webkitAudioContext)(window.homecatRelay?{sampleRate:48000,latencyHint:'interactive'}:undefined);
   volume=ctx.createGain();volume.gain.value=+$('volume').value;volume.connect(ctx.destination);
+  if(window.homecatRelay&&window.createRaceRecorder)recordMix=createRaceRecorder(ctx,volume);
   roleBus=ctx.createGain();roleBus.connect(volume);
   try{voiceFilter=createRadioEffect(ctx,roleBus,radioEffect.checked)}
   catch{voiceFilter=null;radioEffect.checked=false;radioEffect.disabled=radioBeep.disabled=true}
@@ -299,6 +300,10 @@ function muteService(){
 }
 function queueUpdate(event){
  if(!roleAllowed(event))return;
+ if(event.kind==='position'&&raceUpdates.has('grid')){
+  logVoice(raceUpdates.get('grid').event,'skip','superseded');
+  raceUpdates.delete('grid');
+ }
  if(!cockpit.serviceVoice()&&serviceMessage(event))return;
  if(event.kind==='pit_entry'&&!event.load&&refuelGuide.handles(event))return;
  const old=raceUpdates.get(event.kind);
@@ -324,12 +329,23 @@ function clearStraight(f,seconds=2){
  return performance.now()-last<=180&&RadioRoad.open(f,trainer,seconds);
 }
 function radioUnsafe(f,age){
- if(age>180||current.sid&&current.sid!==f.sid||f.brake>2||trainer?.quiet)return true;
+ if(age>180||current.sid&&current.sid!==f.sid||f.brake>2||f.offTrack||f.pitActive||
+    f.finished||trainer?.reversed||trainer?.wide||trainer?.exiting)return true;
+ // A momentary loss of the guide should not chop a phrase already admitted
+ // on a long straight. Never extend the window for a new call.
+ if(trainer&&!trainer.locked&&f.gas>=80&&!f.pitExit){
+  current.unlockedAt??=performance.now();
+  if(performance.now()-current.unlockedAt<240)return false;
+ }else current.unlockedAt=null;
+ if(trainer?.quiet)return true;
  // A shift briefly cuts throttle even on a clear stretch. Never extend
- // the forecast through a brake, lost lock or the protected coach window.
+ // the forecast through braking or an imminent pedal command.
  if(f.gas>=80)current.liftAt=null;
  else current.liftAt??=performance.now();
- return !clearStraight(current.liftAt!=null&&performance.now()-current.liftAt<=170?{...f,gas:80}:f,0);
+ // Permit a brief lift under power; a pedal command can always preempt.
+ const protectedTail=trainer?.locked&&current.longRadio&&ctx&&current.audioEnd-ctx.currentTime<=1.4;
+ const lift=current.liftAt!=null&&performance.now()-current.liftAt<=(protectedTail?900:170);
+ return !clearStraight(lift?{...f,gas:80}:f,0);
 }
 function prefetchRadio(r){
  if(!r.event.audio)return;
@@ -347,9 +363,9 @@ function finishAllowed(e){
  return e?.kind==='lap_result'&&e.finished&&(!radioFrame?.sid||radioFrame.sid===e.sid)&&
    (radioFrame?.finished||!radioFrame?.sid)&&['running','pause','menu','unconfirmed'].includes(state);
 }
-function playUpdate(f,onlyPit=false){
+function playUpdate(f,onlyPit=false,onlyRank=false){
  for(const kind of ['grid','pit_entry','pit_stop','position','tyre_life','fuel','coach_tip','notice','straight']){
-  if(onlyPit&&kind!=='pit_stop')continue;
+  if(onlyPit&&kind!=='pit_stop'||onlyRank&&kind!=='grid'&&kind!=='position')continue;
   const item=raceUpdates.get(kind);
   if(!item)continue;
   const {event,expires}=item,ttl=(expires-performance.now())/1000;
@@ -364,7 +380,7 @@ function playUpdate(f,onlyPit=false){
   const buffer=item.buffer||event.buffer;
   const seconds=buffer?(buffer.duration-(event.resumeAt||0))/(+$('rate').value):2;
   if(event.rankOnly){
-   if(!buffer||!canCallBrief(f,seconds))continue;
+   if(!buffer||betweenCalls()||!RadioRoad.rankWindow(event,f,trainer,seconds+speechGap))continue;
   }else if(voiceRole(event)==='spotter'&&(!buffer||!RadioRoad.spotRoom(event,f,trainer,seconds+speechGap)))continue;
   if(kind==='coach_tip'&&(!buffer||!trainer?.locked||!clearStraight(f,seconds+speechGap)))continue;
   if(kind==='notice'&&lapReport&&!event.finishNotice)continue;
@@ -500,7 +516,7 @@ async function speak(e,test=false){
    cancel(!report,'late');return
   }
   const remaining=(buffer.duration-(report?lapReport.offset:e.resumeAt||0))/(+$('rate').value);
-  if(e.rankOnly&&(!RadioRoad.spotCurrent(e,radioFrame,performance.now()-last)||!canCallBrief(radioFrame,remaining))||
+  if(e.rankOnly&&(!RadioRoad.spotCurrent(e,radioFrame,performance.now()-last)||betweenCalls()||!RadioRoad.rankWindow(e,radioFrame,trainer,remaining+speechGap))||
      e.lapTimeOnly&&!e.finished&&!pausedResult(e)&&!canCallBrief(radioFrame,remaining)||
      e.longRadio&&!clearStraight(radioFrame,remaining+speechGap)||
      e.queued&&!e.rankOnly&&!radioFrame?.pitActive&&!radioFrame?.finished&&!fitsRadio(remaining)){
@@ -731,6 +747,7 @@ function frame(m){
  compounds.frame(m);pitPanel.frame(m);m.serviceSummary=pitPanel.summary();
  if(guideSound&&(m.pitStop?.active||f.finished||f.car!==guide?.car))cancel(true,'session');
  radioFrame=f;
+ recordMix?.(m.recording);
  // A fresh pedal sample can invalidate a scheduled Web Audio start.
  // Never cut a command once its first syllable has started.
  if(node&&current?.cue&&ctx.currentTime<current.audioStart&&
@@ -772,6 +789,7 @@ function frame(m){
  raceView.frame(m,trainer,guide,age);
  if(raceUpdates.has("pit_stop"))playUpdate(f,true);
  if(lapReport?.event.lapTimeOnly)playLapReport(f);
+ if((!lapReport||lapReport.event.lapTimeOnly)&&(raceUpdates.has("position")||raceUpdates.has("grid")))playUpdate(f,false,true);
  playAdvice(m,f,age);
  if(!lapReport?.event.lapTimeOnly)playLapReport(f);
  playUpdate(f);
@@ -964,6 +982,7 @@ $('history').onclick=async()=>{
   b.onclick=async()=>{
    div.replaceChildren();
    const laps=await get('sessions/'+s.id+'/laps');
+   window.raceAudioControls?.(div,s,api);
    const review=laps[0]?.driver_review;
    if(review)div.append(driverSummary(review));
    for(const lap of laps){if(lap.reason==='postfinish')continue;
@@ -1349,7 +1368,8 @@ function updateCoach(m,f,age){
  if(trainer.locked!==wasLocked)systemLog(trainer.locked?'ready':'off',trainer.locked?'locked':'lost','Привязка');
  statusCoach(!trainer.locked&&m.pitStop?.exitLap===f.lap?'Выезд из боксов':'');
  if(trainer.reversed&&guideSound)cancel(true,'reverse');
- else if(!trainer.locked&&guideSound)cancel(true,'lost');
+ else if(!trainer.locked&&guideSound&&
+   !RadioRoad.holdBrake(current,f,trainer,age*1000,current?.audioStart-ctx.currentTime))cancel(true,'lost');
  if(trainer.delta!==null)f.delta=Math.round(trainer.delta*1000);
  txt('trainingState',(trainer.locked?trackTitle(guide)+' · '+fmt(guide.times[0][1]):'Ищу позицию')+summary);
  let key=cue?.audio||cue?.key;
@@ -1359,7 +1379,7 @@ function updateCoach(m,f,age){
  // Optional split feedback must not take the only exit window from a
  // pending lap result or pit report. Pedals and introductions bypass this.
  if(cue?.priority===1&&!fitsRadio(clips[key]?.duration/(+$('rate').value)))return;
- if(cue?.priority===1&&(lapReport||raceUpdates.has('pit_stop'))&&clearStraight(f,1))return;
+ if(cue?.priority===1&&(lapReport||raceUpdates.has('pit_stop')||raceUpdates.has('position')||raceUpdates.has('grid'))&&clearStraight(f,1))return;
  if(cue&&cornerView.enabled()&&cornerView.focus()&&cue.zone!==cornerView.focus())return;
  if(cue&&drill?.n===cue.zone){
    if(drill.mode==='silent'||cue.priority===1&&drill.detail!=='detail'||
@@ -1392,7 +1412,7 @@ function updateCoach(m,f,age){
    return;
  }
  if(cue&&clips[key])speak({text:key==='tiplong'?'Длинное торможение.':guide.lines[key],id:f.lid+cue.id,buffer:clips[key],mono:f.mono,priority:cue.priority,ttl:.18,
-   when:base+cue.wait,cue,age,seq:f.seq});
+   when:base+cue.wait,cue,age,lid:f.lid,seq:f.seq});
 }
 navigator.mediaDevices?.addEventListener('devicechange',()=>{if(enabled){cancel(true,'device');recover()}});
 

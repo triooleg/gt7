@@ -27,6 +27,17 @@ class GridTests(unittest.TestCase):
             engineer.feed(dict(sample(i), total=0, gridPosition=1, totalCars=2), 10+i/60)
         self.assertFalse(any(e.get("kind") in ("grid", "position") for e in events))
 
+    def test_rolling_start_ignores_pre_grid_reshuffle(self):
+        events = []
+        engineer = Engineer(events.append, lambda *_: None)
+        for i in range(240):
+            frame = dict(sample(i), total=14, lap=int(i >= 120), totalCars=16,
+                         gridPosition=12 if i < 60 else 6 if i < 120 else 10)
+            engineer.feed(frame, 10+i/60)
+        calls = [e for e in events if e.get("kind") in ("grid", "position")]
+        self.assertEqual([(e["kind"], e["lap"], e["position"], e["totalCars"])
+                          for e in calls], [("grid", 1, 10, 16)])
+
     def test_short_calls_keep_milliseconds_and_result(self):
         from server import moving_lap_call, spoken_time
         from ukrainian import translate
@@ -35,6 +46,7 @@ class GridTests(unittest.TestCase):
             self.assertEqual(moving_lap_call(dict(event, result=result)), label+spoken_time(60005)+".")
         self.assertIsNone(moving_lap_call(dict(event, finished=True)))
         self.assertEqual(translate("Место 7."), "Місце 7.")
+        self.assertEqual(translate("Старт. Место 10."), "Старт. Місце 10.")
 
     def test_zone_advice_is_a_coach_tip(self):
         events = []
@@ -119,16 +131,52 @@ class PositionTests(unittest.TestCase):
         self.assertEqual(self.feed(4), [
             dict(text="Позиции меняются. Место 4.", position=4, delta=1, contested=True)
         ])
-        self.assertEqual(self.feed(5, 1000), [])
+        self.assertEqual(self.feed(5, 1000), [dict(text="Место 5.", position=5, delta=0)])
         self.assertNotIn("contested", self.feed(4)[0])
 
-    def test_fluctuations_and_large_jumps_are_silent(self):
+    def test_fluctuations_and_unconfirmed_jumps_are_silent(self):
         self.feed(8)
         for _ in range(12):
             self.assertEqual(self.feed(7, 12), [])
             self.assertEqual(self.feed(8, 3), [])
         self.assertEqual(self.feed(3), [])
         self.assertEqual(self.feed(8), [])
+
+    def test_skip_two_places_near_the_timing_line(self):
+        self.feed(11)
+        self.assertEqual(self.feed(10, 43), [])
+        self.assertEqual(self.feed(8, 62), [])
+        self.assertEqual(self.feed(8, 450, lap=2),
+                         [dict(text="Место 8.", position=8, delta=0)])
+
+    def test_rank_and_field_change_a_frame_apart(self):
+        self.feed(8, totalCars=13)
+        self.assertEqual(self.feed(7, 1, totalCars=13), [])
+        self.assertEqual(self.feed(7, 70, totalCars=12), [])
+        self.assertEqual(self.feed(7, 300, totalCars=12),
+                         [dict(text="Место 7.", position=7, delta=0)])
+        self.assertEqual(self.feed(7, 600, totalCars=11), [])
+
+    def test_latest_rank_after_rapid_exchange(self):
+        self.feed(5)
+        self.assertEqual(len(self.feed(6)), 1)
+        self.assertEqual(self.feed(7), [])
+        self.assertEqual(self.feed(8), [])
+        self.assertEqual(self.feed(9, 500), [dict(text="Место 9.", position=9, delta=0)])
+
+    def test_pending_rank_never_crosses_sessions(self):
+        self.feed(5)
+        self.feed(6)
+        self.assertEqual(self.feed(7), [])
+        self.assertEqual(self.feed(7, 600, sid="b"), [])
+
+    def test_neutral_rank_after_pit(self):
+        self.feed(11)
+        self.assertEqual(self.feed(12, speed=0), [])
+        self.assertEqual(self.feed(12, pitActive=True, speed=0), [])
+        self.assertEqual(self.feed(12, pitExit=True), [])
+        self.assertEqual(self.feed(12, 65), [])
+        self.assertEqual(self.feed(12, 500), [dict(text="Место 12.", position=12, delta=0)])
 
     def test_discontinuities_do_not_compare_across_a_gap(self):
         for interruption in (

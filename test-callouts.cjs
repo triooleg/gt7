@@ -15,6 +15,17 @@ assert(!road.lapWindow(f,{...t,locked:false},1));
 assert(!road.lapWindow(f,{...t,index:52,before:{time:13}},1));
 assert(!road.lapWindow(f,{...t,index:174,before:{time:43.5}},2));
 assert(!road.lapWindow({...f,speed:280},t,2));
+const rank={sid:'s',rankOnly:true,position:7,totalCars:16};
+assert(road.spotCurrent(rank,{...f,total:14,totalCars:12},30));
+assert(!road.spotCurrent(rank,{...f,gridPosition:8},30));
+assert(!road.spotCurrent(rank,{...f,sid:'next'},30));
+assert(road.rankWindow({kind:'grid'},{...f,lap:1,t:1,speed:0},null,2));
+const braking={cue:{key:'brake'},lid:'l'};
+assert(road.holdBrake(braking,f,t,50,.003));
+assert(!road.holdBrake(braking,f,t,180,.003));
+assert(!road.holdBrake(braking,{...f,gear:'R'},t,50,.003));
+assert(!road.holdBrake({...braking,cue:{key:'gas'}},f,t,50,.003));
+assert(!road.holdBrake(braking,f,t,50,.2));
 async function run(){
  const browser=await require('playwright-core').chromium.launch();
  try{
@@ -29,6 +40,13 @@ async function run(){
    const event={kind:'position',rankOnly:true,position:7,totalCars:16,lap:1,sid:'s',voice:roleVoice('spotter'),
     id:'rank',priority:2,ttl:30,text:'Место 7.'};
    const result=[];
+   const saved=trainer;
+   trainer={locked:false,before:{time:1}};
+   current={sid:'s',longRadio:true};
+   if(radioUnsafe(f,20))throw Error('short loss of guide');
+   current.unlockedAt=performance.now()-260;
+   if(!radioUnsafe(f,20))throw Error('sustained loss of guide');
+   trainer=saved;current=null;
    for(const rank of [6,7]){
     raceUpdates.set('position',{event,expires:performance.now()+30000,buffer});
     playUpdate({...f,gridPosition:rank});

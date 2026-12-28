@@ -1,0 +1,30 @@
+#list .race-audio {
+ display:grid;
+ grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);
+ gap:8px;
+ align-items:center;
+ margin:8px 0 12px;
+ padding:12px;
+ border-radius:14px;
+ border:1px solid #3c4650;
+ background:#11161c;
+ overflow-wrap:anywhere;
+}
+#list .race-audio h3 {font:600 15px/1.25 system-ui;margin:0}
+#list .race-audio p {margin:0;color:#bcc7d1;font:14px/1.3 system-ui;text-align:right}
+#list .race-audio p[role=alert] {color:#ffb4ad;grid-column:1/-1;text-align:left}
+#list .race-audio :is(a,button) {
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ text-align:center;
+ min-height:46px;
+ height:100%;
+ padding:8px 6px;
+ margin:0;
+ font:600 14px/1.2 system-ui;
+ border-radius:10px;
+}
+#list .race-audio a {background:var(--lime);color:#101216;text-decoration:none}
+#list .race-audio button {background:#382327;color:#ffc3bd}
+#list .race-audio button:disabled {opacity:.6}

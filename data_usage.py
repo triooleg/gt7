@@ -9,6 +9,7 @@ import sqlite3
 import stat
 
 import storage
+from race_audio import recordings
 
 
 # Reading the payloads is optional. Never scan a large history to show sizes.
@@ -98,6 +99,7 @@ def usage(path, recorder=None):
 
     files = recorder.list() if recorder else []
     return dict(dbBytes=size, reusableBytes=reusable, freeBytes=shutil.disk_usage(path.parent).free,
+                audioBytes=sum(p.stat().st_size for p in recordings(path.parent) if p.exists()),
                 profileBytes=profile_size, sessions=sessions, laps=laps, voiceCount=voice,
                 voiceBytes=voice_size, telemetryLaps=partial, telemetryFrames=frames,
                 telemetryBytes=frame_size,
@@ -197,6 +199,7 @@ def reset_all(path, recorder, *, busy):
         _check_idle(recorder, busy)
         files = recorder.list() if recorder else []
         profiles = _user_profiles(path.parent)
+        profiles.extend((p, p.lstat()) for p in recordings(path.parent))
         with closing(_open(path, "rw")) as db:
             # This connection only. Avoid rewriting every payload into the WAL.
             db.execute("PRAGMA secure_delete=OFF")

@@ -35,8 +35,18 @@ const RadioRoad={
   return Number.isFinite(ms)&&ms>f.t*1000?ms:null;
  },
  spotCurrent(e,f,age){
-  return age<=180&&!f.finished&&!f.pitActive&&!f.pitExit&&!f.offTrack&&
-    e.position===f.gridPosition&&(e.totalCars==null||e.totalCars===f.totalCars);
+  return !!f&&(!e.sid||e.sid===f.sid)&&age<=180&&!f.finished&&!f.pitActive&&!f.pitExit&&!f.offTrack&&
+    e.position===f.gridPosition&&(e.totalCars==null||e.totalCars===f.totalCars||
+     (e.rankOnly&&f.total>0&&f.totalCars>=2&&e.position>=1&&e.position<=f.totalCars));
+ },
+ rankWindow(e,f,t,seconds){
+  if(e.kind==='grid'&&f.lap===1&&f.t<=5&&f.speed<=5)return !t?.reversed;
+  return this.lapWindow(f,t,seconds);
+ },
+ holdBrake(c,f,t,age,until){
+  return c?.cue?.key==='brake'&&until>=0&&until<=.09&&age<=100&&
+    f?.lid&&f.lid===c.lid&&t?.g&&f.car===t.g.car&&!t.reversed&&!t.wide&&!t.exiting&&
+    !f.finished&&!f.offTrack&&!f.pitActive&&!f.pitExit&&f.gear!=='R'&&f.speed>=40&&f.brake<10;
  },
  spotRoom(e,f,t,seconds){
   if(t?.quiet||t?.reversed||t?.wide||t?.locked&&t.radioRoom!=null&&t.radioRoom<seconds)return false;

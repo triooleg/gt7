@@ -250,3 +250,30 @@ console.log('Exit prediction, release spacing and throttle suppression OK');
   assert(adaptive('full').i>fixed('full').i);
   assert(opening('full').i<adaptive('full').i);
 }
+{
+  const lead={brake:.66,gas:.73,full:.73,transport:.18};
+  function soft(v,gas,autoGas=true){
+    const z=zone(1,2);
+    z.marks[0]={key:'soft',t:2,s:80,v};
+    z.marks[1]={key:'release',t:2.25,s:90};
+    const {step,cues}=trial({...g,zones:[z]},{...lead,autoGas});
+    for(let i=16;i<=36;i++)step(i,{gas});
+    return cues.includes('soft');
+  }
+  assert(!soft(150,70));
+  assert(soft(130,70));
+  assert(soft(150,0));
+  assert(soft(150,70,false));
+
+  const d=new Guide(g,true).driver,f={t:4,mono:4};
+  d.slipUntil=6;
+  d.rolling={start:3,count:20};
+  assert(!d.canAdvance(f,lead));
+  assert(d.canAdvance(f,lead,true));
+  assert(!d.canAdvance({...f,trafficConfirmed:true},lead,true));
+  d.spinUntil=5;
+  assert(!d.canAdvance(f,lead,true));
+  d.spinUntil=0;
+  d.rolling.start=3.5;
+  assert(!d.canAdvance(f,lead,true));
+}

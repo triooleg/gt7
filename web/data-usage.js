@@ -131,6 +131,7 @@ const HomecatDataUsage=(()=>{
    if(stats){
     const d=stats;
     row(t('Свободно на диске','Вільно на диску'),bytes(d.freeBytes));
+    row(t('Радио заездов · MP3','Радіо заїздів · MP3'),bytes(d.audioBytes||0));
     row(t('База заездов','База заїздів'),bytes(d.dbBytes));
     row(t('Свободно внутри базы','Вільно всередині бази'),bytes(d.reusableBytes));
     row(t('Заезды / круги','Заїзди / кола'),count(d.sessions)+' / '+count(d.laps));

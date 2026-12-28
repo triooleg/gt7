@@ -50,7 +50,8 @@ async function run(engine){
     if(fail)return r.fulfill({status:503});
     const edit=req.postDataJSON();
     writes.push(edit);
-    if(edit.engineerVoice)state={...state,settings:{...state.settings,...edit},voice:state.settings.engineerVoice};
+    if('recordAudio' in edit)state={...state,recordAudio:edit.recordAudio};
+    else if(edit.engineerVoice)state={...state,settings:{...state.settings,...edit},voice:state.settings.engineerVoice};
     else if('enabled' in edit)state={...state,...edit,status:edit.enabled?'live':'off',actualDelay:edit.delay};
     else if(!edit.test){
      if('delay' in edit)state.delay=edit.delay;
@@ -244,6 +245,13 @@ async function run(engine){
   for(const [width,height] of [[390,844],[360,560],[844,390]]){
    await p.setViewportSize({width,height});
    assert(await p.evaluate(()=>$('panelBody').scrollWidth<=$('panelBody').clientWidth+1));
+  }
+  assert(!await p.isChecked('#recordAudio'));
+  for(const enabled of [true,false]){
+   await p.click('#recordAudio');
+   await p.waitForFunction(()=>!$('recordAudio').disabled);
+   assert.equal(await p.isChecked('#recordAudio'),enabled);
+   assert.deepEqual(writes.at(-1),{recordAudio:enabled});
   }
   fail=true;
   await p.click('#discordEarlier');

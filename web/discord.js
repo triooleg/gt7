@@ -147,8 +147,12 @@
    <button type="button" id="discordLater"></button>
   </div>
   <label><input type="checkbox" id="discordSyncDelay" checked><span id="discordSyncLabel"></span></label>
-  <p id="discordEffective" role="status"></p>`);
+  <p id="discordEffective" role="status"></p>
+  <label><input type="checkbox" id="recordAudio" disabled aria-describedby="recordHelp"><span id="recordLabel"></span></label>
+  <p id="recordHelp"></p>`);
  const earlier=q('discordEarlier'),later=q('discordLater'),auto=q('discordSyncDelay'),effective=q('discordEffective');
+ const recording=q('recordAudio');
+ recording.onchange=()=>request({recordAudio:recording.checked},'');
  const voiceNote=document.createElement('p');
  voiceNote.setAttribute('role','status');
  voiceNote.setAttribute('translate','no');
@@ -264,6 +268,11 @@
     on?text('Жду подтверждения от минисервера','Чекаю підтвердження від мінісервера'):'';
   if(effective.textContent!==actual)effective.textContent=actual;
   effective.hidden=!on;
+  recording.disabled=busy||!state;
+  if(!busy)recording.checked=state?.recordAudio===true;
+  q('recordLabel').textContent=text('Записывать радио в MP3','Записувати радіо в MP3');
+  q('recordHelp').textContent=text('Только голоса помощника в Discord. Скачивание и удаление в истории заезда. Около 43 МБ в час.',
+   'Лише голоси помічника в Discord. Завантаження й видалення в історії заїзду. Близько 43 МБ на годину.');
   q('discordHelp').textContent=text('Команды запаздывают? Нажми «Раньше». Если спешат — «Позже». Начни со 180 мс. Автокоррекция учитывает изменения задержки связи относительно базы. В Discord обе настройки действуют без перезапуска. Голос сменится в паузе или на финише. Для остальных настроек нажми «Применить настройки».',
     'Команди запізнюються? Натисни «Раніше». Якщо поспішають — «Пізніше». Почни зі 180 мс. Автокорекція враховує зміни затримки зв’язку відносно бази. У Discord обидва параметри діють без перезапуску. Голос зміниться на паузі або фініші. Для решти налаштувань натисни «Застосувати налаштування».');
   apply.textContent=on?text('Применить настройки','Застосувати налаштування'):text('Включить Discord','Увімкнути Discord');

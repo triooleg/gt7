@@ -26,7 +26,7 @@ _OPTIONS = {
     "hc80.cockpit.v1.active": ("training",),
 }
 _GET = re.compile(r"/api/v1/(?:discord|status|live|guide|training|corners|audio/[\w-]+|sessions/[\w-]+/identity)")
-_POST = ("/api/v1/discord", "/api/v1/strategy", "/api/v1/drive-profile")
+_POST = ("/api/v1/recording", "/api/v1/discord", "/api/v1/strategy", "/api/v1/drive-profile")
 
 
 def valid_setting(key, value, voices):
@@ -75,6 +75,11 @@ class DiscordControl:
     def __init__(self, data, voices, moving=None):
         self.moving = moving
         self.path = data / "discord.json"
+        self.record_path = data / "race-recording.json"
+        try:
+            self.record_audio = json.loads(self.record_path.read_text("ascii")) is True
+        except (OSError, ValueError):
+            self.record_audio = False
         self.voices = voices
         self.lock = asyncio.Lock()
         self.test_id = 0
@@ -114,7 +119,7 @@ class DiscordControl:
     def snapshot(self):
         online = time.monotonic() - self.last < 5
         status = self.status if online else "error"
-        return dict(self.config, testId=self.test_id, online=online,
+        return dict(self.config, recordAudio=self.record_audio, testId=self.test_id, online=online,
                     status=status if self.config["enabled"] else "off",
                     voice=self.voice if online else "",
                     actualDelay=self.actual_delay if self.config["enabled"] and status=="live" else None)
@@ -168,6 +173,11 @@ class DiscordControl:
         if "status" in msg or "voice" in msg or "actualDelay" in msg:
             raise web.HTTPForbidden()
         async with self.lock:
+            if set(msg) == {"recordAudio"} and type(msg["recordAudio"]) is bool:
+                # Recording is downstream of the mix. Never restart the relay or change its revision.
+                await asyncio.to_thread(save, self.record_path, msg["recordAudio"])
+                self.record_audio = msg["recordAudio"]
+                return
             if set(msg) == {"test"} and msg["test"] is True:
                 if not self.config["enabled"] or not self.snapshot()["online"]:
                     raise web.HTTPConflict()

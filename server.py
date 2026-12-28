@@ -6,6 +6,7 @@ import re
 from aiohttp import web, WSMsgType
 from adapter import Decoder
 from capture import Recorder
+from race_audio import RaceAudio
 import diagnostics
 from discord_control import DiscordControl
 import data_usage
@@ -176,6 +177,7 @@ class Race(asyncio.DatagramProtocol):
         self.timings = {}
         self.clients = {}
         self.discord = None
+        self.recordings = RaceAudio(data)
         self.voices = {}
         if not replay:
             self.speech = Speech()
@@ -319,8 +321,10 @@ class Race(asyncio.DatagramProtocol):
     async def render_voice(self, e, generation, since, name):
         key = e["id"] if name == "denis" else name + "-" + e["id"]
         brief = moving_lap_call(e) if e.get("kind") == "lap_result" and self.state() == "running" else None
-        rank = e.get("position") if e.get("kind") == "position" else None
-        line = f"Место {rank}." if rank else brief or e["text"]
+        rank = e.get("position") if e.get("kind") in ("grid", "position") else None
+        line = brief or e["text"]
+        if rank:
+            line = f"Старт. Место {rank}." if e["kind"] == "grid" else f"Место {rank}."
         try:
             audio = await asyncio.wait_for(
                 asyncio.to_thread(spoken, self.voices[name], line),
@@ -685,6 +689,10 @@ class Race(asyncio.DatagramProtocol):
         async def sender():
             while not ws.closed:
                 snapshot = self.snapshot()
+                if relay and source == "live" and not self.resetting:
+                    recording = self.recordings.observe(self.engine.sid, clock(),
+                                                        self.discord.record_audio and self.discord.config["enabled"])
+                    snapshot["recording"] = recording
                 if self.discord and not relay and snapshot["state"] == "running":
                     cue = self.discord.current_cue(snapshot["f"])
                     if cue:
@@ -797,7 +805,9 @@ class Race(asyncio.DatagramProtocol):
                 + " ORDER BY rowid DESC LIMIT 100",
                 params,
             )
+            await asyncio.to_thread(self.recordings.sizes, result)
             for row in result:
+                row["audioActive"] = self.recordings.active(row["id"]) and (bool(row.get("ended")) or self.discord.record_audio)
                 row["carName"] = car_names.identify(row["car"])
         elif path.endswith("/identity"):
             row = (await asyncio.to_thread(rows, "SELECT id,car FROM sessions WHERE id=?", (key,)))[0]
@@ -1376,8 +1386,10 @@ def make_app():
         race.resetting = True
         try:
             await asyncio.to_thread(race.db.barrier)
-            result = await asyncio.to_thread(data_usage.reset_all, race.db.path,
-                                             race.recorder, busy=interrupted)
+            async with race.recordings.lock:
+                race.recordings.times.clear()
+                result = await asyncio.to_thread(data_usage.reset_all, race.db.path,
+                                                 race.recorder, busy=interrupted)
             for cache in (profiles, analyses, last_profile, pins, reports, histories):
                 cache.clear()
             race.voice_log.clear()
@@ -1407,7 +1419,7 @@ def make_app():
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|presets|panel|remote|discord|radio|data-usage|questions|answers|wake|wake-input|road|approach|locale|uk|vision|analysis|cockpit|strategy-view|driver-profile|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|remote|bootstrap|data-usage|discord)\.css|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|race-recorder|recordings|mp3-worker|lame|pcm-worklet|presets|panel|remote|discord|radio|data-usage|questions|answers|wake|wake-input|road|approach|locale|uk|vision|analysis|cockpit|strategy-view|driver-profile|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|recordings|remote|bootstrap|data-usage|discord)\.css|LAME-NOTICE\.txt|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/discord", discord.control),
             web.post("/api/v1/discord", discord.control),
             web.get("/api/v1/compare", compare),
@@ -1428,6 +1440,9 @@ def make_app():
             web.get("/api/v1/voice-log", voice_log),
             web.get("/api/v1/live", race.ws),
             web.get("/api/v1/audio/{key}", audio),
+            web.post("/api/v1/recording", race.recordings.upload),
+            web.get("/api/v1/sessions/{id}/audio", race.recordings.file),
+            web.delete("/api/v1/sessions/{id}/audio", race.recordings.file),
             web.get("/api/v1/sessions", race.history),
             web.get("/api/v1/sessions/{id}/laps", race.history),
             web.get("/api/v1/sessions/{id}/identity", race.history),
