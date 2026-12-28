@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="ru"><head>
-<meta name="description" content="Голосовые подсказки для GT7 по телеметрии PS5. Тренер, инженер и споттер на русском и украинском. Windows и Linux, 15 дней бесплатно."><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Apex Radio — голосовой тренер для Gran Turismo 7 на PS5</title><link rel="icon" href="/icon-192.png">
+<html lang="{{lang}}"><head>
+<meta name="description" content="{{meta}}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title><link rel="icon" href="/icon-192.png">
 <style nonce="__NONCE__">
 *{box-sizing:border-box}body{margin:0;background:#0c1016;color:#f4f7fb;font:16px/1.5 Arial,sans-serif}
 main{width:min(1020px,92%);margin:auto;padding:26px 0}
@@ -56,64 +56,111 @@ summary:after{content:'+';color:#c2ff40;font-size:23px}details[open] summary:aft
 @media(max-width:740px){.hero,.split{display:block}.hero{padding:46px 0 0}.visual{min-height:495px}.phone{width:192px}.radio{left:4%;bottom:17%;font-size:16px}.block{padding:38px 0}ol{margin-top:32px}h1{font-size:clamp(28px,9vw,54px)}.copy p,.block>p,.split p{font-size:16px}.roles article{padding:20px}header img{width:38px;height:38px}strong{font-size:20px}.pill{padding:8px 12px;font-size:14px}.actions{margin-top:22px}.copy small{font-size:12px}#stats .row{margin-bottom:12px}}
 @media(max-width:400px){.actions a{width:100%;text-align:center}.pill{padding:7px}header{gap:5px}.roles article{padding:16px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.trace{animation:none}}
+main{padding-top:0}html{scroll-padding-top:85px}
+header{position:sticky;top:0;z-index:5;background:#0b0e13f5;box-shadow:0 0 0 100vmax #0b0e13f5;clip-path:inset(0 -100vmax);backdrop-filter:blur(14px);padding:14px 0}
+.language{font-size:14px;color:#f4f7fb;padding:8px 10px;border:1px solid #424953;border-radius:10px}
+.links a:hover,.links [aria-current]{color:#c2ff40;text-decoration:none}
+@media(max-width:930px){
+ html{scroll-padding-top:115px}header{padding:10px 0;row-gap:8px}.language{margin-left:auto}.pill{margin:0}
+ .links{order:1;display:flex;justify-content:space-between;width:100%;gap:5px}.links a{font-size:clamp(11px,3.2vw,15px);padding:5px 0}
+}
+@media(max-width:380px){header img{width:30px;height:30px}header strong{font-size:17px}.language{padding:7px}.pill{font-size:12px}.actions a{font-size:15px}}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes appear{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+ .copy,.visual,.entered{animation:appear .55s ease-out backwards}
+ .visual,.roles .entered:nth-child(2){animation-delay:.08s}.roles .entered:nth-child(3){animation-delay:.16s}
+ .download,.roles button,.pill{transition:transform .2s,box-shadow .2s}
+ .download:hover,.roles button:hover,.pill:hover{transform:translateY(-2px)}
+}
+body{overflow-x:clip}
+.hero{min-height:clamp(520px,45vw,710px);position:relative;isolation:isolate}
+.hero:before{content:"";position:absolute;inset:0 calc((100% - 100vw)/2);z-index:-1;background:linear-gradient(0deg,#0b0e13 0%,transparent 29%),linear-gradient(90deg,#090c12 5%,#090c12ee 24%,#090c1299 42%,transparent 64%),url('/media/seaside.jpg') center/cover no-repeat}
+.copy p{color:#e0e6ec;text-shadow:0 1px 8px #000}.listen{background:#10151cef}
+.race-tag{position:absolute;right:0;bottom:34px;text-align:right;font-size:14px;font-weight:bold;line-height:1.7;text-shadow:0 2px 5px black}
+.race-tag span{display:block;letter-spacing:1px;color:#c2ff40;font-size:12px}
+.paddock{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:24px;align-items:center;padding:30px 0 42px}
+.paddock div+div{padding-left:20px;border-left:2px solid #c2ff40}.paddock small{margin-top:4px}
+#discord{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:32px}
+#discord p{color:#bac6d6;font-size:18px}.discord-link,.dc-mark{display:inline-flex;align-items:center;gap:10px}
+.dc-mark{color:#afbbff;font-size:20px;font-weight:bold}.discord-link{border-radius:12px;background:#4752c4;color:white;padding:13px 20px;font-weight:bold}
+#discord .visual{min-height:470px;background:radial-gradient(ellipse,#5865f230,transparent 68%)}#discord .phone{width:198px}
+#discord .radio{background:#22243a;border-color:#555e99;bottom:14%}
+#discord .wave{color:#acb3ff}
+@media(max-width:980px){.paddock{grid-template-columns:1fr 1fr}.paddock div:first-child{grid-column:1/-1}.links{gap:12px}.hero{grid-template-columns:62% 38%}}
+@media(max-width:740px){
+ .hero{padding-top:35px;padding-bottom:clamp(200px,53vw,355px)}.hero:before{background:linear-gradient(0deg,#0b0e13 0%,transparent 12%),linear-gradient(#0b0e13 0%,transparent 30%) bottom/100% 57vw no-repeat,url('/media/seaside.jpg') 75% bottom/auto 57vw no-repeat}
+ .race-tag{bottom:6px;font-size:12px}.race-tag span{font-size:10px}.copy .eyebrow{letter-spacing:.55px;font-size:11px}
+ #discord{display:flex;flex-direction:column;align-items:stretch}#discord .visual{min-height:434px}#discord .phone{width:176px}
+ .paddock{grid-template-columns:1fr;gap:16px;padding:24px 0}.paddock div+div{padding-left:14px}
+ .links{gap:5px}.links a{font-size:clamp(10px,2.85vw,15px)}
+}
+@media(max-width:380px){.links{overflow-x:auto}.hero{padding-bottom:190px}.hero:before{background-size:auto,100% 185px,auto 185px}}
 </style></head>
 <body><main>
 <header><img src="/icon-192.png" width="50" height="50" alt=""><strong>APEX <em>RADIO</em></strong>
-<div class="links"><a href="#team">Команда</a><a href="#start">Установка</a><a href="#faq">Вопросы</a><a href="#stats">Статистика</a></div>
-<a class="pill" href="#start">Начать ↗</a></header>
+<div class="links"><a href="#team">{{team}}</a><a href="#discord">Discord</a><a href="#start">{{install}}</a><a href="#faq">{{questions}}</a><a href="#stats">{{stats}}</a></div>
+<a class="language" href="?lang={{other}}" hreflang="{{other}}" lang="{{other}}" aria-label="{{switchLang}}">{{label}}</a><a class="pill" href="#start">{{start}}</a></header>
 <div class="hero">
 <div class="copy">
-<div class="eyebrow"><u></u> GRAN TURISMO 7 &nbsp; / &nbsp; PS5</div>
-<h1>Смотри на трассу.<br><em>Слушай тренера.</em></h1>
-<p>Apex Radio читает телеметрию PS5 и подсказывает, где тормозить и когда открывать газ. Сравнивай повороты со своим лучшим кругом прямо во время заезда.</p>
-<div class="actions"><a class="download" href="https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M1 3L9 2V9H1ZM10 2L19 1V9H10ZM1 10H9V18L1 17ZM10 10H19V19L10 18Z"/></svg>Скачать для Windows</a><a class="listen" href="#team">▷ &nbsp;Послушать</a></div>
-<small>15 дней бесплатно &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; <a href="https://github.com/triooleg/gt7/blob/main/README.ru.md">Linux ↗</a></small>
+<div class="eyebrow"><u></u> {{assistant}}</div>
+<h1>{{focus}}<br><em>{{listen}}</em></h1>
+<p>{{intro}}</p>
+<div class="actions"><a class="download" href="https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M1 3L9 2V9H1ZM10 2L19 1V9H10ZM1 10H9V18L1 17ZM10 10H19V19L10 18Z"/></svg>{{download}}</a><a class="listen" href="#team">{{play}}</a></div>
+<small>{{trial}} <a href="https://github.com/triooleg/gt7/blob/main/{{linux}}">Linux ↗</a></small>
 </div>
-<div class="visual">
+<div class="race-tag"><span>DRAGON TRAIL — SEASIDE</span>Lexus RC F GT500 ’16 &nbsp; / &nbsp; Nissan GT-R NISMO GT3</div></div>
+<div class="paddock"><div>{{profiles}}</div>
+<div>Lexus RC F GT500 ’16<small>Dragon Trail — Seaside</small></div>
+<div>Toyota Prius Z Plug-in Hybrid ’23<small>SUGO International Racing Course</small></div></div>
+<div id="team" class="block">
+<div class="eyebrow">{{voiceLabel}}</div>
+<h2>{{roles}}</h2>
+<p>{{voiceInfo}}</p>
+<div class="roles">
+<article><h3>{{coach}}</h3><p>{{coachInfo}}</p><button data-voice="coach">{{coachSay}}</button></article>
+<article><h3>{{engineer}}</h3><p>{{engineerInfo}}</p><button data-voice="engineer">{{engineerSay}}</button></article>
+<article><h3>{{spotter}}</h3><p>{{spotterInfo}}</p><button data-voice="spotter">{{spotterSay}}</button></article>
+</div><audio id="sample" preload="none"></audio><small id="audioError" role="status"></small></div>
+<div id="discord" class="block"><div>
+<div class="dc-mark"><svg viewBox="0 0 40 32" width="38" height="32" aria-hidden="true" fill="currentColor"><path d="M8 5Q12 2 16 2L17 5H23L24 2Q30 3 33 5Q39 14 39 25L30 30L27 26L31 23Q20 28 9 23L13 26L10 30L1 25Q1 14 8 5Z"/><g fill="#0b0e13"><ellipse cx="14" cy="16" rx="3.3" ry="4"/><ellipse cx="26" cy="16" rx="3.3" ry="4"/></g></svg>Discord &nbsp; × &nbsp; PS5</div>
+<h2>{{channel}}</h2><p>{{howDiscord}}</p><p>{{phone}}</p>
+<a class="discord-link" href="https://github.com/triooleg/gt7/blob/main/docs/Discord-Setup.ru.md">{{discordLink}} ↗</a>
+</div><div class="visual">
 <svg class="track" viewBox="0 0 580 640" fill="none" aria-hidden="true">
 <defs><path id="road" d="M-20 512L98 394Q134 357 89 314L37 264Q-3 226 43 181L157 67Q208 17 260 70L331 141Q364 177 406 134L447 93Q498 42 538 95Q569 134 535 171L406 298Q379 326 415 364L483 432Q522 475 475 523L385 613"/></defs>
 <use href="#road" stroke="#313f49" stroke-width="34"/><use href="#road" stroke="#10161c" stroke-width="30"/>
 <use href="#road" stroke="#72808e" stroke-width="2" stroke-dasharray="10 11"/>
 <use href="#road" stroke="#c2ff40" stroke-width="4" stroke-dasharray="100 1800" class="trace"/>
 </svg>
-<img class="phone" src="/media/remote.png" alt="Пульт Apex Radio на украинском языке с тестовой телеметрией GT7" width="585" height="1266">
-<div class="radio"><div class="wave" aria-hidden="true">▂▄▆▃█▅▇▃▂</div><div><small>ТРЕНЕР &nbsp; / &nbsp; ПРИМЕР</small>Правый, девяносто</div></div>
+<img class="phone" src="/media/remote.png" alt="{{alt}}" width="585" height="1266">
+<div class="radio"><div class="wave" aria-hidden="true">▂▄▆▃█▅▇▃▂</div><div><small>{{sample}}</small>{{example}}</div></div>
 </div></div>
-<div id="team" class="block">
-<div class="eyebrow">01 &nbsp; / &nbsp; ГОЛОСОВЫЕ ПОДСКАЗКИ</div>
-<h2>Три голоса в одной команде</h2>
-<p>Включай каждую роль отдельно. Выбирай голос и переключай язык между русским и украинским. Нажми на пример, чтобы услышать фразу.</p>
-<div class="roles">
-<article><h3>Тренер</h3><p>Помогает пройти поворот. Запоминает ориентиры для каждой пары «трасса и машина» и учитывает твою реакцию и задержку звука.</p><button data-voice="coach">Правый, девяносто. Тормози!</button></article>
-<article><h3>Инженер</h3><p>Следит за темпом, сообщает время круга и оценивает запас топлива по расходу. Помогает выбрать момент для пит-стопа.</p><button data-voice="engineer">Запас топлива на четыре круга.</button></article>
-<article><h3>Споттер</h3><p>Сообщает, сколько позиций ты выиграл или потерял, когда игра передаёт эти данные. Можно сосредоточиться на борьбе за место.</p><button data-voice="spotter">Выиграл позицию. Теперь третий.</button></article>
-</div><audio id="sample" preload="none"></audio><small id="audioError" role="status"></small></div>
-<div id="start" class="block split"><div><div class="eyebrow">02 &nbsp; / &nbsp; БЫСТРЫЙ СТАРТ</div><h2>От установки<br>до первого круга</h2><p>Нужны PS5 с Gran Turismo 7 и компьютер в одной домашней сети. Телефон можно использовать как пульт.</p><a href="https://github.com/triooleg/gt7/blob/main/docs/windows/README.ru.md">Инструкция со скриншотами ↗</a></div>
-<ol><li><h3>Установи сервер</h3><a href="https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe">Скачай ApexRadioSetup.exe</a> и запусти его на ПК. Docker и WSL не нужны. При первом запуске автоматически загрузятся голоса, около 255 МиБ.</li>
-<li><h3>Подключи консоль</h3>Включи PS5 и запусти GT7. Дождись автоматического поиска. Нажми «Открыть пульт» на ПК или отсканируй QR-код телефоном и введи одноразовый код.</li>
-<li><h3>Включи голос</h3>Выбери роли в разделе «Звук» и проверь громкость. Для прослушивания через PS5 <a href="https://github.com/triooleg/gt7/blob/main/docs/Discord-Setup.ru.md">подключи бота Discord</a> и войди в голосовой канал на консоли.</li>
-<li><h3>Проедь чистый круг</h3>Включи тренера и проверь, что на пульте меняются скорость и положение педалей. На новой машине или трассе дай тренеру изучить полный круг без пауз. После заезда открой историю и посмотри, в каких поворотах теряешь время.</li></ol></div>
-<div id="faq" class="block"><div class="eyebrow">03 &nbsp; / &nbsp; ВОПРОСЫ</div><h2>Перед стартом</h2>
-<details><summary>Как выбрать режим тренировки?</summary><p>Для стабильного темпа отключи «Прогресс» на вкладке «Тренер». Подсказки будут опираться на твой лучший круг. Для работы над скоростью включи «Прогресс». Тренер будет корректировать ориентиры по результатам прохождения участков. Управление машиной остаётся за тобой.</p></details>
-<details><summary>Как попробовать без консоли?</summary><p>Открой пульт на компьютере и нажми «Демо». Так можно познакомиться с панелью на тестовых данных. Для обучения на собственных кругах нужна телеметрия PS5.</p></details>
-<details><summary>Что делать, если PS5 не найдена?</summary><p>Убедись, что консоль включена и оба устройства подключены к одной локальной сети без гостевой изоляции. Проверь разрешение Apex Radio в брандмауэре частной сети. Запусти заезд в GT7 и повтори поиск.</p></details>
-<details><summary>Как активировать лицензию после 15 дней?</summary><p>Первые 15 дней код не нужен. Затем получи код у администратора проекта и введи его в окне «Лицензия» на ПК или через «Заезд → Лицензия» на пульте. Срок начинается с активации. Один код привязывается к одной установке.</p><p>Сервер проверяет лицензию каждые три часа. После трёх неудачных проверок приём телеметрии и голос приостанавливаются. Проверь интернет и повтори активацию. История и настройки сохранятся.</p></details>
-<details><summary>Какие данные уходят на сайт?</summary><p>Для активации передаются код и случайный идентификатор установки. Телеметрия и история кругов остаются на твоём сервере. Если включён Discord, звук отправляется в выбранный голосовой канал.</p></details></div>
-<div id="stats" class="block"><div class="eyebrow">04 &nbsp; / &nbsp; СТАТИСТИКА</div>
-<div class="row"><h2>Подключения</h2><div role="status" id="status">Проверяем связь</div></div><p>Активность серверов Apex Radio по данным проверки лицензий.</p>
+<div id="start" class="block split"><div><div class="eyebrow">{{startLabel}}</div><h2>{{setup}}<br>{{firstLap}}</h2><p>{{needs}}</p><a href="https://github.com/triooleg/gt7/blob/main/{{windows}}">{{guide}}</a></div>
+<ol><li><h3>{{installServer}}</h3><a href="https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe">{{getInstaller}}</a> {{requirements}}</li>
+<li><h3>{{console}}</h3>{{search}}</li>
+<li><h3>{{enable}}</h3>{{select}} <a href="https://github.com/triooleg/gt7/blob/main/docs/Discord-Setup.ru.md">{{discord}}</a> {{join}}</li>
+<li><h3>{{clean}}</h3>{{drive}}</li></ol></div>
+<div id="faq" class="block"><div class="eyebrow">{{faqLabel}}</div><h2>{{before}}</h2>
+<details><summary>{{modes}}</summary><p>{{modeInfo}}</p></details>
+<details><summary>{{demo}}</summary><p>{{demoInfo}}</p></details>
+<details><summary>{{missing}}</summary><p>{{troubleshooting}}</p></details>
+<details><summary>{{activation}}</summary><p>{{activate}}</p><p>{{expiry}}</p></details>
+<details><summary>{{privacy}}</summary><p>{{data}}</p></details></div>
+<div id="stats" class="block"><div class="eyebrow">{{statsLabel}}</div>
+<div class="row"><h2>{{connections}}</h2><div role="status" id="status">{{loading}}</div></div><p>{{activity}}</p>
 <div class="grid">
-<article>За 24 часа<b class="accent" id="devices24">—</b><small>Уникальные лицензии</small></article>
-<article>За 7 дней<b id="devices7">—</b><small>Уникальные лицензии</small></article>
-<article>Проверок за сутки<b id="checks24">—</b><small id="success">Подтверждено —</small></article>
-<article>Активные лицензии<b id="active">—</b><small>На данный момент</small></article>
+<article>{{day}}<b class="accent" id="devices24">—</b><small>{{unique}}</small></article>
+<article>{{week}}<b id="devices7">—</b><small>{{unique}}</small></article>
+<article>{{checksDay}}<b id="checks24">—</b><small id="success">{{success}}</small></article>
+<article>{{active}}<b id="active">—</b><small>{{now}}</small></article>
 </div>
-<section><div class="row"><h2>Активность за неделю</h2>
-<nav aria-label="Показатель"><button data-key="devices" aria-pressed="true">Лицензии</button><button data-key="checks" aria-pressed="false">Проверки</button><button data-key="confirmed" aria-pressed="false">Успешные</button></nav></div>
-<div id="graph"></div><div id="detail" aria-live="polite">Загрузка статистики…</div>
+<section><div class="row"><h2>{{chart}}</h2>
+<nav aria-label="{{metric}}"><button data-key="devices" aria-pressed="true">{{licenses}}</button><button data-key="checks" aria-pressed="false">{{checks}}</button><button data-key="confirmed" aria-pressed="false">{{successful}}</button></nav></div>
+<div id="graph"></div><div id="detail" aria-live="polite">{{loadingChart}}</div>
 <small id="since"></small></section>
-<p>Каждая лицензия учитывается один раз за выбранный период, если сервер подтвердил её хотя бы раз. Проверки проходят раз в три часа. Пробные установки работают локально и в статистику не входят.</p>
-</div><footer><a class="download" href="https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe">Скачать для Windows</a>
-<a href="https://github.com/triooleg/gt7/blob/main/README.ru.md">Установка и активация</a><span id="updated">Обновление каждую минуту</span></footer>
+<p>{{explanation}}</p>
+</div><footer><a class="download" href="https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe">{{download}}</a>
+<a href="https://github.com/triooleg/gt7/blob/main/{{readme}}">{{help}}</a><span id="updated">{{frequency}}</span></footer>
 </main>
 <script nonce="__NONCE__">
 const el=id=>document.getElementById(id), tabs=document.querySelectorAll('nav button');
@@ -125,10 +172,10 @@ for(const control of controls)control.onclick=async()=>{
  const stop=control.getAttribute('aria-pressed')==='true';
  player.pause();resetPlayer();el('audioError').textContent='';
  if(stop)return;
- player.src='/media/'+control.dataset.voice+'.wav';
+ player.src='/media/'+control.dataset.voice+'{{suffix}}.wav';
  control.setAttribute('aria-pressed','true');
  try{await player.play()}catch(err){
-  if(err.name!=='AbortError'){resetPlayer();el('audioError').textContent='Не удалось воспроизвести пример. Проверь звук и подключение.'}
+  if(err.name!=='AbortError'){resetPlayer();el('audioError').textContent='{{failed}}'}
  }
 };
 let stats,metric='devices',selected=6;
@@ -142,10 +189,10 @@ function draw(){
   bar.style.height=(tracked?Math.max(2,120*day[metric]/peak):0)+'px';
   date.className='date'; date.textContent=day.day.slice(5).split('-').reverse().join('.');
   button.append(bar,date);
-  button.setAttribute('aria-label',day.day+' · '+(tracked?day[metric]:'нет данных'));
+  button.setAttribute('aria-label',day.day+' · '+(tracked?day[metric]:'{{empty}}'));
   button.setAttribute('aria-current',index===selected);
   button.onclick=()=>{selected=index;draw();el('graph').children[index].focus()};
-  if(index===selected)el('detail').textContent=date.textContent+' · '+(!tracked?'Сбор статистики ещё не начался':!day.checks?'Проверок пока нет':'Лицензий '+day.devices+' · Проверок '+day.checks+' · Подтверждено '+day.confirmed);
+  if(index===selected)el('detail').textContent=date.textContent+' · '+(!tracked?'{{pending}}':!day.checks?'{{none}}':'{{total}}'+day.devices+' · {{checked}}'+day.checks+' · {{confirmed}}'+day.confirmed);
   return button;
  }));
 }
@@ -161,14 +208,33 @@ async function refresh(){
   if(!response.ok||!data.ok)throw Error();
   stats=data;
   for(const key of ['devices24','devices7','active','checks24'])el(key).textContent=data[key];
-  el('success').textContent='Подтверждено '+data.confirmed24+(data.checks24?' из '+data.checks24:'');
-  el('since').textContent='Дни по UTC · Сбор данных с '+new Date(data.started*1000).toLocaleString('ru',{timeZone:'UTC'})+' UTC';
-  el('updated').textContent='Обновлено в '+new Date(data.now*1000).toLocaleTimeString('ru');
-  el('status').textContent='Сервер лицензий доступен';el('status').className='accent';draw();
+  el('success').textContent='{{confirmed}}'+data.confirmed24+(data.checks24?{{of}}+data.checks24:'');
+  el('since').textContent='{{since}} '+new Date(data.started*1000).toLocaleString('{{lang}}',{timeZone:'UTC'})+' UTC';
+  el('updated').textContent='{{updated}} '+new Date(data.now*1000).toLocaleTimeString('{{lang}}');
+  el('status').textContent='{{ready}}';el('status').className='accent';draw();
  }catch{
-  el('status').textContent='Нет свежих данных';el('status').className='';
-  if(!stats)el('detail').textContent='Статистика недоступна. Повторим через минуту.';
+  el('status').textContent='{{stale}}';el('status').className='';
+  if(!stats)el('detail').textContent='{{offline}}';
  }
 }
 refresh();setInterval(refresh,60000);
+const links=document.querySelectorAll('.links a');
+for(const a of document.querySelectorAll('.language'))a.onclick=()=>{a.hash=location.hash};
+if('IntersectionObserver' in window){
+ const reveal=new IntersectionObserver(entries=>{
+  for(const e of entries)if(e.isIntersecting){
+   e.target.classList.add('entered');reveal.unobserve(e.target);
+  }
+ },{rootMargin:'0px 0px -5% 0px'});
+ document.querySelectorAll('.block,.roles article,li,details,.grid,section').forEach(item=>reveal.observe(item));
+ const active=new IntersectionObserver(entries=>{
+  for(const e of entries)if(e.isIntersecting){
+   for(const link of links){
+    if(link.hash==='#'+e.target.id)link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+   }
+  }
+ },{rootMargin:'-20% 0px -45% 0px'});
+ document.querySelectorAll('.block').forEach(block=>active.observe(block));
+}
 </script></body></html>

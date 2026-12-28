@@ -248,6 +248,11 @@ def applications(data):
     generation = 0
     document = Path(__file__).with_name("admin.html").read_text("utf-8")
     public_document = Path(__file__).with_name("public.html").read_text("utf-8")
+    strings = json.loads(Path(__file__).with_name("strings.json").read_text("utf-8"))
+    pages = {
+        lang: re.sub(r"\{\{(\w+)\}\}", lambda m: strings[m[1]][lang], public_document)
+        for lang in ("uk", "ru")
+    }
     logo = Path(__file__).with_name("icon-192.png")
     if not logo.is_file():
         logo = Path(__file__).resolve().parents[1] / "web" / "icon-192.png"
@@ -284,11 +289,14 @@ def applications(data):
                             headers={"Content-Security-Policy": policy})
 
     async def landing(request):
-        return html(public_document, images=True)
+        lang = "ru" if request.query.get("lang") == "ru" else "uk"
+        response = html(pages[lang], images=True)
+        response.headers["Content-Language"] = lang
+        return response
 
     async def media(request):
         name = request.match_info["name"]
-        if name not in {"remote.png", "coach.wav", "engineer.wav", "spotter.wav"}:
+        if name not in {"seaside.jpg", "remote.png", "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav", "coach.wav", "engineer.wav", "spotter.wav"}:
             raise web.HTTPNotFound()
         return web.FileResponse(Path(__file__).with_name("media") / name)
 

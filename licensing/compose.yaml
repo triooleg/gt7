@@ -15,6 +15,7 @@ services:
       - ./admin.html:/app/admin.html:ro
       - ./public.html:/app/public.html:ro
       - ./icon-192.png:/app/icon-192.png:ro
+      - ./strings.json:/app/strings.json:ro
       - ./media:/app/media:ro
       - ./data:/data
     ports:

@@ -51,7 +51,12 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await health.json(), {"ok": True, "service": "apex-radio-licensing"})
         public_page = await self.public.get("/")
         self.assertEqual(public_page.status, 200)
-        for name in ("remote.png", "coach.wav", "engineer.wav", "spotter.wav"):
+        self.assertIn("Стеж за трасою", await public_page.text())
+        self.assertEqual(public_page.headers["Content-Language"], "uk")
+        russian = await self.public.get("/?lang=ru")
+        self.assertIn("Смотри на трассу", await russian.text())
+        self.assertEqual(russian.headers["Content-Language"], "ru")
+        for name in ("seaside.jpg", "remote.png", "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav", "coach.wav", "engineer.wav", "spotter.wav"):
             asset = await self.public.get("/media/" + name)
             self.assertEqual(asset.status, 200)
             self.assertGreater(len(await asset.read()), 1000)
