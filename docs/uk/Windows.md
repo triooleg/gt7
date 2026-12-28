@@ -1,4 +1,6 @@
-# Сервер на Windows
+# Альтернативний сервер в Ubuntu під Windows
+
+**[Нативний EXE для Windows 10 і 11 x64](Windows-Native.md)** працює без WSL і Docker. Нижче описано альтернативний спосіб через Ubuntu.
 
 [На головну](../../README.md) · [Телефон і гонка](Drive.md) · [Результати перевірки](Local-QA.md)
 

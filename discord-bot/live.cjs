@@ -134,10 +134,10 @@ class Live {
   }
 }
 
-function startRelay(client,owner,channel,secret,busy,port=8099){
+function startRelay(client,owner,channel,secret,busy,port=8099,host=undefined){
   if(!/^\d{15,22}$/.test(channel)||Buffer.byteLength(secret)<32)throw Error('relay configuration');
   const expected=Buffer.from(secret);
-  const server=new WebSocketServer({port,maxPayload:2048,perMessageDeflate:false});
+  const server=new WebSocketServer({port,host,maxPayload:2048,perMessageDeflate:false});
   let runner;
   function report(status){
     const lagMs=status==='live'?live.pump?.lag(live.connection,performance.now())??null:null;

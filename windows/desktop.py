@@ -1,0 +1,66 @@
+"""Short-lived helpers called by the Windows Forms shell, JSON on stdout."""
+import json
+import os
+from pathlib import Path
+import secrets
+import sys
+
+from windows import discovery, updates
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def choose(found, previous):
+    identity = previous.get("id")
+    if identity:
+        return next((row for row in found if row["id"] == identity), None)
+    if previous.get("ip"):
+        return next((row for row in found if row["ip"] == previous["ip"]), None)
+    return found[0] if len(found) == 1 else None
+
+
+def main(args):
+    cmd, *values = args
+    data = Path(os.environ["DATA"])
+    data.mkdir(parents=True, exist_ok=True)
+    profile = data / "windows-console.json"
+    if cmd in ("scan", "select", "manual"):
+        previous = json.loads(profile.read_text("utf8")) if profile.exists() else {}
+        if cmd == "manual":
+            selected = discovery.manual(values[0])
+            found = [selected]
+        else:
+            found = discovery.discover()
+            selected = choose(found, {"id": values[0]} if cmd == "select" else previous)
+            if not selected and not found and previous.get("ip") and not previous.get("id"):
+                selected = discovery.manual(previous["ip"])
+        if selected:
+            tmp = profile.with_suffix(".tmp")
+            tmp.write_text(json.dumps(selected), "utf8")
+            tmp.replace(profile)
+        return {"found": found, "selected": selected}
+    if cmd == "pair":
+        import qrcode
+        from io import BytesIO
+        from base64 import b64encode
+        import time
+        pin = data / "pin"
+        if not pin.exists() or time.time() - pin.stat().st_mtime > 890 or len(values) > 1:
+            tmp = pin.with_suffix(".tmp")
+            tmp.write_text(f"{secrets.randbelow(1000000):06}", "ascii")
+            tmp.replace(pin)
+        image = BytesIO()
+        qrcode.make(values[0], box_size=6, border=4).save(image, format="PNG")
+        return dict(code=pin.read_text("ascii"), qr=b64encode(image.getvalue()).decode())
+    if cmd in ("check", "download"):
+        info = updates.latest((ROOT / "VERSION").read_text().strip())
+        if cmd == "check":
+            return {"version": info["version"] if info else ""}
+        if not info or info["version"] != values[0]:
+            raise ValueError("Release changed")
+        return {"file": str(updates.download(info, data.parent / "updates"))}
+    raise ValueError("Unknown command")
+
+
+if __name__ == "__main__":
+    print(json.dumps(main(sys.argv[1:])))

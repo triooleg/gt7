@@ -316,6 +316,23 @@ class Tests(unittest.TestCase):
         self.assertEqual(r.stats["reset"], 1)
         self.assertEqual(r.state(), "running")
 
+    def test_rows_releases_connection_even_on_query_error(self):
+        store = SimpleNamespace(path=":memory:")
+        for sql in ("SELECT 1 AS n", "SELECT * FROM missing"):
+            with self.subTest(sql=sql):
+                db = sqlite3.connect(store.path)
+                try:
+                    with patch("storage.sqlite3.connect", return_value=db):
+                        if "missing" in sql:
+                            with self.assertRaises(sqlite3.OperationalError):
+                                Store.rows(store, sql)
+                        else:
+                            self.assertEqual(Store.rows(store, sql), [{"n": 1}])
+                    with self.assertRaises(sqlite3.ProgrammingError):
+                        db.execute("SELECT 1")
+                finally:
+                    db.close()
+
     def test_disk(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "test.sqlite"

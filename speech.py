@@ -43,6 +43,10 @@ def model(name):
     return f"ru_RU-{name.removesuffix('_uk')}-medium"
 
 
+def model_dir():
+    return Path(os.environ.get("MODEL") or "/model")
+
+
 # Match Ukrainian eSpeak output to the sounds learned by the three ru_RU
 # speakers. Native Ukrainian models consume text directly and skip this step.
 _UK_IPA = str.maketrans({"h": "ɡ", "ʎ": "ɭʲ", "l": "ɭ", "ɬ": "ʃ", "β": "v",
@@ -73,8 +77,8 @@ def synthesizer(key, ukrainian=False):
         # high-water workspaces and allocation patterns across sentences.
         options.enable_cpu_mem_arena = False
         options.enable_mem_pattern = False
-        path = f"/model/{key}.onnx"
-        spec = json.loads(Path(path + ".json").read_text())
+        path = str(model_dir() / f"{key}.onnx")
+        spec = json.loads(Path(path + ".json").read_text(encoding="utf-8"))
         if ukrainian and spec["phoneme_type"] == "espeak":
             spec["espeak"]["voice"] = "uk"
         config = PiperConfig.from_dict(spec)
@@ -204,9 +208,10 @@ def _paced_cue(name, path, original_stamp, target, target_stamp):
 
 
 def installed():
+    root = model_dir()
     return [name for name in VOICES if name == "denis" or (
-        os.name != "nt" and all(Path(f"/model/{model(name)}.{ext}").is_file()
-                                for ext in ("onnx", "onnx.json")))]
+        (os.name != "nt" or os.environ.get("MODEL")) and
+        all((root / f"{model(name)}.{ext}").is_file() for ext in ("onnx", "onnx.json")))]
 
 
 class Speech:
@@ -255,7 +260,7 @@ class Speech:
 
     @functools.lru_cache(maxsize=48)
     def wav(self, text):
-        if os.name == "nt":
+        if os.name == "nt" and not os.environ.get("MODEL"):
             return self.send(text)
         import io, wave, re
         from piper_tts import SynthesisConfig

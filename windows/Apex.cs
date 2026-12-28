@@ -1,0 +1,306 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Diagnostics;
+using System.Windows.Forms;
+using System.Drawing;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+
+#pragma warning disable 0649 // JSON fields populated by JavaScriptSerializer
+class Device {
+    public string name, id, ip, bind, lan;
+    public override string ToString(){return name+"    "+ip;}
+}
+class Result {
+    public Device[] found;
+    public Device selected;
+    public string code, qr, version, file, state;
+    public int clients, voices;
+}
+
+#pragma warning restore 0649
+class Apex : Form {
+    static string root=AppDomain.CurrentDomain.BaseDirectory;
+    static string store=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ApexRadio");
+    static string current=File.ReadAllText(Path.Combine(root,"VERSION")).Trim();
+    string data=Path.Combine(store,"data"), url="", pending="", state="";
+    Device active;
+    Process host,relay,preparing;
+    bool changing, quitting, checking, demo, pairing, installing;
+    NotifyIcon tray=new NotifyIcon();
+    Icon normal=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+    Icon update=new Icon(Path.Combine(root,"available.ico"));
+    Label status,details,pin,address;
+    PictureBox qr;
+    ComboBox ip;
+    Button panel,upgrade;
+    ToolStripMenuItem menuUpdate;
+    System.Windows.Forms.Timer tick=new System.Windows.Forms.Timer{Interval=1000};
+    int seconds;
+    DateTime retry=DateTime.MinValue;
+    Color lime=Color.FromArgb(192,252,50);
+    static EventWaitHandle close,show;
+
+    [STAThread] static void Main(string[] args){
+        bool first;
+        using(var mutex=new Mutex(true,@"Local\ApexRadio.Desktop",out first)){
+            show=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\ApexRadio.Show");
+            if(!first){show.Set();return;}
+            close=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\ApexRadio.Exit");
+            Directory.SetCurrentDirectory(root);
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.Run(new Apex(args.Contains("/tray")));
+            GC.KeepAlive(mutex);
+        }
+    }
+    Label TextAt(string text,int x,int y,int w,int h,float size,Color color){
+        var l=new Label{Text=text,Bounds=new Rectangle(x,y,w,h),Font=new Font("Segoe UI",size,FontStyle.Bold),ForeColor=color,AutoEllipsis=true};
+        Controls.Add(l);return l;
+    }
+    Button Btn(string name,int x,int y,int w,Action click,bool main=false){
+        var b=new Button{Bounds=new Rectangle(x,y,w,42),Text=name,FlatStyle=FlatStyle.Flat,BackColor=main?lime:Color.FromArgb(41,49,58),ForeColor=main?Color.Black:Color.White,Cursor=Cursors.Hand};
+        b.FlatAppearance.BorderSize=0;b.Click+=(s,e)=>click();Controls.Add(b);return b;
+    }
+    Apex(bool hidden){
+        Text="Apex Radio   •   "+current;Icon=normal;
+        AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
+        ClientSize=new Size(516,568);FormBorderStyle=FormBorderStyle.FixedSingle;
+        MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
+        Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(15,19,25);
+        TextAt("APEX RADIO",24,17,266,44,21,lime);
+        TextAt("СЕРВЕР   /   "+current,332,30,164,27,10,Color.Silver);
+        status=TextAt("Поиск PlayStation 5…",24,76,469,55,14,Color.White);
+        details=TextAt("Включите консоль в вашей домашней сети",25,133,470,43,10,Color.Silver);
+        ip=new ComboBox{Bounds=new Rectangle(25,180,282,36),Font=new Font("Segoe UI",12),MaxLength=15};
+        Controls.Add(ip);
+        Btn("Подключить PS5",319,173,172,Connect);
+        panel=Btn("Открыть пульт",25,234,282,Open,true);panel.Enabled=false;
+        Btn("Найти заново",319,234,172,()=>Scan("scan",true));
+        TextAt("Подключение телефона",25,307,292,28,13,Color.White);
+        address=TextAt("Адрес появится после запуска",25,343,292,42,10,Color.Silver);
+        pin=TextAt("—",25,382,275,51,22,lime);
+        Btn("Новый код",25,441,132,()=>Pair(true));
+        Btn("Демо",168,441,139,async ()=>await Start(null,true));
+        qr=new PictureBox{Bounds=new Rectangle(320,310,171,171),SizeMode=PictureBoxSizeMode.Zoom};
+        Controls.Add(qr);
+        Btn("Discord",25,503,132,()=>Discord(false));
+        upgrade=Btn("Проверить обновления",168,503,323,UpdateClick);
+        var menu=new ContextMenuStrip();
+        menu.Items.Add("Открыть Apex Radio",null,(s,e)=>Reveal());
+        menu.Items.Add("Пульт",null,(s,e)=>Open());
+        menu.Items.Add("Проверить звук",null,(s,e)=>Sound());
+        menuUpdate=new ToolStripMenuItem("Проверить обновления",null,(s,e)=>UpdateClick());menu.Items.Add(menuUpdate);
+        menu.Items.Add("Отключить Discord",null,(s,e)=>Discord(true));
+        menu.Items.Add("Выход",null,(s,e)=>Quit(false));
+        tray.ContextMenuStrip=menu;tray.Text="Apex Radio "+current;tray.Icon=normal;tray.Visible=true;
+        tray.DoubleClick+=(s,e)=>Reveal();tray.BalloonTipClicked+=(s,e)=>Reveal();
+        FormClosing+=(s,e)=>{if(!quitting&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}
+            else{quitting=true;tick.Stop();Stop();tray.Visible=false;tray.Dispose();}};
+        Resize+=(s,e)=>{if(WindowState==FormWindowState.Minimized)Hide();};
+        Shown+=async (s,e)=>{if(hidden)Hide();tick.Tick+=(a,b)=>Pulse();tick.Start();Check(false);
+            if(Environment.GetCommandLineArgs().Contains("/demo"))await Start(null,true);else Scan("scan",true);};
+    }
+    void Reveal(){WindowState=FormWindowState.Normal;Show();Activate();}
+    void Warn(string msg){MessageBox.Show(this,msg,"Apex Radio",MessageBoxButtons.OK,MessageBoxIcon.Information);}
+    bool Racing(){return !demo&&(state=="running"||state=="pause"||state=="stale");}
+    bool CanChange(){if(changing||installing||quitting)return false;
+        if(Racing()){Warn("Сначала завершите заезд. Сервер продолжает работать.");return false;}return true;}
+    void Quit(bool system){if(!system&&Racing()&&MessageBox.Show("Остановить подсказки и выйти?","Apex Radio",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+        if(system&&Racing())return;quitting=true;Close();}
+    Process Child(string args){
+        var info=new ProcessStartInfo(Path.Combine(root,@"py\python.exe"),"-B -X utf8 -u windows/"+args){
+            WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,
+            RedirectStandardOutput=true,RedirectStandardError=true,StandardErrorEncoding=Encoding.UTF8,StandardOutputEncoding=Encoding.UTF8};
+        var env=info.EnvironmentVariables;
+        env["MODEL"]=Path.Combine(store,"model");env["DATA"]=data;
+        if(args.StartsWith("desktop.py scan")||args.StartsWith("desktop.py select")||args.StartsWith("desktop.py manual"))
+            env["DATA"]=Path.Combine(store,"data");
+        env["SOURCE"]=demo?"demo":"live";env["HTTP_PORT"]=demo?"18787":"8787";
+        env["HTTP_BIND"]=demo||active==null?"127.0.0.1":active.bind;
+        env["LAN"]=demo||active==null?"127.0.0.0/8":active.lan;
+        env["GT7_PS5_IP"]=active==null?"":active.ip;env["OMP_NUM_THREADS"]="2";
+        var p=Process.Start(info);p.ErrorDataReceived+=(s,e)=>{};p.BeginErrorReadLine();return p;
+    }
+    async Task<Result> Helper(string cmd){
+        using(var p=Child("desktop.py "+cmd)){
+            string text=await p.StandardOutput.ReadToEndAsync();await Task.Run(()=>p.WaitForExit());
+            if(p.ExitCode!=0)throw new IOException();
+            return new JavaScriptSerializer().Deserialize<Result>(text);
+        }
+    }
+    async Task<int> Run(string args){
+        using(var p=Child(args)){
+            preparing=p;
+            try{
+                string line;
+                while((line=await p.StandardOutput.ReadLineAsync())!=null)
+                    if(args=="voices.py")details.Text="Подготовка голосов    "+line;
+                await Task.Run(()=>p.WaitForExit());return p.ExitCode;
+            }finally{preparing=null;}
+        }
+    }
+    void Pulse(){
+        if(close.WaitOne(0)){Quit(true);return;}if(show.WaitOne(0))Reveal();
+        seconds++;
+        if(seconds%21600==0)Check(false);
+        if(changing||quitting||installing)return;
+        if(host!=null&&host.HasExited){
+            Stop();status.Text="Сервер остановлен";details.Text="Проверьте порты и подключение. Повтор через 30 с.";
+            retry=DateTime.Now.AddSeconds(30);
+        }
+        if(relay!=null&&relay.HasExited){relay.Dispose();relay=null;details.Text="Discord отключён. Проверьте настройки.";}
+        if(host!=null&&seconds%3==0){
+            var code=Path.Combine(data,"pin");
+            if(!File.Exists(code))pin.Text="Код принят";
+            else if(DateTime.UtcNow-File.GetLastWriteTimeUtc(code)>TimeSpan.FromMinutes(15))pin.Text="Код истёк";
+        }
+        if(!demo&&!ip.DroppedDown&&seconds%15==0&&DateTime.Now>=retry&&(host==null||state=="offline"||state=="waiting"))Scan("scan",false);
+    }
+    void Connect(){
+        var target=ip.SelectedItem as Device;
+        if(target!=null&&target.id!=""){Scan("select "+target.id,true);return;}
+        System.Net.IPAddress v;
+        if(!System.Net.IPAddress.TryParse(ip.Text.Trim(),out v)||v.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork||v.ToString()!=ip.Text.Trim()){
+            Warn("Выберите консоль или введите её IPv4 в поле слева.");return;}
+        Scan("manual "+v,true);
+    }
+    async void Scan(string cmd,bool explicitAction){
+        if(changing||quitting||installing||Racing())return;
+        changing=true;
+        try{
+            if(host==null)status.Text="Поиск PlayStation 5…";
+            var r=await Helper(cmd);if(quitting)return;
+            if(explicitAction||ip.Items.Count!=r.found.Length){
+                var old=ip.Text;ip.Items.Clear();ip.Items.AddRange(r.found);
+                if(!explicitAction)ip.Text=old;
+            }
+            var d=r.selected;
+            if(d==null){
+                if(host==null){
+                    status.Text=r.found.Length==0?"Ожидание включённой PS5":"Выберите свою PS5";
+                    details.Text="Поиск каждые 15 с. Можно ввести IPv4 вручную или открыть демо.";
+                }
+                return;
+            }
+            if(host!=null&&!demo&&active.ip==d.ip&&active.bind==d.bind)return;
+            changing=false;await Start(d,false);
+        }catch{if(host==null)status.Text="Проверьте адрес PS5 и локальную сеть";}
+        finally{changing=false;}
+    }
+    void Stop(){
+        if(preparing!=null&&!preparing.HasExited)preparing.Kill();
+        if(relay!=null){if(!relay.HasExited)relay.Kill();relay.Dispose();relay=null;}
+        if(host!=null){
+            try{host.StandardInput.Close();if(!host.WaitForExit(8000))host.Kill();}catch{}
+            host.Dispose();host=null;
+        }
+        url="";state="";panel.Enabled=false;address.Text="Сервер остановлен";pin.Text="—";qr.Image=null;
+    }
+    async Task Start(Device d,bool simulate){
+        if(!CanChange())return;
+        changing=true;
+        try{
+            Stop();active=d;demo=simulate;
+            data=Path.Combine(store,demo?"demo":"data");Directory.CreateDirectory(data);
+            if(!demo){ip.SelectedIndex=-1;ip.Text=d.ip;}
+            status.Text="Подготовка голосов…";
+            details.Text="При первом запуске потребуется интернет (около 255 МБ).";
+            string stamp=Path.Combine(data,"voices-version");
+            if(!File.Exists(Path.Combine(data,"sugo107376","cue-brake.wav"))||!File.Exists(stamp)||File.ReadAllText(stamp)!=current||!Directory.Exists(Path.Combine(store,"model"))||Directory.GetFiles(Path.Combine(store,"model"),"*.onnx*").Length<8){
+                if(await Run("voices.py")!=0)throw new Exception("Не удалось подготовить голоса. Проверьте интернет и место на диске.");
+                File.WriteAllText(stamp,current);
+            }
+            if(quitting)return;
+            bool bot=!demo&&File.Exists(Path.Combine(data,"discord-win.dpapi"));
+            if(bot&&await Run("relay.py --prepare")!=0){bot=false;Warn("Discord недоступен. Запускаю обычный режим.");}
+            status.Text="Запуск сервера…";
+            var proc=host=Child("host.py");
+            string line=await proc.StandardOutput.ReadLineAsync();
+            if(line==null)throw new Exception("Сервер не запустился. Проверьте порты и доступ к папке данных.");
+            if(quitting)return;
+            url=demo?"http://127.0.0.1:18787/":"http://"+d.bind+":8787/";
+            ShowStatus(line);Monitor(proc);panel.Enabled=true;
+            address.Text=demo?"Демо на этом ПК":url;
+            if(bot)relay=Child("relay.py");
+            Pair(false);
+        }catch(Exception e){
+            if(!quitting){Stop();retry=DateTime.Now.AddSeconds(60);status.Text="Ошибка запуска";details.Text=e.Message;}
+        }finally{changing=false;}
+    }
+    void ShowStatus(string line){
+        var s=new JavaScriptSerializer().Deserialize<Result>(line);state=s.state;
+        status.Text=demo?"Демо • тестовая телеметрия":state=="running"?"GT7 • заезд":state=="pause"?"GT7 • пауза":
+            state=="waiting"?"PS5 • ожидание GT7":state=="offline"?"GT7 • нет сигнала":"GT7 • "+state;
+        details.Text="Сервер работает    /    Голоса "+s.voices+"    /    Клиенты "+s.clients+(relay!=null?"    /    Discord":"");
+    }
+    async void Monitor(Process proc){
+        try{while(host==proc&&!quitting){
+            string line=await proc.StandardOutput.ReadLineAsync();if(line==null||host!=proc)return;ShowStatus(line);
+        }}catch(ObjectDisposedException){}catch(IOException){}
+    }
+    async void Pair(bool renew){
+        if(url==""||pairing)return;pairing=true;
+        try{
+            string start=url;
+            var r=await Helper("pair "+url+(renew?" new":""));
+            if(url!=start)return;
+            pin.Text=r.code;
+            using(var stream=new MemoryStream(Convert.FromBase64String(r.qr)))
+            using(var img=Image.FromStream(stream)){var old=qr.Image;qr.Image=demo?null:new Bitmap(img);if(old!=null)old.Dispose();}
+        }catch{pin.Text="Повторите запрос";}finally{pairing=false;}
+    }
+    void Open(){if(url!="")Process.Start(new ProcessStartInfo(url+"?race=1"){UseShellExecute=true});else Reveal();}
+    async void Discord(bool disable){
+        if(!CanChange())return;
+        if(demo){Warn("Сначала подключите PS5.");return;}
+        if(disable&&MessageBox.Show("Удалить подключение Discord на этом ПК?","Apex Radio",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+        changing=true;
+        try{
+            bool running=host!=null;
+            if(disable)Stop();
+            Directory.CreateDirectory(data);
+            int code=await Run("relay.py "+(disable?"--disable":"--setup"));
+            if(code==2)return;if(code!=0)throw new IOException();
+            changing=false;if(running)await Start(active,false);else Warn("Настройки сохранены.");
+        }catch{Warn("Не удалось сохранить настройки Discord.");}
+        finally{changing=false;}
+    }
+    async void Sound(){
+        if(host==null||Racing()||changing||preparing!=null)return;
+        try{if(await Run("listen.py")!=0)Warn("Не удалось воспроизвести голос.");}catch{Warn("Проверьте звуковое устройство.");}
+    }
+    async void Check(bool manual){
+        if(checking||installing)return;
+        checking=true;
+        try{
+            var r=await Helper("check");if(quitting)return;
+            Indicate(r.version,manual);
+        }catch{if(manual)Warn("GitHub недоступен. Повторите проверку позже.");}
+        finally{checking=false;}
+    }
+    void Indicate(string version,bool manual){
+            bool notify=pending!=version;
+            pending=version;
+            tray.Icon=pending==""?normal:update;
+            tray.Text=pending==""?"Apex Radio "+current:"Apex Radio • доступно обновление "+pending;
+            upgrade.Text=menuUpdate.Text=pending==""?"Проверить обновления":"Обновить сервер до "+pending;
+            upgrade.BackColor=pending==""?Color.FromArgb(41,49,58):Color.DarkGreen;
+            if(pending!=""&&(notify||manual))tray.ShowBalloonTip(9000,"Apex Radio "+pending,"Обновление сервера доступно в меню значка.",ToolTipIcon.Info);
+            else if(manual)Warn("Установлена актуальная версия.");
+    }
+    async void UpdateClick(){
+        if(pending==""){Check(true);return;}
+        if(checking||!CanChange()||MessageBox.Show("Скачать и проверить установщик "+pending+"? Сервер будет перезапущен после подтверждения установки.","Apex Radio",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+        installing=true;upgrade.Text="Загрузка и проверка…";
+        try{
+            var r=await Helper("download "+pending);
+            if(quitting||Racing()){Warn("Установка отложена до завершения заезда.");return;}
+            Process.Start(new ProcessStartInfo(r.file,"/update"){UseShellExecute=true});
+        }catch{Warn("Загрузка или проверка SHA-256 не удалась. Сервер продолжает работать.");}
+        finally{installing=false;upgrade.Text=menuUpdate.Text;}
+    }
+}

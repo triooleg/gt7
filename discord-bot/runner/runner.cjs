@@ -179,7 +179,7 @@ async function needsRestart(worker,previous,next){
 }
 
 async function run(cfg){
-  const bot=link(cfg.secret);
+  const bot=link(cfg.secret,cfg.port);
   let worker,browser,active,revision,testId,ready=false,attempt=0,opening,reported,applied;
   let heartbeat=Date.now();
   const watchdog=setInterval(()=>{if(Date.now()-heartbeat>12000)process.exit(1)},2000);
@@ -258,4 +258,4 @@ if(require.main===module){
     try{await run(cfg)}catch{console.error('Relay reconnect');await sleep(2500)}
   }})();
 }
-module.exports={control,openCoach,launch,probe,link,deferVoice,needsRestart};
+module.exports={control,openCoach,launch,probe,link,deferVoice,needsRestart,run};

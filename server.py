@@ -919,8 +919,9 @@ class Race(asyncio.DatagramProtocol):
         return out
 
 
-def make_app():
-    race = Race()
+def make_app(race=None):
+    if race is None:
+        race = Race()
     discord = race.discord = DiscordControl(
         data, race.voices, moving=lambda: race.state() == "running" and not (race.frame or {}).get("finished")
     )

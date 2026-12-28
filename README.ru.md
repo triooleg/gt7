@@ -1,5 +1,9 @@
 # Apex Radio · Голосовой тренер GT7
 
+[Скачать Apex Radio для Windows x64](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe) · [Проверки и ограничения](docs/Windows-QA.md)
+
+Для Windows теперь есть отдельный EXE с поиском PS5 и обновлением из трея. Ниже сохранено руководство по серверу для Linux.
+
 [Карта проекта](PROJECT_MAP.md) · [Агенты](AGENTS.md) · [История версий](CHANGELOG.md) · [Версия](VERSION)
 
 <img src="docs/brand/Apex-Radio-ru.png" width="390" alt="Apex Radio · Голосовой тренер GT7">

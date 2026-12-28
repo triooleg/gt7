@@ -14,9 +14,9 @@ const command=new SlashCommandBuilder().setName('radio').setDescription('Homecat
   .addStringOption(o=>o.setName('voice').setDescription('Голос инженера')
     .addChoices(...Object.entries(voices).map(([value,name])=>({value,name}))));
 
-function clip(name){
+function clip(name,audio='/audio'){
   if(!Object.hasOwn(voices,name))throw Error('voice');
-  const pcm=fs.readFileSync('/audio/'+name+'.pcm');
+  const pcm=fs.readFileSync(require('node:path').join(audio,name+'.pcm'));
   if(!pcm.length||pcm.length%3840||pcm.length>192000*20)throw Error('audio');
   return createAudioResource(Readable.from([pcm]),{inputType:StreamType.Raw});
 }
@@ -56,7 +56,7 @@ async function play(ch,resource,stillHere){
   }
 }
 
-async function main(){
+async function main(native){
   const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildVoiceStates]});
   let busy=false,owner,relay;
   client.on(Events.Error,()=>console.error('Ошибка подключения Discord'));
@@ -67,7 +67,10 @@ async function main(){
       if(!owner||app.owner.members)throw Error('personal application required');
       await app.commands.create(command.toJSON());
       console.log('Готов к /radio');
-      if(fs.existsSync('/run/homecat/relay')&&fs.existsSync('/run/homecat/channel')){
+      if(native){
+        relay=startRelay(client,owner,native.channel,native.secret,()=>busy,0,'127.0.0.1');
+        relay.server.once('listening',()=>native.onReady(relay.server.address().port));
+      }else if(fs.existsSync('/run/homecat/relay')&&fs.existsSync('/run/homecat/channel')){
         const read=key=>fs.readFileSync('/run/homecat/'+key,'utf8').trim();
         relay=startRelay(client,owner,read('channel'),read('relay'),()=>busy);
         console.log('Приём звука инженера включён');
@@ -89,13 +92,14 @@ async function main(){
       }
       busy=acquired=true;
       await i.deferReply({flags:MessageFlags.Ephemeral});
-      await play(ch,clip(i.options.getString('voice')||'denis'),()=>i.member.voice.channelId===ch.id&&
+      await play(ch,clip(i.options.getString('voice')||'denis',native?.audio),()=>i.member.voice.channelId===ch.id&&
         (!i.guild.members.me.voice.channelId||i.guild.members.me.voice.channelId===ch.id));
       await i.editReply('Передача завершена. Проверь, слышен ли голос вместе с игрой.');
     }catch{
       if(i.deferred)await i.editReply('Передача не удалась. Проверь доступ к голосовому каналу и сеть.').catch(()=>{});
     }finally{if(acquired){busy=false;relay?.live.check()}}
   });
+  if(native)return client.login(native.token);
   const secret='/run/homecat/token';
   if(!fs.existsSync(secret)){
     console.log('Ожидание настройки Discord');
@@ -106,4 +110,4 @@ async function main(){
   await client.login(fs.readFileSync(secret,'utf8').trim());
 }
 if(require.main===module)main().catch(()=>{console.error('Не удалось подключить бота. Проверь настройки.');process.exitCode=1});
-module.exports={allowed,voices,command,clip};
+module.exports={allowed,voices,command,clip,main};

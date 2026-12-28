@@ -211,7 +211,8 @@ class Store:
         db.close()
 
     def rows(self, sql, args=()):
-        with sqlite3.connect(self.path) as db:
+        # sqlite3's context manager ends the transaction but retains the handle.
+        with closing(sqlite3.connect(self.path)) as db, db:
             db.row_factory = sqlite3.Row
             return [dict(r) for r in db.execute(sql, args)]
 
