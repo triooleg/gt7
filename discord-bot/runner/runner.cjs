@@ -86,18 +86,30 @@ async function openCoach(browser,cfg,c,onFrame){
         if(!trainer)throw Error('coach');
       }
     },{tap:fs.readFileSync(__dirname+'/tap.cjs','utf8'),coach:c.settings.coach==='1'});
+    let roles=roleFlags(c.settings);
     return {
       context,page,
       async inspect(target=c,lagMs=null){
         if(Date.now()-lastAudio>4000)throw Error('audio stalled');
-        return page.evaluate(({delay,auto,lagMs})=>{
+        const desired=roleFlags(target.settings);
+        const changes=Object.entries(desired).filter(([id,value])=>roles[id]!==value);
+        const result=await page.evaluate(({delay,auto,lagMs,changes,wantCoach})=>{
           const effective=window.homecatSetDelay(delay,auto,lagMs);
+          for(const [id,value] of changes)window.homecatRoleChange(id,value);
+          // Loading pedal clips must not block heartbeats or a subsequent off switch.
+          if(!wantCoach)window.relayRetryAt=0;
+          if(wantCoach!==!!(trainer||loading)&&!(window.relayRetryAt>performance.now())){
+            if(wantCoach)window.relayRetryAt=performance.now()+5000;
+            window.homecatRoleChange('coachRole',wantCoach?'on':'off');
+          }
           return {
             voice:selector.value,actualDelay:Math.round(effective),
             ok:enabled&&!blocked&&ctx.state==='running'&&ws?.readyState===1&&
               Number.isFinite(effective)&&effective>=0&&effective<=450&&(state!=='running'||performance.now()-last<3000)
           };
-        },{delay:target.delay,auto:target.settings.syncDelay!=='off',lagMs});
+        },{delay:target.delay,auto:target.settings.syncDelay!=='off',lagMs,changes,wantCoach:target.settings.coach==='1'});
+        roles=desired;
+        return result;
       },
       test:()=>page.evaluate(async()=>{await check()})
     };
@@ -138,14 +150,20 @@ function link(secret,port=18099){
 
 // A voice change reloads the coach and its audio buffers. Keep the current
 // coach through the lap, even if the phone locks after submitting the change.
+function roleFlags(s){
+  return {engineerRole:s.engineerRole??'on',spotterRole:s.spotterRole??'on'};
+}
+function sameVoices(a,b){
+  return ['engineerVoice','coachVoice','spotterVoice'].every(key=>(a[key]||'inherit')===(b[key]||'inherit'));
+}
 function compatible(previous,next){
   if(!previous?.enabled||!next.enabled)return false;
-  const {engineerVoice,syncDelay,...before}=previous.settings;
-  const {engineerVoice:requested,syncDelay:auto,...after}=next.settings;
-  return isDeepStrictEqual(before,after);
+  const live=['engineerVoice','coachVoice','spotterVoice','coach','engineerRole','spotterRole','syncDelay'];
+  const fixed=s=>Object.fromEntries(Object.entries(s).filter(([key])=>!live.includes(key)));
+  return isDeepStrictEqual(fixed(previous.settings),fixed(next.settings));
 }
 async function deferVoice(worker,previous,next){
-  if(!worker||!compatible(previous,next)||previous.settings.engineerVoice===next.settings.engineerVoice)return false;
+  if(!worker||!compatible(previous,next)||sameVoices(previous.settings,next.settings))return false;
   return worker.page.evaluate(()=>{
     const parked=radioFrame?.lap===0&&radioFrame.total===0&&radioFrame.speed===0;
     return state==='stale'||(state==='running'&&!parked&&!radioFrame?.finished);
@@ -156,7 +174,7 @@ async function deferVoice(worker,previous,next){
 // voice is waiting for a pause. Keep comparing against the actual voice.
 async function needsRestart(worker,previous,next){
   if(!compatible(previous,next))return true;
-  if(previous.settings.engineerVoice===next.settings.engineerVoice)return false;
+  if(sameVoices(previous.settings,next.settings))return false;
   return !await deferVoice(worker,previous,next);
 }
 

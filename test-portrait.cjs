@@ -298,6 +298,14 @@ async function run(engine){
     push();
     if(raceUpdates.has('fuel')||current?.id==='old')throw Error('stale plan');
     delete sample.plan;
+    homecatRoleChange('spotterVoice','irina');
+    homecatRoleChange('coachVoice','denis_uk');
+    if(voiceQuery('coach')!=='?voice=denis_uk'||roleVoice('spotter')!=='irina')throw Error('role routing');
+    homecatRoleChange('spotterRole','off');
+    queueUpdate({kind:'position',id:'muted'});
+    if(raceUpdates.has('position'))throw Error('muted spotter');
+    homecatRoleChange('spotterRole','on');
+    homecatRoleChange('coachVoice','inherit');
     sample.f.gridPosition=3;
     sample.f.straight=true;
     const road=Array.from({length:41},(_,i)=>[10*i,0,0,i/5,10*i,180]);
@@ -326,14 +334,14 @@ async function run(engine){
     trainer=null;
     for(const [kind,id] of [['lap_result','lap-test'],['fuel','fuel-test'],['position','pass-test']]){
      ws.onmessage({data:JSON.stringify({kind,id,type:'event',text:id,priority:2,ttl:18,sid:'s',
-      position:3,voice:selector.value,lap:kind==='lap_result'?3:4,last_ms:107376})});
+      position:3,audio:true,voice:roleVoice(voiceRole({kind})),lap:kind==='lap_result'?3:4,last_ms:107376})});
     }
     push();
    });
    await p.waitForFunction(()=>current?.id==='lap-test'&&!!node);
    await p.evaluate(()=>{window.lapEnd=current.audioEnd});
    await p.waitForFunction(()=>current?.id==='pass-test'&&!!node,null,{timeout:9000});
-   const passGap=await p.evaluate(()=>{window.passEnd=current.audioEnd;return current.audioStart-lapEnd});
+   const passGap=await p.evaluate(()=>{window.passEnd=current.audioEnd;if(current.voice!=='irina')throw Error('wrong spotter');return current.audioStart-lapEnd});
    await p.waitForFunction(()=>current?.id==='fuel-test'&&!!node,null,{timeout:9000});
    const fuelGap=await p.evaluate(()=>current.audioStart-passEnd);
    console.log('Speech gaps (s)',passGap,fuelGap);
@@ -363,16 +371,20 @@ async function run(engine){
    assert(await p.evaluate(()=>lapReport&&!lapReport.playing&&priority===1));
    await p.waitForFunction(()=>lapReport?.playing&&!!node&&ctx.currentTime-lapReport.start>.06);
    await p.evaluate(async()=>{
+    trainer={locked:true};
     await speak({id:'pedal',text:'Тормози',priority:4,buffer:ctx.createBuffer(1,ctx.sampleRate/3,ctx.sampleRate),ttl:.18,
       cue:{key:'brake',lap:4,zone:1,target:3,lead:.4},age:0,seq:1});
+    trainer=null;
    });
    assert(await p.evaluate(()=>priority===4&&lapReport.offset>0&&!lapReport.playing));
    await p.waitForFunction(()=>current?.id==='pedal'&&ctx.currentTime>current.audioStart+.015);
    assert(await p.evaluate(async()=>{
      const source=node;
      cancel(true,'stale');cancel(true,'lost');
+     trainer={locked:true};
      await speak({id:'release-too-soon',text:'Отпускай',priority:4,ttl:.18,buffer:clips.short,
        cue:{key:'short',lap:4,zone:1,target:3.2,lead:.4},age:0,seq:2});
+     trainer=null;
      return node===source&&current.id==='pedal';
    }));
    // A paused report gets a grace period near its deadline.
@@ -380,11 +392,17 @@ async function run(engine){
    await p.waitForFunction(()=>lapReport?.playing&&!!node&&priority===2);
    await p.evaluate(async()=>{
     const b=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
+    trainer={locked:true};
     await speak({id:'before-turn',text:'Вход',cue:{key:'in4',zone:4,lap:4,target:38,lead:.6},priority:2,ttl:1,buffer:b});
     if(current.id!=='before-turn')throw Error('blocked introduction');
+    homecatRoleChange('spotterVoice','inherit');
+    homecatRoleChange('engineerRole','off');
+    if(current?.id!=='before-turn'||roleAllowed({kind:'fuel'}))throw Error('role isolation');
+    homecatRoleChange('engineerRole','on');
     cancel();
     await speak({id:'pass-call',text:'Позиция',kind:'position',priority:2,ttl:4,buffer:b});
     await speak({id:'before-turn-2',text:'Вход',cue:{key:'in4',zone:4,lap:4,target:38,lead:.6},priority:2,ttl:1,buffer:b});
+    trainer=null;
     if(current.id!=='before-turn-2')throw Error('position blocked introduction');
     cancel();
     clearInterval(pump);
@@ -510,6 +528,8 @@ async function run(engine){
    assert(await p.evaluate(()=>!!trainer&&trainer===activeCoach&&sockets.length===1));
    await p.waitForSelector('#audioPage');
    await p.selectOption('#engineerVoice','dmitri');
+   assert(await p.evaluate(()=>trainer===activeCoach&&coachPack!=='dmitri'));
+   await p.evaluate(()=>frame({...sample,state:'pause',f:{...sample.f,frozen:true}}));
    await p.waitForFunction(()=>!!trainer&&!loading&&trainer!==activeCoach&&!!clips.brake);
    await p.click('#listenVoice');
    await p.waitForFunction(()=>!!node);

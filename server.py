@@ -123,6 +123,31 @@ def percentiles(series):
     return [values[(p * len(values) - 1) // 100] for p in (50, 95, 99)]
 
 
+def event_role(kind):
+    if kind in ("grid", "position"):
+        return "spotter"
+    if kind in ("coach_tip", "coach", "corner"):
+        return "coach"
+    return "engineer"
+
+
+def client_voice(q, event):
+    roles = getattr(q, "roles", None)
+    return q.voice if roles is None else roles[event_role(event.get("kind"))]
+
+
+def set_roles(q, raw, voices):
+    if len(raw) > 256:
+        return
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return
+    if (isinstance(data, dict) and set(data) == {"coach", "engineer", "spotter"}
+            and all(v is None or isinstance(v, str) and v in voices for v in data.values())):
+        q.roles = data
+
+
 class Race(asyncio.DatagramProtocol):
     def __init__(self, replay=False):
         self.resetting = False
@@ -254,7 +279,14 @@ class Race(asyncio.DatagramProtocol):
 
     async def render(self, e, generation, since):
         self.voice_wait.append(round((clock() - since) * 1000, 3))
-        selected = {q.voice for q in self.clients.values()} or {"denis"}
+        selected = {client_voice(q, e) for q in self.clients.values()} or {"denis"}
+        if None in selected and event_role(e.get("kind")) == "spotter":
+            # Keep the dashboard position available even with speech muted.
+            for q in self.clients.values():
+                if client_voice(q, e) is None and not q.full():
+                    visual = dict(e, type="event", schema=1, voice=None, audio=False, visualOnly=True)
+                    q.put_nowait((visual, generation, since + e["ttl"]))
+        selected.discard(None)
         await asyncio.gather(*(self.render_voice(e, generation, since, name) for name in selected))
 
     def voice_session(self, event, generation):
@@ -292,7 +324,7 @@ class Race(asyncio.DatagramProtocol):
         msg = dict(e, id=key, voice=name, type="event", schema=1, audio=bool(audio),
                    ttl=e["ttl"] - age, queuedMono=since)
         for q in list(self.clients.values()):
-            if q.voice != name:
+            if client_voice(q, e) != name:
                 continue
             if q.full():
                 q.get_nowait()
@@ -567,7 +599,7 @@ class Race(asyncio.DatagramProtocol):
         )
         self.voice_log.extend(json.loads(row["data"]) for row in rows)
 
-    def record_voice_log(self, raw, voice, recent):
+    def record_voice_log(self, raw, voice, recent, roles=None):
         if self.resetting:
             return
         now = clock()
@@ -584,6 +616,8 @@ class Race(asyncio.DatagramProtocol):
             self.stats["voice-log-invalid"] += 1
             return
         client_id, fields = parsed
+        if roles:
+            voice = roles[event_role(fields.get("kind"))] or voice
         sid = self.engine.sid
         # Only publish a source id if this process actually emitted it.
         origin_id = client_id.removeprefix(voice + "-")
@@ -627,7 +661,7 @@ class Race(asyncio.DatagramProtocol):
                 if not q.empty():
                     event, generation, expires = q.get_nowait()
                     if (
-                        self.current_plan(event) and event["voice"] == q.voice and expires > clock()
+                        self.current_plan(event) and event["voice"] == client_voice(q, event) and expires > clock()
                         and self.voice_session(event, generation)
                     ):
                         await ws.send_json(dict(event, ttl=expires - clock()))
@@ -642,7 +676,10 @@ class Race(asyncio.DatagramProtocol):
                 if msg.type != WSMsgType.TEXT:
                     continue
                 if msg.data.lstrip().startswith("{"):
-                    self.record_voice_log(msg.data, q.voice, recent)
+                    self.record_voice_log(msg.data, q.voice, recent, getattr(q, "roles", None))
+                    continue
+                if msg.data.startswith("roles:"):
+                    set_roles(q, msg.data[6:], self.voices)
                     continue
                 if msg.data.startswith("voice:") and msg.data[6:] in self.voices:
                     q.voice = msg.data[6:]
@@ -663,7 +700,7 @@ class Race(asyncio.DatagramProtocol):
                             self.discord.mark_cue(self.frame, parts[1], lap, zone, seq)
                         self.stats["coach-scheduled"] += 1
                         self.save("event", dict(id=secrets.token_hex(16),sid=self.engine.sid,
-                            type="coach-scheduled",voice=q.voice,key=parts[1],lap=lap,zone=zone,seq=seq,
+                            type="coach-scheduled",voice=client_voice(q, {"kind": "coach"}) or q.voice,key=parts[1],lap=lap,zone=zone,seq=seq,
                             reference_ms=target,lead_ms=lead,frame_age_ms=age,wait_ms=wait,mono=clock()))
                     continue
                 if msg.type == WSMsgType.TEXT and msg.data in (

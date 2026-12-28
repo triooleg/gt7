@@ -20,6 +20,8 @@ class PositionTracker:
     def reset(self):
         self._session = self._rank = self._candidate = None
         self._seq = self._lap = self._last = self._since = None
+        self._spoken = -float("inf")
+        self._changes = []
 
     def update(self, f, now):
         position, cars = grid_pair(f.get("gridPosition"), f.get("totalCars"))
@@ -27,11 +29,12 @@ class PositionTracker:
         speed = f.get("speed")
         if (
             f.get("state") != "running" or f.get("finished") or not f.get("sid")
+            or f.get("pitActive") or f.get("pitExit") or f.get("gear") == "R"
             or position is None or cars < 2
             or type(lap) is not int or type(total) is not int or not 1 <= lap <= total
             or type(seq) is not int or not 0 <= seq < 2**32
             or type(speed) not in (int, float) or not 15 <= speed < 1500
-            or not isfinite(now)
+            or type(now) not in (int, float) or not isfinite(now)
         ):
             self.reset()
             return None
@@ -55,15 +58,19 @@ class PositionTracker:
         # A sudden jump across several ranks can be a timing-table refresh.
         # Rebase silently without attributing it to an overtake or a pit stop.
         if previous is None or abs(previous - position) != 1:
+            self._changes.clear()
             return None
         delta = previous - position
+        # Only describe repeated exchanges of the same two ranks. Neither
+        # proximity nor the identity of another car can be inferred here.
+        self._changes = self._changes[-2:] + [(now, delta)]
+        if now - self._spoken < 6:
+            return None
+        self._spoken = now
+        if (len(self._changes) == 3 and now - self._changes[0][0] <= 15
+                and self._changes[0][1] == -self._changes[1][1] == delta):
+            return dict(text=f"Позиции меняются. Место {position}.",
+                        position=position, delta=delta, contested=True)
         action = "Выиграли" if delta > 0 else "Потеряли"
-        text = f"{action} позицию. Место {position}."
-        if lap == total:
-            if position == 1:
-                text = "Лидируем. Без риска до финиша."
-            elif delta < 0:
-                text = f"Место {position}. Приоритет выходу."
-        return dict(
-            text=text, position=position, delta=delta
-        )
+        text = "Лидируем." if position == 1 else f"{action} позицию. Место {position}."
+        return dict(text=text, position=position, delta=delta)

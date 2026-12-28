@@ -2,10 +2,35 @@ import unittest
 from types import SimpleNamespace
 
 from adapter import Decoder
+from demo import sample
+from engineer import Engineer
 from race_position import PositionTracker, grid_pair
 
 
 class GridTests(unittest.TestCase):
+    def test_grid_and_change_carry_current_rank_without_traffic_claims(self):
+        events = []
+        engineer = Engineer(events.append, lambda *_: None)
+        for i in range(240):
+            frame = dict(sample(i), gridPosition=5 if i < 120 else 4, totalCars=12)
+            engineer.feed(frame, 10 + i/60)
+            self.assertFalse(frame.get("trafficConfirmed"))
+        calls = [e for e in events if e.get("kind") in ("grid", "position")]
+        self.assertEqual([(e["kind"], e["position"], e["delta"], e["totalCars"])
+                          for e in calls], [("grid", 5, 0, 12), ("position", 4, 1, 12)])
+        self.assertLessEqual(calls[-1]["ttl"], 5)
+
+    def test_zone_advice_is_a_coach_tip(self):
+        events = []
+        engineer = Engineer(events.append, lambda *_: None, {"calibrated": True})
+        engineer.lap = 2
+        engineer.frame = dict(speed=90, brake=0)
+        engineer.zones = [dict(mark=200, tip="Плавнее")]
+        engineer.warned, engineer.done = set(), set()
+        engineer.coach(engineer.frame, 0)
+        self.assertEqual([(e["kind"], e["lap"], e["ttl"]) for e in events],
+                         [("coach_tip", 2, 1.8)])
+
     def test_validation(self):
         self.assertEqual(grid_pair(1, 1), (1, 1))
         self.assertEqual(grid_pair(16, 16), (16, 16))
@@ -45,7 +70,7 @@ class PositionTests(unittest.TestCase):
     def test_last_lap(self):
         self.feed(2, lap=4)
         self.assertIn("Лидируем", self.feed(1, lap=4)[0]["text"])
-        self.assertIn("Приоритет", self.feed(2, lap=4)[0]["text"])
+        self.assertEqual(self.feed(2, lap=4), [])
 
     def feed(self, position, count=65, **overrides):
         events = []
@@ -64,10 +89,22 @@ class PositionTests(unittest.TestCase):
         self.assertEqual(self.feed(4, 180), [
             dict(text="Выиграли позицию. Место 4.", position=4, delta=1)
         ])
+        self.feed(4, 180)
         self.assertEqual(self.feed(3, lap=2)[0]["delta"], 1)
+        self.feed(3, 300, lap=2)
         self.assertEqual(self.feed(4, lap=2), [
             dict(text="Потеряли позицию. Место 4.", position=4, delta=-1)
         ])
+
+    def test_repeated_changes_describe_only_the_ranks(self):
+        self.feed(5)
+        self.assertEqual(len(self.feed(4)), 1)
+        self.assertEqual(self.feed(5, 310), [])
+        self.assertEqual(self.feed(4), [
+            dict(text="Позиции меняются. Место 4.", position=4, delta=1, contested=True)
+        ])
+        self.assertEqual(self.feed(5, 1000), [])
+        self.assertNotIn("contested", self.feed(4)[0])
 
     def test_fluctuations_and_large_jumps_are_silent(self):
         self.feed(8)
@@ -82,6 +119,7 @@ class PositionTests(unittest.TestCase):
             dict(state="pause"), dict(state="menu"), dict(sid="b"), dict(car=456),
             dict(totalCars=9), dict(total=0), dict(lap=0), dict(lap=5),
             dict(finished=True), dict(speed=0), dict(speed=float("nan")),
+            dict(pitActive=True), dict(pitExit=True), dict(gear="R"),
         ):
             with self.subTest(interruption=interruption):
                 self.feed(6)

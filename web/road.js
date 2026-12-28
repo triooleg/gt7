@@ -34,6 +34,15 @@ const RadioRoad={
   const ms=t.g.times?.[0]?.[1]+Math.round(t.delta*1000);
   return Number.isFinite(ms)&&ms>f.t*1000?ms:null;
  },
+ spotCurrent(e,f,age){
+  return age<=180&&!f.finished&&!f.pitActive&&!f.pitExit&&!f.offTrack&&
+    e.position===f.gridPosition&&(e.totalCars==null||e.totalCars===f.totalCars);
+ },
+ spotRoom(e,f,t,seconds){
+  if(t?.quiet||t?.reversed||t?.wide||t?.locked&&t.radioRoom!=null&&t.radioRoom<seconds)return false;
+  if(e.kind==='grid')return f.speed<=5||f.brake<=2&&f.lap===1&&f.t<5;
+  return (!t||t.locked)&&RadioRoad.open(f,t,seconds);
+ },
  open(f,trainer,seconds=2){
   if(!f||f.pitActive||f.finished||f.brake>2||!(f.gas>=80&&f.speed>=75))return false;
   if(!trainer)return !!f.straight;

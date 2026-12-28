@@ -83,6 +83,8 @@ class UkrainianSpeech(unittest.TestCase):
         self.assertEqual(translate("Круг 8. Скорость 160. Передача 3"), "Коло 8. Швидкість 160. Передача 3")
         self.assertEqual(translate("Круг 2 из 4"), "Коло 2. Усього 4")
         self.assertEqual(translate("Выиграли позицию. Место 6."), "Виграли позицію. Місце 6.")
+        self.assertEqual(translate("Позиции меняются. Место 6."), "Позиції змінюються. Місце 6.")
+        self.assertEqual(translate("Лидируем."), "Лідируємо.")
         self.assertEqual(translate("Потеряли позицию. Место 12."), "Втратили позицію. Місце 12.")
         self.assertEqual(translate("Зона 3. В следующий раз. На входе держись левее"),
                          "Зона 3. Наступного разу. На вході тримайся лівіше")

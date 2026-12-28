@@ -38,7 +38,14 @@ test('Changing delay and synchronisation cannot restart an active coach or lose 
  assert.equal(await needsRestart(running,old,after),false);
  assert.equal(await needsRestart(paused,old,after),true);
  assert.equal(await needsRestart(running,old,{...after,enabled:false}),true);
- assert.equal(await needsRestart(running,old,{...tuned,settings:{...tuned.settings,coach:'0'}}),true);
+ const muted={...tuned,settings:{...tuned.settings,coach:'0',spotterRole:'off',engineerRole:'off'}};
+ assert.equal(await needsRestart(running,old,muted),false);
+ assert.equal(await needsRestart(paused,old,muted),false);
+ for(const key of ['coachVoice','spotterVoice']){
+   const changed={...muted,settings:{...muted.settings,[key]:'lada'}};
+   assert.equal(await needsRestart(running,old,changed),false);
+   assert.equal(await needsRestart(paused,old,changed),true);
+ }
 });
 
 function wave(){
@@ -56,8 +63,10 @@ test('Server coach generates real PCM without any phone. Delay is added once.',a
   lines:{brake:'Тормоз',gas:'Газ',full:'Полный газ',quick:'Газ',release:'Отпускай',short:'Отпускай',in1:'Правый'},
   zones:[{n:1,start:1.6,end:5.3,entry:3,side:'Правый',v:100,
    marks:['brake','release','gas','full'].map((key,i)=>({key,t:2+i,s:40*(2+i)}))}]};
+ const rolePackets=[],brakeVoices=[];
  const httpd=http.createServer((req,res)=>{
    const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
+   if(name==='api/v1/audio/cue-brake')brakeVoices.push(new URL(req.url,'http://localhost').searchParams.get('voice'));
    if(name.startsWith('api/v1/audio/')){res.setHeader('Content-Type','audio/wav');return res.end(wave())}
    if(name.startsWith('api/'))return res.end(JSON.stringify(name.endsWith('guide')?g:
      name.endsWith('status')?{voices:{denis:'Денис',irina:'Ирина',irina_uk:'Ірина'},ukrainian:{irina:'irina_uk'}}:{}));
@@ -74,6 +83,7 @@ test('Server coach generates real PCM without any phone. Delay is added once.',a
      const s=b.toString();
      if(s.startsWith('ping:'))ws.send(JSON.stringify({type:'pong',stamp:s.slice(5),now:mono()}));
      if(s.startsWith('cue:'))calls.push(s.split(':'));
+     if(s.startsWith('roles:'))rolePackets.push(JSON.parse(s.slice(6)));
    });
    const timer=setInterval(()=>{
      const t=mono()-start;
@@ -120,13 +130,25 @@ test('Server coach generates real PCM without any phone. Delay is added once.',a
    for(let n=225;n>=0;n-=15)assert.equal((await w.inspect({...tuned,delay:0})).actualDelay,n);
    for(let n=15;n<=450;n+=15)assert.equal((await w.inspect({...tuned,delay:450})).actualDelay,n);
    assert.equal(await deferVoice(w,ru,{...uk,enabled:false}),false);
-   assert.equal(await deferVoice(w,ru,{...uk,settings:{...uk.settings,coach:'0'}}),false);
+   assert.equal(await deferVoice(w,ru,{...uk,settings:{...uk.settings,coach:'0'}}),true);
+   const muted={...ru,settings:{...ru.settings,engineerRole:'off',spotterRole:'off'}};
+   await w.inspect(muted);
+   assert.equal(await w.page.evaluate(()=>trainer===window.previousCoach),true);
+   await w.inspect({...muted,settings:{...muted.settings,coach:'0'}});
+   assert.equal(await w.page.evaluate(()=>!!trainer||loading),false);
+   assert.equal(await w.page.evaluate(()=>enabled),true);
+   await w.inspect(ru);
+   await w.page.waitForFunction(()=>!!trainer);
+   assert.equal(await w.page.evaluate(()=>rolePrefs.engineerRole==='on'&&rolePrefs.spotterRole==='on'),true);
    start=null;
    await w.page.waitForFunction(()=>state==='menu');
    assert.equal(await deferVoice(w,ru,uk),false);
    await w.context.close();
-   const changed=await openCoach(browser,cfg,uk,()=>{});
+   const mixed={...uk,settings:{...uk.settings,coachVoice:'denis',spotterVoice:'irina'}};
+   const changed=await openCoach(browser,cfg,mixed,()=>{});
    assert.deepEqual(await changed.inspect(),{ok:true,voice:'irina_uk',actualDelay:180});
    assert.equal(await changed.page.inputValue('#speechLanguage'),'uk');
+   assert.equal(brakeVoices.at(-1),'denis');
+   assert.deepEqual(rolePackets.at(-1),{engineer:'irina_uk',coach:'denis',spotter:'irina'});
  }finally{await browser.close();sock.close();httpd.close()}
 });

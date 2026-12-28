@@ -164,15 +164,17 @@ class Engineer:
         # Separate confirmed GT7 times from local estimates used for strategy.
         self.best_ms = self.worst_ms = None
 
-    def say(self, text, priority=1, ttl=5, *, service=False):
+    def say(self, text, priority=1, ttl=5, *, service=False, kind=None):
         if self.now - self.last_voice < (12 if priority == 1 else 5) and priority < 3:
             return False
         if self.frame["brake"] > 20 and priority < 3:
             return False
         self.last_voice = self.now
-        self.emit(
-            dict(id=uuid4().hex, sid=self.sid, text=text, priority=priority, ttl=ttl, serviceNotice=service)
-        )
+        event = dict(id=uuid4().hex, sid=self.sid, text=text, priority=priority,
+                     ttl=ttl, serviceNotice=service)
+        if kind:
+            event.update(kind=kind, lap=self.lap)
+        self.emit(event)
         return True
 
     def finish(self, reason):
@@ -625,7 +627,7 @@ class Engineer:
                         if v and z["entry_s"] is not None
                         else f"На эталоне перед торможением {round(z['target']['entry'])}"
                     )
-                if self.say(f"Зона {n}. {tip}", 2, 1.8):
+                if self.say(f"Зона {n}. {tip}", 2, 1.8, kind="coach_tip"):
                     self.warned.add(n)
             elif 10 < s - z["b"] < 45:
                 self.done.add(n)
@@ -641,37 +643,43 @@ class Engineer:
                     d = round((result["duration"] - baseline) * 10)
                     tip = z["tip"]
                     if tip and not self.profile.get("calibrated"):
-                        self.say(f"Зона {n}. В следующий раз. {tip}", 2)
+                        self.say(f"Зона {n}. В следующий раз. {tip}", 2, kind="coach_tip")
                     elif (
                         z["entry_s"] is not None
                         and not self.profile.get("calibrated")
                         and n % 2 == 1
                     ):
                         v = round(z["target"]["turn_speed"])
-                        self.say(f"Зона {n}. На эталоне вход около {v}")
+                        self.say(f"Зона {n}. На эталоне вход около {v}", kind="coach_tip")
                     elif d and abs(d) < 50:
                         self.say(
                             f"Зона {n}. "
                             + ("Потеря " if d > 0 else "Выигрыш ")
-                            + f"{abs(d)} дес. секунды".replace("дес.", "десятых")
+                            + f"{abs(d)} дес. секунды".replace("дес.", "десятых"),
+                            kind="coach_tip",
                         )
 
     def start_grid(self, f):
         if self.grid_done or self.lap != 1 or f["t"] > 5:
             return
         place, cars = grid_pair(f.get("gridPosition"), f.get("totalCars"))
-        if not place or cars < 2:
+        seq = f.get("seq")
+        if not place or cars < 2 or type(seq) is not int or not 0 <= seq < 2**32:
             self.grid = None
             return
-        if not self.grid or self.grid[:2] != (place, cars) or self.now-self.grid[3] > .25:
-            self.grid = (place, cars, self.now, self.now)
+        # A start slot can be sampled at a lower rate than a change of rank.
+        if (not self.grid or self.grid[:2] != (place, cars)
+                or not 0 < self.now-self.grid[3] <= .25
+                or not 1 <= (seq-self.grid[4]) % 2**32 <= 15):
+            self.grid = (place, cars, self.now, self.now, seq)
             return
-        self.grid = (place, cars, self.grid[2], self.now)
+        self.grid = (place, cars, self.grid[2], self.now, seq)
         if self.now-self.grid[2] < .35:
             return
         self.grid_done = True
         self.last_voice = self.now
         self.emit(dict(id=uuid4().hex, sid=self.sid, kind="grid", lap=1, priority=2, ttl=9,
+                       position=place, delta=0, totalCars=cars,
                        text=f"Стартовая позиция {place} из {cars}."))
 
     def straight(self, f):
@@ -732,6 +740,7 @@ class Engineer:
         self.frame = f
         if f["state"] != "running" or f["lap"] < 1:
             self.positions.reset()
+            self.grid = None
         if self.finish_key == (f["car"], f["lap"]) and f["state"] in (
             "running",
             "pause",
@@ -819,6 +828,7 @@ class Engineer:
         if f.get("pitActive"):
             self.reason = "pit"
             self.positions.reset()
+            self.grid = None
             self.plan = self.pit = None
             self.save("frame", f)
             return
@@ -826,9 +836,8 @@ class Engineer:
         f["straight"] = self.straight(f)
         change = self.positions.update(f, now)
         if change:
-            self.last_voice = now
             self.emit(dict(id=uuid4().hex, sid=self.sid, kind="position", lap=self.lap,
-                           priority=2, ttl=10, **change))
+                           priority=2, ttl=5, totalCars=f["totalCars"], **change))
         if (not self.points or self.s - self.points[-1]["s"] >= 1.8) and len(
             self.points
         ) < 20000:

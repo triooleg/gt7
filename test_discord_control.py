@@ -75,6 +75,31 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(c.config, dict(ENABLE, settings={**SETTINGS, **change}, revision=2))
         self.assertEqual(DiscordControl(self.folder, c.voices).config, c.config)
 
+    async def test_role_switches_and_legacy_forms(self):
+        c = DiscordControl(self.folder, {"denis", "denis_uk"})
+        roles = dict(engineerRole="off", spotterRole="on", spotterVoice="denis_uk", coachVoice="inherit")
+        with self.assertRaises(web.HTTPConflict):
+            await c.update(roles, False)
+        await c.update(ENABLE, False)
+        await c.update(roles, False)
+        await c.update(dict(LIVE, actualDelay=175), True)
+        frame = dict(lap=2, sid="race", lid="lap", seq=22)
+        c.mark_cue(frame, "brake", 2, 1, 22)
+        await c.update(dict(engineerRole="on", spotterRole="off", delay=180), False)
+        self.assertEqual(c.snapshot()["actualDelay"], 175)
+        self.assertEqual(c.current_cue(frame)["key"], "brake")
+        await c.update({"coach": "0"}, False)
+        c.mark_cue(frame, "gas", 2, 1, 22)
+        self.assertIsNone(c.current_cue(frame))
+        self.assertEqual(c.snapshot()["status"], "live")
+        await c.update(ENABLE, False)
+        self.assertEqual(c.config["settings"], dict(SETTINGS, **dict(roles, engineerRole="on", spotterRole="off")))
+        self.assertEqual(DiscordControl(self.folder, c.voices).config, c.config)
+        for edit in ({"spotterRole": "1"}, {"coachVoice": "bad"}, {"spotterVoice": ""},
+                     {"engineerVoice": "inherit"}, {"coachRole": "on"}, {"engineerRole": True}):
+            with self.assertRaises(web.HTTPBadRequest):
+                await c.update(edit, False)
+
     async def test_timing_only_keeps_player_and_pending_voice(self):
         c = DiscordControl(self.folder, {"denis", "lada"})
         with self.assertRaises(web.HTTPConflict):

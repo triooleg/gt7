@@ -6,6 +6,8 @@
  function collect(q,coach,store,heat){
   const value=id=>q(id).value,flag=id=>q(id).checked?'on':'off';
   const settings={coach:coach?'1':'0',engineerVoice:value('engineerVoice'),
+   engineerRole:flag('engineerRole'),spotterRole:flag('spotterRole'),
+   coachVoice:value('coachVoice')||'inherit',spotterVoice:value('spotterVoice')||'inherit',
    volume:value('volume'),rate:value('rate'),important:String(q('important').checked),
    coachProgress:flag('coachProgress'),autoReaction:flag('autoReaction'),syncDelay:flag('discordSyncDelay'),
    trimBrake:value('trimBrake'),trimGas:value('trimGas'),
@@ -27,8 +29,53 @@
   return settings;
  }
  if(typeof module!=='undefined'){module.exports={collect};return}
- if(window.homecatRelay)return;
  const q=id=>document.getElementById(id);
+ const text=(ru,uk)=>document.documentElement.lang==='uk'?uk:ru;
+ const roleKeys=['coachVoice','spotterVoice','engineerRole','spotterRole','coachRole'];
+ const read=id=>{try{return localStorage.getItem(id)}catch{return null}};
+ const roleValue=id=>id.endsWith('Role')?(q(id).checked?'on':'off'):q(id).value||'inherit';
+ const setRole=(id,value)=>{
+  if(id.endsWith('Role'))q(id).checked=value==='on';
+  else q(id).value=value==='inherit'?'':value;
+ };
+ const sectionRoles=document.createElement('section');
+ sectionRoles.id='roleControls';
+ sectionRoles.setAttribute('translate','no');
+ sectionRoles.innerHTML=`
+  <strong id="roleTitle"></strong><p id="roleRoute"></p>
+  <div><label><input type="checkbox" id="coachRole"><span id="coachName"></span></label>
+   <select id="coachVoice" aria-labelledby="coachName"></select></div>
+  <div><label><input type="checkbox" id="spotterRole"><span id="spotterName"></span></label>
+   <select id="spotterVoice" aria-labelledby="spotterName"></select></div>
+  <p id="roleHelp"></p>
+  <label><input type="checkbox" id="engineerRole"><span id="engineerName"></span></label>`;
+ q('speechChoice').before(sectionRoles);
+ for(const id of ['engineerRole','spotterRole'])setRole(id,read(id)||'on');
+ const localRoles={};
+ function translateRoles(){
+  q('roleTitle').textContent=text('Голоса команды','Голоси команди');
+  q('coachName').textContent=text('Тренер','Тренер');
+  q('engineerName').textContent=text('Инженер','Інженер');
+  q('spotterName').textContent=text('Споттер','Споттер');
+  q('roleHelp').textContent=text('Споттер сообщает о смене позиции. GT7 не передаёт, с какой стороны соперник.',
+   'Споттер повідомляє про зміну позиції. GT7 не передає, з якого боку суперник.');
+  for(const id of ['coachVoice','spotterVoice']){
+   if(!q(id).length)q(id).add(new Option('',''));
+   q(id).options[0].textContent=text('Как у инженера','Як в інженера');
+  }
+ }
+ translateRoles();
+ new MutationObserver(translateRoles).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ window.homecatRoleNames=(all,uk=[])=>{
+  for(const id of ['coachVoice','spotterVoice']){
+   const value=read(id)||'inherit';
+   const options=Object.entries(all).map(([key,name])=>new Option(name+' · '+(uk.includes(key)?'UK':'RU'),key));
+   q(id).replaceChildren(q(id).options[0],...options);
+   setRole(id,all[value]?value:'inherit');
+  }
+  if(window.discordRemote?.active())showRoles();
+ };
+ if(window.homecatRelay)return;
  const box=q('discordControl'),apply=q('discordApply'),stop=q('discordStop'),testButton=q('discordTest');
  const coachChoice=q('discordCoach'),delay=q('discordDelay'),note=q('discordNotice');
  delay.insertAdjacentHTML('afterend',`
@@ -46,6 +93,12 @@
  q('voiceHelp').after(voiceNote);
  const style=document.createElement('style');
  style.textContent=`
+ #roleControls{border-top:1px solid #35414c;margin-top:12px;padding-top:14px}
+ #roleControls strong{color:var(--lime);display:block;margin-bottom:8px}
+ #roleControls>div{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;margin:8px 0}
+ #roleControls select{min-width:0;width:100%;font-size:15px;min-height:44px}
+ #roleControls label{justify-content:flex-start;gap:8px;margin:0;min-height:44px}
+ @media(max-width:355px){#roleControls>div{grid-template-columns:minmax(0,1fr);gap:0}}
  #discordControl{margin:0 0 12px;background:#10161b;border:1px solid #35414c;border-radius:14px;padding:0 13px}
  #discordControl summary{margin:0;cursor:pointer;min-height:44px;padding:12px 0;font-weight:650}
  #discordControl #discordBadge{font-size:13px;margin-inline-start:4px;color:#b4c2cd}
@@ -66,7 +119,6 @@
  #discordStatus,#discordNotice,#discordHelp{font-size:14px;line-height:1.42;overflow-wrap:anywhere}
  #discordNotice{color:var(--lime)}`;
  document.head.append(style);
- const text=(ru,uk)=>document.documentElement.lang==='uk'?uk:ru;
  const words=()=>({
   off:text('Телефон','Телефон'),waiting:text('Жду канал','Чекаю на канал'),
   connecting:text('Подключение…','Підключення…'),live:text('В эфире','В ефірі'),
@@ -86,8 +138,36 @@
  const labelFor=id=>id&&[names[id]||id,ukVoices.includes(id)?'UK':'RU'].join(' · ');
  const active=()=>!!state?.enabled;
  const coach=()=>active()&&state.settings?.coach==='1';
+ function roleRoute(){
+  const route=active()?text('Discord · Роли переключаются сразу. Голоса меняются на паузе или на финише.',
+   'Discord · Ролі перемикаються відразу. Голоси змінюються на паузі або на фініші.'):
+   text('Телефон · У команд торможения и газа высший приоритет.',
+    'Телефон · Команди гальмування та газу мають найвищий пріоритет.');
+  if(q('roleRoute').textContent!==route)q('roleRoute').textContent=route;
+ }
+ function showRoles(){
+  const values={...state?.settings,...tuning};
+  for(const id of roleKeys){
+   const fallback=id.endsWith('Voice')?'inherit':'on';
+   const remote=id==='coachRole'?(values.coach==='1'?'on':'off'):values[id]||fallback;
+   setRole(id,active()?remote:localRoles[id]);
+  }
+  const voice=active()?pendingVoice||values.engineerVoice:localRoles.engineerVoice;
+  if(voice&&voice!==q('engineerVoice').value)window.homecatShowEngineerVoice?.(voice);
+  if(active())coachChoice.checked=q('coachRole').checked;
+ }
+ for(const id of roleKeys)q(id).onchange=()=>{
+  const value=roleValue(id);
+  if(!active()){
+   if(id==='coachRole'){coachChoice.checked=q(id).checked;editing=true}
+   return window.homecatRoleChange(id,value);
+  }
+  if(id==='coachRole')coachChoice.checked=q(id).checked;
+  adjust(id==='coachRole'?{coach:q(id).checked?'1':'0'}:{[id]:value});
+ };
  function render(){
   const w=words(),on=active();
+  roleRoute();
   const key=failed?'error':!state?'unknown':!on?'off':!state.online?'offline':state.status==='off'?'connecting':state.status;
   box.dataset.state=key==='offline'?'error':key;
   q('discordBadge').textContent=w[key]||w.error;
@@ -137,6 +217,11 @@
   const changed=!state||active()!==data.enabled||state.status!==data.status||
     state.online!==data.online||state.settings?.coach!==data.settings?.coach;
   if(state&&state.revision!==data.revision)notice='';
+  const wasActive=active();
+  if(!wasActive&&data.enabled){
+   for(const id of roleKeys)localRoles[id]=roleValue(id);
+   localRoles.engineerVoice=q('engineerVoice').value;
+  }
   state=data;failed=false;
   if(!editing)coachChoice.checked=data.settings?.coach!=='0';
   if(active()||!editing){
@@ -147,6 +232,7 @@
    if(trainer||loading)disableCoach();
    if(enabled||testing)setVoice(false,false);
   }
+  if(active()||wasActive)showRoles();
   if(changed)window.dispatchEvent(new CustomEvent('discord-state',{detail:{enabled:active(),coach:coach(),status:state.status}}));
  }
  async function request(body,ok){
@@ -165,6 +251,7 @@
   }catch(error){
    if(ticket!==serial)return;
    if(body)notice='refused';
+   if(body&&active())showRoles();
    failed=!body||error.message!=='response';
   }finally{
    clearTimeout(timer);
@@ -230,7 +317,10 @@
   if('delay' in tuning||!busy&&+delay.value!==state?.delay)adjust({delay:+delay.value});
  };
  auto.onchange=()=>adjust({syncDelay:auto.checked?'on':'off'});
- coachChoice.onchange=()=>{editing=true;notice='';render()};
+ coachChoice.onchange=()=>{
+  if(active())adjust({coach:coachChoice.checked?'1':'0'});
+  else{editing=true;notice='';render()}
+ };
  box.ontoggle=()=>{if(box.open)request()};
  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  const dialog=q('raceSettings');

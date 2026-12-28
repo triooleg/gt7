@@ -11,8 +11,11 @@ from aiohttp import web
 
 
 _SWITCH = ("on", "off")
+_ROLES = {"coachVoice", "spotterVoice", "engineerRole", "spotterRole"}
+_LIVE_SETTINGS = _ROLES | {"syncDelay", "coach", "engineerVoice"}
 _OPTIONS = {
     "coach": ("0", "1"),
+    "engineerRole": _SWITCH, "spotterRole": _SWITCH,
     "coachProgress": _SWITCH, "autoReaction": _SWITCH, "syncDelay": _SWITCH,
     "hc80.radioEffect": _SWITCH, "hc80.radioBeep": _SWITCH,
     "important": ("true", "false"), "hc80.heatVoice.v1": ("true", "false"),
@@ -29,6 +32,8 @@ def valid_setting(key, value, voices):
         return False
     if key == "engineerVoice":
         return value in voices
+    if key in ("coachVoice", "spotterVoice"):
+        return value == "inherit" or value in voices
     if key in _OPTIONS:
         return value in _OPTIONS[key]
     if key in ("volume", "rate"):
@@ -108,7 +113,8 @@ class DiscordControl:
                     actualDelay=self.actual_delay if self.config["enabled"] and status=="live" else None)
 
     def mark_cue(self, f, key, lap, zone, seq):
-        if (not f or not f.get("sid") or not f.get("lid") or f.get("finished")
+        if (self.config["settings"].get("coach") == "0"
+                or not f or not f.get("sid") or not f.get("lid") or f.get("finished")
                 or f.get("lap") != lap or not 1 <= zone <= 999
                 or key not in ("brake", "soft", "release", "short", "gas", "quick", "full")
                 or (f["seq"] - seq) % 2**32 > 24 or self.snapshot()["status"] != "live"):
@@ -151,32 +157,29 @@ class DiscordControl:
                     raise web.HTTPConflict()
                 self.test_id += 1
                 return
-            if msg and msg.keys() <= {"delay", "syncDelay"}:
+            if msg and msg.keys() <= _LIVE_SETTINGS | {"delay"}:
                 if not self.config["enabled"]:
                     raise web.HTTPConflict()
                 cfg = dict(self.config, delay=msg.get("delay", self.config["delay"]))
-                if "syncDelay" in msg:
-                    cfg["settings"] = dict(cfg["settings"], syncDelay=msg["syncDelay"])
+                cfg["settings"] = {**cfg["settings"], **{k: v for k, v in msg.items() if k != "delay"}}
                 if not self.valid(cfg):
                     raise web.HTTPBadRequest()
-            elif set(msg) == {"engineerVoice"}:
-                if not self.config["enabled"]:
-                    raise web.HTTPConflict()
-                if not valid_setting("engineerVoice", msg["engineerVoice"], self.voices):
-                    raise web.HTTPBadRequest()
-                cfg = dict(self.config, settings={**self.config["settings"], **msg})
             elif set(msg) == {"enabled"} and msg["enabled"] is False:
                 cfg = dict(self.config, enabled=False)
             elif (set(msg) == {"enabled", "delay", "settings"}
                   and msg["enabled"] is True and self.valid(msg)):
-                cfg = dict(msg, revision=self.config["revision"])
+                # Older phones submit the full form without the new role fields.
+                saved = {k: v for k, v in self.config["settings"].items() if k in _ROLES}
+                cfg = dict(msg, settings={**saved, **msg["settings"]}, revision=self.config["revision"])
             else:
                 raise web.HTTPBadRequest()
             if cfg != self.config:
-                # Timing updates leave the live player and its visual cue intact.
+                # Keep cues live during hot edits and while new voices await a pause.
                 keep_live = (cfg["enabled"] and self.config["enabled"] and
-                             dict(cfg["settings"], syncDelay=None) ==
-                             dict(self.config["settings"], syncDelay=None))
+                             {k: v for k, v in cfg["settings"].items() if k not in _LIVE_SETTINGS} ==
+                             {k: v for k, v in self.config["settings"].items() if k not in _LIVE_SETTINGS})
+                if cfg["settings"].get("coach") == "0":
+                    self.cue = None
                 cfg["revision"] += 1
                 await asyncio.to_thread(save, self.path, cfg)
                 self.config = cfg

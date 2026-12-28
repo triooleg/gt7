@@ -1,9 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {collect}=require('./web/discord.js');
-const values={engineerVoice:'irina_uk',volume:'0.75',rate:'1.15',trimBrake:'100',trimGas:'-50',
+const values={engineerVoice:'irina_uk',coachVoice:'denis',spotterVoice:'',volume:'0.75',rate:'1.15',trimBrake:'100',trimGas:'-50',
   frequency29:'60',detail29:'minimal',cornerInput:'wheel'};
-const checked=new Set(['autoReaction','radioEffect','important','cornerEnabled','discordSyncDelay']);
+const checked=new Set(['autoReaction','radioEffect','important','cornerEnabled','discordSyncDelay','spotterRole']);
 const control=id=>({value:values[id],checked:checked.has(id)});
 const store={'hc80.tyre.v1':'[40,100]','hc80.tyre.v1.front.RS':'[45,98]',
  'hc80.tyre.v1.rear.RS':'[50,10]','hc80.tyre.v1.private':'sensitive',
@@ -11,6 +11,10 @@ const store={'hc80.tyre.v1':'[40,100]','hc80.tyre.v1.front.RS':'[45,98]',
 const picks=collect(control,true,store,true);
 assert.equal(picks.coach,'1');
 assert.equal(picks.engineerVoice,'irina_uk');
+assert.equal(picks.coachVoice,'denis');
+assert.equal(picks.spotterVoice,'inherit');
+assert.equal(picks.spotterRole,'on');
+assert.equal(picks.engineerRole,'off');
 assert.equal(picks['hc80.heatVoice.v1'],'true');
 assert.equal(picks['hc80.radioBeep'],'off');
 assert.equal(picks.coachProgress,'off');
@@ -45,7 +49,8 @@ async function run(engine){
     else if('enabled' in edit)state={...state,...edit,status:edit.enabled?'live':'off',actualDelay:edit.delay};
     else if(!edit.test){
      if('delay' in edit)state.delay=edit.delay;
-     if('syncDelay' in edit)state.settings={...state.settings,syncDelay:edit.syncDelay};
+     const {delay,...fields}=edit;
+     state.settings={...state.settings,...fields};
      state.actualDelay=Math.min(450,state.delay+(state.settings.syncDelay==='on'?7:0));
      await new Promise(resolve=>setTimeout(resolve,80));
     }
@@ -66,6 +71,13 @@ async function run(engine){
   await p.waitForFunction(()=>document.getElementById('discordApply').textContent==='Увімкнути Discord');
   await p.selectOption('#speechLanguage','uk');
   await p.selectOption('#engineerVoice','lada');
+  assert.equal(await p.textContent('#coachVoice option:first-child'),'Як в інженера');
+  assert.equal(await p.textContent('#spotterVoice option[value=denis]'),'Денис · RU');
+  assert.equal(await p.textContent('#coachVoice option[value=lada]'),'Лада · UK');
+  await p.selectOption('#coachVoice','irina');
+  assert(await p.isChecked('#engineerRole'));
+  assert(await p.isChecked('#spotterRole'));
+  await p.uncheck('#spotterRole');
   await p.evaluate(()=>{
    $('discordDelay').value='230';$('discordDelay').dispatchEvent(new Event('input'));
    $('serviceVoice').checked=false;
@@ -74,6 +86,9 @@ async function run(engine){
   await p.click('#discordApply');
   await p.waitForSelector('#discordTest:enabled');
   assert.equal(writes[0].settings.engineerVoice,'lada');
+  assert.equal(writes[0].settings.coachVoice,'irina');
+  assert.equal(writes[0].settings.spotterRole,'off');
+  assert.equal(writes[0].settings.spotterVoice,'inherit');
   assert.equal(writes[0].settings.coach,'1');
   assert.equal(writes[0].delay,230);
   assert.equal(writes[0].settings.syncDelay,'on');
@@ -81,6 +96,23 @@ async function run(engine){
   assert.equal(await p.textContent('#discordEarlier'),'Раніше +30 мс');
   assert.equal(JSON.parse(writes[0].settings['hc80.cockpit.v1.training']).serviceVoice,false);
   assert(!JSON.stringify(writes).includes('sensitive'));
+  await p.evaluate(()=>{
+   $('engineerRole').click();
+   $('spotterRole').click();
+   $('spotterVoice').value='denis_uk';$('spotterVoice').dispatchEvent(new Event('change'));
+   $('coachVoice').value='';$('coachVoice').dispatchEvent(new Event('change'));
+  });
+  await p.waitForFunction(()=>!$('discordApply').disabled&&$('spotterRole').checked);
+  assert.equal(state.settings.spotterVoice,'denis_uk');
+  assert.equal(state.settings.coachVoice,'inherit');
+  assert.equal(state.settings.engineerRole,'off');
+  assert.equal(state.settings.spotterRole,'on');
+  assert.deepEqual(await p.evaluate(()=>['spotterRole','coachVoice'].map(id=>localStorage.getItem(id))),['off','irina']);
+  await p.uncheck('#coachRole');
+  await p.waitForFunction(()=>!discordRemote.coach());
+  assert(!await p.isChecked('#discordCoach'));
+  await p.check('#coachRole');
+  await p.waitForFunction(()=>discordRemote.coach());
   await p.click('#discordEarlier');
   await p.waitForFunction(()=>$('discordEffective').textContent==='Застосовано 267 мс');
   assert.deepEqual(writes.at(-1),{delay:260});
@@ -147,6 +179,10 @@ async function run(engine){
   await p.waitForFunction(()=>window.discordRemote?.active());
   assert.equal(writes.length,count);
   assert.equal(await p.inputValue('#discordDelay'),'230');
+  assert.equal(await p.inputValue('#spotterVoice'),'denis_uk');
+  assert.equal(await p.inputValue('#coachVoice'),'');
+  assert(!await p.isChecked('#engineerRole'));
+  assert(!await p.isChecked('#coachRole'));
   await p.click('#raceVoice');
   await p.waitForSelector('#discordStop');
   const saved=state;
@@ -162,6 +198,9 @@ async function run(engine){
    assert(await p.evaluate(()=>$('panelBody').scrollWidth<=$('panelBody').clientWidth+1));
   }
   fail=true;
+  await p.check('#engineerRole');
+  await p.waitForSelector('#discordNotice[data-error=yes]');
+  assert(!await p.isChecked('#engineerRole'));
   await p.click('#discordStop');
   await p.waitForSelector('#discordNotice[data-error=yes]');
   assert(await p.evaluate(()=>discordRemote.active()));
@@ -169,6 +208,10 @@ async function run(engine){
   await p.click('#discordStop');
   await p.waitForFunction(()=>!discordRemote.active());
   assert.deepEqual(writes.at(-1),{enabled:false});
+  assert.equal(await p.inputValue('#spotterVoice'),'');
+  assert.equal(await p.inputValue('#coachVoice'),'irina');
+  assert(await p.isChecked('#engineerRole'));
+  assert(!await p.isChecked('#spotterRole'));
   const workerWrites=writes.length,workerReads=reads.length;
   await p.addInitScript(()=>{window.homecatRelay=true});
   await p.reload();
