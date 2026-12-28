@@ -18,7 +18,23 @@ class GridTests(unittest.TestCase):
         calls = [e for e in events if e.get("kind") in ("grid", "position")]
         self.assertEqual([(e["kind"], e["position"], e["delta"], e["totalCars"])
                           for e in calls], [("grid", 5, 0, 12), ("position", 4, 1, 12)])
-        self.assertLessEqual(calls[-1]["ttl"], 5)
+        self.assertEqual(calls[-1]["ttl"], 30)
+
+    def test_practice_has_no_grid_even_if_two_cars_reported(self):
+        events = []
+        engineer = Engineer(events.append, lambda *_: None)
+        for i in range(240):
+            engineer.feed(dict(sample(i), total=0, gridPosition=1, totalCars=2), 10+i/60)
+        self.assertFalse(any(e.get("kind") in ("grid", "position") for e in events))
+
+    def test_short_calls_keep_milliseconds_and_result(self):
+        from server import moving_lap_call, spoken_time
+        from ukrainian import translate
+        event = dict(kind="lap_result", last_ms=60005)
+        for result, label in [(None, ""), ("best", "Лучший — "), ("worst", "Худший — ")]:
+            self.assertEqual(moving_lap_call(dict(event, result=result)), label+spoken_time(60005)+".")
+        self.assertIsNone(moving_lap_call(dict(event, finished=True)))
+        self.assertEqual(translate("Место 7."), "Місце 7.")
 
     def test_zone_advice_is_a_coach_tip(self):
         events = []

@@ -226,3 +226,27 @@ console.log('Exit prediction, release spacing and throttle suppression OK');
   d.tyreChange('new');
   assert.equal(d.fullExits.size,0);
 }
+{
+  const trainer=new Guide({...g,path:[[0,0,0,0,0,100],[12,0,0,1,12,90],
+    [24,0,9,2,27,80],[24,0,14,3,32,81]]},true);
+  trainer.index=0;
+  const inside=x=>trainer.insideTime({speed:72,pos:[0,0,x]},
+    {s:0,d:Math.abs(x),unit:[1,0,0]},{s:27});
+  assert(Math.abs(inside(6)-(27-6*Math.PI/2)/20)<1e-6);
+  for(const offset of [-6,0,10])assert.equal(inside(offset),undefined);
+}
+{
+  const lead={brake:.66,gas:.73,full:.73,transport:.18};
+  function run(autoGas,gas){
+    const z=zone(1,2);
+    z.marks[0].v=150;
+    z.marks[3]={key:'full',s:182,t:4.55,v:40};
+    const {step,timing}=trial({...g,zones:[z]},{...lead,autoGas});
+    for(let i=18;i<=95;i++)step(i,{gas:i>=66?gas:0});
+    return key=>timing.find(c=>c.key===key);
+  }
+  const adaptive=run(true,0),fixed=run(false,0),opening=run(true,35);
+  assert(adaptive('brake').i<fixed('brake').i);
+  assert(adaptive('full').i>fixed('full').i);
+  assert(opening('full').i<adaptive('full').i);
+}

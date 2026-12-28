@@ -19,7 +19,7 @@ from answers import phrase as answer_phrase
 from speech import UK_NAMES, cue_name
 from pitstop import PitStop
 from stint import Stint
-from engineer import Engineer, plural
+from engineer import Engineer, plural, spoken_time
 from storage import Store
 from speech import Speech, TEST, VOICES, UK_PAIRS, UK_NAMES, installed
 
@@ -147,6 +147,20 @@ def set_roles(q, raw, voices):
     if (isinstance(data, dict) and set(data) == {"coach", "engineer", "spotter"}
             and all(v is None or isinstance(v, str) and v in voices for v in data.values())):
         q.roles = data
+
+
+def moving_lap_call(event):
+    """Keep official milliseconds and rank in one short, indivisible call."""
+    ms = event.get("last_ms")
+    if (event.get("kind") != "lap_result" or event.get("finished")
+            or type(ms) is not int or ms <= 0):
+        return None
+    label = {"best": "Лучший — ", "worst": "Худший — "}.get(event.get("result"), "")
+    return label + spoken_time(ms) + "."
+
+
+def spoken(voice, text):
+    return voice.spoken(text) if hasattr(type(voice), "spoken") else voice.wav(text)
 
 
 class Race(asyncio.DatagramProtocol):
@@ -304,9 +318,12 @@ class Race(asyncio.DatagramProtocol):
 
     async def render_voice(self, e, generation, since, name):
         key = e["id"] if name == "denis" else name + "-" + e["id"]
+        brief = moving_lap_call(e) if e.get("kind") == "lap_result" and self.state() == "running" else None
+        rank = e.get("position") if e.get("kind") == "position" else None
+        line = f"Место {rank}." if rank else brief or e["text"]
         try:
             audio = await asyncio.wait_for(
-                asyncio.to_thread(self.voices[name].wav, e["text"]),
+                asyncio.to_thread(spoken, self.voices[name], line),
                 12 if e.get("kind") in ("lap_result", "fuel", "position", "pit_stop", "tyre_life") else 4,
             )
         except Exception:
@@ -326,6 +343,10 @@ class Race(asyncio.DatagramProtocol):
                 self.audio.pop(next(k for k in self.audio if k != "test"))
         msg = dict(e, id=key, voice=name, type="event", schema=1, audio=bool(audio),
                    ttl=e["ttl"] - age, queuedMono=since)
+        if rank:
+            msg["rankOnly"] = True
+        if brief:
+            msg["lapTimeOnly"] = True
         for q in list(self.clients.values()):
             if client_voice(q, e) != name:
                 continue
@@ -1287,12 +1308,12 @@ def make_app():
             if answer_lock.locked():
                 raise web.HTTPTooManyRequests()
             async with answer_lock:
-                wav = await asyncio.to_thread(race.voices[name].wav, text)
+                wav = await asyncio.to_thread(spoken, race.voices[name], text)
             if race.engine.sid != sid:
                 raise web.HTTPConflict()
             return web.Response(body=wav, content_type="audio/wav", headers={"Cache-Control":"no-store"})
         if key == "test" and name != "denis":
-            b = await asyncio.to_thread(race.voices[name].wav, TEST)
+            b = await asyncio.to_thread(spoken, race.voices[name], TEST)
             return web.Response(body=b, content_type="audio/wav", headers={"Cache-Control":"no-store"})
         if key.startswith("cue-") and key[4:].isascii() and key[4:].isalnum():
             folder = data / "sugo107376"
@@ -1304,6 +1325,9 @@ def make_app():
                     await asyncio.to_thread(adaptive.render, race.voices[name], allowed[key[4:]], path)
             if not path.is_file():
                 raise web.HTTPNotFound()
+            if name in UK_NAMES and name != "lada" and hasattr(type(race.voices[name]), "cue"):
+                wav = await asyncio.to_thread(race.voices[name].cue, path, key[4:])
+                return web.Response(body=wav, content_type="audio/wav", headers={"Cache-Control": "no-store"})
             return web.FileResponse(
                 path, headers={"Cache-Control": "no-store", "Content-Type": "audio/wav"}
             )

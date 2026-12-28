@@ -1,4 +1,4 @@
-import base64, subprocess, sys, os, shutil, functools, re
+import base64, subprocess, sys, os, shutil, functools, re, io, wave
 from pathlib import Path
 from threading import Lock
 
@@ -107,6 +107,102 @@ def cue_name(name, key):
     return f"cue-{prefix}{key}.wav"
 
 
+# Median duration ratio (Lada / speaker), measured on 35 matched GT7 cues.
+# Dynamic messages and new corners may have no matching reference recording.
+TEMPO = {"denis_uk": 1.022, "irina_uk": .953, "dmitri_uk": 1.109,
+         "mykyta": .753, "tetiana": .890}
+
+
+def _stretch(pcm, rate, size):
+    """Waveform-similarity overlap-add. Keep the PCM clock and both ends."""
+    import numpy as np  # Installed with Piper on the voice server.
+    source = np.frombuffer(pcm, dtype="<i2").astype(np.float32)
+    hop = round(rate * .020)
+    overlap = round(rate * .012)
+    seek = round(rate * .006)
+    output = np.empty(size, dtype=np.float32)
+    output[:hop + overlap] = source[:hop + overlap]
+    ramp = np.linspace(0, 1, overlap, dtype=np.float32)
+    # For each 20-ms grain find the best continuation near the desired time.
+    # Normalised correlation avoids favouring louder syllables.
+    for dest in range(hop, size - overlap, hop):
+        # Consume a sub-5 ms remainder in this grain so the last consonant
+        # always has at least 5 ms of unblended original audio.
+        final = size - dest <= hop + overlap + rate // 200
+        width = size - dest if final else hop + overlap
+        expected = round(dest * len(source) / size)
+        first = max(0, min(expected - seek, len(source) - width))
+        last = min(len(source) - width, expected + seek)
+        tail = output[dest:dest + overlap]
+        if final:
+            start = len(source) - width
+        else:
+            block = source[first:last + overlap]
+            power = np.cumsum(block * block, dtype=np.float64)
+            energy = power[overlap - 1:].copy()
+            energy[1:] -= power[:-overlap]
+            scores = np.correlate(block, tail, mode="valid") / np.sqrt(energy + 1)
+            start = first + int(scores.argmax())
+        grain = source[start:start + width]
+        tail += ramp * (grain[:overlap] - tail)
+        output[dest + overlap:dest + width] = grain[overlap:]
+        if final:
+            break
+    return output.astype("<i2").tobytes()
+
+
+def tempo_wav(name, raw, reference=None):
+    """Adjust delivery only. Pack files and the synthesizer cache stay original."""
+    if name not in TEMPO:
+        return raw
+    try:
+        with wave.open(io.BytesIO(raw)) as src:
+            n, rate = src.getnframes(), src.getframerate()
+            if (src.getnchannels() != 1 or src.getsampwidth() != 2
+                    or rate < 8000 or not .15 * rate <= n <= 20 * rate):
+                return raw
+            pcm = src.readframes(n)
+            if len(pcm) != n * 2:
+                return raw
+    except (wave.Error, EOFError):
+        return raw
+    ratio = reference * rate / n if reference else TEMPO[name]
+    # Avoid excessive lengthening of a short call, particularly "Газ".
+    size = round(n * max(.62, min(1.15, ratio)))
+    if abs(size - n) < rate * .005:
+        return raw
+    try:
+        samples = _stretch(pcm, rate, size)
+    except ImportError:
+        # The Windows development environment may not have Piper or NumPy.
+        return raw
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as dst:
+        dst.setparams((1, 2, rate, 0, "NONE", ""))
+        dst.writeframes(samples)
+    return buf.getvalue()
+
+
+def _stamp(path):
+    try:
+        stat = path.stat()
+        return stat.st_mtime_ns, stat.st_size
+    except FileNotFoundError:
+        return None
+
+
+@functools.lru_cache(maxsize=96)
+def _paced_cue(name, path, original_stamp, target, target_stamp):
+    seconds = None
+    if target_stamp:
+        try:
+            with wave.open(str(target), "rb") as ref:
+                seconds = ref.getnframes() / ref.getframerate()
+        except (OSError, EOFError, wave.Error):
+            pass
+    return tempo_wav(name, path.read_bytes(), seconds)
+
+
 def installed():
     return [name for name in VOICES if name == "denis" or (
         os.name != "nt" and all(Path(f"/model/{model(name)}.{ext}").is_file()
@@ -120,6 +216,15 @@ class Speech:
         self.name = name
         self.lock = Lock()
         self.proc = None
+
+    def cue(self, path, key):
+        if self.name not in TEMPO:
+            return path.read_bytes()
+        target = path.parent.parent / "lada" / cue_name("lada", key)
+        return _paced_cue(self.name, path, _stamp(path), target, _stamp(target))
+
+    def spoken(self, text):
+        return tempo_wav(self.name, self.wav(text))
 
     def send(self, text=None, play=False):
         with self.lock:

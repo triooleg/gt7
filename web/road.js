@@ -43,6 +43,27 @@ const RadioRoad={
   if(e.kind==='grid')return f.speed<=5||f.brake<=2&&f.lap===1&&f.t<5;
   return (!t||t.locked)&&RadioRoad.open(f,t,seconds);
  },
+ // A single lap time can fit where a full commentary cannot. Reserve
+ // the approach and the entire pedal sequence, including the next lap.
+ lapWindow(f,trainer,seconds){
+  if(!f||!Number.isFinite(seconds)||seconds<=0||f.pitActive||f.pitExit||f.finished||
+     f.offTrack||f.trafficConfirmed||!(f.brake<=2&&f.gas>=80&&f.speed>=75))return false;
+  if(!trainer?.locked){
+   return !trainer?.before&&!trainer?.anchor&&!!f.straight&&seconds<=4;
+  }
+  if(trainer.reversed||trainer.wide||trainer.exiting||trainer.sid!==f.sid||trainer.lid!==f.lid)return false;
+  const g=trainer.g,t=trainer.before?.time,i=trainer.index,a=g?.path?.[i];
+  if(!a||!Number.isFinite(t)||!g.zones?.length||g.car!==f.car)return false;
+  const ratio=Math.max(1,f.speed/Math.max(1,a[5]));
+  const end=t+seconds*ratio;
+  if(end>=g.duration-.12)return false;
+  const reserve=Math.max(3.5, (trainer.lapBrakeLead||1)+2.35);
+  for(const z of g.zones){
+   if(t<=z.marks[3].t+.4&&end+reserve*ratio>=z.marks[0].t)return false;
+  }
+  if(end+reserve*ratio>=g.duration+g.zones[0].marks[0].t)return false;
+  return this.straightPath(g,i,t,end,seconds);
+ },
  open(f,trainer,seconds=2){
   if(!f||f.pitActive||f.finished||f.brake>2||!(f.gas>=80&&f.speed>=75))return false;
   if(!trainer)return !!f.straight;
@@ -55,6 +76,10 @@ const RadioRoad={
   if(end>g.duration||g.zones.some(z=>t<=z.marks[3].t+.65&&
      end>=Math.min(z.start-1,z.marks[0].t-7.85*factor)))return false;
   if(g.zones.length&&g.zones[0].marks[0].t+g.duration-end<7.85*factor)return false;
+  return this.straightPath(g,i,t,end,seconds);
+ },
+ straightPath(g,i,t,end,seconds){
+  const a=g.path[i];
   // Compare headings over 10 m to suppress small steering corrections.
   // Require a straight behind the car too, except at the timing line.
   // A lift-only bend can be absent from the pedal markers. Require room

@@ -662,6 +662,9 @@ class Engineer:
     def start_grid(self, f):
         if self.grid_done or self.lap != 1 or f["t"] > 5:
             return
+        if type(f.get("total")) is not int or f["total"] < 1:
+            self.grid = None
+            return
         place, cars = grid_pair(f.get("gridPosition"), f.get("totalCars"))
         seq = f.get("seq")
         if not place or cars < 2 or type(seq) is not int or not 0 <= seq < 2**32:
@@ -837,7 +840,7 @@ class Engineer:
         change = self.positions.update(f, now)
         if change:
             self.emit(dict(id=uuid4().hex, sid=self.sid, kind="position", lap=self.lap,
-                           priority=2, ttl=5, totalCars=f["totalCars"], **change))
+                           priority=2, ttl=30, totalCars=f["totalCars"], **change))
         if (not self.points or self.s - self.points[-1]["s"] >= 1.8) and len(
             self.points
         ) < 20000:
