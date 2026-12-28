@@ -1,3 +1,6 @@
 *.sh text eol=lf
+*.cmd text eol=crlf
+VERSION text eol=lf
+deploy/checksums text eol=lf
 *.wav binary
 *.png binary

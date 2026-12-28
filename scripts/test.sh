@@ -39,6 +39,6 @@ fi
 fresh=$(mktemp -d "$PWD/.verify.XXXXXXXX")
 trap 'rm -rf "$fresh"' EXIT
 sh scripts/copy-src.sh "$fresh"
-docker run --rm --network none --cpus=1.5 --memory=850m \
+docker run --rm --label com.docker.compose.project=apex-temporary --network none --cpus=1.5 --memory=850m \
   -v "$fresh:/app:ro" -v "${MODEL_DIR:-$PWD/model}:/model:ro" -e HOME=/tmp \
   homecat80:voice sh -ec 'python -B -m unittest discover -v; python -B loadtest.py; python -B smoke.py'
