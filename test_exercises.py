@@ -74,6 +74,21 @@ class TrainingTests(unittest.IsolatedAsyncioTestCase):
                         return await client.post(path, json=dict(sid=sid, action=action), headers=headers)
                     with patch.object(server, "origin", url):
                         self.assertEqual((await client.get(path+"?sid="+sid)).status, 401)
+                        # No prior lap in this new session. A stop must still give a useful answer.
+                        race.frame = dict(state="running", sid="new", lid="first", car=10,
+                                          seq=23, brake=100, speed=0)
+                        for i in range(160):
+                            race.hold.update(race.frame, i/10)
+                        race.last = server.clock()
+                        url_stop = "/api/v1/audio/debrief?voice=denis&stop=23"
+                        with patch.dict(race.voices, {"denis": object()}), patch.object(server, "spoken", return_value=b"RIFF"):
+                            msg = await client.get(url_stop, headers=headers)
+                            self.assertIn("два чистых круга", (await msg.json())[0])
+                            clip = await client.get(url_stop+"&part=0", headers=headers)
+                            self.assertEqual(await clip.read(), b"RIFF")
+                            race.hold.update(dict(race.frame, speed=1), 16)
+                            self.assertEqual((await client.get(url_stop, headers=headers)).status, 409)
+                        race.frame = None
                         plan = await (await post("start")).json()
                         self.assertEqual(plan["index"], 0)
                         self.assertEqual((await post("start")).status, 409)

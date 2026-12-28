@@ -158,6 +158,12 @@ def _tenths(n, accusative=False):
 
 
 def _sentence(s):
+    if m := re.fullmatch(r"(Выиграл|Потерял) (?:(\d+) )?позици(?:ю|и|й)", s):
+        verb = "Виграв" if m[1] == "Выиграл" else "Втратив"
+        if not m[2]:
+            return f"{verb} позицію"
+        n = int(m[2])
+        return f"{verb} {n} {_form(n, 'позицію', 'позиції', 'позицій')}"
     if m := re.fullmatch(r"Темп упал примерно на (\d+) секунд(?:у|ы)?", s):
         n = int(m[1])
         return f"Темп знизився приблизно на {n} {_form(n, 'секунду', 'секунди', 'секунд')}"

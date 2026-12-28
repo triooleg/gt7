@@ -85,6 +85,14 @@ async function run(){
    if(current?.exercise!==12||voiceRole(current)!=='coach')throw Error('plan playback');
    cancel(false);playExercise(plan,f,20);
    if(current)throw Error('repeated plan');
+   const stopped={...f,speed:0,gas:0,brake:100},m={source:'live',debrief:'481'};
+   stoppedReview={key:['481',f.sid,f.lid,roleVoice('coach')].join('/'),index:0,
+    loaded:0,items:['Поворот один'],buffer};
+   radioFrame=stopped;last=performance.now();radioFreeAt=0;
+   stopReview(m,stopped,20);
+   if(!current?.debrief)throw Error('review not started');
+   stopReview(m,{...stopped,speed:1},20);
+   if(current||priority||stoppedReview)throw Error('review survived movement');
    return result;
   },f);
   assert.deepEqual(results,['-','rank','time','menu']);

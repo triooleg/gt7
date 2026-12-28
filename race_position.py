@@ -11,6 +11,18 @@ def grid_pair(position, cars):
     return None, None
 
 
+def rank_line(rank, delta):
+    if not delta:
+        return f"Место {rank}."
+    count = abs(delta)
+    action = "Выиграл" if delta > 0 else "Потерял"
+    if count == 1:
+        return f"{action} позицию. Место {rank}."
+    word = ("позиций" if 11 <= count % 100 <= 14 else
+            "позицию" if count % 10 == 1 else "позиции" if 2 <= count % 10 <= 4 else "позиций")
+    return f"{action} {count} {word}. Место {rank}."
+
+
 class PositionTracker:
     """Learn a silent baseline; never publish a static grid slot as a live rank."""
 
@@ -23,6 +35,7 @@ class PositionTracker:
         self._spoken = -float("inf")
         self._changes = []
         self._pending = self._resync = False
+        self._pending_delta = 0
 
     def update(self, f, now):
         position, cars = grid_pair(f.get("gridPosition"), f.get("totalCars"))
@@ -71,6 +84,7 @@ class PositionTracker:
             return None
         self._rank, self._cars, self._resync = position, cars, False
         if uncertain:
+            self._pending_delta = 0
             self._changes.clear()
         elif delta:
             self._changes = self._changes[-2:] + [(now, delta)]
@@ -78,17 +92,17 @@ class PositionTracker:
             return None
         # Coalesce rapid exchanges, but announce the final stable rank even
         # when there is no further change after the six-second radio gap.
+        if not uncertain:
+            self._pending_delta += delta
         if now - self._spoken < 6:
             self._pending = True
             return None
         self._pending = False
         self._spoken = now
-        if uncertain or not delta:
-            return dict(text=f"Место {position}.", position=position, delta=0)
+        latest = delta
+        delta, self._pending_delta = self._pending_delta, 0
         if (len(self._changes) == 3 and now - self._changes[0][0] <= 15
-                and self._changes[0][1] == -self._changes[1][1] == delta):
+                and self._changes[0][1] == -self._changes[1][1] == latest):
             return dict(text=f"Позиции меняются. Место {position}.",
                         position=position, delta=delta, contested=True)
-        action = "Выиграли" if delta > 0 else "Потеряли"
-        text = "Лидируем." if position == 1 else f"{action} позицию. Место {position}."
-        return dict(text=text, position=position, delta=delta)
+        return dict(text=rank_line(position, delta), position=position, delta=delta)

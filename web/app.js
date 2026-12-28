@@ -542,6 +542,7 @@ async function speak(e,test=false){
    if(token!==epoch)return;
    // Web Audio time stops while suspended. Include the radio tail in the gap.
    if(speech)lastSpeechEnd=ctx.currentTime;
+   if(e.debrief&&e.debrief===stoppedReview)e.debrief.index++;
    if(speech&&!test)radioFreeAt=ctx.currentTime+speechGap;
    logVoice(e,'end',undefined,{elapsed_ms:Math.round(performance.now()-current.began)});
    if(e.previewRole)mixMessage('Проверка завершена');
@@ -759,6 +760,7 @@ function frame(m){
  compounds.frame(m);pitPanel.frame(m);m.serviceSummary=pitPanel.summary();
  if(guideSound&&(m.pitStop?.active||f.finished||f.car!==guide?.car))cancel(true,'session');
  radioFrame=f;
+ stopReview(m,f,age);
  recordMix?.(m.recording);
  // A fresh pedal sample can invalidate a scheduled Web Audio start.
  // Never cut a command once its first syllable has started.
@@ -773,7 +775,7 @@ function frame(m){
  if(m.relayCue||relayBanner&&!relayBanner.hidden)showRelayCue(m,f,age);
  if((voiceRole(current)==='spotter'&&(!RadioRoad.spotCurrent(current,f,age)||f.brake>2&&f.speed>5||current.kind==='position'&&trainer&&!trainer.locked&&(!current.rankOnly||trainer.anchor||trainer.before)))||
     (current?.longRadio&&radioUnsafe(f,age))||
-    (trainer?.quiet&&!current?.exercise&&!current?.rankOnly&&!current?.lapTimeOnly&&!pausedResult(current)&&!current?.cue&&current?.priority<=2&&!testing))
+    (trainer?.quiet&&!current?.debrief&&!current?.exercise&&!current?.rankOnly&&!current?.lapTimeOnly&&!pausedResult(current)&&!current?.cue&&current?.priority<=2&&!testing))
    cancel(true,'superseded');
  identifyRace(m);
  playWeather(m,f,age);
@@ -1609,6 +1611,35 @@ function enqueueAdvice(key,kind,text,f,valid,life=15000,ready,meta){
   item.options=choices.filter(o=>o.keys.every(key=>pieces.has(key)))
    .map(o=>({...o,buffer:joinAdvice(o.keys.map(key=>pieces.get(key)))}));
  })).catch(()=>{item.failed=true}).finally(()=>{if(!item.options?.length)item.failed=true});
+}
+let stoppedReview=null;
+function stopReview(m,f,age){
+ const token=m.debrief;
+ const allowed=token&&m.source==='live'&&state==='running'&&trainer&&enabled&&
+   !window.discordRemote?.active()&&!f.finished&&!f.pitActive&&!m.pitStop?.active&&
+   f.speed<=.5&&f.gas<=2&&f.sid&&f.lid;
+ const key=allowed?[token,f.sid,f.lid,roleVoice('coach')].join('/'):null;
+ if(stoppedReview?.key!==key){
+  if(current?.debrief)cancel(true,'change');
+  stoppedReview=key?{key,index:0,retry:0}:null;
+ }
+ const run=stoppedReview;
+ if(!run||!roleMix({kind:'coach_tip'}).level||age>180||run.loading||performance.now()<run.retry||blocked||testing||
+    audioHidden()||$('historyDialog').open||priority||betweenCalls())return;
+ const path='audio/debrief'+voiceQuery('coach')+'&stop='+encodeURIComponent(token);
+ const i=run.index;
+ if(run.items&&i>=run.items.length)return;
+ if(!run.items||run.loaded!==i){
+  run.loading=true;
+  const request=run.items?audioBuffer(api+path+'&part='+i,12000).then(buffer=>{
+   run.buffer=buffer;run.loaded=i;
+  }):get(path).then(items=>run.items=items);
+  request.catch(()=>run.retry=performance.now()+1500).finally(()=>run.loading=false);
+  return;
+ }
+ speak({id:'review-'+token+'-'+i,kind:'coach_tip',text:run.items[i],priority:2,
+        sid:f.sid,lap:f.lap,ttl:1,buffer:run.buffer,debrief:run,resumeAt:0,
+        valid:()=>run===stoppedReview&&performance.now()-last<=180});
 }
 let exerciseClip=null;
 function playExercise(p,f,age){

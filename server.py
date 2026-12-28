@@ -6,6 +6,8 @@ import re
 from aiohttp import web, WSMsgType
 from adapter import Decoder
 from capture import Recorder
+from race_position import rank_line
+from debrief import BrakeHold
 from exercises import Exercises, phrase as exercise_phrase
 from race_audio import RaceAudio
 import diagnostics
@@ -178,6 +180,7 @@ class Race(asyncio.DatagramProtocol):
         self.timings = {}
         self.clients = {}
         self.discord = None
+        self.hold = BrakeHold()
         self.exercises = Exercises(data)
         self.recordings = RaceAudio(data)
         self.voices = {}
@@ -329,7 +332,7 @@ class Race(asyncio.DatagramProtocol):
         rank = e.get("position") if e.get("kind") in ("grid", "position") else None
         line = brief or e["text"]
         if rank:
-            line = f"Старт. Место {rank}." if e["kind"] == "grid" else f"Место {rank}."
+            line = f"Старт. Место {rank}." if e["kind"] == "grid" else rank_line(rank, e.get("delta", 0))
         try:
             audio = await asyncio.wait_for(
                 asyncio.to_thread(spoken, self.voices[name], line),
@@ -354,6 +357,8 @@ class Race(asyncio.DatagramProtocol):
                    ttl=e["ttl"] - age, queuedMono=since)
         if rank:
             msg["rankOnly"] = True
+            if e["kind"] == "position":
+                msg["text"] = line
         if brief:
             msg["lapTimeOnly"] = True
         for q in list(self.clients.values()):
@@ -451,6 +456,8 @@ class Race(asyncio.DatagramProtocol):
         if stop and (stop.get("active") or stop.get("done")):
             f["pitActive"] = True
         self.engine.feed(f, now)
+        if source == "live" and not self.replay:
+            self.hold.update(f, now)
         if self.engine.sid and f["state"] == "pause" and f["lap"] == self.engine.lap:
             f["sid"] = self.engine.sid
         if self.recent_result and self.recent_result[2] is not None and self.engine.sid:
@@ -541,6 +548,7 @@ class Race(asyncio.DatagramProtocol):
             clients=len(self.clients),
             free=round(self.db.free / 2**30, 1),
             invalidReason=(getattr(self.engine, 'reason', None) or None) if same_car else None,
+            debrief=self.hold.token if same_car and state == "running" else None,
             exercise=self.exercises.current(self.engine) if same_car and source == "live" else None,
             plan=self.engine.plan if same_car else None,
             fuelMetrics=self.fuel_metrics(state) if same_car else None,
@@ -1338,6 +1346,29 @@ def make_app():
                 "Content-Type": "application/javascript" if key == "wake-lib" else "application/octet-stream"})
         if name not in race.voices:
             raise web.HTTPNotFound()
+        if key == "debrief":
+            token = r.query.get("stop")
+            def valid():
+                return (source == "live" and not race.replay and token and token == race.hold.token
+                        and race.state() == "running" and clock()-race.last <= .25)
+            if not valid():
+                raise web.HTTPConflict()
+            items = await race.hold.read(race, token, name in UK_NAMES)
+            if not valid() or not items:
+                raise web.HTTPConflict()
+            headers = {"Cache-Control": "no-store"}
+            if "part" not in r.query:
+                return web.json_response(items, headers=headers)
+            part = r.query["part"]
+            if not re.fullmatch("[0-9]{1,3}", part) or int(part) >= len(items):
+                raise web.HTTPBadRequest()
+            if answer_lock.locked():
+                raise web.HTTPTooManyRequests()
+            async with answer_lock:
+                wav = await asyncio.to_thread(spoken, race.voices[name], items[int(part)])
+            if not valid():
+                raise web.HTTPConflict()
+            return web.Response(body=wav, content_type="audio/wav", headers=headers)
         if key == "exercise":
             plan = race.exercises.current(race.engine)
             if (not plan or plan["waiting"] or plan["status"] == "paused"
@@ -1431,6 +1462,7 @@ def make_app():
                 race.recordings.times.clear()
                 result = await asyncio.to_thread(data_usage.reset_all, race.db.path,
                                                  race.recorder, busy=interrupted)
+            race.hold = BrakeHold()
             race.exercises = Exercises(data)
             for cache in (profiles, analyses, last_profile, pins, reports, histories):
                 cache.clear()

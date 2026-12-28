@@ -48,6 +48,14 @@ class GridTests(unittest.TestCase):
         self.assertEqual(translate("Место 7."), "Місце 7.")
         self.assertEqual(translate("Старт. Место 10."), "Старт. Місце 10.")
 
+    def test_rank_line(self):
+        from race_position import rank_line
+        from ukrainian import translate
+        self.assertEqual(rank_line(1, 1), "Выиграл позицию. Место 1.")
+        self.assertEqual(translate(rank_line(2, -1)), "Втратив позицію. Місце 2.")
+        self.assertEqual(translate(rank_line(8, 3)), "Виграв 3 позиції. Місце 8.")
+        self.assertEqual(rank_line(8, 0), "Место 8.")
+
     def test_zone_advice_is_a_coach_tip(self):
         events = []
         engineer = Engineer(events.append, lambda *_: None, {"calibrated": True})
@@ -97,7 +105,7 @@ class PositionTests(unittest.TestCase):
 
     def test_last_lap(self):
         self.feed(2, lap=4)
-        self.assertIn("Лидируем", self.feed(1, lap=4)[0]["text"])
+        self.assertEqual("Выиграл позицию. Место 1.", self.feed(1, lap=4)[0]["text"])
         self.assertEqual(self.feed(2, lap=4), [])
 
     def feed(self, position, count=65, **overrides):
@@ -115,13 +123,13 @@ class PositionTests(unittest.TestCase):
         self.assertEqual(self.feed(5, 600), [])
         self.assertEqual(self.feed(4, 30), [])
         self.assertEqual(self.feed(4, 180), [
-            dict(text="Выиграли позицию. Место 4.", position=4, delta=1)
+            dict(text="Выиграл позицию. Место 4.", position=4, delta=1)
         ])
         self.feed(4, 180)
         self.assertEqual(self.feed(3, lap=2)[0]["delta"], 1)
         self.feed(3, 300, lap=2)
         self.assertEqual(self.feed(4, lap=2), [
-            dict(text="Потеряли позицию. Место 4.", position=4, delta=-1)
+            dict(text="Потерял позицию. Место 4.", position=4, delta=-1)
         ])
 
     def test_repeated_changes_describe_only_the_ranks(self):
@@ -129,9 +137,9 @@ class PositionTests(unittest.TestCase):
         self.assertEqual(len(self.feed(4)), 1)
         self.assertEqual(self.feed(5, 310), [])
         self.assertEqual(self.feed(4), [
-            dict(text="Позиции меняются. Место 4.", position=4, delta=1, contested=True)
+            dict(text="Позиции меняются. Место 4.", position=4, delta=0, contested=True)
         ])
-        self.assertEqual(self.feed(5, 1000), [dict(text="Место 5.", position=5, delta=0)])
+        self.assertEqual(self.feed(5, 1000), [dict(text="Потерял позицию. Место 5.", position=5, delta=-1)])
         self.assertNotIn("contested", self.feed(4)[0])
 
     def test_fluctuations_and_unconfirmed_jumps_are_silent(self):
@@ -162,7 +170,7 @@ class PositionTests(unittest.TestCase):
         self.assertEqual(len(self.feed(6)), 1)
         self.assertEqual(self.feed(7), [])
         self.assertEqual(self.feed(8), [])
-        self.assertEqual(self.feed(9, 500), [dict(text="Место 9.", position=9, delta=0)])
+        self.assertEqual(self.feed(9, 500), [dict(text="Потерял 3 позиции. Место 9.", position=9, delta=-3)])
 
     def test_pending_rank_never_crosses_sessions(self):
         self.feed(5)
