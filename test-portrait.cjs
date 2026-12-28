@@ -33,6 +33,10 @@ async function setupPortrait(p,initialPair=false){
      denis_uk:'Денис',irina_uk:'Ірина',dmitri_uk:'Дмитро',mykyta:'Микита',lada:'Лада',tetiana:'Тетяна'},
      ukrainian:{denis:'denis_uk',irina:'irina_uk',dmitri:'dmitri_uk'},
      ukVoices:['denis_uk','irina_uk','dmitri_uk','mykyta','lada','tetiana']}});
+   // The panel polls the relay even when local playback is selected.
+   if(file==='api/v1/discord'&&route.request().method()==='GET'){
+    return route.fulfill({status:paired?200:401,json:{enabled:false,delay:180,settings:{},online:true,status:'off'}});
+   }
    if(file==='api/v1/captures'){
     return route.fulfill({json:{capture:{active:false,count:60,bytes:19920,overflow:0},
      format:{actual:'A',requested:'A',status:'ready'},files:[{id:'a',mode:'A',created:Date.UTC(2026,11,26,10,0)/1000,bytes:19920}]}});
