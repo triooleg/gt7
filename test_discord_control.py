@@ -34,6 +34,26 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
         (self.folder / "discord-relay.key").write_text(self.secret)
         self.control = DiscordControl(self.folder, {"denis"})
 
+    async def test_role_mix(self):
+        moving = False
+        c = DiscordControl(self.folder, {"denis"}, moving=lambda: moving)
+        await c.update(ENABLE, False)
+        mix = dict(coachLevel="0", spotterRadio="off", engineerLevel="100", coachRadio="on",
+                   spotterLevel="77", engineerRadio="off")
+        settings = dict(SETTINGS, **mix)
+        await c.update(dict(ENABLE, settings=settings), False)
+        await c.update(ENABLE, False)
+        self.assertEqual(c.config["settings"], settings)
+        moving = True
+        for change in (dict(spotterLevel="101"), dict(coachLevel="-1"), dict(engineerRadio="1")):
+            with self.assertRaises(web.HTTPBadRequest):
+                await c.update(dict(ENABLE, settings=dict(settings, **change)), False)
+        with self.assertRaises(web.HTTPConflict):
+            await c.update(dict(ENABLE, settings=dict(settings, coachLevel="51")), False)
+        self.assertEqual(c.config["settings"], settings)
+        await c.update({"coach":"0"}, False)
+        await c.update({"enabled":False}, False)
+
     async def test_heartbeat_and_reload(self):
         c = self.control
         self.assertFalse(c.snapshot()["enabled"])

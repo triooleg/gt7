@@ -2,14 +2,19 @@
 const assert=require('node:assert/strict');
 const {collect}=require('./web/discord.js');
 const values={engineerVoice:'irina_uk',coachVoice:'denis',spotterVoice:'',volume:'0.75',rate:'1.15',trimBrake:'100',trimGas:'-50',
-  frequency29:'60',detail29:'minimal',cornerInput:'wheel'};
+  frequency29:'60',detail29:'minimal',cornerInput:'wheel',coachLevel:'72'};
 const checked=new Set(['autoReaction','radioEffect','important','cornerEnabled','discordSyncDelay','spotterRole']);
 const control=id=>({value:values[id],checked:checked.has(id)});
+checked.add('spotterRadio');
 const store={'hc80.tyre.v1':'[40,100]','hc80.tyre.v1.front.RS':'[45,98]',
  'hc80.tyre.v1.rear.RS':'[50,10]','hc80.tyre.v1.private':'sensitive',
  'hc80.cockpit.v1.training':'sensitive','hc80.vision.profile.v1':'sensitive',pin:'sensitive',getItem(k){return this[k]}};
 const picks=collect(control,true,store,true);
 assert.equal(picks.coach,'1');
+assert.equal(picks.coachLevel,'72');
+assert.equal(picks.engineerLevel,'100');
+assert.equal(picks.spotterRadio,'on');
+assert.equal(picks.engineerRadio,'off');
 assert.equal(picks.engineerVoice,'irina_uk');
 assert.equal(picks.coachVoice,'denis');
 assert.equal(picks.spotterVoice,'inherit');
@@ -78,6 +83,21 @@ async function run(engine){
   assert(await p.isChecked('#engineerRole'));
   assert(await p.isChecked('#spotterRole'));
   await p.uncheck('#spotterRole');
+  await p.click('#mixTitle');
+  assert.equal(await p.textContent('#mixTitle'),'Налаштувати звук ролей');
+  assert.equal(await p.inputValue('#spotterLevel'),'100');
+  assert(await p.isChecked('#coachRadio'));
+  await p.uncheck('#coachRadio');
+  await p.evaluate(()=>{
+   $('coachLevel').value='72';$('coachLevel').dispatchEvent(new Event('input'));
+   window.previewRole=role=>$('mixStatus').textContent=role;
+  });
+  await p.click('#coachPreview');
+  assert.equal(await p.textContent('#mixStatus'),'coach');
+  for(const [width,height] of [[360,800],[844,390],[390,844]]){
+   await p.setViewportSize({width,height});
+   assert(await p.evaluate(()=>$('roleMix').scrollWidth<=$('roleMix').clientWidth+1));
+  }
   await p.evaluate(()=>{
    $('discordDelay').value='230';$('discordDelay').dispatchEvent(new Event('input'));
    $('serviceVoice').checked=false;
@@ -87,6 +107,8 @@ async function run(engine){
   await p.waitForSelector('#discordTest:enabled');
   assert.equal(writes[0].settings.engineerVoice,'lada');
   assert.equal(writes[0].settings.coachVoice,'irina');
+  assert.equal(writes[0].settings.coachLevel,'72');
+  assert.equal(writes[0].settings.coachRadio,'off');
   assert.equal(writes[0].settings.spotterRole,'off');
   assert.equal(writes[0].settings.spotterVoice,'inherit');
   assert.equal(writes[0].settings.coach,'1');
@@ -96,6 +118,10 @@ async function run(engine){
   assert.equal(await p.textContent('#discordEarlier'),'Раніше +30 мс');
   assert.equal(JSON.parse(writes[0].settings['hc80.cockpit.v1.training']).serviceVoice,false);
   assert(!JSON.stringify(writes).includes('sensitive'));
+  await p.check('#coachRadio');
+  await p.evaluate(()=>{
+   $('coachLevel').value='0';$('coachLevel').dispatchEvent(new Event('input'));
+  });
   await p.evaluate(()=>{
    $('engineerRole').click();
    $('spotterRole').click();
@@ -104,6 +130,13 @@ async function run(engine){
   });
   await p.waitForFunction(()=>!$('discordApply').disabled&&$('spotterRole').checked);
   assert.equal(state.settings.spotterVoice,'denis_uk');
+  assert.equal(await p.inputValue('#coachLevel'),'0');
+  assert.equal(state.settings.coachLevel,'72');
+  await p.click('#discordApply');
+  await p.waitForFunction(()=>!$('discordApply').disabled);
+  assert.equal(state.settings.coachLevel,'0');
+  assert.equal(state.settings.coachRadio,'on');
+  assert.equal(await p.evaluate(()=>localStorage.getItem('coachLevel')),'72');
   assert.equal(state.settings.coachVoice,'inherit');
   assert.equal(state.settings.engineerRole,'off');
   assert.equal(state.settings.spotterRole,'on');
@@ -213,6 +246,8 @@ async function run(engine){
   assert(await p.isChecked('#engineerRole'));
   assert(!await p.isChecked('#spotterRole'));
   const workerWrites=writes.length,workerReads=reads.length;
+  assert.equal(await p.inputValue('#coachLevel'),'72');
+  assert(!await p.isChecked('#coachRadio'));
   await p.addInitScript(()=>{window.homecatRelay=true});
   await p.reload();
   await p.waitForSelector('#toggle');

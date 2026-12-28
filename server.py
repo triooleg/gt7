@@ -841,7 +841,9 @@ class Race(asyncio.DatagramProtocol):
 
 def make_app():
     race = Race()
-    discord = race.discord = DiscordControl(data, race.voices)
+    discord = race.discord = DiscordControl(
+        data, race.voices, moving=lambda: race.state() == "running" and not (race.frame or {}).get("finished")
+    )
     attempts = collections.deque()
     sessions = data / "sessions.json"
     tokens = json.loads(sessions.read_text()) if sessions.exists() else {}

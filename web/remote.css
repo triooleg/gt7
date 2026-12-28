@@ -44,6 +44,14 @@
 #panelBody #roleControls .teamRole label{font-weight:600;gap:7px}
 #panelBody #roleControls span,#panelBody #trainingState{color:#e5edf4}
 #panelBody #roleControls #roleHelp{margin-top:4px}
+#raceSettings #panelBody #roleMix{border-top:1px solid var(--line);padding:0;margin:0}
+#raceSettings #panelBody #roleMix>section{padding:4px 0 10px;border-top:1px solid var(--line)}
+#raceSettings #panelBody #roleMix>section>label{display:grid;grid-template-columns:76px minmax(0,1fr) 56px;gap:6px}
+#raceSettings #panelBody #roleMix .form-range{width:100%}
+#raceSettings #panelBody #roleMix>section output{text-align:right;color:var(--lime)}
+#raceSettings #panelBody #roleMix>section>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#raceSettings #panelBody #roleMix button{width:auto;flex:none;padding:0 16px}
+#raceSettings #panelBody #mixStatus:not(:empty){display:block;text-align:left;font-size:14px;margin:6px 0}
 #panelBody .voices{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
 #panelBody #speechChoice{flex:1 1 auto;justify-content:space-between;font-size:14px}
 #panelBody .voices #listenVoice{flex:auto}

@@ -176,7 +176,33 @@ async function keepAwake(){
   if(!enabled||document.hidden)await lock.release();else wake=lock;
  }catch{}
 }
-let voiceFilter=null;
+let voiceFilter=null,roleBus;
+function roleMix(e){
+ const role=e?.previewRole||voiceRole(e);
+ const level=e?.previewRole?$(role+'Level')?.value:prefs.getItem(role+'Level');
+ const radio=e?.previewRole?$(role+'Radio')?.checked:prefs.getItem(role+'Radio')!=='off';
+ return {level:/^(?:100|[1-9]?\d)$/.test(level)?Number(level)/100:1,
+         radio:radioEffect.checked&&radio!==false};
+}
+function mixMessage(text){
+ if($('mixStatus'))$('mixStatus').textContent=HomecatLocale.translate(text);
+}
+function previewUnsafe(){
+ return state==='running'&&radioFrame?.speed>5&&!radioFrame?.finished;
+}
+window.previewRole=async role=>{
+ if(!['engineer','coach','spotter'].includes(role)||window.homecatRelay)return;
+ if(previewUnsafe()||priority&&!testing||trainer?.quiet&&state==='running'){
+  mixMessage('Прослушивание доступно на паузе или до старта.');return;
+ }
+ const selected=$(role+'Voice')?.value;
+ const voice=Object.hasOwn(voiceCatalog,selected)?selected:selector.value;
+ const e={id:({coach:'cue-brake',engineer:'test',spotter:'cue-spotcheck'})[role],
+   previewRole:role,previewVoice:voice,text:voiceCatalog[voice],priority:9};
+ if(!roleMix(e).level||!+$('volume').value){mixMessage('Увеличьте громкость.');return}
+ mixMessage('Проверка на телефоне');
+ await speak(e,true);
+};
 const radioEffect=$('radioEffect');
 radioEffect.checked=prefs.getItem('hc80.radioEffect')!=='off';
 const radioBeep=$('radioBeep');
@@ -186,7 +212,7 @@ radioBeep.onchange=()=>prefs.setItem('hc80.radioBeep',radioBeep.checked?'on':'of
 radioEffect.onchange=()=>{
  radioBeep.disabled=!radioEffect.checked;
  prefs.setItem('hc80.radioEffect',radioEffect.checked?'on':'off');
- voiceFilter?.set(radioEffect.checked);
+ voiceFilter?.set(roleMix(current).radio);
 };
 const backgroundVoice=$('backgroundVoice');
 backgroundVoice.checked=prefs.getItem('hc80.backgroundVoice')!=='off';
@@ -225,7 +251,8 @@ async function resumeAudio(gesture=false){
   radioFreeAt=0;lastSpeechEnd=-Infinity;
   ctx=new (window.AudioContext||window.webkitAudioContext)(window.homecatRelay?{sampleRate:48000,latencyHint:'interactive'}:undefined);
   volume=ctx.createGain();volume.gain.value=+$('volume').value;volume.connect(ctx.destination);
-  try{voiceFilter=createRadioEffect(ctx,volume,radioEffect.checked)}
+  roleBus=ctx.createGain();roleBus.connect(volume);
+  try{voiceFilter=createRadioEffect(ctx,roleBus,radioEffect.checked)}
   catch{voiceFilter=null;radioEffect.checked=false;radioEffect.disabled=radioBeep.disabled=true}
   ctx.onstatechange=()=>{
    if(!enabled||audioHidden()||radio.paused)return;
@@ -400,7 +427,11 @@ function cancel(keepReport=false,reason='superseded'){
  if(node){node.onended=null;node.stop();node=null}
 }
 async function speak(e,test=false){
- if(window.discordRemote?.active())return;
+ if(window.discordRemote?.active()&&!e.previewRole)return;
+ if(!test&&!roleMix(e).level){
+  if(e.kind==='lap_result')lapReport=null;
+  logVoice(e,'skip','muted');return;
+ }
  if(!test&&!roleAllowed(e))return;
  if(!test&&!cockpit.serviceVoice()&&serviceMessage(e))return;
  const report=e.kind==='lap_result';
@@ -452,7 +483,8 @@ async function speak(e,test=false){
   if(e.audio===false)throw Error('missing');
   let buffer=report?lapReport.buffer:e.buffer;
   if(!buffer){
-   try{buffer=await audioBuffer(api+'audio/'+e.id+voiceQuery(voiceRole(e)),4500)}
+   const query=e.previewVoice?'?voice='+encodeURIComponent(e.previewVoice):voiceQuery(voiceRole(e));
+   try{buffer=await audioBuffer(api+'audio/'+e.id+query,4500)}
    catch(err){
     if(!report||token!==epoch)throw err;
     logVoice(e,'resume','retry');
@@ -470,13 +502,18 @@ async function speak(e,test=false){
    cancel(true,'superseded');return
   }
   node=ctx.createBufferSource();node.buffer=buffer;node.playbackRate.value=+$('rate').value;const speech=!e.pulse&&e.logKind!=='system';
-  node.connect(speech&&voiceFilter?voiceFilter.input:volume);
+  if(e.previewRole&&previewUnsafe()){cancel(true,'off');return}
+  const mix=roleMix(e);
+  roleBus.gain.value=mix.level;
+  if(speech)voiceFilter?.set(mix.radio,true);
+  node.connect(speech&&voiceFilter?voiceFilter.input:roleBus);
   node.onended=()=>{
    if(token!==epoch)return;
    // Web Audio time stops while suspended. Include the radio tail in the gap.
    if(speech)lastSpeechEnd=ctx.currentTime;
    if(speech&&!test)radioFreeAt=ctx.currentTime+speechGap;
    logVoice(e,'end',undefined,{elapsed_ms:Math.round(performance.now()-current.began)});
+   if(e.previewRole)mixMessage('Проверка завершена');
    current=null;
    if(report){completedReport=e.id;lapReport=null}
    guideSound=false;node=null;priority=0;testing=false;
@@ -486,7 +523,7 @@ async function speak(e,test=false){
   guideSound=!!e.cue;
   const offset=report?lapReport.offset:e.resumeAt||0;
   // Omit the optional radio opener whenever it would take time from the driving plan.
-  const beep=voiceFilter&&radioEffect.checked&&radioBeep.checked&&speech&&!e.cue&&!offset&&
+  const beep=voiceFilter&&mix.radio&&radioBeep.checked&&speech&&!e.cue&&!offset&&
     (test||e.priority<3&&e.logKind!=='corner'&&ctx.currentTime-lastSpeechEnd>=8&&
      fitsRadio(remaining+.09)&&(!e.longRadio||clearStraight(radioFrame,remaining+speechGap+.09)));
   const now=ctx.currentTime,wait=beep ? .09 : Math.max(0,(e.when||0)-now);
@@ -508,10 +545,11 @@ async function speak(e,test=false){
   }
   logVoice(e,offset?'resume':'start',volume.gain.value===0?'muted':undefined,{...timing,wait_ms:Math.round(wait*1000),offset_ms:Math.round(offset*1000)});
   if(!test)raceView.cue(report?'Круг '+e.lap+' · '+fmt(e.last_ms):e.text,wait,e.priority,e.cue);
-  txt('speaker','● ГОВОРИТ '+voiceLabel(e));
+  txt('speaker','● ГОВОРИТ '+(e.previewVoice?voiceCatalog[e.previewVoice].toUpperCase():voiceLabel(e)));
  }catch(err){
   if(token!==epoch)return;
   const reason=ctx?.state!=='running'?'blocked':err.name==='AbortError'?'timeout':err.name==='EncodingError'?'decode':reasons[err.message]?err.message:'network';
+  if(e.previewRole)mixMessage('Ошибка звука');
   logVoice(e,'error',reason);current=null;
   cancel(!report,reason);send('failed');
   txt('speaker','ОШИБКА ЗВУКА · '+reasons[reason]);
@@ -655,6 +693,7 @@ function frame(m){
   if(keepLap)raceUpdates.clear();
  }
  state=m.state;generation=m.generation;
+ if(current?.previewRole&&state==='running'&&m.f?.speed>5&&!m.f.finished)cancel(true,'off');
  if(coachPack&&['pause','menu'].includes(state)&&!window.discordRemote?.active())refreshCoachVoice();
  fuelVersion=m.plan?.version??null;
  tyreRevision=m.stint?.revision??null;
@@ -1621,7 +1660,7 @@ window.addEventListener('discord-state',()=>{syncRaceVoice();syncCoach()});
 start();
 
 // Settings travel separately from server data. Never copy cookies or pairing.
-const prefKey=/^(uiLanguage|engineerVoice|coachVoice|spotterVoice|engineerRole|spotterRole|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|vision\.profile|strategy\.templates)\.v1[\w.-]*)$/;
+const prefKey=/^(uiLanguage|engineerVoice|coachVoice|spotterVoice|engineerRole|spotterRole|(?:engineer|coach|spotter)(?:Level|Radio)|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|vision\.profile|strategy\.templates)\.v1[\w.-]*)$/;
 $('exportPrefs').onclick=()=>{
  const items=Object.fromEntries(Object.keys(localStorage).filter(k=>prefKey.test(k)).map(k=>[k,prefs.getItem(k)]));
  const link=document.createElement('a');

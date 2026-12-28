@@ -1,6 +1,7 @@
 'use strict';
 (()=>{
  const boundsKey=/^hc80\.tyre\.v1(?:\.(?:front|rear)\.[a-zA-Z0-9_-]{1,16})?$/;
+ const mixRoles=['coach','spotter','engineer'];
  // Snapshot the visible controls, including unsaved values when storage is blocked.
  // Never export aliases, session identifiers, camera profiles or pairing data.
  function collect(q,coach,store,heat){
@@ -17,6 +18,10 @@
    'hc80.cockpit.v1.training':JSON.stringify({serviceVoice:q('serviceVoice').checked,
     frequency:+value('frequency29'),detail:value('detail29'),volume:+value('volume'),
     important:q('important').checked})};
+  for(const role of mixRoles){
+   settings[role+'Level']=value(role+'Level')??'100';
+   settings[role+'Radio']=flag(role+'Radio');
+  }
   try{
    for(const key of Object.keys(store)){
     if(!boundsKey.test(key))continue;
@@ -50,6 +55,53 @@
   <p id="roleHelp"></p>
   <label><input type="checkbox" id="engineerRole"><span id="engineerName"></span></label>`;
  q('speechChoice').before(sectionRoles);
+ const mix=document.createElement('details');
+ mix.id='roleMix';
+ mix.setAttribute('translate','no');
+ mix.innerHTML='<summary id="mixTitle"></summary><p id="mixHelp"></p>'+
+  mixRoles.map(role=>`<section>
+   <label><span id="${role}LevelName"></span>
+    <input type="range" min="0" max="100" step="1" id="${role}Level">
+    <output for="${role}Level" id="${role}Percent"></output>
+   </label>
+   <div><label><input id="${role}Radio" type="checkbox"><span></span></label>
+    <button type="button" id="${role}Preview"></button></div>
+  </section>`).join('')+'<output id="mixStatus" role="status"></output>';
+ sectionRoles.after(mix);
+ const localMix={},draftMix={};
+ function mixValue(el){return el.type==='range'?el.value:el.checked?'on':'off'}
+ function setMix(el,value){
+  if(el.type==='range'){
+   el.value=/^(?:100|[1-9]?[0-9])$/.test(value)?value:'100';
+   q(el.id.replace('Level','Percent')).value=el.value+'%';
+  }else el.checked=value!=='off';
+ }
+ for(const el of mix.querySelectorAll('input')){
+  setMix(el,read(el.id));
+  localMix[el.id]=mixValue(el);
+  const edit=()=>{
+   const value=mixValue(el);
+   setMix(el,value);
+   if(window.discordRemote?.active())draftMix[el.id]=value;
+   else{
+    localMix[el.id]=value;
+    try{localStorage.setItem(el.id,value)}catch{}
+   }
+   mixHelp();
+  };
+  el.oninput=el.onchange=edit;
+ }
+ for(const role of mixRoles)q(role+'Preview').onclick=()=>window.previewRole(role);
+ function mixHelp(){
+  const remote=window.discordRemote?.active();
+  const hint=text('Громкость указана в долях от общей. Для рации включи общий эффект. Слушать можно на телефоне до старта или на паузе.',
+   'Гучність у відсотках від загальної. Для рації ввімкни загальний ефект. Слухати можна на телефоні до старту або на паузі.');
+  const extra=remote?text(' Для Discord нажми «Применить настройки» на паузе.',
+   ' Для Discord натисни «Застосувати налаштування» на паузі.'):'';
+  const dirty=remote&&Object.keys(draftMix).length?text('Есть несохранённые изменения. ','Є незбережені зміни. '):'';
+  const value=dirty+hint+extra;
+  if(q('mixHelp').textContent!==value)q('mixHelp').textContent=value;
+ }
  for(const id of ['engineerRole','spotterRole'])setRole(id,read(id)||'on');
  const localRoles={};
  function translateRoles(){
@@ -57,6 +109,17 @@
   q('coachName').textContent=text('Тренер','Тренер');
   q('engineerName').textContent=text('Инженер','Інженер');
   q('spotterName').textContent=text('Споттер','Споттер');
+  q('mixTitle').textContent=text('Настроить звук ролей','Налаштувати звук ролей');
+  mixHelp();
+  for(const role of mixRoles){
+   const name=q(role+'Name').textContent;
+   q(role+'LevelName').textContent=name;
+   q(role+'Level').setAttribute('aria-label',name+' · '+text('Громкость','Гучність'));
+   q(role+'Radio').nextElementSibling.textContent=text('Рация','Рація');
+   q(role+'Radio').setAttribute('aria-label',name+' · '+text('Рация','Рація'));
+   q(role+'Preview').textContent=text('Слушать','Слухати');
+   q(role+'Preview').setAttribute('aria-label',name+' · '+q(role+'Preview').textContent);
+  }
   q('roleHelp').textContent=text('Споттер сообщает о смене позиции. GT7 не передаёт, с какой стороны соперник.',
    'Споттер повідомляє про зміну позиції. GT7 не передає, з якого боку суперник.');
   for(const id of ['coachVoice','spotterVoice']){
@@ -126,6 +189,7 @@
   unknown:text('Проверка…','Перевірка…'),
   failed:text('Связь с минисервером потеряна. Проверь подключение.','Зв’язок із мінісервером втрачено. Перевір підключення.'),
   refused:text('Сервер не подтвердил команду. Проверь состояние и повтори.','Сервер не підтвердив команду. Перевір стан і повтори.'),
+  moving:text('Применить настройки можно на паузе или после финиша.','Застосувати налаштування можна на паузі або після фінішу.'),
   applied:text('Настройки переданы минисерверу.','Налаштування передано мінісерверу.'),
   test:text('Проверка запрошена. Во время движения приоритет у подсказок.','Перевірку запитано. Під час руху пріоритет мають підказки.'),
   stopped:text('Discord выключен. Для звука на телефоне нажми «Включить голос».',
@@ -147,6 +211,11 @@
  }
  function showRoles(){
   const values={...state?.settings,...tuning};
+  for(const el of mix.querySelectorAll('input')){
+   if(!active())delete draftMix[el.id];
+   if(!(el.id in draftMix))setMix(el,active()?values[el.id]:localMix[el.id]);
+  }
+  mixHelp();
   for(const id of roleKeys){
    const fallback=id.endsWith('Voice')?'inherit':'on';
    const remote=id==='coachRole'?(values.coach==='1'?'on':'off'):values[id]||fallback;
@@ -209,7 +278,7 @@
   testButton.disabled=busy||failed||switching()||!state?.online||key!=='live';
   q('discordMs').value=delay.value+' мс';
   if(note.textContent!==(w[notice]||''))note.textContent=w[notice]||'';
-  note.dataset.error=notice==='refused'?'yes':'no';
+  note.dataset.error=['refused','moving'].includes(notice)?'yes':'no';
  }
  function accept(data){
   if(typeof data?.enabled!=='boolean'||!Number.isInteger(data.delay)||data.delay<0||data.delay>450||
@@ -242,17 +311,21 @@
   try{
    const response=await fetch('/api/v1/discord',{cache:'no-store',signal:controller.signal,
     ...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+   if(response.status===409&&body?.settings)throw Error('moving');
    if(!response.ok)throw Error('response');
    const data=await response.json();
    if(ticket!==serial)return;
    if(body&&'enabled' in body)editing=false;
+   if(body?.settings)for(const key of Object.keys(draftMix)){
+    if(data.settings?.[key]===draftMix[key])delete draftMix[key];
+   }
    accept(data);
    if(body)notice=ok;
   }catch(error){
    if(ticket!==serial)return;
-   if(body)notice='refused';
+   if(body)notice=error.message==='moving'?'moving':'refused';
    if(body&&active())showRoles();
-   failed=!body||error.message!=='response';
+   failed=!body||!['response','moving'].includes(error.message);
   }finally{
    clearTimeout(timer);
    if(body)busy=false;else loadingState=false;

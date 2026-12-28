@@ -12,6 +12,8 @@ from aiohttp import web
 
 _SWITCH = ("on", "off")
 _ROLES = {"coachVoice", "spotterVoice", "engineerRole", "spotterRole"}
+_LEVELS = {r+"Level" for r in ("coach", "spotter", "engineer")}
+_RADIOS = {r+"Radio" for r in ("coach", "spotter", "engineer")}
 _LIVE_SETTINGS = _ROLES | {"syncDelay", "coach", "engineerVoice"}
 _OPTIONS = {
     "coach": ("0", "1"),
@@ -30,6 +32,10 @@ _POST = ("/api/v1/discord", "/api/v1/strategy", "/api/v1/drive-profile")
 def valid_setting(key, value, voices):
     if not isinstance(value, str) or len(value) > 512:
         return False
+    if key in _LEVELS:
+        return bool(re.fullmatch(r"100|[1-9]?[0-9]", value))
+    if key in _RADIOS:
+        return value in _SWITCH
     if key == "engineerVoice":
         return value in voices
     if key in ("coachVoice", "spotterVoice"):
@@ -66,7 +72,8 @@ def save(path, record):
 
 
 class DiscordControl:
-    def __init__(self, data, voices):
+    def __init__(self, data, voices, moving=None):
+        self.moving = moving
         self.path = data / "discord.json"
         self.voices = voices
         self.lock = asyncio.Lock()
@@ -169,7 +176,7 @@ class DiscordControl:
             elif (set(msg) == {"enabled", "delay", "settings"}
                   and msg["enabled"] is True and self.valid(msg)):
                 # Older phones submit the full form without the new role fields.
-                saved = {k: v for k, v in self.config["settings"].items() if k in _ROLES}
+                saved = {k: v for k, v in self.config["settings"].items() if k in _ROLES | _LEVELS | _RADIOS}
                 cfg = dict(msg, settings={**saved, **msg["settings"]}, revision=self.config["revision"])
             else:
                 raise web.HTTPBadRequest()
@@ -178,6 +185,8 @@ class DiscordControl:
                 keep_live = (cfg["enabled"] and self.config["enabled"] and
                              {k: v for k, v in cfg["settings"].items() if k not in _LIVE_SETTINGS} ==
                              {k: v for k, v in self.config["settings"].items() if k not in _LIVE_SETTINGS})
+                if cfg["enabled"] and self.config["enabled"] and not keep_live and self.moving and self.moving():
+                    raise web.HTTPConflict()
                 if cfg["settings"].get("coach") == "0":
                     self.cue = None
                 cfg["revision"] += 1

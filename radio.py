@@ -9,6 +9,7 @@ HEAT = {
     for mask in range(1, 16)
 }
 LINES = HEAT.copy()
+LINES["spotcheck"] = "Лидируем."
 
 LINES.update({
     f"zone{n}{code.replace('_', '')}": f"Зона {n}. {text}"

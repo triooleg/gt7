@@ -66,6 +66,7 @@ window.TeamPanel=(()=>{
    undo.push(()=>row.classList.remove('teamRole'));
   }
   move(roles,byId('roleHelp'));
+  move(team,byId('roleMix'));
   // Keep the associated engineer label for the select's accessible name.
   // The visible row already carries the role name next to the switch.
   const preview=config.querySelector('.voices');
