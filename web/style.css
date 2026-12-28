@@ -80,3 +80,20 @@
 #rawPlayer{border:1px solid #40505a;background:#101619;border-radius:12px;padding:12px}
 #rawPlayer strong,#telemetry #rawNotice{color:#ffd285}
 #telemetry #captureInfo{color:#c0fc45}
+
+/* The same form stays available after pairing, including when live data is locked. */
+#licenseScreen{max-width:480px;margin:clamp(12px,8vh,88px) auto}
+#licenseScreen .uiChoice{justify-content:space-between}
+#licenseCard{padding:14px 16px;background:#171e27;border:1px solid #313e4d;border-radius:16px;margin:14px 0;overflow-wrap:anywhere}
+#licenseCard summary{margin:0;font-size:18px;font-weight:650;color:#f6f9fc}
+#licenseScreen #licenseCard summary{list-style:none;pointer-events:none}
+#licenseScreen #licenseCard summary::-webkit-details-marker{display:none}
+#licenseCard #licenseStatus{font-weight:600;color:var(--lime)}
+#licenseCard.licenseWarning #licenseStatus,#licenseCard.licenseWarning summary{color:#ffd080}
+#licenseCard #licenseForm{display:grid;gap:9px;grid-template-columns:minmax(0,1fr)}
+#licenseCard #licenseForm label{min-height:0;color:#ddd}
+#licenseCard #licenseCode{width:100%;min-width:0;background:#0c131a;color:#fff;padding:12px;font-size:16px;cursor:text}
+#licenseCard #activateLicense{background:var(--lime);color:#101216;min-height:46px;border:0;border-radius:12px;font-weight:650}
+#licenseCard #licenseResult{color:#ffd080}
+#licenseCard #licenseHelp{margin-bottom:3px;font-size:14px}
+#licenseCard #licenseResult:empty,#licenseCard #licenseTerm:empty{display:none}

@@ -1,0 +1,389 @@
+"""Apex Radio license issuer. Never proxy the administrative listener publicly."""
+import asyncio
+import base64
+from contextlib import closing
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import sqlite3
+import ssl
+import time
+
+from aiohttp import web
+
+
+DAY = 86400
+SESSION_SECONDS = 1800
+DEVICE = re.compile(r"[a-f0-9]{64}")
+CODE = re.compile(r"AR[A-Z2-7]{30}")
+
+
+def digest(value):
+    return hashlib.sha256(value.encode("ascii")).digest()
+
+
+def normalize(value):
+    if not isinstance(value, str) or not value.isascii():
+        return ""
+    return "".join(value.split()).replace("-", "").upper()
+
+
+def create_code():
+    chars = base64.b32encode(secrets.token_bytes(19)).decode("ascii")[:30]
+    return "AR-" + "-".join(chars[i:i + 5] for i in range(0, 30, 5))
+
+
+class Licenses:
+    def __init__(self, data):
+        self.path = data / "licenses.sqlite3"
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS licenses(
+                    id INTEGER PRIMARY KEY,
+                    code_hash BLOB NOT NULL UNIQUE,
+                    suffix TEXT NOT NULL,
+                    label TEXT NOT NULL,
+                    days INTEGER NOT NULL CHECK(days BETWEEN 1 AND 36500),
+                    created INTEGER NOT NULL,
+                    device_hash BLOB,
+                    activated INTEGER,
+                    expires_at INTEGER,
+                    revoked INTEGER
+                )
+            """)
+            # Additive migration. Keep only counters, plus one last-seen time
+            # per successful license per UTC day for the rolling unique counts.
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS stats_since(
+                    id INTEGER PRIMARY KEY CHECK(id=1), started INTEGER NOT NULL);
+                CREATE TABLE IF NOT EXISTS check_seconds(
+                    stamp INTEGER PRIMARY KEY, checks INTEGER NOT NULL, confirmed INTEGER NOT NULL);
+                CREATE TABLE IF NOT EXISTS check_days(
+                    day INTEGER PRIMARY KEY, checks INTEGER NOT NULL, confirmed INTEGER NOT NULL);
+                CREATE TABLE IF NOT EXISTS check_seen(
+                    day INTEGER NOT NULL, license_id INTEGER NOT NULL, seen INTEGER NOT NULL,
+                    PRIMARY KEY(day,license_id)) WITHOUT ROWID;
+            """)
+            with db:
+                db.execute("INSERT OR IGNORE INTO stats_since VALUES(1,?)", (int(time.time()),))
+
+    def issue(self, days, label):
+        if type(days) is not int or not 1 <= days <= 36500:
+            raise web.HTTPBadRequest()
+        if not isinstance(label, str) or len(label) > 96 or (label and not label.isprintable()):
+            raise web.HTTPBadRequest()
+        code = create_code()
+        with closing(sqlite3.connect(self.path)) as db, db:
+            row = db.execute("""
+                INSERT INTO licenses(code_hash,suffix,label,days,created)
+                VALUES(?,?,?,?,?)
+            """, (digest(normalize(code)), code[-5:], label.strip(), days, int(time.time())))
+            return {"id": row.lastrowid, "code": code}
+
+    def page(self, page):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute("""
+                SELECT id,suffix,label,days,created,activated,expires_at,revoked,
+                       CASE WHEN revoked IS NOT NULL THEN 'revoked'
+                            WHEN activated IS NULL THEN 'unused'
+                            WHEN expires_at <= ? THEN 'expired'
+                            ELSE 'active' END AS status
+                FROM licenses ORDER BY id DESC LIMIT 51 OFFSET ?
+            """, (int(time.time()), page * 50)).fetchall()
+            return {"licenses": [dict(row) for row in rows[:50]], "more": len(rows) > 50}
+
+    def revoke(self, license_id):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            result = db.execute("UPDATE licenses SET revoked=COALESCE(revoked,?) WHERE id=?",
+                                (int(time.time()), license_id))
+            if not result.rowcount:
+                raise web.HTTPNotFound()
+
+    @staticmethod
+    def record(db, now, license_id):
+        success = int(license_id is not None)
+        day = now // DAY
+        db.execute("""
+            INSERT INTO check_seconds VALUES(?,1,?)
+            ON CONFLICT(stamp) DO UPDATE SET checks=checks+1,confirmed=confirmed+excluded.confirmed
+        """, (now, success))
+        db.execute("""
+            INSERT INTO check_days VALUES(?,1,?)
+            ON CONFLICT(day) DO UPDATE SET checks=checks+1,confirmed=confirmed+excluded.confirmed
+        """, (day, success))
+        if success:
+            db.execute("""
+                INSERT INTO check_seen VALUES(?,?,?)
+                ON CONFLICT(day,license_id) DO UPDATE SET seen=excluded.seen
+            """, (day, license_id, now))
+        # Limit work after long downtime; no cleanup transaction can stall activation.
+        db.execute("""DELETE FROM check_seconds WHERE stamp IN
+                      (SELECT stamp FROM check_seconds WHERE stamp<=? LIMIT 32)""", (now - DAY,))
+        db.execute("DELETE FROM check_days WHERE day<?", (day - 6,))
+        db.execute("""DELETE FROM check_seen WHERE (day,license_id) IN
+                      (SELECT day,license_id FROM check_seen WHERE day<? LIMIT 32)""", (day - 7,))
+
+    def stats(self):
+        now = int(time.time())
+        day = now // DAY
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("BEGIN")
+            started = db.execute("SELECT started FROM stats_since WHERE id=1").fetchone()[0]
+            active = db.execute("""SELECT COUNT(*) FROM licenses WHERE activated IS NOT NULL
+                                   AND revoked IS NULL AND expires_at>?""", (now,)).fetchone()[0]
+            checks, confirmed = db.execute("""
+                SELECT COALESCE(SUM(checks),0),COALESCE(SUM(confirmed),0)
+                FROM check_seconds WHERE stamp>? AND stamp<=?
+            """, (now - DAY, now)).fetchone()
+            seen24, seen7 = db.execute("""
+                SELECT COUNT(DISTINCT CASE WHEN seen>? THEN license_id END),COUNT(DISTINCT license_id)
+                FROM check_seen WHERE day>=? AND seen>? AND seen<=?
+            """, (now - DAY, day - 7, now - 7 * DAY, now)).fetchone()
+            counts = {d: (total, ok) for d, total, ok in db.execute(
+                "SELECT day,checks,confirmed FROM check_days WHERE day>=?", (day - 6,))}
+            devices = dict(db.execute(
+                "SELECT day,COUNT(*) FROM check_seen WHERE day>=? GROUP BY day", (day - 6,)))
+        days = []
+        for d in range(day - 6, day + 1):
+            total, ok = counts.get(d, (0, 0))
+            days.append(dict(day=time.strftime("%Y-%m-%d", time.gmtime(d * DAY)),
+                             checks=total, confirmed=ok, devices=devices.get(d, 0)))
+        return dict(ok=True, started=started, now=now, devices24=seen24, devices7=seen7,
+                    checks24=checks, confirmed24=confirmed, active=active, days=days)
+
+    def check(self, code, device):
+        code = normalize(code)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            # A second first-time request cannot bind a second machine.
+            db.execute("BEGIN IMMEDIATE")
+            now = int(time.time())
+
+            def result(reason, expires_at=None, confirmed=None):
+                self.record(db, now, confirmed)
+                return {"valid": reason == "ok", "reason": reason, "expires_at": expires_at}
+
+            if not CODE.fullmatch(code) or not isinstance(device, str) or not DEVICE.fullmatch(device):
+                return result("invalid")
+            fingerprint = digest(device)
+            row = db.execute("""
+                SELECT id,days,device_hash,expires_at,revoked FROM licenses WHERE code_hash=?
+            """, (digest(code),)).fetchone()
+            if not row:
+                return result("invalid")
+            license_id, days, bound, expires, revoked = row
+            if revoked is not None:
+                return result("revoked")
+            if bound is None:
+                expires = now + days * DAY
+                db.execute("UPDATE licenses SET device_hash=?,activated=?,expires_at=? WHERE id=?",
+                           (fingerprint, now, expires, license_id))
+            elif not secrets.compare_digest(bound, fingerprint):
+                return result("bound")
+            if now >= expires:
+                return result("expired", expires)
+            return result("ok", expires, license_id)
+
+
+class Limit:
+    """Bounded per-peer counters. Do not trust client-supplied proxy headers."""
+    def __init__(self, count):
+        self.count = count
+        self.window = 0
+        self.peers = {}
+
+    def take(self, request):
+        minute = int(time.monotonic() // 60)
+        if self.window != minute:
+            self.window = minute
+            self.peers.clear()
+        peer = request.remote
+        if peer not in self.peers and len(self.peers) >= 4096:
+            peer = None
+        n = self.peers.get(peer, 0)
+        if n >= self.count:
+            raise web.HTTPTooManyRequests(headers={"Retry-After": "60"})
+        self.peers[peer] = n + 1
+
+
+async def body(request):
+    if request.content_type != "application/json":
+        raise web.HTTPUnsupportedMediaType()
+    try:
+        value = json.loads(await request.read())
+    except (ValueError, RecursionError):
+        raise web.HTTPBadRequest() from None
+    if not isinstance(value, dict):
+        raise web.HTTPBadRequest()
+    return value
+
+
+@web.middleware
+async def no_cache(request, handler):
+    headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+               "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer"}
+    try:
+        response = await handler(request)
+    except web.HTTPException as exc:
+        exc.headers.update(headers)
+        raise
+    response.headers.update(headers)
+    return response
+
+
+def applications(data):
+    db = Licenses(data)
+    password = (data / "admin-password").read_bytes().strip()
+    if not re.fullmatch(rb"[!-~]{24,256}", password):
+        raise RuntimeError("Expected 24–256 printable non-space ASCII characters in admin-password")
+    sessions = {}
+    login_limit = Limit(8)
+    checks = Limit(600)
+    stats_lock = asyncio.Lock()
+    cached_stats = None
+    generation = 0
+    document = Path(__file__).with_name("admin.html").read_text("utf-8")
+    public_document = Path(__file__).with_name("public.html").read_text("utf-8")
+    logo = Path(__file__).with_name("icon-192.png")
+    if not logo.is_file():
+        logo = Path(__file__).resolve().parents[1] / "web" / "icon-192.png"
+
+    async def health(request):
+        return web.json_response({"ok": True, "service": "apex-radio-licensing"})
+
+    async def check(request):
+        nonlocal generation
+        checks.take(request)
+        value = await body(request)
+        response = await asyncio.to_thread(db.check, value.get("code"), value.get("device"))
+        generation += 1
+        return web.json_response(response)
+
+    async def stats(request):
+        nonlocal cached_stats
+        # Serve concurrent dashboard polls from one snapshot per second.
+        # An activation, revocation or check invalidates it immediately.
+        async with stats_lock:
+            version = generation
+            if (not cached_stats or cached_stats[0] != version or
+                    cached_stats[1]["now"] != int(time.time())):
+                cached_stats = version, await asyncio.to_thread(db.stats)
+            return web.json_response(cached_stats[1])
+
+    def html(template, images=False):
+        nonce = secrets.token_urlsafe(24)
+        policy = (f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; "
+                  "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        if images:
+            policy += "; img-src 'self'; media-src 'self'"
+        return web.Response(text=template.replace("__NONCE__", nonce), content_type="text/html",
+                            headers={"Content-Security-Policy": policy})
+
+    async def landing(request):
+        return html(public_document, images=True)
+
+    async def media(request):
+        name = request.match_info["name"]
+        if name not in {"remote.png", "coach.wav", "engineer.wav", "spotter.wav"}:
+            raise web.HTTPNotFound()
+        return web.FileResponse(Path(__file__).with_name("media") / name)
+
+    async def icon(request):
+        return web.FileResponse(logo, headers={"Content-Type": "image/png"})
+
+    async def index(request):
+        return html(document)
+
+    @web.middleware
+    async def auth(request, handler):
+        # The browser keeps the token in page memory, never in a cookie or URL.
+        if request.method != "GET" and request.method != "HEAD":
+            if request.headers.get("Origin") != f"{request.scheme}://{request.host}":
+                raise web.HTTPForbidden()
+        if request.path == "/" or request.path == "/api/login":
+            return await handler(request)
+        token = request.headers.get("Authorization", "")
+        if not token.startswith("Bearer ") or sessions.get(token, 0) <= time.monotonic():
+            raise web.HTTPUnauthorized()
+        return await handler(request)
+
+    async def login(request):
+        login_limit.take(request)
+        value = (await body(request)).get("password")
+        if not isinstance(value, str) or not value.isascii() or not secrets.compare_digest(
+                value.encode("ascii"), password):
+            raise web.HTTPUnauthorized()
+        now = time.monotonic()
+        for key in list(sessions):
+            if sessions[key] <= now:
+                del sessions[key]
+        if len(sessions) >= 16:
+            del sessions[next(iter(sessions))]
+        token = secrets.token_urlsafe(32)
+        sessions["Bearer " + token] = now + SESSION_SECONDS
+        return web.json_response({"token": token})
+
+    async def logout(request):
+        sessions.pop(request.headers["Authorization"], None)
+        return web.json_response({"ok": True})
+
+    async def issue(request):
+        data = await body(request)
+        result = await asyncio.to_thread(db.issue, data.get("days"), data.get("label", ""))
+        return web.json_response(result, status=201)
+
+    async def listing(request):
+        page = request.query.get("page", "0")
+        if not re.fullmatch("[0-9]{1,8}", page):
+            raise web.HTTPBadRequest()
+        return web.json_response(await asyncio.to_thread(db.page, int(page)))
+
+    async def revoke(request):
+        nonlocal generation
+        await asyncio.to_thread(db.revoke, int(request.match_info["id"]))
+        generation += 1
+        return web.json_response({"ok": True})
+
+    public = web.Application(client_max_size=2048, middlewares=[no_cache])
+    public.add_routes([web.get("/", landing), web.get("/media/{name}", media), web.get("/icon-192.png", icon), web.get("/healthz", health),
+                       web.get("/v1/stats", stats), web.post("/v1/check", check)])
+    admin = web.Application(client_max_size=2048, middlewares=[no_cache, auth])
+    admin.add_routes([web.get("/", index), web.post("/api/login", login),
+                      web.post("/api/logout", logout), web.post("/api/licenses", issue),
+                      web.get("/api/licenses", listing),
+                      web.post(r"/api/licenses/{id:[0-9]{1,18}}/revoke", revoke)])
+    return public, admin
+
+
+def admin_tls(data):
+    cert, key = data / "admin.pem", data / "admin.key"
+    if not (cert.exists() or key.exists()):
+        return None
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert, key)
+    return context
+
+
+async def serve():
+    os.umask(0o077)
+    data = Path("/data")
+    tls = admin_tls(data)
+    runners = []
+    try:
+        for app, port in zip(applications(data), (8080, 8081)):
+            runner = web.AppRunner(app, access_log=None, handle_signals=not runners)
+            await runner.setup()
+            runners.append(runner)
+            await web.TCPSite(runner, "0.0.0.0", port, ssl_context=tls if port == 8081 else None).start()
+        await asyncio.Event().wait()
+    finally:
+        for runner in reversed(runners):
+            await runner.cleanup()
+
+
+if __name__ == "__main__":
+    asyncio.run(serve())

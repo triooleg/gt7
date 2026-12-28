@@ -6,6 +6,10 @@
 
 [Русская инструкция](docs/windows/README.ru.md) и [украинская инструкция](docs/uk/Windows-Native.md) используют общие снимки окон в `docs/windows/`. На иллюстрациях применяются только тестовые адреса и код.
 
+## 2.3.0 · Выдача и проверка лицензий
+
+[licensing/](licensing/README.md) — изолированный контейнер выдачи, два HTTP-приложения на разных портах, отдельная SQLite. Публичная страница public.html использует примеры речи и снимок пульта из media/, статистику /v1/stats. apex_license.py хранит состояние установки для server.py и оболочки Windows. Дата установки записывается в windows/Setup.cs. Пульт обращается к локальному API после сопряжения. Проверки — test_license_client.py, licensing/test_service.py, test-license.cjs --browser, windows/Smoke.cs.
+
 ## 2.2.0 · Запуск и остановка Windows
 
 В `windows/Apex.cs` кнопка и меню трея вызывают `ToggleServer`. Файл `server-stopped` в профиле Apex Radio отключает автоматический поиск до ручного запуска. В `windows/Smoke.cs` проверяются остановка и запрет автоматического перезапуска. [Подключение Discord](docs/Discord-Setup.ru.md).

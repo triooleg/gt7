@@ -1,0 +1,29 @@
+name: apex-licensing
+services:
+  issuer:
+    image: ${LIC_IMAGE:-homecat80:voice}
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 160m
+    cpus: 0.75
+    entrypoint: ["python", "-B", "/app/service.py"]
+    volumes:
+      - ./service.py:/app/service.py:ro
+      - ./admin.html:/app/admin.html:ro
+      - ./public.html:/app/public.html:ro
+      - ./icon-192.png:/app/icon-192.png:ro
+      - ./media:/app/media:ro
+      - ./data:/data
+    ports:
+      - "${LIC_BIND:?LAN IP}:8790:8080"
+      - "${LIC_BIND:?LAN IP}:8791:8081"
+    healthcheck:
+      test: ["CMD", "python", "-B", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    logging:
+      options: {max-size: "3m", max-file: "2"}

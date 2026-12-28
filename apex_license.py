@@ -1,0 +1,147 @@
+"""Persistent installation entitlement shared by the Windows shell and HTTP host."""
+import contextlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import sqlite3
+import sys
+import time
+from urllib.request import build_opener, HTTPRedirectHandler, Request
+
+ORIGIN = 'https://ap-radio.yoleotard.com'
+TRIAL = 15 * 86400
+INTERVAL = 3 * 3600
+UNAVAILABLE = 'Сервер лицензий недоступен. Проверьте подключение и повторите попытку.'
+ERRORS = {'expired': 'Срок лицензии истёк.', 'revoked': 'Лицензия отозвана.',
+          'invalid': 'Неверный код лицензии.', 'bound': 'Код уже привязан к другой установке.'}
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def verify(code, device):
+    # Never follow a redirect with a license or send a code to a default proxy site.
+    client = build_opener(NoRedirect())
+    with client.open(ORIGIN + '/healthz', timeout=4) as response:
+        health = json.loads(response.read(1024))
+        if health.get('service') != 'apex-radio-licensing' or health.get('ok') is not True:
+            raise ValueError('Wrong upstream')
+    body = json.dumps(dict(code=code, device=device)).encode()
+    req = Request(ORIGIN + '/v1/check', data=body, headers={'Content-Type': 'application/json'})
+    with client.open(req, timeout=5) as response:
+        return json.loads(response.read(4096))
+
+
+def seal(raw, decrypt=False):
+    if os.name == 'nt':
+        from windows.relay import protect
+        return protect(raw, decrypt=decrypt)
+    return raw
+
+
+class Entitlement:
+    def __init__(self, home, request=verify, clock=time.time):
+        self.home = Path(home)
+        self.request, self.clock = request, clock
+        self.home.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.path = self.home / 'license.sqlite3'
+        stamp = self.home / 'license-start'
+        now = int(clock())
+        with self.connection() as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS entitlement (
+                id INTEGER PRIMARY KEY CHECK(id=1), device TEXT NOT NULL,
+                started INTEGER NOT NULL, code BLOB, expires INTEGER NOT NULL,
+                failures INTEGER DEFAULT 0, due INTEGER DEFAULT 0, reason TEXT DEFAULT '',
+                seen INTEGER NOT NULL)""")
+            db.execute('BEGIN IMMEDIATE')
+            if not db.execute('SELECT id FROM entitlement').fetchone():
+                if not stamp.exists():
+                    with stamp.open('x', encoding='ascii') as f:
+                        f.write(str(now))
+                started = int(stamp.read_text('utf-8-sig').strip())
+                if started <= 0 or started > now + 60:
+                    started = now - TRIAL
+                db.execute('INSERT INTO entitlement(id,device,started,expires,seen) VALUES(1,?,?,?,?)',
+                           (secrets.token_hex(32), started, started + TRIAL, now))
+
+    @contextlib.contextmanager
+    def connection(self):
+        with contextlib.closing(sqlite3.connect(self.path, timeout=12)) as db:
+            if os.name != 'nt':
+                os.chmod(self.path, 0o600)
+            db.row_factory = sqlite3.Row
+            with db:
+                yield db
+
+    @staticmethod
+    def result(row, now):
+        failed = row['failures']
+        if now >= row['expires']:
+            status = 'expired'
+            message = ERRORS['expired'] if row['code'] else 'Пробные 15 дней закончились. Введите код лицензии.'
+        elif failed >= 3:
+            status = 'unconfirmed'
+            message = 'Три проверки не пройдены. Проверьте лицензию. ' + ERRORS.get(row['reason'], UNAVAILABLE)
+        elif failed:
+            status, message = 'warning', f'Проверка не пройдена ({failed} из 3). Повтор через 3 часа.'
+        elif row['code']:
+            status, message = 'active', 'Лицензия подтверждена.'
+        else:
+            status, message = 'trial', 'Пробный период — 15 дней.'
+        return dict(status=status, allowed=status in ('trial', 'active', 'warning'),
+                    expires_at=row['expires'], failures=failed, message=message, success=True)
+
+    def status(self, activation=None):
+        # A write transaction serializes the check across the desktop and server.
+        # All calls from aiohttp execute on a worker thread.
+        with self.connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            def current():
+                return db.execute('SELECT * FROM entitlement WHERE id=1').fetchone()
+            row = current()
+            now = max(int(self.clock()), row['seen'])
+            if now - row['seen'] >= 60 or now >= row['expires'] > row['seen']:
+                db.execute('UPDATE entitlement SET seen=?', (now,))
+            if activation is None and (not row['code'] or now < row['due']):
+                return self.result(row, now)
+            if activation is not None:
+                code = re.sub(r'[\s-]', '', activation.upper())
+                if not re.fullmatch(r'AR[A-Z2-7]{30}', code):
+                    return dict(self.result(row, now), success=False, message=ERRORS['invalid'])
+            try:
+                if activation is None:
+                    code = seal(row['code'], True).decode('ascii')
+                reply = self.request(code, row['device'])
+                expiry, reason = reply['expires_at'], reply['reason']
+                now = max(now, int(self.clock()))
+                if reply['valid'] is True and reason == 'ok' and type(expiry) is int and now < expiry < 253402300800:
+                    db.execute("""UPDATE entitlement SET code=?,expires=?,due=?,failures=0,reason='',seen=?""",
+                               (seal(code.encode('ascii')), expiry, now + INTERVAL, now))
+                    return self.result(current(), now)
+                if reply['valid'] is not False or reason not in ERRORS:
+                    reason = 'unavailable'
+            except Exception:
+                # Network errors and malformed responses never leak the submitted code.
+                reason = 'unavailable'
+            if activation is not None:
+                return dict(self.result(row, now), success=False, message=ERRORS.get(reason, UNAVAILABLE))
+            db.execute('UPDATE entitlement SET failures=min(3,failures+1),due=?,reason=?,seen=?',
+                       (now + INTERVAL, reason, now))
+            return self.result(current(), now)
+
+
+if __name__ == '__main__':
+    try:
+        home = os.environ['APEX_LICENSE_HOME']
+        action, = sys.argv[1:]
+        if action not in ('activate', 'status'):
+            raise ValueError()
+        value = Entitlement(home).status(sys.stdin.readline(256).strip() if action == 'activate' else None)
+    except Exception:
+        value = dict(allowed=False, status='unconfirmed', failures=3, expires_at=0, success=False,
+                     message='Проверьте доступ к папке лицензии.')
+    print(json.dumps(value))

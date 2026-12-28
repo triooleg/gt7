@@ -20,6 +20,12 @@ class Result {
     public string code, qr, version, file, state;
     public int clients, voices;
 }
+class Entitlement {
+    public bool allowed, success;
+    public string status, message;
+    public long? expires_at;
+    public int failures;
+}
 
 #pragma warning restore 0649
 class Apex : Form {
@@ -33,10 +39,14 @@ class Apex : Form {
     NotifyIcon tray=new NotifyIcon();
     Icon normal=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     Icon update=new Icon(Path.Combine(root,"available.ico"));
-    Label status,details,pin,address;
+    Label status,details,pin,address,licenseText;
+    Entitlement license;
+    bool licensing;
+    DateTime licenseCheck;
     PictureBox qr;
     ComboBox ip;
-    Button panel,upgrade,power,connectButton,scanButton,codeButton;
+    Button panel,upgrade,power,connectButton,scanButton,codeButton,demoButton,licenseButton;
+    ToolStripMenuItem menuLicense;
     ToolStripMenuItem menuPower,menuPanel,menuSound;
     bool stopped;
     string StopFlag { get { return Path.Combine(store,"server-stopped"); } }
@@ -76,8 +86,11 @@ class Apex : Form {
         Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(15,19,25);
         TextAt("APEX RADIO",24,17,266,44,21,lime);
         power=Btn("Остановить сервер",279,17,212,ToggleServer);
-        status=TextAt("Поиск PlayStation 5…",24,76,469,55,14,Color.White);
-        details=TextAt("Включите консоль в вашей домашней сети",25,133,470,43,10,Color.Silver);
+        status=TextAt("Проверка лицензии…",24,68,469,28,14,Color.White);
+        details=TextAt("Включите консоль в вашей домашней сети",25,97,470,39,10,Color.Silver);
+        licenseText=TextAt("",25,140,285,25,10,lime);
+        licenseButton=Btn("Лицензия",319,135,172,LicenseDialog);
+        licenseButton.Height=32;
         ip=new ComboBox{Bounds=new Rectangle(25,180,282,36),Font=new Font("Segoe UI",12),MaxLength=15};
         Controls.Add(ip);
         connectButton=Btn("Подключить PS5",319,173,172,Connect);
@@ -87,7 +100,7 @@ class Apex : Form {
         address=TextAt("Адрес появится после запуска",25,343,292,42,10,Color.Silver);
         pin=TextAt("—",25,382,275,51,22,lime);
         codeButton=Btn("Новый код",25,441,132,()=>Pair(true));
-        Btn("Демо",168,441,139,async ()=>await Start(null,true));
+        demoButton=Btn("Демо",168,441,139,async ()=>await Start(null,true));
         qr=new PictureBox{Bounds=new Rectangle(320,310,171,171),SizeMode=PictureBoxSizeMode.Zoom};
         Controls.Add(qr);
         Btn("Discord",25,503,132,()=>Discord(false));
@@ -98,6 +111,8 @@ class Apex : Form {
         menuPanel=new ToolStripMenuItem("Пульт",null,(s,e)=>Open());
         menuSound=new ToolStripMenuItem("Проверить звук",null,(s,e)=>Sound());
         menu.Items.AddRange(new ToolStripItem[]{menuPower,menuPanel,menuSound});
+        menuLicense=new ToolStripMenuItem("Лицензия",null,(s,e)=>LicenseDialog());
+        menu.Items.Add(menuLicense);
         menuUpdate=new ToolStripMenuItem("Обновить",null,(s,e)=>UpdateClick());menu.Items.Add(menuUpdate);
         menu.Items.Add("Отключить Discord",null,(s,e)=>Discord(true));
         menu.Items.Add("Выход",null,(s,e)=>Quit(false));
@@ -106,10 +121,113 @@ class Apex : Form {
         FormClosing+=(s,e)=>{if(!quitting&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}
             else{quitting=true;tick.Stop();Stop();tray.Visible=false;tray.Dispose();}};
         Resize+=(s,e)=>{if(WindowState==FormWindowState.Minimized)Hide();};
-        Shown+=async (s,e)=>{if(hidden)Hide();tick.Tick+=(a,b)=>Pulse();tick.Start();Check(false);
-            stopped=File.Exists(StopFlag);
+        RefreshPower();
+        Shown+=async (s,e)=>{if(hidden)Hide();stopped=File.Exists(StopFlag);
+            tick.Tick+=(a,b)=>Pulse();tick.Start();Check(false);await CheckLicense(null);};
+    }
+    bool Licensed {get{return license!=null&&license.allowed;}}
+    static readonly DateTime Epoch=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc);
+    string LicenseSummary(){
+        if(license==null)return "Проверка лицензии…";
+        if(!license.allowed)return license.status=="expired"?"Срок действия истёк":"Нужна проверка лицензии";
+        if(license.failures>0)return "Не удалось проверить • "+license.failures+" из 3";
+        string kind=license.status=="trial"?"Пробный период":"Лицензия";
+        return license.expires_at.HasValue?kind+" до "+Epoch.AddSeconds(license.expires_at.Value)
+            .ToLocalTime().ToString("dd.MM.yyyy HH:mm"):kind+" активна";
+    }
+    void ShowLicenseBlock(){
+        status.Text="Для запуска нужна лицензия";
+        details.Text="Откройте «Лицензия» и введите код. Заезды и настройки сохранены.";
+        address.Text="Пульт отключён";
+    }
+    void ApplyLicense(Entitlement result){
+        bool notify=!result.allowed&&(license==null||Licensed||license.status!=result.status);
+        license=result;
+        licenseText.Text=LicenseSummary();
+        licenseText.ForeColor=Licensed&&license.failures==0?lime:Color.Orange;
+        licenseCheck=DateTime.UtcNow.AddMinutes(1);
+        if(Licensed&&license.expires_at.HasValue){
+            var end=Epoch.AddSeconds(license.expires_at.Value);
+            if(end<licenseCheck)licenseCheck=end;
+        }
+        if(!Licensed){
+            if(host!=null||relay!=null)Stop();
+            ShowLicenseBlock();
+            if(notify)tray.ShowBalloonTip(10000,"Apex Radio • лицензия",
+                license.failures>=3?"Три проверки не пройдены. Проверьте лицензию.":
+                licenseText.Text+". Откройте «Лицензия» в меню сервера.",ToolTipIcon.Warning);
+        }
+        RefreshPower();
+    }
+    async Task<Entitlement> CheckLicense(string code){
+        if(licensing||quitting)return null;
+        bool resume=!Licensed;
+        licensing=true;RefreshPower();
+        Entitlement result=null;
+        try{
+            using(var p=Child(code==null?"apex_license.py status":"apex_license.py activate")){
+                // Do not expose an activation code in process arguments or the environment.
+                if(code!=null){
+                    byte[] bytes=Encoding.UTF8.GetBytes(code+"\n");
+                    await p.StandardInput.BaseStream.WriteAsync(bytes,0,bytes.Length);
+                }
+                p.StandardInput.Close();
+                Task<string> output=p.StandardOutput.ReadToEndAsync();
+                if(!await Task.Run(()=>p.WaitForExit(30000))){p.Kill();throw new IOException();}
+                if(p.ExitCode!=0)throw new IOException();
+                result=new JavaScriptSerializer().Deserialize<Entitlement>(await output);
+                if(result==null||String.IsNullOrEmpty(result.status))throw new IOException();
+            }
+            if(!quitting)ApplyLicense(result);
+        }catch{
+            result=null;
+            if(!quitting){
+                if(code==null)ApplyLicense(new Entitlement{status="error"});
+                licenseCheck=DateTime.UtcNow.AddSeconds(15);
+            }
+        }finally{licensing=false;RefreshPower();}
+        if(!quitting&&resume&&Licensed){
             if(Environment.GetCommandLineArgs().Contains("/demo"))await Start(null,true);
-            else if(stopped)ShowStopped();else Scan("scan",true);};
+            else if(stopped)ShowStopped();else Scan("scan",true);
+        }
+        return result;
+    }
+    async void PollLicense(){await CheckLicense(null);}
+    void LicenseDialog(){
+        if(licensing||installing||quitting)return;
+        using(var f=new Form{Text="Apex Radio • Лицензия",Icon=Icon,Font=Font,BackColor=BackColor,
+            ClientSize=new Size(465,286),StartPosition=FormStartPosition.CenterScreen,
+            AutoScaleMode=AutoScaleMode.Dpi,FormBorderStyle=FormBorderStyle.FixedDialog,
+            MaximizeBox=false,MinimizeBox=false}){
+            var summary=new Label{Bounds=new Rectangle(20,18,425,33),Text=LicenseSummary(),
+                ForeColor=licenseText.ForeColor,Font=new Font("Segoe UI",12,FontStyle.Bold)};
+            var note=new Label{Bounds=new Rectangle(20,55,425,68),ForeColor=Color.Silver,
+                Text="Пробный период длится 15 дней. Проверка кода на ap-radio.yoleotard.com выполняется каждые 3 часа. После трёх неудачных проверок сервер приостанавливается."};
+            var caption=new Label{Bounds=new Rectangle(20,125,425,24),ForeColor=Color.White,Text="Код лицензии"};
+            var field=new TextBox{Bounds=new Rectangle(20,150,425,28),MaxLength=160,UseSystemPasswordChar=true};
+            var feedback=new Label{Bounds=new Rectangle(20,184,425,44),ForeColor=Color.Orange,
+                Text=!Licensed&&license!=null?license.message:""};
+            var activate=new Button{Bounds=new Rectangle(20,233,262,38),Text="Активировать",
+                BackColor=lime,ForeColor=Color.Black,FlatStyle=FlatStyle.Flat,Enabled=false};
+            var done=new Button{Bounds=new Rectangle(292,233,153,38),Text="Закрыть",ForeColor=Color.White,
+                BackColor=Color.FromArgb(41,49,58),FlatStyle=FlatStyle.Flat,DialogResult=DialogResult.Cancel};
+            f.Controls.AddRange(new Control[]{summary,note,caption,field,feedback,activate,done});
+            f.AcceptButton=activate;f.CancelButton=done;
+            field.TextChanged+=(s,e)=>activate.Enabled=field.Text.Trim().Length>0;
+            activate.Click+=async (s,e)=>{
+                if(licensing){feedback.Text="Подождите завершения проверки и повторите попытку.";return;}
+                string code=field.Text.Trim();
+                field.Clear();field.Enabled=false;
+                feedback.Text="Проверка кода…";
+                var result=await CheckLicense(code);
+                if(f.IsDisposed||quitting)return;
+                summary.Text=LicenseSummary();summary.ForeColor=licenseText.ForeColor;
+                feedback.ForeColor=result!=null&&result.success?lime:Color.Orange;
+                feedback.Text=result==null?"Не удалось проверить код. Повторите попытку.":result.message;
+                field.Enabled=true;
+            };
+            f.ShowDialog(this);
+        }
     }
     void RefreshPower(){
         if(quitting)return;
@@ -117,9 +235,10 @@ class Apex : Form {
         power.Text=menuPower.Text=idle?"Запустить сервер":demo&&host!=null?"Остановить демо":"Остановить сервер";
         power.BackColor=idle?lime:Color.FromArgb(41,49,58);
         power.ForeColor=idle?Color.Black:Color.White;
-        power.Enabled=menuPower.Enabled=!changing&&!installing&&preparing==null;
-        ip.Enabled=connectButton.Enabled=scanButton.Enabled=!stopped&&!changing&&!installing;
-        menuSound.Enabled=menuPanel.Enabled=codeButton.Enabled=panel.Enabled=host!=null&&url!=""&&!changing&&!installing;
+        licenseButton.Enabled=menuLicense.Enabled=!licensing&&!installing;
+        power.Enabled=menuPower.Enabled=demoButton.Enabled=Licensed&&!changing&&!installing&&preparing==null;
+        ip.Enabled=connectButton.Enabled=scanButton.Enabled=Licensed&&!stopped&&!changing&&!installing;
+        menuSound.Enabled=menuPanel.Enabled=codeButton.Enabled=panel.Enabled=Licensed&&host!=null&&url!=""&&!changing&&!installing;
     }
     void ShowStopped(){
         status.Text="Сервер остановлен";
@@ -128,7 +247,7 @@ class Apex : Form {
         RefreshPower();
     }
     void ToggleServer(){
-        if(!CanChange()||preparing!=null)return;
+        if(!Licensed||!CanChange()||preparing!=null)return;
         bool start=stopped&&host==null;
         try{
             if(start)File.Delete(StopFlag);
@@ -155,10 +274,12 @@ class Apex : Form {
     void Quit(bool system){if(!system&&Racing()&&MessageBox.Show("Остановить подсказки и выйти?","Apex Radio",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
         if(system&&Racing())return;quitting=true;Close();}
     Process Child(string args){
-        var info=new ProcessStartInfo(Path.Combine(root,@"py\python.exe"),"-B -X utf8 -u windows/"+args){
+        string path=args.StartsWith("apex_license.py ")?args:"windows/"+args;
+        var info=new ProcessStartInfo(Path.Combine(root,@"py\python.exe"),"-B -X utf8 -u "+path){
             WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,
             RedirectStandardOutput=true,RedirectStandardError=true,StandardErrorEncoding=Encoding.UTF8,StandardOutputEncoding=Encoding.UTF8};
         var env=info.EnvironmentVariables;
+        env["APEX_LICENSE_HOME"]=store;
         env["MODEL"]=Path.Combine(store,"model");env["DATA"]=data;
         if(args.StartsWith("desktop.py scan")||args.StartsWith("desktop.py select")||args.StartsWith("desktop.py manual"))
             env["DATA"]=Path.Combine(store,"data");
@@ -190,8 +311,9 @@ class Apex : Form {
         if(close.WaitOne(0)){Quit(true);return;}if(show.WaitOne(0))Reveal();
         seconds++;
         if(seconds%21600==0)Check(false);
+        if(!licensing&&DateTime.UtcNow>=licenseCheck)PollLicense();
         RefreshPower();
-        if(changing||quitting||installing||(stopped&&host==null))return;
+        if(!Licensed||changing||quitting||installing||(stopped&&host==null))return;
         if(host!=null&&host.HasExited){
             Stop();status.Text="Сервер остановлен";details.Text="Проверьте порты и подключение. Повтор через 30 с.";
             retry=DateTime.Now.AddSeconds(30);
@@ -213,11 +335,11 @@ class Apex : Form {
         Scan("manual "+v,true);
     }
     async void Scan(string cmd,bool explicitAction){
-        if(stopped||changing||quitting||installing||Racing())return;
+        if(!Licensed||stopped||changing||quitting||installing||Racing())return;
         changing=true;RefreshPower();
         try{
             if(host==null)status.Text="Поиск PlayStation 5…";
-            var r=await Helper(cmd);if(quitting)return;
+            var r=await Helper(cmd);if(quitting||!Licensed)return;
             if(explicitAction||ip.Items.Count!=r.found.Length){
                 var old=ip.Text;ip.Items.Clear();ip.Items.AddRange(r.found);
                 if(!explicitAction)ip.Text=old;
@@ -245,7 +367,7 @@ class Apex : Form {
         url="";state="";panel.Enabled=false;address.Text="Сервер остановлен";pin.Text="—";qr.Image=null;
     }
     async Task Start(Device d,bool simulate){
-        if(!CanChange()||(!simulate&&stopped))return;
+        if(!Licensed||!CanChange()||(!simulate&&stopped))return;
         changing=true;RefreshPower();
         try{
             Stop();active=d;demo=simulate;
@@ -258,14 +380,15 @@ class Apex : Form {
                 if(await Run("voices.py")!=0)throw new Exception("Не удалось подготовить голоса. Проверьте интернет и место на диске.");
                 File.WriteAllText(stamp,current);
             }
-            if(quitting)return;
+            if(quitting||!Licensed)return;
             bool bot=!demo&&File.Exists(Path.Combine(data,"discord-win.dpapi"));
             if(bot&&await Run("relay.py --prepare")!=0){bot=false;Warn("Discord недоступен. Запускаю обычный режим.");}
+            if(quitting||!Licensed)return;
             status.Text="Запуск сервера…";
             var proc=host=Child("host.py");
             string line=await proc.StandardOutput.ReadLineAsync();
             if(line==null)throw new Exception("Сервер не запустился. Проверьте порты и доступ к папке данных.");
-            if(quitting)return;
+            if(quitting||!Licensed||host!=proc)return;
             url=demo?"http://127.0.0.1:18787/":"http://"+d.bind+":8787/";
             ShowStatus(line);Monitor(proc);panel.Enabled=true;
             address.Text=demo?"Демо на этом ПК":url;
@@ -273,7 +396,7 @@ class Apex : Form {
             Pair(false);
         }catch(Exception e){
             if(!quitting){Stop();retry=DateTime.Now.AddSeconds(60);status.Text="Ошибка запуска";details.Text=e.Message;}
-        }finally{changing=false;RefreshPower();}
+        }finally{changing=false;if(!Licensed&&!quitting)ShowLicenseBlock();RefreshPower();}
     }
     void ShowStatus(string line){
         var s=new JavaScriptSerializer().Deserialize<Result>(line);state=s.state;
@@ -321,7 +444,10 @@ class Apex : Form {
         if(quitting)return;
         RefreshPower();
         upgrade.Enabled=menuUpdate.Enabled=progress==null;
-        upgrade.Text=menuUpdate.Text=progress??(pending==""?"Обновить":"Обновить до "+pending);
+        string title=pending==""?"Обновить":"Обновить до v"+pending;
+        string caption=progress==null?title:pending==""?progress:title+" • "+progress;
+        if(upgrade.Text!=caption)upgrade.Text=caption;
+        menuUpdate.Text=caption;
         upgrade.BackColor=pending==""?Color.FromArgb(41,49,58):Color.DarkGreen;
         tray.Icon=pending==""?normal:update;
         tray.Text=progress!=null?"Apex Radio • "+progress:
@@ -354,7 +480,7 @@ class Apex : Form {
             }
             if(pending==""){Warn("Установлена актуальная версия "+current+".");return;}
             if(Racing()){Warn("Начался заезд. Повторите обновление после финиша.");return;}
-            UpdateState("Загрузка и проверка "+pending+"…");
+            UpdateState("Загрузка…");
             var r=await Helper("download "+pending);
             if(quitting)return;
             downloaded=true;
@@ -363,7 +489,7 @@ class Apex : Form {
             if(!String.Equals(Path.GetDirectoryName(file),folder,StringComparison.OrdinalIgnoreCase)||
                !String.Equals(Path.GetExtension(file),".exe",StringComparison.OrdinalIgnoreCase)||!File.Exists(file))
                 throw new IOException();
-            UpdateState("Установка "+pending+"…");
+            UpdateState("Установка…");
             // The installer requests a graceful exit via Pulse after staging.
             // Keep processing telemetry and Exit while preventing another click.
             using(var installer=Process.Start(new ProcessStartInfo(file,"/update"){

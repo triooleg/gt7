@@ -1,3 +1,5 @@
+import sqlite3
+import apex_license
 import adaptive, optimal, car_names, track_names
 import asyncio, collections, contextlib, csv, io, ipaddress, json, logging, os, secrets, socket, time
 from hashlib import blake2s
@@ -425,7 +427,15 @@ class Race(asyncio.DatagramProtocol):
         self.request_due = True
         self.stats["format_resets"] += 1
 
+    license_state = None
+
+    def licensed(self):
+        state = self.license_state
+        return state is None or (state["allowed"] and time.time() < state["expires_at"])
+
     def datagram_received(self, packet, addr):
+        if not self.licensed():
+            return
         if addr[0] != ps5:
             self.stats["foreign"] += 1
             return
@@ -451,6 +461,8 @@ class Race(asyncio.DatagramProtocol):
                     and self.frame.get("car") != prev.get("car"))
 
     def receive(self, f, now):
+        if not self.licensed():
+            return
         # The pit animation briefly interleaves isolated out-of-race packets.
         # Hold the last good frame only within the existing freshness budget.
         if (self.engine.sid and self.frame and self.frame["state"] == "running"
@@ -603,6 +615,8 @@ class Race(asyncio.DatagramProtocol):
         )
 
     async def run(self, app):
+        if source == "live" or env.get("APEX_LICENSE_HOME"):
+            self.license_state = {"allowed": False}
         if source == "live":
             if not ps5 or not ipaddress.ip_address(ps5).is_private:
                 raise ValueError("GT7_PS5_IP")
@@ -641,6 +655,9 @@ class Race(asyncio.DatagramProtocol):
         last = -100
         while True:
             now = clock()
+            if not self.licensed():
+                await asyncio.sleep(.5)
+                continue
             if source == "live":
                 self.decoder.tick(now, racing=self.state() in ("running", "pause"))
                 self.sync_format()
@@ -998,6 +1015,10 @@ def make_app(race=None):
             and tokens.get(r.cookies.get("__Host-hc" if r.secure else "hc"), 0) < time.time()
         ):
             raise web.HTTPUnauthorized()
+        if (not race.licensed() and r.path.startswith("/api/") and
+                r.path not in ("/api/v1/status", "/api/v1/license", "/api/v1/pair") and
+                not (r.method == "GET" and r.path.startswith("/api/v1/sessions"))):
+            raise web.HTTPForbidden(text="License required")
         if race.resetting and r.path.startswith("/api/") and r.path != "/api/v1/status":
             raise web.HTTPConflict()
         return await handler(r)
@@ -1094,8 +1115,81 @@ def make_app(race=None):
         race.generation += 1
         return web.json_response({"ok": True})
 
+    license_lock = asyncio.Lock()
+    entitlement = None
+
+    async def refresh_license(code=None):
+        async with license_lock:
+            value = await asyncio.to_thread(entitlement.status, code)
+            if code is not None and not value["success"]:
+                return value
+            previous = race.license_state
+            race.license_state = value
+            if previous and previous["allowed"] and not value["allowed"]:
+                for ws in list(race.clients):
+                    await ws.close(code=4003, message=b"License required")
+                if race.engine.sid:
+                    race.engine.finish("interrupted")
+                if source == "live":
+                    await asyncio.to_thread(race.recorder.stop)
+                race.frame = None
+            return value
+
+    async def license_watch():
+        while True:
+            state = race.license_state
+            wait = min(30, max(.2, state["expires_at"] - time.time())) if state["allowed"] else 30
+            await asyncio.sleep(wait)
+            try:
+                await refresh_license()
+            except (OSError, sqlite3.Error):
+                logging.error("License storage unavailable")
+
+    async def license_context(app):
+        nonlocal entitlement
+        if source == "live" or env.get("APEX_LICENSE_HOME"):
+            entitlement = apex_license.Entitlement(env.get("APEX_LICENSE_HOME") or data)
+            await refresh_license()
+            task = asyncio.create_task(license_watch())
+            try:
+                yield
+            finally:
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+        else:
+            yield
+
+    license_attempts = collections.deque()
+
+    async def license_api(r):
+        if not entitlement:
+            raise web.HTTPNotFound()
+        if r.method == "GET":
+            value = race.license_state
+        else:
+            if r.content_type != "application/json":
+                raise web.HTTPBadRequest()
+            try:
+                msg = await r.json()
+            except ValueError:
+                raise web.HTTPBadRequest()
+            if (not isinstance(msg, dict) or not isinstance(msg.get("code"), str)
+                    or len(msg["code"]) > 128):
+                raise web.HTTPBadRequest()
+            now = clock()
+            while license_attempts and now - license_attempts[0] > 60:
+                license_attempts.popleft()
+            if len(license_attempts) >= 6:
+                raise web.HTTPTooManyRequests()
+            license_attempts.append(now)
+            value = await refresh_license(msg["code"])
+        return web.json_response(value, headers={"Cache-Control": "no-store"})
+
     async def status(r):
         snap = race.snapshot()
+        if race.license_state:
+            snap["license"] = race.license_state
         timings = sorted(race.processing)
         sent = sorted(race.enqueued)
         return web.json_response(
@@ -1519,6 +1613,7 @@ def make_app(race=None):
 
     app = web.Application(middlewares=[auth], client_max_size=4096)
     app.cleanup_ctx.append(race.run)
+    app.cleanup_ctx.append(license_context)
     app.on_shutdown.append(shutdown)
     async def reset_history(busy):
         # Do not race the writer, an active session or a review of the old database.
@@ -1587,6 +1682,8 @@ def make_app(race=None):
             web.get("/healthz", health),
             web.post("/api/v1/pair", pair),
             web.get("/api/v1/status", status),
+            web.get("/api/v1/license", license_api),
+            web.post("/api/v1/license", license_api),
             web.get("/api/v1/voice-log", voice_log),
             web.get("/api/v1/live", race.ws),
             web.get("/api/v1/audio/{key}", audio),

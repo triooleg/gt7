@@ -37,11 +37,18 @@ class Smoke {
                 tray.Visible=false;
                 pending.SetValue(window,"99.0.0");
                 refresh.Invoke(window,new object[]{null});
+                const string title="Обновить до v99.0.0";
                 if(tray.Icon!=Get("update")||!tray.Text.Contains("99.0.0")||
-                    !((ToolStripMenuItem)Get("menuUpdate")).Text.Contains("99.0.0"))throw new Exception("Update badge");
+                    ((ToolStripMenuItem)Get("menuUpdate")).Text!=title||
+                    ((Button)Get("upgrade")).Text!=title)throw new Exception("Update badge");
+                refresh.Invoke(window,new object[]{"Загрузка…"});
+                if(!((Button)Get("upgrade")).Text.Contains(title)||
+                   !((ToolStripMenuItem)Get("menuUpdate")).Text.Contains(title))throw new Exception("Lost update number");
                 pending.SetValue(window,"");
                 refresh.Invoke(window,new object[]{null});
-                if(tray.Icon!=Get("normal"))throw new Exception("Stale update badge");
+                if(tray.Icon!=Get("normal")||((Button)Get("upgrade")).Text!="Обновить")throw new Exception("Stale update badge");
+                if(!((Button)Get("licenseButton")).Enabled||!((ToolStripMenuItem)Get("menuLicense")).Enabled||
+                   !File.Exists(Path.Combine(args[1],"license-start")))throw new Exception("License profile");
                 power.PerformClick();
                 if(Get("host")!=null||!File.Exists(flag)||((Button)Get("panel")).Enabled||
                    button.Text!="Запустить сервер"||button.Text!=power.Text)throw new Exception("Stop");

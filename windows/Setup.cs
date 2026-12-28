@@ -161,14 +161,14 @@ internal static class Setup
                         "Компонент программы изменён. Повторите обновление из трея.");
         }
 #endif
-        foreach (var name in new[] { Program, Remover })
+        foreach (var name in new[] { Program, Remover, "apex_license.py" })
         {
             var file = new FileInfo(Path.Combine(dir, name));
             Require(file.Exists && file.Length > 0, "В архиве отсутствует " + name);
         }
         // Validate dependencies before stopping the previous installation.
         var probe = new ProcessStartInfo(Path.Combine(dir, @"py\python.exe"),
-            "-B -X utf8 -c \"import server,piper_tts,onnxruntime,qrcode,cryptography\"") {
+            "-B -X utf8 -c \"import server,piper_tts,onnxruntime,qrcode,cryptography,apex_license\"") {
             WorkingDirectory = dir, CreateNoWindow = true, UseShellExecute = false
         };
         using (var child = Process.Start(probe)) {
@@ -264,6 +264,25 @@ internal static class Setup
         }
     }
 
+    static void StartTrial()
+    {
+        // The per-user data directory survives updates and uninstallation.
+        if (isolated) return;
+        string home = Path.Combine(UserRoot, "ApexRadio");
+        Directory.CreateDirectory(home);
+        NoLink(home);
+        string marker = Path.Combine(home, "license-start");
+        if (File.Exists(marker)) { NoLink(marker); return; }
+        string temp = marker + "." + Guid.NewGuid().ToString("N");
+        try
+        {
+            long seconds = (DateTime.UtcNow.Ticks - new DateTime(1970, 1, 1).Ticks) / TimeSpan.TicksPerSecond;
+            File.WriteAllText(temp, seconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            File.Move(temp, marker);
+        }
+        finally { if (File.Exists(temp)) File.Delete(temp); }
+    }
+
     static void Apply()
     {
         bool existing = Directory.Exists(target);
@@ -288,6 +307,7 @@ internal static class Setup
             {
                 if (!uninstall) { Directory.Move(stage, target); moved = true; }
                 Register(uninstall, autoStart);
+                if (!uninstall) StartTrial();
             }
             catch
             {
@@ -319,7 +339,7 @@ internal static class Setup
         {
             var label = new Label { Left = 22, Top = 22, Width = 440, Height = 65,
                 Text = uninstall ? "Удалить Apex Radio? Заезды, настройки и голоса сохранятся."
-                    : "Голосовой тренер для Gran Turismo 7\n\n" + target };
+                    : "Голосовой тренер для Gran Turismo 7\nПробный период — 15 дней с первой установки.\n" + target };
             var startup = new CheckBox { Left = 22, Top = 90, Width = 440, Checked = autoStart,
                 Text = "Запускать при входе в Windows", Visible = !uninstall };
             var action = new Button { Left = 310, Top = 140, Width = 150, Height = 32,

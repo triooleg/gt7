@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Лицензии · Apex Radio</title>
+<style nonce="__NONCE__">
+*{box-sizing:border-box}
+:root{--lime:#bffc39;--muted:#aeb9c7;--edge:#343e4a;--card:#181f29}
+body{margin:0;background:#0c1016;color:#f5f7fa;font:16px/1.5 "Segoe UI",Arial,sans-serif}
+main{width:min(100% - 32px,930px);margin:0 auto 64px}
+header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:22px 0;border-bottom:1px solid var(--edge)}
+.brand{display:flex;gap:5px;align-items:center;font:bold italic 23px Arial;letter-spacing:-1px}
+svg{width:46px;height:36px;margin-right:4px}
+em{color:var(--lime)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(27px,5vw,36px);letter-spacing:-.03em;margin:28px 0 18px}
+h2{font-size:20px}
+p,small,time{color:var(--muted);font-size:14px}
+form,article,#result{padding:clamp(16px,3vw,24px);border:1px solid var(--edge);background:var(--card);border-radius:16px}
+#login{max-width:420px;margin:clamp(24px,10vh,110px) auto}
+#login h2{margin-bottom:20px}
+#login button{margin-top:20px;width:100%}
+button,input{font:inherit;border-radius:10px;padding:11px 14px;min-height:46px}
+button{cursor:pointer;background:#293441;color:#f5f7fa;border:1px solid transparent;font-weight:600}
+button:hover{border-color:var(--lime)}
+button:disabled{opacity:.45;cursor:default}
+button[type=submit],#copy{color:#121810;background:var(--lime)}
+button.danger{color:#ffb4ae;background:#36252a}
+button.danger:hover{border-color:#ffb4ae}
+:focus-visible{outline:3px solid #58c8f9;outline-offset:2px}
+label{display:block;font-size:14px;font-weight:600}
+input{width:100%;background:#0e141b;color:white;border:1px solid #475466;font-size:16px;margin-top:6px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 160px auto;gap:15px;align-items:end}
+#issue p{margin-top:12px}
+#result{margin-top:16px;border-color:var(--lime)}
+#result .row{margin:8px 0}
+#code{font:600 17px/1.6 Consolas,monospace;overflow-wrap:anywhere;user-select:all;color:var(--lime)}
+#notice{color:#ffb4ae;margin-top:16px}
+#notice:empty{display:none}
+.heading{margin:30px 0 14px}
+article{display:grid;grid-template-columns:minmax(0,1fr) minmax(185px,auto) 110px;gap:18px;align-items:center;margin-bottom:10px}
+article strong{display:block;overflow-wrap:anywhere}
+article small,time{display:block}
+.status{display:inline-block;font-size:14px;font-weight:600;color:#c5d0df}
+.active{color:var(--lime)}
+.revoked,.expired{color:#ffb4ae}
+.unused{color:#86d8ff}
+nav{margin-top:18px}
+[hidden]{display:none!important}
+@media(max-width:660px){.grid,article{grid-template-columns:1fr;gap:10px}#copy{width:100%}.brand{font-size:20px}header{padding:14px 0}input,button{min-width:0}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand">
+<svg viewBox="0 0 52 40" aria-hidden="true" fill="none" stroke="#bffc39" stroke-width="3.4" stroke-linecap="round">
+<path d="M3 29L20 8h8l-7 21M12 21h11" stroke-width="4"/>
+<path d="M29 15v8M35 7v24M41 12v14M47 17v4"/>
+</svg>
+APEX <em>RADIO</em></div>
+<button id="logout" hidden>Выйти</button>
+</header>
+<form id="login" method="post">
+<h2>Управление лицензиями</h2>
+<label>Пароль администратора<input type="password" id="password" required maxlength="256" autocomplete="current-password"></label>
+<button type="submit">Войти</button>
+</form>
+<div id="notice" role="alert"></div>
+<section id="desk" hidden>
+<h1>Лицензии</h1>
+<form id="issue" method="post">
+<div class="grid">
+<label>Для кого <input id="label" placeholder="Имя или номер заказа" maxlength="96" autocomplete="off"></label>
+<label>Срок в днях<input id="days" type="number" min="1" max="36500" value="30" required></label>
+<button type="submit">Создать лицензию</button>
+</div>
+<p>Срок начнётся при первой активации. Код привязывается к одному устройству.</p>
+</form>
+<div id="result" hidden aria-live="polite">
+<strong>Лицензия создана</strong>
+<div class="row"><span id="code"></span><button id="copy">Скопировать</button></div>
+<p>Сохраните код сейчас. После выхода или следующей выдачи в списке останутся только последние пять символов.</p>
+</div>
+<div class="row heading"><h2>Выданные лицензии</h2><button id="refresh">Обновить</button></div>
+<div id="list"></div>
+<nav hidden><button id="back">Назад</button><small id="page"></small><button id="next">Далее</button></nav>
+</section>
+</main>
+<script nonce="__NONCE__">
+'use strict';
+const $=id=>document.getElementById(id);
+let token='',page=0,timer,revision=0;
+function clearCode(){
+  $('result').hidden=true;
+  $('code').textContent='';
+  $('copy').textContent='Скопировать';
+}
+function exit(){
+  revision++;clearTimeout(timer);token='';page=0;
+  $('login').hidden=false;
+  $('desk').hidden=$('logout').hidden=true;
+  $('list').replaceChildren();$('issue').reset();$('login').reset();clearCode();
+}
+function notice(error){$('notice').textContent=error?.message||''}
+async function api(path,data){
+  const headers={};
+  if(token)headers.Authorization='Bearer '+token;
+  if(data)headers['Content-Type']='application/json';
+  const request=await fetch('/api/'+path,{method:data?'POST':'GET',headers,
+    body:data?JSON.stringify(data):undefined,credentials:'omit',cache:'no-store'});
+  if(!request.ok){
+    if(request.status===401){
+      exit();
+      throw Error(path==='login'?'Проверьте пароль.':'Время входа истекло. Войдите снова.');
+    }
+    if(request.status===429)throw Error('Слишком много запросов. Подождите минуту.');
+    if(request.status===400)throw Error('Проверьте срок и подпись лицензии.');
+    throw Error('Не удалось выполнить запрос. Проверьте связь с сервером.');
+  }
+  return request.json();
+}
+function node(tag,text,css=''){
+  const el=document.createElement(tag);
+  el.textContent=text;el.className=css;return el;
+}
+function date(seconds){return new Date(seconds*1000).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'})}
+async function list(){
+  const id=++revision;
+  const data=await api('licenses?page='+page);
+  if(id!==revision)return;
+  $('list').replaceChildren();
+  const status={active:'Действует',unused:'Не активирована',expired:'Срок истёк',revoked:'Отозвана'};
+  for(const r of data.licenses){
+    const item=node('article',''),title=node('div',''),details=node('div','');
+    title.append(node('strong',r.label||'Лицензия №'+r.id),
+      node('small','#'+r.id+' · …'+r.suffix+' · '+r.days+' дн.'),
+      node('time','Выдана '+date(r.created)));
+    details.append(node('span',status[r.status],'status '+r.status));
+    if(r.expires_at)details.append(node('time','До '+date(r.expires_at)));
+    if(r.revoked)details.append(node('time','Отозвана '+date(r.revoked)));
+    item.append(title,details);
+    if(['unused','active'].includes(r.status)){
+      const button=node('button','Отозвать','danger');
+      button.onclick=async()=>{
+        if(!confirm('Отозвать лицензию №'+r.id+' (…'+r.suffix+')? Восстановить её нельзя.'))return;
+        button.disabled=true;notice();
+        try{await api('licenses/'+r.id+'/revoke',{});if($('code').textContent.endsWith(r.suffix))clearCode();await list()}
+        catch(e){notice(e)}finally{button.disabled=false}
+      };
+      item.append(button);
+    }
+    $('list').append(item);
+  }
+  if(!data.licenses.length)$('list').append(node('p','Пока нет выданных лицензий.'));
+  document.querySelector('nav').hidden=page===0&&!data.more;
+  $('page').textContent='Страница '+(page+1);
+  $('back').disabled=page===0;$('next').disabled=!data.more;
+}
+function submit(id,action){
+  const form=$(id),button=form.querySelector('button');
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(button.disabled)return;
+    try{button.disabled=true;notice();await action()}catch(e){notice(e)}
+    finally{button.disabled=false}
+  };
+}
+submit('login',async()=>{
+  const password=$('password').value;$('password').value='';
+  token=(await api('login',{password})).token;
+  timer=setTimeout(exit,1800000);
+  $('login').hidden=true;$('desk').hidden=$('logout').hidden=false;
+  await list();
+});
+submit('issue',async()=>{
+  const session=token;
+  const r=await api('licenses',{days:$('days').valueAsNumber,label:$('label').value.trim()});
+  if(session!==token)return;
+  clearCode();$('result').hidden=false;$('code').textContent=r.code;
+  $('label').value='';page=0;await list();
+});
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('code').textContent);$('copy').textContent='Скопировано'}
+  catch{
+    const range=document.createRange();range.selectNodeContents($('code'));
+    const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
+    $('copy').textContent='Код выделен';$('notice').textContent='Скопируйте выделенный код вручную.';
+  }
+};
+$('logout').onclick=()=>{api('logout',{}).catch(()=>{});exit();notice()};
+$('refresh').onclick=()=>{notice();list().catch(notice)};
+$('next').onclick=()=>{page++;list().catch(notice)};
+$('back').onclick=()=>{page--;list().catch(notice)};
+window.addEventListener('pagehide',exit);
+</script>
+</body>
+</html>

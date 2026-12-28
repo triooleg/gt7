@@ -845,7 +845,7 @@ function frame(m){
 }
 let lastSocketActivity=0;
 function connect(){
- clearTimeout(timer);if(audioHidden()||ws?.readyState<=1)return;
+ clearTimeout(timer);if(licenseState?.allowed===false||audioHidden()||ws?.readyState<=1)return;
  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+api+'live'+voiceQuery());
  const socket=ws;
  lastSocketActivity=performance.now();
@@ -888,6 +888,7 @@ function connect(){
 }
 function disconnectSocket(socket){
  if(socket!==ws)return;
+ if(licenseState&&!audioHidden())refreshLicense();
  if(trainer){modeRevision++;fetching=false;activeLap=confirmed=learning='';nextAttempt=0}
  clearReference();
  pilotQuestions.reset();strategyLive.disconnect();economyCoach.disconnect();refuelGuide.disconnect();trainer?.reset();raceView.frame({state:'offline'});if(!testing)cancel(false,'disconnect');txt('link','Нет связи с сервером');timer=setTimeout(connect,retry*1000);retry=Math.min(15,retry*2);
@@ -935,12 +936,118 @@ window.addEventListener('online',()=>{
 setInterval(()=>{
  if(enabled&&!audioHidden()&&!blocked&&ctx&&ctx.state!=='running')recover();
 },2500);
+HomecatLocale.add(`
+Лицензия|Ліцензія
+Код лицензии|Код ліцензії
+Активировать|Активувати
+Лицензия привязывается к серверу Apex Radio. Проверка выполняется каждые 3 часа.|Ліцензія прив’язується до сервера Apex Radio. Перевірка виконується кожні 3 години.
+`);
+let licenseState=null,licensePending=false,licenseCheck=0;
+function renderLicense(){
+ if(!licenseState)return;
+ const {allowed,status,expires_at,failures}=licenseState;
+ const uk=document.documentElement.lang==='uk';
+ const labels=uk?{
+  trial:'Пробний період · 15 днів',active:'Ліцензія активна',
+  warning:'Ліцензію не підтверджено. Перевірте з’єднання.',
+  expired:'Термін дії минув. Введіть код ліцензії.',
+  unconfirmed:'Не вдалося підтвердити ліцензію тричі поспіль. Перевірте підключення або введіть новий код.'
+ }:{
+  trial:'Пробный период · 15 дней',active:'Лицензия активна',
+  warning:'Лицензия не подтверждена. Проверьте соединение.',
+  expired:'Срок действия истёк. Введите код лицензии.',
+  unconfirmed:'Не удалось подтвердить лицензию три раза подряд. Проверьте соединение или введите новый код.'
+ };
+ const warn=status==='warning';
+ $('licenseCard').classList.toggle('licenseWarning',!allowed||warn);
+ $('licenseStatus').textContent=(labels[status]||labels.unconfirmed)+(warn?' ('+failures+'/3)':'');
+ const expiry=expires_at?new Date(expires_at*1000).toLocaleString(uk?'uk-UA':'ru-RU',{dateStyle:'medium',timeStyle:'short'}):'';
+ $('licenseTerm').textContent=expiry?(uk?'Кінець дії · ':'Окончание · ')+expiry:'';
+}
+function applyLicense(info){
+ if(!info||typeof info.allowed!=='boolean'||window.homecatRelay)return;
+ const wasBlocked=licenseState?.allowed===false;
+ licenseState=info;
+ $('licenseCard').hidden=false;
+ renderLicense();
+ if(info.allowed){
+  if(wasBlocked)location.reload();
+  return;
+ }
+ if(wasBlocked)return;
+ clearTimeout(timer);clearTimeout(startTimer);startTimer=0;
+ const old=ws;ws=null;old?.close();
+ if(enabled||testing)setVoice(false);
+ closeRace();
+ if(panel.open)dismissPanel();
+ if($('historyDialog').open)$('historyDialog').close();
+ $('pair').hidden=$('live').hidden=true;
+ $('licenseScreen').hidden=false;
+ $('licenseScreen').append($('licenseCard'));
+ $('licenseCard').open=true;
+ $('licenseCard').querySelector('summary').onclick=e=>e.preventDefault();
+ txt('link','Лицензия');
+}
+async function refreshLicense(){
+ // Read local status only. The server owns the three-hour check and retry count.
+ if(!licenseState||licensePending)return;
+ const id=++licenseCheck;
+ try{
+  const info=await bounded(get('license'),5000);
+  if(id===licenseCheck)applyLicense(info);
+ }catch(err){
+  if(id===licenseCheck&&err.message==='401')location.reload();
+ }
+}
+setInterval(()=>{if(!document.hidden)refreshLicense()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshLicense()});
+document.addEventListener('change',e=>{
+ if(e.target.matches('[data-ui-language]')){
+  renderLicense();$('licenseResult').textContent='';
+ }
+});
+$('licenseForm').onsubmit=async e=>{
+ e.preventDefault();
+ const field=$('licenseCode'),button=$('activateLicense'),result=$('licenseResult');
+ const code=field.value.trim();
+ if(!code||licensePending)return;
+ ++licenseCheck;licensePending=button.disabled=field.disabled=true;
+ field.value='';
+ const label=(ru,uk)=>document.documentElement.lang==='uk'?uk:ru;
+ result.textContent=label('Проверяем код…','Перевіряємо код…');
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+ try{
+  const response=await fetch(api+'license',{method:'POST',cache:'no-store',redirect:'error',
+   headers:{'Content-Type':'application/json'},body:JSON.stringify({code}),signal:controller.signal});
+  if(response.status===401||response.status===403){location.reload();return}
+  if(response.status===429){result.textContent=label('Слишком много попыток. Повторите позже.','Забагато спроб. Повторіть пізніше.');return}
+  if(!response.ok)throw Error('activation');
+  const info=await response.json();
+  if(info.success&&info.allowed){location.reload();return}
+  applyLicense(info);
+  const reasons=new Map([
+   ['Неверный код лицензии.','Неправильний код ліцензії.'],
+   ['Срок лицензии истёк.','Термін дії ліцензії минув.'],
+   ['Лицензия отозвана.','Ліцензію відкликано.'],
+   ['Код уже привязан к другой установке.','Код уже прив’язано до іншої установки.'],
+   ['Сервер лицензий недоступен. Проверьте подключение и повторите попытку.','Сервер ліцензій недоступний. Перевірте з’єднання та спробуйте ще раз.']
+  ]);
+  result.textContent=reasons.has(info.message)?label(info.message,reasons.get(info.message)):
+   label('Код не активирован. Проверьте код, срок действия и соединение.','Код не активовано. Перевірте код, термін дії та з’єднання.');
+ }catch{
+  result.textContent=label('Сервер недоступен. Повторите позже.','Сервер недоступний. Повторіть пізніше.');
+ }finally{
+  clearTimeout(timeout);licensePending=button.disabled=field.disabled=false;
+ }
+};
 let launched=false,startTimer=0,startDelay=1000;
 async function start(){
  clearTimeout(startTimer);startTimer=0;
  try{
   const status=await bounded(get('status'),6000);
   startDelay=1000;
+  if(status.source!=='demo')applyLicense(status.license);
+  if(licenseState?.allowed===false)return;
   configureVoices(status.voices||{denis:'Денис'},status.ukrainian,status.ukVoices);loadGuide();$('pair').hidden=true;$('live').hidden=false;connect();
   if(!launched){
    launched=true;
@@ -1810,6 +1917,10 @@ function openPanel(id){
  for(const [control,target] of [['config','audioPage'],['training','coachPage'],
      ['candidate','referenceSlot'],['info','diagnostics'],['diag','diagnostics'],['telemetry','diagnostics'],['voiceJournal','diagnostics'],['directTest','diagnostics']])
   moveControl(control,target);
+ if(licenseState){
+  moveControl('licenseCard','racePage');
+  $('dataUsage').before($('licenseCard'));
+ }
  $('coachPage').prepend($('training'));
  $('config').open=true;
  $('noProfile').hidden=!!guide;

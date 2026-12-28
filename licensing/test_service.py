@@ -1,0 +1,206 @@
+"""Offline tests for the two independent Apex Radio listeners."""
+import asyncio
+from contextlib import closing
+from pathlib import Path
+import secrets
+import sqlite3
+from tempfile import TemporaryDirectory
+import time
+import unittest
+from unittest.mock import patch
+
+from aiohttp.test_utils import TestClient, TestServer
+
+from licensing import service
+
+
+class ServiceTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.data = Path(folder.name)
+        self.password = secrets.token_urlsafe(32)
+        (self.data / "admin-password").write_text(self.password, encoding="ascii")
+        self.public, self.admin = [TestClient(TestServer(app)) for app in service.applications(self.data)]
+        for client in (self.public, self.admin):
+            await client.start_server()
+            self.addAsyncCleanup(client.close)
+        self.origin = {"Origin": str(self.admin.make_url("/")).rstrip("/")}
+        self.device = secrets.token_hex(32)
+
+    async def login(self):
+        response = await self.admin.post("/api/login", json={"password": self.password},
+                                         headers=self.origin)
+        self.assertEqual(response.status, 200)
+        self.headers = {**self.origin, "Authorization": "Bearer " + (await response.json())["token"]}
+
+    async def create(self, days=7):
+        response = await self.admin.post("/api/licenses", json={"days": days, "label": "Пилот"},
+                                         headers=self.headers)
+        self.assertEqual(response.status, 201)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        return await response.json()
+
+    async def check(self, code, device=None):
+        response = await self.public.post("/v1/check", json={"code": code, "device": device or self.device})
+        self.assertEqual(response.status, 200)
+        return await response.json()
+
+    async def test_isolation(self):
+        health = await self.public.get("/healthz")
+        self.assertEqual(await health.json(), {"ok": True, "service": "apex-radio-licensing"})
+        public_page = await self.public.get("/")
+        self.assertEqual(public_page.status, 200)
+        for name in ("remote.png", "coach.wav", "engineer.wav", "spotter.wav"):
+            asset = await self.public.get("/media/" + name)
+            self.assertEqual(asset.status, 200)
+            self.assertGreater(len(await asset.read()), 1000)
+        self.assertEqual((await self.public.get("/media/service.py")).status, 404)
+        self.assertNotIn("/api/login", await public_page.text())
+        self.assertNotIn("__NONCE__", await public_page.text())
+        self.assertIn("img-src 'self'", public_page.headers["Content-Security-Policy"])
+        icon = await self.public.get("/icon-192.png")
+        self.assertEqual(icon.content_type, "image/png")
+        self.assertTrue((await icon.read()).startswith(b"\x89PNG"))
+        for path in ("/api/licenses", "/api/login", "/api/licenses/1/revoke"):
+            self.assertEqual((await self.public.get(path)).status, 404)
+            self.assertEqual((await self.public.post(path, json={})).status, 404)
+        page = await self.admin.get("/")
+        self.assertIn("frame-ancestors 'none'", page.headers["Content-Security-Policy"])
+        self.assertNotIn("__NONCE__", await page.text())
+        self.assertEqual((await self.admin.get("/api/licenses")).status, 401)
+        await self.login()
+        self.assertEqual((await self.admin.post("/v1/check", headers=self.headers, json={})).status, 404)
+        for headers in ({"Authorization": self.headers["Authorization"]},
+                        {**self.headers, "Origin": "https://other.example"}):
+            response = await self.admin.post("/api/licenses", json={"days": 1}, headers=headers)
+            self.assertEqual(response.status, 403)
+        self.assertEqual((await self.admin.post("/api/logout", headers=self.headers)).status, 200)
+        self.assertEqual((await self.admin.get("/api/licenses", headers=self.headers)).status, 401)
+
+    async def test_password_and_limits(self):
+        for i in range(9):
+            response = await self.admin.post("/api/login", json={"password": "incorrect"},
+                                             headers={**self.origin, "X-Forwarded-For": f"10.0.0.{i}"})
+            self.assertEqual(response.status, 401 if i < 8 else 429)
+        (self.data / "admin-password").write_text("too-short", encoding="ascii")
+        with self.assertRaises(RuntimeError):
+            service.applications(self.data)
+
+    async def test_term_binding_and_revocation(self):
+        await self.login()
+        result = await self.create()
+        code, ref = result["code"], result["id"]
+        self.assertRegex(code, r"^AR(-[A-Z2-7]{5}){6}$")
+        self.assertEqual((await self.check(code, "bad"))["reason"], "invalid")
+        self.assertEqual((await self.check("wrong"))["reason"], "invalid")
+        self.assertEqual((await self.check(code.upper() + "X"))["reason"], "invalid")
+        future = int(time.time()) + service.DAY * 30
+        with patch.object(service.time, "time", return_value=future):
+            activated = await self.check(code.lower().replace("-", " "))
+        self.assertEqual(activated, {"valid": True, "reason": "ok", "expires_at": future + 7 * service.DAY})
+        self.assertEqual((await self.check(code, secrets.token_hex(32)))["reason"], "bound")
+        new = service.Licenses(self.data)
+        self.assertEqual(new.check(code, self.device), activated)
+        rows = await (await self.admin.get("/api/licenses", headers=self.headers)).json()
+        self.assertNotIn(code, str(rows))
+        self.assertNotIn(self.device, str(rows))
+        self.assertEqual(rows["licenses"][0]["status"], "active")
+        with patch.object(service.time, "time", return_value=activated["expires_at"] - 1):
+            self.assertTrue((await self.check(code))["valid"])
+        with patch.object(service.time, "time", return_value=activated["expires_at"]):
+            self.assertEqual((await self.check(code))["reason"], "expired")
+        response = await self.admin.post(f"/api/licenses/{ref}/revoke", headers=self.headers)
+        self.assertEqual(response.status, 200)
+        self.assertEqual((await self.check(code))["reason"], "revoked")
+        with closing(sqlite3.connect(new.path)) as db:
+            dump = "\n".join(db.iterdump())
+            for raw in (code, service.normalize(code), self.device, self.password):
+                self.assertNotIn(raw, dump)
+
+    async def test_inputs(self):
+        await self.login()
+        for days in (0, True, -1, 1.5, 36501, "7"):
+            response = await self.admin.post("/api/licenses", json={"days": days}, headers=self.headers)
+            self.assertEqual(response.status, 400)
+        self.assertEqual((await self.public.post("/v1/check", data="{}")).status, 415)
+        self.assertEqual((await self.public.post("/v1/check", json={"code": "x"*2500})).status, 413)
+        code = (await self.create(36500))["code"]
+        self.assertTrue((await self.check(code))["valid"])
+
+    async def test_competing_activations(self):
+        await self.login()
+        code = (await self.create())["code"]
+        store = service.Licenses(self.data)
+        answers = await asyncio.gather(*(asyncio.to_thread(store.check, code, secrets.token_hex(32))
+                                         for _ in range(5)))
+        self.assertEqual(sum(a["valid"] for a in answers), 1)
+        self.assertEqual(sum(a["reason"] == "bound" for a in answers), 4)
+
+    async def stats(self):
+        response = await self.public.get("/v1/stats")
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        data = await response.json()
+        self.assertEqual(set(data), {"ok", "now", "started", "devices24", "devices7",
+                                     "checks24", "confirmed24", "active", "days"})
+        self.assertEqual(len(data["days"]), 7)
+        return data
+
+    async def test_rolling_stats_and_privacy(self):
+        await self.login()
+        a, b = await self.create(10), await self.create(2)
+        initial = await self.stats()
+        self.assertEqual(initial["active"], 0)
+        self.assertEqual(initial["checks24"], 0)
+        self.assertTrue(all(row["checks"] == 0 for row in initial["days"]))
+        midnight = (int(time.time()) // service.DAY + 1) * service.DAY
+        with patch.object(service.time, "time", return_value=midnight - 1):
+            for _ in range(3):
+                await self.check(a["code"])
+        with patch.object(service.time, "time", return_value=midnight):
+            self.assertEqual((await self.stats())["devices24"], 1)
+            await self.check(a["code"])
+            await self.check(b["code"])
+            await self.check(a["code"], secrets.token_hex(32))
+            await self.check("invalid")
+            stats = await self.stats()
+            self.assertEqual((stats["checks24"], stats["confirmed24"]), (7, 5))
+            self.assertEqual((stats["devices24"], stats["devices7"], stats["active"]), (2, 2, 2))
+            today = time.strftime("%Y-%m-%d", time.gmtime(midnight))
+            self.assertEqual(stats["days"][-1], {"day": today, "checks": 4, "confirmed": 2, "devices": 2})
+            self.assertEqual(stats["days"][-2]["devices"], 1)
+            for private in (self.device, a["code"], b["code"], "Пилот", self.password):
+                self.assertNotIn(private, str(stats))
+            await self.admin.post(f"/api/licenses/{a['id']}/revoke", headers=self.headers)
+            self.assertEqual((await self.stats())["active"], 1)
+            with closing(sqlite3.connect(self.data / "licenses.sqlite3")) as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM check_seconds").fetchone()[0], 2)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM check_seen").fetchone()[0], 3)
+        with patch.object(service.time, "time", return_value=midnight + service.DAY):
+            stats = await self.stats()
+            self.assertEqual((stats["checks24"], stats["devices24"], stats["devices7"]), (0, 0, 2))
+        with patch.object(service.time, "time", return_value=midnight + 7 * service.DAY):
+            self.assertEqual((await self.check(b["code"]))["reason"], "expired")
+            stats = await self.stats()
+            self.assertEqual(stats["started"], initial["started"])
+            self.assertEqual((stats["active"], stats["devices7"], stats["checks24"]), (0, 0, 1))
+            self.assertEqual(stats, service.Licenses(self.data).stats())
+
+    async def test_existing_license_before_stats(self):
+        await self.login()
+        a = await self.create(30)
+        first = await self.check(a["code"])
+        # Reproduce a database from a build that predates the statistics tables.
+        with closing(sqlite3.connect(self.data / "licenses.sqlite3")) as db:
+            db.executescript("DROP TABLE check_days; DROP TABLE check_seconds;"
+                             "DROP TABLE check_seen; DROP TABLE stats_since;")
+        migrated = service.Licenses(self.data)
+        before = migrated.stats()
+        self.assertEqual((before["active"], before["checks24"], before["devices7"]), (1, 0, 0))
+        self.assertEqual(migrated.check(a["code"], self.device), first)
+        self.assertEqual(migrated.stats()["devices7"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

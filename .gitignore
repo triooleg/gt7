@@ -36,3 +36,9 @@ src-saved-*/
 discord-bot/secrets/
 discord-bot/audio/
 discord-bot/relay/
+
+# Installation license state
+license-start
+license.sqlite3*
+admin-password
+*.dpapi
