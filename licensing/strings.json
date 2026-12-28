@@ -414,5 +414,17 @@
   "discordLink": {
     "uk": "Як підключити Discord",
     "ru": "Как подключить Discord"
+  },
+  "telegramTitle": {
+    "uk": "Apex Radio у Telegram",
+    "ru": "Apex Radio в Telegram"
+  },
+  "telegramText": {
+    "uk": "Новини бета-тестування, поради для першого заїзду та налаштування Discord на PS5.",
+    "ru": "Новости бета-тестирования, советы для первого заезда и настройка Discord на PS5."
+  },
+  "telegramAction": {
+    "uk": "Перейти до каналу",
+    "ru": "Открыть канал"
   }
 }

@@ -56,6 +56,10 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         russian = await self.public.get("/?lang=ru")
         self.assertIn("Смотри на трассу", await russian.text())
         self.assertEqual(russian.headers["Content-Language"], "ru")
+        for page, caption in ((public_page, "Перейти до каналу"), (russian, "Открыть канал")):
+            html = await page.text()
+            self.assertIn(caption, html)
+            self.assertEqual(html.count('href="https://t.me/ApexRadioGT7"'), 2)
         for name in ("seaside.jpg", "remote.png", "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav", "coach.wav", "engineer.wav", "spotter.wav"):
             asset = await self.public.get("/media/" + name)
             self.assertEqual(asset.status, 200)

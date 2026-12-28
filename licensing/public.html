@@ -95,6 +95,11 @@ body{overflow-x:clip}
  .links{gap:5px}.links a{font-size:clamp(10px,2.85vw,15px)}
 }
 @media(max-width:380px){.links{overflow-x:auto}.hero{padding-bottom:190px}.hero:before{background-size:auto,100% 185px,auto 185px}}
+.telegram{display:flex;align-items:center;justify-content:space-between;gap:22px;background:linear-gradient(108deg,#153043,#111a25);padding:24px 30px;border:1px solid #31526c;border-radius:20px;margin:0 0 34px}
+.telegram h2{font-size:clamp(23px,3vw,32px);margin:0 0 8px}.telegram p{margin:0;color:#c1d1df}
+.tg-link{display:inline-flex;align-items:center;justify-content:center;gap:9px;color:white;font-weight:bold;border-radius:12px;padding:12px 18px;background:#066ba6;white-space:nowrap}
+.tg-link:hover{background:#075d93}.tg-link svg{flex-shrink:0}
+@media(max-width:740px){.telegram{display:grid;gap:18px;padding:20px}.tg-link{white-space:normal}}
 </style></head>
 <body><main>
 <header><img src="/icon-192.png" width="50" height="50" alt=""><strong>APEX <em>RADIO</em></strong>
@@ -135,6 +140,9 @@ body{overflow-x:clip}
 <img class="phone" src="/media/remote.png" alt="{{alt}}" width="585" height="1266">
 <div class="radio"><div class="wave" aria-hidden="true">▂▄▆▃█▅▇▃▂</div><div><small>{{sample}}</small>{{example}}</div></div>
 </div></div>
+<aside class="telegram" id="telegram" aria-labelledby="tg-title">
+<div><h2 id="tg-title">{{telegramTitle}}</h2><p>{{telegramText}}</p></div>
+<a class="tg-link" href="https://t.me/ApexRadioGT7" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 3.3c.8-.3 1.4.2 1.2 1.3L19.5 20c-.2 1-1 1.3-1.8.7l-5.1-3.8-2.5 2.4c-.4.4-.7.6-1.1.6l.4-5.6 10.2-9c.5-.4.2-.6-.4-.3L6.7 12.9l-5.2-1.6c-1.1-.4-1.1-1.1.2-1.6Z"/></svg>{{telegramAction}}</a></aside>
 <div id="start" class="block split"><div><div class="eyebrow">{{startLabel}}</div><h2>{{setup}}<br>{{firstLap}}</h2><p>{{needs}}</p><a href="https://github.com/triooleg/gt7/blob/main/{{windows}}">{{guide}}</a></div>
 <ol><li><h3>{{installServer}}</h3><a href="https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe">{{getInstaller}}</a> {{requirements}}</li>
 <li><h3>{{console}}</h3>{{search}}</li>
@@ -160,7 +168,7 @@ body{overflow-x:clip}
 <small id="since"></small></section>
 <p>{{explanation}}</p>
 </div><footer><a class="download" href="https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe">{{download}}</a>
-<a href="https://github.com/triooleg/gt7/blob/main/{{readme}}">{{help}}</a><span id="updated">{{frequency}}</span></footer>
+<a href="https://github.com/triooleg/gt7/blob/main/{{readme}}">{{help}}</a><a href="https://t.me/ApexRadioGT7" target="_blank" rel="noopener noreferrer">Telegram · @ApexRadioGT7</a><span id="updated">{{frequency}}</span></footer>
 </main>
 <script nonce="__NONCE__">
 const el=id=>document.getElementById(id), tabs=document.querySelectorAll('nav button');
@@ -226,7 +234,7 @@ if('IntersectionObserver' in window){
    e.target.classList.add('entered');reveal.unobserve(e.target);
   }
  },{rootMargin:'0px 0px -5% 0px'});
- document.querySelectorAll('.block,.roles article,li,details,.grid,section').forEach(item=>reveal.observe(item));
+ document.querySelectorAll('.telegram,.block,.roles article,li,details,.grid,section').forEach(item=>reveal.observe(item));
  const active=new IntersectionObserver(entries=>{
   for(const e of entries)if(e.isIntersecting){
    for(const link of links){
