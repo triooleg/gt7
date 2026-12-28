@@ -23,7 +23,12 @@ async function browser(){
  const {chromium}=require('playwright-core');
  const engine=await chromium.launch();
  const calls=[];
+ let polls=0;
  const server=require('node:http').createServer((req,res)=>{
+  if(req.url===api+'sessions?id='+track.id){
+   res.writeHead(200,{'Content-Type':'application/json'});
+   return res.end(JSON.stringify([{...track,audioActive:++polls===1}]));
+  }
   if(req.url===file){
    calls.push(req.method);
    if(req.method==='GET'){
@@ -46,9 +51,12 @@ async function browser(){
    localStorage.setItem('uiLanguage','uk');
    HomecatLocale.start(document.createDocumentFragment());
    document.querySelector('dialog').showModal();
-   raceAudioControls(document.querySelector('#list div'),track,api);
+   raceAudioControls(document.querySelector('#list div'),{...track,audioActive:true,audioBytes:0},api);
   },{track,api});
   const panel=page.locator('.race-audio'),link=panel.locator('a'),button=panel.locator('button');
+  assert.equal(await panel.locator('[role=status]').textContent(),'Підготовка файлу');
+  await link.waitFor({timeout:8000});
+  assert.equal(polls,2);
   assert.equal(await link.textContent(),'Завантажити MP3');
   assert.equal(await panel.locator('[role=status]').textContent(),'5 МіБ');
   for(const [width,height] of [[390,844],[844,390],[320,620]]){

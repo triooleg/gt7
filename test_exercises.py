@@ -26,6 +26,28 @@ def rows():
 
 
 class TrainingTests(unittest.IsolatedAsyncioTestCase):
+    def test_incomplete_plan_does_not_break_startup(self):
+        valid = dict(seed(list(rows())), revision=42)
+        missing_revision = dict(seed(list(rows())), trackId="West")
+        damaged = dict(valid, trackId="South", index=9, revision=44)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"exercise-plans.json").write_text(json.dumps([valid, missing_revision, damaged]))
+            with self.assertLogs(level="WARNING"):
+                book = Exercises(root)
+            self.assertEqual(book.plans, {(10, "East"): valid})
+            self.assertEqual(book.selected, (10, "East"))
+
+    def test_invalid_scores_are_not_stored(self):
+        plan = seed(list(rows()))
+        result = json.loads(next(rows())["data"])
+        for changes in (dict(input="gyro"), dict(tyres=["RH", "RH"]), dict(surface="wet"),
+                        dict(mode="stable"), dict(reference=None)):
+            self.assertFalse(score(plan, dict(result, **changes)))
+        for changes in (dict(start_m=None), dict(ms=float("nan")), dict(end_m=float("inf"))):
+            self.assertFalse(score(plan, dict(result, rows=[dict(result["rows"][0], **changes)])))
+        self.assertEqual(plan["goals"][0]["attempts"], [])
+
     def test_attempts(self):
         plan = seed(list(rows()))
         self.assertIn("50 миллисекунд", phrase(plan))
@@ -80,6 +102,10 @@ class TrainingTests(unittest.IsolatedAsyncioTestCase):
                             response = await client.post("/api/v1/hold-time", headers=headers, json={"seconds": seconds})
                             self.assertEqual(response.status, 200 if seconds in (60, 0, 10) else 400)
                             self.assertEqual(BrakeHold(Path(tmp)).seconds, race.hold.seconds)
+                        sessions = "/api/v1/sessions?id="
+                        self.assertEqual(await (await client.get(sessions+"b"*32, headers=headers)).json(), [])
+                        only = await (await client.get(sessions+sid, headers=headers)).json()
+                        self.assertEqual([r["id"] for r in only], [sid])
                         # No prior lap in this new session. A stop must still give a useful answer.
                         race.frame = dict(state="running", sid="new", lid="first", car=10,
                                           seq=23, brake=100, speed=0)

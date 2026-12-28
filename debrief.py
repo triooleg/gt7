@@ -5,7 +5,7 @@ from math import isfinite
 
 from discord_control import save
 import corners
-from corner_advice import LINES, _usable
+from corner_advice import LINES, _deltas, _usable
 from ukrainian import _form, translate
 
 
@@ -13,13 +13,14 @@ def details(report, uk):
     def say(ru, ua):
         return ua if uk else ru
     result = []
-    if report and _usable(report):
-        for row in report.get("rows", []):
-            if row.get("kind") != "corner" or not _usable(row):
+    if isinstance(report, dict) and _usable(report) and isinstance(report.get("rows"), list):
+        for row in report["rows"]:
+            if not isinstance(row, dict) or row.get("kind") != "corner" or not _usable(row):
                 continue
             n, loss = row.get("n"), row.get("loss_ms")
             if (type(n) is not int or not 1 <= n <= 100 or type(loss) not in (int, float)
-                    or not isfinite(loss) or not row.get("actual") or not row.get("ref")):
+                    or not isfinite(loss) or any(not isinstance(row.get(k), dict) or not row[k]
+                                                 for k in ("actual", "ref"))):
                 continue
             diff = round(abs(loss))
             if not diff:
@@ -32,13 +33,16 @@ def details(report, uk):
             entry, target = actual.get("entry_kmh"), reference.get("entry_kmh")
             if all(type(v) in (int, float) and 0 < v < 600 for v in (entry, target)):
                 text += " "+say("Скорость на входе", "Швидкість на вході")+f" {round(entry)}, "+say("эталон", "еталон")+f" {round(target)}."
-            advice = LINES.get(row.get("code"))
+            advice = LINES.get(row["code"]) if isinstance(row.get("code"), str) else None
             if advice:
                 text += " "+(translate(advice) if uk else advice)
             else:
+                # On-demand comparisons from corners.review have raw measurements
+                # but no derived deltas until the normal advice pipeline runs.
+                deltas = row.get("delta") if isinstance(row.get("delta"), dict) else _deltas(row)
                 for key, label in (("brake_m", say("Торможение", "Гальмування")),
                                    ("gas_m", say("Газ", "Газ"))):
-                    delta = (row.get("delta") or {}).get(key)
+                    delta = deltas.get(key)
                     if type(delta) in (float, int) and 2 <= abs(delta) <= 200:
                         when = say("раньше", "раніше") if delta < 0 else say("позже", "пізніше")
                         value = round(abs(delta))
@@ -75,8 +79,12 @@ def latest(db, sid, car, guide):
         ORDER BY l.rowid DESC LIMIT 8""", (sid, car))
     for row in rows:
         if row["data"]:
-            report = json.loads(row["data"])
-            if (report.get("sid") == sid and report.get("car") == car and report.get("lid") == row["id"]
+            try:
+                report = json.loads(row["data"])
+            except (ValueError, TypeError):
+                report = None
+            if (isinstance(report, dict) and report.get("sid") == sid and report.get("car", car) == car
+                    and report.get("lid") == row["id"] and report.get("reference") != row["id"]
                     and (not guide or report.get("trackId") == (guide.get("trackId") or guide["reference"]))
                     and details(report, False)):
                 return report, 0

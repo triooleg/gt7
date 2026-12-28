@@ -358,8 +358,9 @@ function prefetchRadio(r){
  if(!r.event.audio)return;
  const event=r.event;
  r.loading=true;
+ r.attempts=(r.attempts||0)+1;
  (event.load?event.load():audioBuffer(api+'audio/'+event.id+voiceQuery(voiceRole(event)),4500))
-  .then(b=>{r.buffer=b}).catch(()=>{}).finally(()=>{r.loading=false});
+  .then(b=>{r.buffer=b}).catch(()=>{r.retryAt=performance.now()+300}).finally(()=>{r.loading=false});
 }
 function pausedResult(e){
  return state==='pause'&&e?.kind==='lap_result'&&!e.finished&&radioFrame?.sid===e.sid&&
@@ -376,14 +377,34 @@ function playUpdate(f,onlyPit=false,onlyRank=false){
   const item=raceUpdates.get(kind);
   if(!item)continue;
   const {event,expires}=item,ttl=(expires-performance.now())/1000;
+  // Never announce a rank from a delayed frame. A fresh sample can still
+  // confirm it before expiry, so don't discard it solely because of age.
+  const spotter=voiceRole(event)==='spotter',age=performance.now()-last;
   const stale=(kind==='fuel'&&event.priority<3&&f.capacity>0&&event.percent!=null&&Math.abs(event.percent-100*f.fuel/f.capacity)>3)||(kind==='straight'&&(event.percent!=null&&(!(f.capacity>0)||Math.abs(event.percent-100*f.fuel/f.capacity)>1.1)||
      event.speed!=null&&(Math.abs(f.speed-event.speed)>10||event.gear!==f.gear)))||outdated(event)||ttl<=0||!enabled||!roleAllowed(event)||event.voice!==roleVoice(voiceRole(event))||event.sid!==f.sid||
-    (kind==='pit_entry'?!f.pitActive:kind==='pit_stop'?f.lap>event.lap+1:event.lap!==f.lap&&!(event.rankOnly&&event.lap+1===f.lap))||f.finished&&!event.finishNotice||(voiceRole(event)==='spotter'&&!RadioRoad.spotCurrent(event,f,performance.now()-last));
+    (kind==='pit_entry'?!f.pitActive:kind==='pit_stop'?f.lap>event.lap+1:event.lap!==f.lap&&!(event.rankOnly&&event.lap+1===f.lap))||f.finished&&!event.finishNotice||(spotter&&age<=180&&!RadioRoad.spotCurrent(event,f,age));
   if(stale||event.load&&(!event.valid()||!item.loading&&!item.buffer)){
    logVoice(event,'skip',ttl<=0?'expired':'session');raceUpdates.delete(kind);continue;
   }
+  if(spotter&&age>180)continue;
+  if(spotter&&!item.loading&&!item.buffer&&!event.buffer){
+   if(!event.audio||item.attempts>=2){
+    raceUpdates.delete(kind);logVoice(event,'skip','missing');
+   }else if(performance.now()>=item.retryAt){
+    prefetchRadio(item);
+   }
+   continue;
+  }
   if(item.loading||blocked||priority||testing||audioHidden()||$('historyDialog').open||state!=='running'||
      performance.now()-last>750||trainer?.quiet&&!event.rankOnly||(kind!=='grid'&&f.brake>15))continue;
+  // Concurrent downloads can finish out of order at the timing line.
+  // Keep a brief head start for the lap time, then the spotter. Never
+  // reserve the channel for a slow connection or delay pedal commands.
+  if(event.priority<3&&kind!=='pit_entry'&&kind!=='pit_stop'){
+   const ahead=spotter?null:raceUpdates.get('position');
+   if(lapReport?.loading&&performance.now()-lapReport.event.receivedAt<300||
+      ahead?.loading&&performance.now()-ahead.event.receivedAt<300)continue;
+  }
   const buffer=item.buffer||event.buffer;
   const seconds=buffer?(buffer.duration-(event.resumeAt||0))/(+$('rate').value):2;
   if(event.rankOnly){
@@ -1644,6 +1665,7 @@ function stopReview(m,f,age){
 let exerciseClip=null;
 function playExercise(p,f,age){
  if(!p||p.waiting||p.status==='paused'||p.status==='done'&&p.completedSid!==f.sid||!trainer||!enabled||state!=='running'||f.finished||
+    !roleMix({kind:'coach_tip'}).level||
     confirmed!==f.lid||!f.lid||guide.car!==p.car||p.car!==f.car||
     (guide.trackId||guide.reference)!==p.trackId||window.discordRemote?.active())return;
  const query=voiceQuery('coach'),key=[f.sid,p.revision,query].join('/');

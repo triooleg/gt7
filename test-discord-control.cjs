@@ -223,6 +223,9 @@ async function run(engine){
   assert.deepEqual(writes.at(-2),{coach:'1'});
   assert.deepEqual(writes.at(-1),{coach:'0',delay:230});
   assert(!await p.evaluate(()=>enabled||trainer||loading));
+  Object.assign(state.settings,{trimBrake:'300',trimGas:'300',autoReaction:'off',coachProgress:'off',
+    'hc80.corners.v1.input':'wheel','hc80.tyre.v1.front.RM':'[65,90]',
+    'hc80.cockpit.v1.training':JSON.stringify({serviceVoice:false,frequency:120,detail:'normal',volume:.75,important:false})});
   const count=writes.length;
   await p.reload();
   await p.waitForFunction(()=>window.discordRemote?.active());
@@ -242,6 +245,18 @@ async function run(engine){
    assert.equal(await p.isDisabled('#discordTest'),status!=='live');
   }
   assert.equal(writes.length,count);
+  assert.equal(await p.inputValue('#trimBrake'),'300');
+  assert.equal(await p.inputValue('#frequency29'),'120');
+  assert(!await p.isChecked('#serviceVoice'));
+  await p.evaluate(()=>$('discordApply').click());
+  await p.waitForFunction(()=>!$('discordApply').disabled);
+  const retained=writes.at(-1).settings;
+  assert.equal(retained.trimGas,'300');
+  assert.equal(retained.autoReaction,'off');
+  assert.equal(retained.coachProgress,'off');
+  assert.equal(retained['hc80.corners.v1.input'],'wheel');
+  assert.equal(retained['hc80.tyre.v1.front.RM'],'[65,90]');
+  assert.equal(JSON.parse(retained['hc80.cockpit.v1.training']).serviceVoice,false);
   for(const [width,height] of [[390,844],[360,560],[844,390]]){
    await p.setViewportSize({width,height});
    assert(await p.evaluate(()=>$('panelBody').scrollWidth<=$('panelBody').clientWidth+1));

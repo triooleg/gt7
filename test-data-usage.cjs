@@ -44,7 +44,7 @@ assert.equal(journal([{textContent:'Круг'},{textContent:'Газ'}]),Buffer.b
  await assert.rejects(request('all',async()=>({ok:true,json:async()=>data}),'УДАЛИТЬ ВСЁ'),/response/);
  const storage=keys=>Object.assign(Object.fromEntries(keys.map(k=>[k,'x'])),{removeItem(k){delete this[k]}});
  const removed=[],device={
-  localStorage:storage(['uiLanguage','engineerVoice','car-3657','track-f3','hc80.pit.v1.4','hc80.cockpit.v1.active','other']),
+  localStorage:storage(['uiLanguage','engineerVoice','coachVoice','spotterVoice','spotterRole','engineerRole','coachLevel','coachRadio','engineerLevel','spotterRadio','car-3657','track-f3','hc80.pit.v1.4','hc80.cockpit.v1.active','other']),
   sessionStorage:storage(['hc80.cockpit.v1.active','other']),
   caches:{keys:async()=>['other','hc80.assets'],delete:async k=>removed.push(k)},
   indexedDB:{deleteDatabase(k){removed.push(k);const op={};queueMicrotask(()=>op.onsuccess());return op}},

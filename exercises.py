@@ -9,7 +9,7 @@ from time import time_ns
 from aiohttp import web
 import car_names
 import corners
-from corner_advice import _usable
+from corner_advice import _number, _usable
 from discord_control import save
 from driver_review import comparable, _goals
 from learn_track import make_guide
@@ -28,13 +28,15 @@ def seed(rows):
     if not history:
         return None
     report = history[-1]
-    if not report.get("trackId") or any(k not in report for k in ("mode", "input", "surface", "tyres")):
+    if (not report.get("trackId") or type(report["trackId"]) not in (str, int)
+            or any(k not in report for k in ("mode", "input", "surface", "tyres"))):
         return None
     plan = {k: report[k] for k in ("sid", "car", "trackId", "reference", "mode", "input", "surface", "tyres")}
     goals = _goals(history)
     for goal in goals:
-        row = next(r for r in report["rows"] if r.get("kind") == "corner" and r["n"] == goal["n"])
-        if any(type(row.get(k)) not in (int, float) for k in ("start_m", "end_m", "ref_ms")):
+        row = next(r for r in report["rows"] if r.get("kind") == "corner" and r.get("n") == goal["n"])
+        if (any(not _number(row.get(k)) for k in ("start_m", "end_m", "ref_ms"))
+                or row["start_m"] >= row["end_m"] or row["ref_ms"] <= 0):
             return None
         # Freeze the original ideal segment, even if a later lap improves the guide.
         goal.update(start_m=row["start_m"], end_m=row["end_m"], ref_ms=row["ref_ms"],
@@ -46,18 +48,42 @@ def pair(plan):
     return plan["car"], plan["trackId"]
 
 
+def _valid_saved_plan(p):
+    """An incomplete record must not stop startup or hide other drivers' progress."""
+    if (not isinstance(p, dict) or type(p.get("revision")) is not int
+            or type(p.get("car")) is not int or type(p.get("trackId")) not in (str, int)
+            or not p.get("sid") or not p.get("reference") or "last_lid" not in p
+            or any(k not in p for k in ("mode", "input", "surface", "tyres"))
+            or p.get("status") not in ("active", "paused", "done")
+            or not isinstance(p.get("goals"), list) or not p["goals"]
+            or type(p.get("index")) is not int or not 0 <= p["index"] <= len(p["goals"])
+            or p["index"] != p.get("completed")
+            or (p["status"] == "done") != (p["index"] == len(p["goals"]))):
+        return False
+    for goal in p["goals"]:
+        if (not isinstance(goal, dict) or not isinstance(goal.get("attempts"), list)
+                or any(not _number(goal.get(k)) for k in
+                       ("n", "loss_ms", "target_ms", "start_m", "end_m", "ref_ms", "count"))
+                or not all(_number(v) for v in goal["attempts"])
+                or len(goal["attempts"]) != min(3, goal["count"])
+                or "best_ms" not in goal or (goal["best_ms"] is not None and not _number(goal["best_ms"]))
+                or (goal["count"] >= 3 and not _number(goal.get("median_ms")))):
+            return False
+    return True
+
+
 def score(plan, report):
-    if plan["status"] != "active" or not _usable(report) or not report.get("lid"):
+    if plan["status"] != "active" or not plan["goals"] or not _usable(report) or not report.get("lid"):
         return False
-    if any(report.get(k, plan[k]) != plan[k] for k in ("car", "trackId")):
+    if any(report.get(k, plan[k]) != plan[k] for k in ("car", "trackId", "mode", "input", "surface", "tyres")):
         return False
-    if plan["last_lid"] == report["lid"] or report["reference"] != plan["reference"]:
+    if plan["last_lid"] == report["lid"] or report.get("reference") != plan["reference"]:
         return False
     goal = plan["goals"][plan["index"]]
     row = next((r for r in report["rows"] if r.get("kind") == "corner" and r.get("n") == goal["n"]), None)
-    if not row or not _usable(row) or not row.get("ms") or row["ms"] <= 0:
+    if not row or not _usable(row) or not _number(row.get("ms")) or row["ms"] <= 0:
         return False
-    if any(abs(row[k]-goal[k]) > .01 for k in ("start_m", "end_m")):
+    if any(not _number(row.get(k)) or abs(row[k]-goal[k]) > .01 for k in ("start_m", "end_m")):
         return False
     loss = row["ms"]-goal["ref_ms"]
     plan["last_lid"] = report["lid"]
@@ -124,7 +150,12 @@ class Exercises:
         self.plans = {}
         if self.path.exists():
             try:
-                self.plans = {pair(p): p for p in json.loads(self.path.read_text("ascii"))}
+                saved = json.loads(self.path.read_text("ascii"))
+                for record in saved:
+                    if _valid_saved_plan(record):
+                        self.plans[pair(record)] = record
+                    else:
+                        logging.warning("Skipping an incomplete training plan")
             except (ValueError, TypeError, OSError, KeyError):
                 logging.exception("Cannot load training plans")
         if self.plans:

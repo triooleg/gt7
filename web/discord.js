@@ -289,6 +289,50 @@
   if(note.textContent!==(w[notice]||''))note.textContent=w[notice]||'';
   note.dataset.error=['refused','moving'].includes(notice)?'yes':'no';
  }
+ const cockpitKey='hc80.cockpit.v1.training';
+ let baseline=null,phoneSettings=null;
+ function formSettings(){
+  let store;
+  try{store=localStorage}catch{}
+  return collect(q,coachChoice.checked,store,!!raceView.q('heatVoice')?.checked);
+ }
+ function populate(settings){
+  // Show the saved values without firing change handlers or persisting defaults on the phone.
+  const profile=JSON.parse(settings[cockpitKey]||'{}');
+  const fields={volume:settings.volume,rate:settings.rate,important:settings.important,
+   trimBrake:settings.trimBrake,trimGas:settings.trimGas,autoReaction:settings.autoReaction,
+   coachProgress:settings.coachProgress,radioEffect:settings['hc80.radioEffect'],
+   radioBeep:settings['hc80.radioBeep'],cornerEnabled:settings['hc80.corners.v1'],
+   cornerInput:settings['hc80.corners.v1.input'],heatVoice:settings['hc80.heatVoice.v1'],
+   serviceVoice:profile.serviceVoice,frequency29:profile.frequency,detail29:profile.detail};
+  for(const [id,value] of Object.entries(fields)){
+   const el=id==='heatVoice'?raceView.q(id):q(id);
+   if(!el||value==null)continue;
+   if(el.type==='checkbox')el.checked=[true,'on','true'].includes(value);
+   else el.value=String(value);
+  }
+  q('radioBeep').disabled=!q('radioEffect').checked;
+  for(const key of ['Brake','Gas']){
+   const v=q('trim'+key).value;
+   q('ms'+key).textContent=(+v>0?'+':'')+v+' мс';
+  }
+  showLevels();
+ }
+ function edited(form){
+  if(!active()||!baseline)return form;
+  // Preserve untouched fields, including tyre calibrations absent on a second device.
+  const remote=state.settings||{},out={...remote};
+  for(const [key,value] of Object.entries(form)){
+   if(key===cockpitKey)continue;
+   if(value!==baseline[key]||(!(key in remote)&&!boundsKey.test(key)))out[key]=value;
+  }
+  const profile=JSON.parse(form[cockpitKey]),old=JSON.parse(baseline[cockpitKey]);
+  for(const [key,value] of Object.entries(JSON.parse(remote[cockpitKey]||'{}'))){
+   if(profile[key]===old[key])profile[key]=value;
+  }
+  out[cockpitKey]=JSON.stringify(profile);
+  return out;
+ }
  function accept(data){
   if(typeof data?.enabled!=='boolean'||!Number.isInteger(data.delay)||data.delay<0||data.delay>450||
      !['off','waiting','connecting','live','error'].includes(data.status))throw Error('response');
@@ -312,6 +356,14 @@
    if(enabled||(testing&&!current?.previewRole))setVoice(false,false);
   }
   if(active()||wasActive)showRoles();
+  if(active()&&!wasActive){
+   phoneSettings=formSettings();
+   populate(data.settings||{});
+   baseline=formSettings();
+  }else if(!active()&&wasActive){
+   if(phoneSettings)populate(phoneSettings);
+   baseline=phoneSettings=null;
+  }
   if(changed)window.dispatchEvent(new CustomEvent('discord-state',{detail:{enabled:active(),coach:coach(),status:state.status}}));
  }
  async function request(body,ok){
@@ -330,6 +382,7 @@
     if(data.settings?.[key]===draftMix[key])delete draftMix[key];
    }
    accept(data);
+   if(body?.settings)baseline=formSettings();
    if(body)notice=ok;
   }catch(error){
    if(ticket!==serial)return;
@@ -377,9 +430,7 @@
  function voiceNames(all,uk){names=all;ukVoices=uk;render()}
  window.discordRemote={active,coach,open,test,toggleCoach,selectVoice,voiceNames};
  apply.onclick=()=>{
-  let store;
-  try{store=localStorage}catch{}
-  const settings=collect(q,coachChoice.checked,store,!!raceView.q('heatVoice')?.checked);
+  const settings=edited(formSettings());
   request({enabled:true,delay:+delay.value,settings},'applied');
  };
  stop.onclick=()=>request({enabled:false},'stopped');

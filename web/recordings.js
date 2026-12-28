@@ -35,7 +35,41 @@
   panel.append(title,message);
   div.append(panel);
   const state=status(s);
-  if(state){message.textContent=state;return}
+  if(state){
+   message.textContent=state;
+   if(s.ended&&!s.audioActive)return;
+   // The session list may predate the final MP3 upload. Only poll this open card.
+   const dialog=panel.closest('dialog');
+   const visible=()=>panel.isConnected&&(!dialog||dialog.open);
+   async function refresh(){
+    if(!visible())return;
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
+    let retry=2500;
+    try{
+     const response=await fetch(api+'sessions?id='+encodeURIComponent(s.id),{
+      cache:'no-store',credentials:'same-origin',redirect:'error',signal:controller.signal
+     });
+     if(!visible()||response.status===401||response.status===403)return;
+     if(!response.ok)throw Error('session');
+     const row=(await response.json()).find(x=>x.id===s.id);
+     if(!visible())return;
+     if(!row){message.textContent='Запись уже недоступна';return}
+     Object.assign(s,{ended:row.ended,audioActive:row.audioActive,audioBytes:row.audioBytes});
+     if(s.ended&&!s.audioActive){
+      const holder=document.createDocumentFragment();
+      window.raceAudioControls(holder,s,api);
+      panel.replaceWith(holder);
+      return;
+     }
+     message.textContent=status(s);
+     if(!s.audioActive&&!s.audioBytes)return;
+    }catch{retry=6000}
+    finally{clearTimeout(timer)}
+    if(visible())setTimeout(refresh,retry);
+   }
+   refresh();
+   return;
+  }
   const url=api+'sessions/'+encodeURIComponent(s.id)+'/audio';
   message.textContent=HomecatDataUsage.size(s.audioBytes);
   const link=document.createElement('a'),button=document.createElement('button');

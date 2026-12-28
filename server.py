@@ -808,6 +808,7 @@ class Race(asyncio.DatagramProtocol):
             except ValueError:
                 raise web.HTTPUnprocessableEntity()
             for k, col in [
+                ("id", "id"),
                 ("car", "car"),
                 ("track", "profile"),
                 ("date", "date(started)"),
@@ -831,8 +832,8 @@ class Race(asyncio.DatagramProtocol):
             result = await asyncio.to_thread(self.identify, row)
         elif path.endswith("/laps"):
             result = await asyncio.to_thread(
-                rows, "SELECT l.*,json_extract(r.data,'$.training_plan') AS training_plan, "
-                      "json_extract(r.data,'$.chains') AS chains FROM laps l "
+                rows, "SELECT l.*,CASE WHEN json_valid(r.data) THEN json_extract(r.data,'$.training_plan') END AS training_plan, "
+                      "CASE WHEN json_valid(r.data) THEN json_extract(r.data,'$.chains') END AS chains FROM laps l "
                       "LEFT JOIN lap_reviews r ON r.lid=l.id WHERE l.sid=? ORDER BY l.rowid", (key,)
             )
             if result:

@@ -31,7 +31,7 @@ class RaceAudio:
     def observe(self, sid, now, enabled=True):
         # Also retain the engineer's final lap call after the finish packet.
         for key, (_, seen) in list(self.times.items()):
-            if now-seen > 30:
+            if key != sid and now-seen > 30:
                 del self.times[key]
         if sid and (enabled or sid in self.times):
             self.times[sid] = (self.times.get(sid, (now,))[0], now)

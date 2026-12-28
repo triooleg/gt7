@@ -54,6 +54,42 @@ async function run(){
    trainer.locked=true;
    if(!radioUnsafe(lifted,20))throw Error('normal brake guard');
    trainer=saved;current=null;
+   lapReport={event:{receivedAt:performance.now()},loading:true};
+   raceUpdates.set('position',{event:{...event,id:'waiting-rank'},expires:performance.now()+30000,buffer});
+   playUpdate(f);
+   if(current||!raceUpdates.has('position'))throw Error('spotter overtook lap while decoding');
+   lapReport.event.receivedAt-=350;playUpdate(f);
+   if(current?.id!=='waiting-rank')throw Error('slow lap download blocked spotter');
+   cancel(false);
+   last=performance.now()-230;
+   raceUpdates.set('position',{event,expires:performance.now()+30000,buffer});
+   playUpdate(f);
+   if(current||!raceUpdates.has('position'))throw Error('late rank frame');
+   last=performance.now();playUpdate(f);
+   if(current?.id!=='rank')throw Error('fresh rank frame');
+   cancel(false);
+   const original=audioBuffer;
+   let loads=0;
+   try{
+    audioBuffer=async()=>{if(++loads===1)throw Error('network');return buffer};
+    queueUpdate({...event,id:'retry',audio:true});
+    const item=raceUpdates.get('position');
+    await new Promise(resolve=>setTimeout(resolve,0));
+    if(item.loading||item.buffer||loads!==1)throw Error('first rank fetch');
+    item.retryAt=0;last=performance.now();playUpdate(f);
+    await new Promise(resolve=>setTimeout(resolve,0));
+    last=performance.now();playUpdate(f);
+    if(current?.id!=='retry'||loads!==2)throw Error('rank retry');
+    cancel(false);
+    audioBuffer=async()=>{throw Error('network')};
+    queueUpdate({...event,id:'missing',audio:true});
+    const missing=raceUpdates.get('position');
+    await new Promise(resolve=>setTimeout(resolve,0));
+    missing.retryAt=0;last=performance.now();playUpdate(f);
+    await new Promise(resolve=>setTimeout(resolve,0));
+    last=performance.now();playUpdate(f);
+    if(current||missing.attempts!==2||raceUpdates.has('position'))throw Error('unbounded rank retry');
+   }finally{audioBuffer=original}
    for(const rank of [6,7]){
     raceUpdates.set('position',{event,expires:performance.now()+30000,buffer});
     playUpdate({...f,gridPosition:rank});
@@ -77,6 +113,10 @@ async function run(){
    confirmed=f.lid;guide=g;
    const plan={revision:12,status:'active',car:1,trackId:'east',goals:[{n:1}],index:0};
    exerciseClip={key:[f.sid,12,voiceQuery('coach')].join('/'),buffer};
+   const level=prefs.getItem('coachLevel');
+   prefs.setItem('coachLevel','0');playExercise(plan,f,20);
+   if(current||exerciseClip.sent)throw Error('muted plan consumed');
+   if(level==null)localStorage.removeItem('coachLevel');else prefs.setItem('coachLevel',level);
    playExercise(plan,f,220);
    playExercise({...plan,waiting:'conditions'},f,20);
    trainer.radioRoom=.1;playExercise(plan,f,20);

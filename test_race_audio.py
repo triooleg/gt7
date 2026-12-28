@@ -11,6 +11,18 @@ from race_audio import RaceAudio, SILENCE, recordings
 
 
 class AudioTests(unittest.IsolatedAsyncioTestCase):
+    def test_relay_returns_to_same_race_after_long_gap(self):
+        with tempfile.TemporaryDirectory() as d:
+            store = RaceAudio(Path(d))
+            sid = "a"*32
+            store.observe(sid, 0)
+            first = store.observe(sid, 120)
+            resumed = store.observe(sid, 154)
+            self.assertEqual(resumed["offset"], int(154/.024)*len(SILENCE))
+            self.assertGreater(resumed["offset"], first["offset"])
+            self.assertEqual(store.observe("b"*32, 190)["offset"], 0)
+            self.assertNotIn(sid, store.times)
+
     async def test_upload_reconnect_tail_download_delete(self):
         with tempfile.TemporaryDirectory() as d:
             store = RaceAudio(Path(d))

@@ -3,7 +3,7 @@ const HomecatDataUsage=(()=>{
  const resource='/api/v1/data-usage';
  const counts={voice:'voiceCount',captures:'captureCount',telemetry:'telemetryLaps'};
  const phrases=['УДАЛИТЬ ВСЁ','ВИДАЛИТИ ВСЕ'];
- const legacy=/^(uiLanguage|engineerVoice|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+)$/;
+ const legacy=/^(uiLanguage|engineerVoice|coachVoice|spotterVoice|engineerRole|spotterRole|(?:engineer|coach|spotter)(?:Level|Radio)|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+)$/;
  const valid=n=>Number.isSafeInteger(n)&&n>=0;
  function size(n,uk){
   if(!valid(n))return '—';
