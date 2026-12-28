@@ -120,6 +120,7 @@ function createDashboard({root,q,put,refresh,fmt}){
    label='T'+z.n+' · '+z.side;
    cue=action?pedals[action.key]:z.side==='Правый'?'Вправо':'Влево';
    note=x.gear?'Передача '+x.gear:c.phase==='EXIT'?'Выезд':action?'': 'Подход';
+   if(!action&&m.entryRisk?.zone===z.n)note='Вход ≈ +'+m.entryRisk.excess+' км/ч';
    first=[marks[mark?.key]||'Отметка',mark?'≈ '+Math.round(x.gap):'—',mark?'м':''];
    second=x.stationTime<=z.entry?['Вход',Math.round(z.v),'км/ч']:['Эталон',Math.round(pt[5]),'км/ч'];
   }else{

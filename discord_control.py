@@ -116,7 +116,7 @@ class DiscordControl:
         if (self.config["settings"].get("coach") == "0"
                 or not f or not f.get("sid") or not f.get("lid") or f.get("finished")
                 or f.get("lap") != lap or not 1 <= zone <= 999
-                or key not in ("brake", "soft", "release", "short", "gas", "quick", "full")
+                or key not in ("lift", "brake", "soft", "release", "short", "gas", "quick", "full")
                 or (f["seq"] - seq) % 2**32 > 24 or self.snapshot()["status"] != "live"):
             return
         self.cue = (f["sid"], f["lid"], time.monotonic() + .9,

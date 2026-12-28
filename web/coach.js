@@ -318,7 +318,16 @@ class Driver {
     if(marks[3].s<=marks[2].s){
       marks[2]=z.marks[2];marks[3]=z.marks[3];
     }
-    return this.plans[z.n]={...z,marks,v,shift,chain,trial:baseline-shift,gain:weight&&!chain?gain:0,lap:f.lap,surface:this.surface,audio:v===z.v?'in'+z.n:duration[audio]?audio:null};
+    // Forecast at the reference entry, using the distance already bought by
+    // the brake correction. Never add a second grip penalty to the marker.
+    const projected=Math.sqrt(Math.max(0,(br.v+faster)**2-25.92*effective*(distance+shift)));
+    const entryRisk=br.key==='brake'&&distance>10&&faster>=5&&projected-v>=7&&
+      f.gas>=50&&f.brake<3&&!f.offTrack&&!f.pitActive&&!f.pitExit&&!f.trafficConfirmed;
+    const consistent=entryRisk&&last?.lap===f.lap&&last.surface===this.surface&&
+      f.mono>last.seenAt&&f.mono-last.seenAt<=.12&&Number.isFinite(last.riskSince);
+    const riskSince=entryRisk?(consistent?last.riskSince:f.mono):null;
+    const overspeed=consistent&&f.mono-riskSince>=.15?Math.round(projected-v):0;
+    return this.plans[z.n]={...z,marks,v,shift,overspeed,riskSince,seenAt:f.mono,chain,trial:baseline-shift,gain:weight&&!chain?gain:0,lap:f.lap,surface:this.surface,audio:v===z.v?'in'+z.n:duration[audio]?audio:null};
   }
 }
 // Metres, seconds and cosine of the angle to the tangent. See adaptive.matches.
@@ -456,6 +465,7 @@ class TrackGuide {
     }
   }
   process(f,lead,duration,rate,age,practice,channelFree=false,introFree=true){
+    this.entryRisk=null;
     this.nextPulse=null;
     if(practice?.mode!=='tones')this.pulseRun=null;
     this.reversed=false;
@@ -597,9 +607,19 @@ class TrackGuide {
       if(channelFree&&!this.wide&&!this.exiting&&!f.pitActive&&f.brake<5&&f.speed>60&&
          longBrake&&(!previous||t>previous.marks[3].t)&&
          (!practice||practice.n===z.n&&practice.mode==='voice'&&practice.detail!=='minimal')&&
-         !this.sent.has(warnId)&&!this.sent.has(lap+':'+z.n+':brake')&&
+         !this.sent.has(warnId)&&!this.sent.has(lap+':lift'+z.n)&&!this.sent.has(lap+':'+z.n+':brake')&&
          spoken>0&&left<=Math.min(2.8,spoken+1)&&left>=spoken+.55){
         warning={id:warnId,key:'tiplong',zone:z.n,lap,target:br.t,lead:brakeLead+left,wait:0,priority:2};
+      }
+      // A lift is optional. Keep both the speed preview and the brake deadline.
+      if(!wrap&&z.overspeed&&left>0&&left<=4.5&&roomForIntro&&!this.wide&&!this.exiting&&
+         !f.offTrack&&!f.trafficConfirmed&&f.gas>=50&&f.brake<3&&age<=.18&&
+         (!practice||practice.n===z.n&&practice.mode==='voice'&&practice.detail!=='minimal')){
+        this.entryRisk={zone:z.n,excess:z.overspeed};
+        const lift=lap+':lift'+z.n;
+        if(channelFree&&!this.sent.has(warnId)&&!preview&&!warning&&this.sent.has(id)&&!this.sent.has(lift)&&
+           !this.sent.has(lap+':'+z.n+':brake')&&length('lift')>0&&left<=1.95&&left>=length('lift')+.55)
+          warning={id:lift,key:'lift',zone:z.n,lap,target:br.t,lead:brakeLead+left,wait:0,priority:2};
       }
       if(t<z.start-2.5 || t>z.end+2)continue;
       // Report the net result only at the last exit, so a deliberate

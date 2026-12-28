@@ -1209,7 +1209,9 @@ function updateCoach(m,f,age){
  if(m.pitStop?.exitLap===f.lap)f.pitExit=true;
  const channelFree=!priority&&!betweenCalls()&&!testing&&!blocked&&!audioHidden()&&
    !$('historyDialog').open&&ctx.state==='running';
- const cue=trainer.process(f,lead,duration,+$('rate').value,age,drill,channelFree&&!!clips.tiplong,channelFree);
+ const cue=trainer.process(f,lead,duration,+$('rate').value,age,drill,channelFree,channelFree);
+ if(trainer.locked&&trainer.entryRisk&&(!cornerView.enabled()||!cornerView.focus()||cornerView.focus()===trainer.entryRisk.zone))
+   m.entryRisk=trainer.entryRisk;
  if(current?.pulse&&!trainer.canPulse(f,age))cancel(true,'change');
  if(trainer.locked!==wasLocked)systemLog(trainer.locked?'ready':'off',trainer.locked?'locked':'lost','Привязка');
  statusCoach(!trainer.locked&&m.pitStop?.exitLap===f.lap?'Выезд из боксов':'');
@@ -1265,7 +1267,7 @@ const raceView=createRaceUI(false,()=>{if(guideSound)cancel(true,"stale");corner
 let relayBanner,relayTimer;
 function showRelayCue(m,f,age){
  const c=m.relayCue;
- const words={brake:['ТОРМОЗ','ГАЛЬМУЙ'],soft:['МЯГКО ТОРМОЗИ','ПЛАВНО ГАЛЬМУЙ'],
+ const words={lift:['СБРОСЬ ГАЗ','СКИНЬ ГАЗ'],brake:['ТОРМОЗ','ГАЛЬМУЙ'],soft:['МЯГКО ТОРМОЗИ','ПЛАВНО ГАЛЬМУЙ'],
   release:['ОТПУСКАЙ ТОРМОЗ','ВІДПУСКАЙ ГАЛЬМО'],short:['ОТПУСКАЙ','ВІДПУСКАЙ'],
   gas:['ПЛАВНО ГАЗ','ПЛАВНО ГАЗ'],quick:['ГАЗ','ГАЗ'],full:['ПОЛНЫЙ ГАЗ','ПОВНИЙ ГАЗ']};
  if(!window.discordRemote?.coach()||!c||!Object.hasOwn(words,c.key)||m.state!=='running'||

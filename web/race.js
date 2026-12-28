@@ -636,6 +636,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  put('zone',!ok?'Состояние':m.turnTime&&!urgent?m.turnTime:z?'Зона '+z.n+' / '+profile.zones.length+' · '+z.side+(z.chain?' · Связка '+z.chain.first+'–'+z.chain.last:z.gain?' · −'+(z.gain/1000).toFixed(2)+' с':''):m.forecast||'Гоночный инженер');
  let line=!ok?status:f.finished?'Финиш':!fresh?'Синхронизация':active?.text||m.err||m.approach||(z?z.side+' поворот':pt?'Прямая':coachOn?(coachMessage||'Поиск позиции'):m.reference?'Сравнение с эталоном':'Заезд без тренера');
  if(fresh&&m.pitStop?.active&&!active)line=m.serviceSummary||'Пит-стоп';
+ if(!active&&fresh&&m.entryRisk&&m.entryRisk.zone===z?.n)line='Вход ≈ +'+m.entryRisk.excess+' км/ч';
  if(!active&&!m.approach&&fresh&&!mark&&!m.pitStop?.active){
    if(plan?.status==='pit'&&plan.pit_lap>=f.lap)line='Боксы в конце круга '+plan.pit_lap;
    if(plan?.status==='save')line='Экономьте топливо';
