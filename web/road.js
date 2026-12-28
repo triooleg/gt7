@@ -1,6 +1,39 @@
 'use strict';
 // Time is in seconds. Keep the entire approach call and the pedal lead clear.
 const RadioRoad={
+ sync(initial=0){
+  // Only the change in transport time is observable. Keep the pilot's
+  // calibrated base for the unmeasured receiver buffer and output path.
+  let base=initial,value=initial,anchor=null,history=[],last=-Infinity;
+  return (ms,auto,sample,now=performance.now())=>{
+   const next=Number.isFinite(ms)?Math.max(0,Math.min(450,Math.round(ms))):base;
+   if(!auto||next!==base||now-last>12000){
+    history=[];anchor=null;
+   }
+   base=next;
+   if(auto&&Number.isFinite(sample)&&sample>=0&&sample<=1000&&now-last>=400){
+    history.push(sample);last=now;
+    if(history.length>5)history.shift();
+   }
+   let correction=0;
+   if(history.length>=3){
+    const median=[...history].sort((a,b)=>a-b)[history.length>>1];
+    anchor??=median;
+    if(Math.abs(median-anchor)>=6)correction=Math.max(-90,Math.min(90,median-anchor));
+   }
+   const target=Math.max(0,Math.min(450,Math.round(base+correction)));
+   value+=Math.max(-15,Math.min(15,target-value));
+   return value;
+  };
+ },
+ forecast(f,t,age){
+  if(!f?.lid||age>180||f.pitActive||f.pitExit||f.finished||f.offTrack||f.trafficConfirmed)return null;
+  if(!t)return f.projectedMs??null;
+  if(!t.locked||t.quiet||t.reversed||t.wide||t.exiting||t.sid!==f.sid||t.fromStart!==f.lid||
+    t.g.car!==f.car||!Number.isFinite(t.delta)||!(t.before?.time>=t.g.duration*.3))return null;
+  const ms=t.g.times?.[0]?.[1]+Math.round(t.delta*1000);
+  return Number.isFinite(ms)&&ms>f.t*1000?ms:null;
+ },
  open(f,trainer,seconds=2){
   if(!f||f.pitActive||f.finished||f.brake>2||!(f.gas>=80&&f.speed>=75))return false;
   if(!trainer)return !!f.straight;

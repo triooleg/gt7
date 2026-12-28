@@ -67,7 +67,7 @@ def _read(db, guide, lid):
 
 def _guide_lap(guide):
     ms = guide["times"][0][1]
-    points = [dict(s=p[4], speed=p[5], t=p[3], ms=p[3]*ms/guide["duration"])
+    points = [dict(s=p[4], speed=p[5], t=p[3], ms=p[3]*ms/guide["duration"], offset=0.)
               for p in guide["path"]]
     return _Lap(points, ms, guide["length"])
 
@@ -118,12 +118,16 @@ def _metrics(run, points, entry, apex, end, apex_ms, zone=None):
     near = [str(p.get("gear")) for p in points if abs(p["s"] - entry) <= 2]
     gear = int(near[0]) if (len(near) >= 2 and len(set(near)) == 1
                              and near[0] in {str(i) for i in range(1, 11)}) else None
+    # Signed centreline offset in the reference frame, not track-edge clearance.
+    # Require a consistent displacement on both sides of the estimated apex.
+    lateral = ([round(run.at(apex+d, "offset"), 2) for d in (-5, 0, 5)]
+               if "offset" in slow and points[0]["s"] <= apex-5 and points[-1]["s"] >= apex+5 else None)
     return dict(entry_gear=gear, pad=pedals.measure(points), brake_m=None if brake is None else round(brake, 2),
                 entry_kmh=round(run.at(entry, "speed"), 1),
                 min_kmh=round(slow["speed"], 1), min_m=round(slow["s"], 2),
                 gas_m=None if gas is None else round(gas, 2),
                 exit_kmh=round(run.at(end, "speed"), 1), slip=slip, lift=lift,
-                apex_ms=apex_ms, offset_m=round(run.at(apex, "offset"), 2)
+                apex_ms=apex_ms, line_m=lateral, offset_m=round(run.at(apex, "offset"), 2)
                 if "offset" in slow else None)
 
 

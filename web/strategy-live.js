@@ -216,6 +216,50 @@ const StrategyLive=(()=>{
       paceState.lap=cleanLap;
     }
 
+    // The headless Discord runner has no confirmed A/B/C configuration.
+    // Reuse GT7's session forecast, never infer race rules or litres.
+    let automatic=null,autoCall=null;
+    function automaticFuel(m,f,fresh){
+      automatic=null;
+      const p=m.plan,metrics=m.fuelMetrics;
+      if(!fresh||!p?.urgent||p.sid!==f.sid||p.lap!==f.lap||!Number.isInteger(p.version)||
+        !Number.isInteger(f.total)||f.total<f.lap||p.remaining!==f.total-f.lap+1||
+        ![p.samples,p.rate,p.balance,p.reserve].every(finite)||
+        !(p.samples>=3&&p.rate>0&&p.rate<=f.capacity&&p.balance<0&&p.reserve>=0)||
+        !finite(f.fuel)||f.fuel<0||f.fuel>f.capacity||!finite(f.capacity)||
+        !finite(p.seq)||!finite(f.seq)||((f.seq-p.seq)>>>0)>=0x80000000||
+        metrics?.constant||metrics?.sid!==f.sid||metrics.lap!==f.lap||metrics.seq!==f.seq||
+        metrics.level?.state!=='available'||!finite(metrics.level.age_ms)||metrics.level.age_ms>180||
+        m.invalidReason||m.reversed||f.gear==='R'||f.pitActive||m.pitStop?.active)return;
+      let key;
+      if(p.status==='pit'&&p.pit_lap===f.lap&&f.lap<f.total&&p.fill>0){
+        key='box';
+      }else if(p.status==='save'&&f.lap===f.total&&p.balance < -p.reserve){
+        key='fuelcritical';
+      }else return;
+      const token=[f.sid,f.lap,key].join('/');
+      // Avoid a second, longer server call even after the entry window closes.
+      const repeat=autoCall?.token===token;
+      const progress=finite(m.fraction)?m.fraction:f.last>0?f.t*1000/f.last:null;
+      if(key==='box'&&!(finite(progress)&&progress>=0&&progress<.65)){
+        if(repeat)automatic={token};
+        return;
+      }
+      if(!repeat&&!(f.speed>=25&&f.brake<=5))return;
+      automatic={token,version:p.version};
+      if(repeat)return;
+      const epoch=connection;
+      const valid=()=>!config&&epoch===connection&&current?.fresh&&
+        automatic?.token===token&&automatic.version===p.version;
+      const record={token,revision:p.version,source_seq:f.seq,plan_id:null,
+        release:()=>{if(autoCall===record)autoCall=null}};
+      autoCall=record;
+      if(announce(key,f,valid,record)===false){
+        record.release();
+        automatic=null;
+      }
+    }
+
     function frame(m,age=0,surface){
       const f=m.f;
       const live=m.source==='live'&&f?.sid&&f.lap>0;
@@ -223,7 +267,8 @@ const StrategyLive=(()=>{
       current={m,age,surface,fresh};
       delete m.strategy;
       delete m.refuelIntent;
-      if(!config)return;
+      if(!config)return automaticFuel(m,f,fresh);
+      automatic=null;
       if(live&&session&&session!==f.sid){
         reset();
         config=null;
@@ -292,7 +337,10 @@ const StrategyLive=(()=>{
       }
       current.canEnter=!passed&&!m.reversed&&f.gear!=='R'&&fraction!==null&&
         entry-fraction>(pace>0?4/pace:.12);
-      critical=!!m.plan?.urgent||fuel<=0||rate>0&&fraction!==null&&fuel+1e-6<rate*(1-fraction);
+      // Urgent can simply mean a scheduled stop on this lap. Do not
+      // replace a confirmed manual box call with a false empty-tank alarm.
+      const danger=m.plan?.urgent&&(m.plan.status!=='pit'||m.plan.reason==='short');
+      critical=!!danger||fuel<=0||rate>0&&fraction!==null&&fuel+1e-6<rate*(1-fraction);
       const served=m.pitStop?.done&&m.pitStop.id&&serviceId!==m.pitStop.id;
       if(served){
         serviceId=m.pitStop.id;
@@ -359,6 +407,7 @@ const StrategyLive=(()=>{
     }
 
     view.onchange=()=>{
+      automatic=null;
       const next=view.config();
       if(!next||!session)reset();
       else {
@@ -376,6 +425,7 @@ const StrategyLive=(()=>{
       else if(!session)calculate({},{rate:null,pace:null});
     };
     function disconnect(){
+      automatic=null;
       if(current)current.fresh=false;
       if(line)line.bad=true;
       lastSeq=null;connection++;
@@ -383,7 +433,7 @@ const StrategyLive=(()=>{
       if(config)view.update(null,'Пересчёт…');
     }
     const snapshot=()=>current?.fresh&&current.m.strategy?.revision===revision?current.m.strategy:null;
-    return {frame,disconnect,snapshot,active:()=>!!(config&&session)};
+    return {frame,disconnect,snapshot,active:()=>!!(automatic||config&&session)};
   }
   return {create};
 })();

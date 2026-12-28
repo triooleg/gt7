@@ -16,6 +16,7 @@ window.CornerView=(()=>{
   ];
   const value=v=>typeof v==='boolean'?(v?'Да':'Нет'):num(v)?decimal(v,1):'—';
   const padFields=[
+    ['taper_m','Снижение тормоза до 80%','м'],['release_m','Отпускание до 10%','м'],
     ['brake_m','Начало торможения','м'],['gas_m','Начало газа','м'],
     ['release_ms','Тормоз 80 → 20%','мс'],['rise_ms','Газ 20 → 80%','мс'],
     ['release_rate','Отпускание тормоза','п.п./с'],['rise_rate','Набор газа','п.п./с'],
@@ -73,6 +74,16 @@ window.CornerView=(()=>{
   }
   function difference(row){
     if(row.reason)return reason(row.reason);
+    if(row.kind==='corner'&&row.delta){
+      const d=row.delta,parts=[];
+      if(num(d.brake_m)&&Math.abs(d.brake_m)>=1)
+        parts.push((d.brake_m>0?'Торможение позже на ':'Торможение раньше на ')+value(Math.abs(d.brake_m))+' м');
+      if(num(d.gas_m)&&Math.abs(d.gas_m)>=1)
+        parts.push((d.gas_m>0?'Газ позже на ':'Газ раньше на ')+value(Math.abs(d.gas_m))+' м');
+      if(num(d.exit_kmh)&&Math.abs(d.exit_kmh)>=1)
+        parts.push('Выход '+signed(d.exit_kmh)+' км/ч');
+      if(parts.length)return parts.join(' · ');
+    }
     for(const [key,label,unit] of metrics.slice(0,7)){
       const a=row.actual?.[key],b=row.ref?.[key];
       if(num(a)&&num(b)&&Math.abs(a-b)>=.05)return label+' '+signed(a-b)+' '+unit;
@@ -193,7 +204,8 @@ window.CornerView=(()=>{
       if(i<0||!valid(r.rows[i]))return;
       seen.add(r.lid);
       times.push(r.rows[i].ms);
-      if(valid(r.rows[i+1]))pairs.push(r.rows[i].ms+r.rows[i+1].ms);
+      const pair=r.rows[i].pair_ms;
+      if(num(pair)&&pair>r.rows[i].ms)pairs.push(pair);
     }
     function practice(f,surface,mode,reference,stint){
       if(!active()||!series||series.times.length>=3||!report||f.sid!==report.sid||
@@ -246,9 +258,11 @@ window.CornerView=(()=>{
       const baseline=report.mode==='stable'?'Полный эталон':'Теоретический круг';
       q('Totals').textContent='Фактически · '+time(report.actual_ms)+'\n'+baseline+' · '+time(report.total_ms)+
         '\nРазница · '+seconds(report.loss_ms)+'\nПотери · '+seconds(sum)+' (оценка по участкам)';
+      if(report.training_plan)q('Totals').textContent+='\n'+planText(report.training_plan);
+      if(report.memory_count>0)q('Totals').textContent+='\nИз истории · '+report.memory_count;
       const sorted=list.map((r,i)=>({r,i}));
       if(sort.value!=='track'){
-        const loss=r=>!r.reason&&num(r.loss_ms)?r.loss_ms:-Infinity;
+        const loss=r=>!r.reason&&num(r.loss_ms)?(num(r.pair_loss_ms)?r.pair_loss_ms:r.loss_ms):-Infinity;
         sorted.sort((a,b)=>loss(b.r)-loss(a.r));
       }
       rows.innerHTML=sorted.map(({r,i})=>{
@@ -260,6 +274,7 @@ window.CornerView=(()=>{
           (active?'Вернуть все зоны':'Тренировать только зону '+r.n)+'</button>':'';
         return '<details><summary class="cols"><b>'+name+'</b><b class="'+color+'">'+seconds(loss)+
           '</b><span>'+difference(r)+'</span><span>'+escape(r.reason?null:r.advice)+'</span></summary>'+
+          (num(r.pair_loss_ms)?'<p>С выходом · '+seconds(r.pair_loss_ms)+'</p>':'')+
           details(r)+action+'</details>';
       }).join('');
     }
@@ -329,5 +344,14 @@ window.CornerView=(()=>{
     clear();
     return {update,show,enabled,focus,input,clear,practice,train};
   }
-  return {create};
+  function planText(plan){
+    if(!plan)return '';
+    const prefix='План тренировки · ';
+    if(plan.reason)return prefix+({invalid:'Нужен чистый круг',inconsistent:'Нет устойчивой потери',
+      insufficient:'Нужно три чистых проезда'}[plan.reason]||'—');
+    return prefix+'Зона '+plan.n+' · '+plan.advice+' · '+
+      (plan.metric==='pair_ms'?'Поворот и прямая':'Поворот')+' · Медиана трёх чистых попыток · '+
+      time(plan.baseline_ms)+' → ≤ '+time(plan.target_ms);
+  }
+  return {create,planText};
 })();

@@ -9,8 +9,21 @@ const durations=Object.fromEntries(Object.keys(g.lines).map(k=>{
 }));
 const data=JSON.parse(fs.readFileSync('runtime/seen-'+g.reference+'.json','utf8'));
 let worst=0,count=0;
+const adaptive=process.env.GT7_ADAPTIVE==='1';
+const protectedSkips={};
 function replay(frames,lead,phase,latency,ref){
- const guide=new TrackGuide(g,process.env.GT7_ADAPTIVE==='1'),seen=new Set(),rows=[];
+ const guide=new TrackGuide(g,adaptive),seen=new Set(),rows=[],blocked=[];
+ if(adaptive&&ref)guide.onSkip=(c,reason,f)=>{
+  if(c.key==='gas'&&c.zone===6&&reason==='short')return;
+  if(!['gas','full'].includes(c.key))return;
+  // Only two verified safeguards on the fixed SUGO recording can replace
+  // an audible cue. Late, busy, lost and missing cues must still fail.
+  const tag=c.zone+c.key;
+  if(c.key==='gas')assert(reason==='brake'&&[1,2,4].includes(c.zone)&&f.brake>=60,tag);
+  else assert(reason==='gas'&&c.zone===5&&f.gas>=85,tag);
+  blocked.push(tag);
+  protectedSkips[tag]=(protectedSkips[tag]||0)+1;
+ };
  let busy=0;
  for(let i=phase;i<frames.length;i+=3){
   const f=frames[i],age=latency+.01*Math.sin(i),c=guide.process(f,lead,durations,1,age);
@@ -28,8 +41,9 @@ function replay(frames,lead,phase,latency,ref){
  }
  if(ref){
   assert.equal(rows.filter(r=>/brake|soft/.test(r)).length,6,rows.join(' '));
-  assert.equal(rows.filter(r=>/gas|quick/.test(r)).length,5,rows.join(' '));
-  assert.equal(rows.filter(r=>/full/.test(r)).length,6,rows.join(' '));
+  const checked=rows.concat(blocked).map(x=>x.replace('quick','gas'));
+  assert.deepEqual(checked.filter(r=>r.endsWith('gas')).sort(),['1gas','2gas','3gas','4gas','5gas']);
+  assert.deepEqual(checked.filter(r=>r.endsWith('full')).sort(),['1full','2full','3full','4full','5full','6full']);
  }
  return rows;
 }
@@ -39,7 +53,8 @@ for(const profile of [[.4,.44],[.55,.6],[.72,.68]]){
   if(!phase&&ms===20)console.log(profile,rows.join(' '));
  }
 }
-console.log({count,worst});
+if(adaptive&&voice==='denis')assert.deepEqual(protectedSkips,{'1gas':23,'2gas':27,'4gas':7,'5full':2});
+console.log({count,worst,protectedSkips});
 for(const file of process.argv.slice(2)){
  const frames=JSON.parse(fs.readFileSync(file,'utf8'));
  console.log(frames[0].lap,replay(frames,{brake:.48,gas:.55},0,.04,false).join(' '));

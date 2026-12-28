@@ -1,5 +1,6 @@
 // Shared fixed phrases. Only a bounded number may replace the placeholder.
 const PilotAnswers = {
+ "forecast":["Прогноз круга. {n}.","Прогноз кола. {n}."],
  "fillL":["До {n} {unit}, добавить {add}.","До {n} {unit}, долити {add}."],
  "fillP":["До {n} {unit} бака, добавить {add}.","До {n} {unit} бака, долити {add}."],
  "fuelL":["В баке {n} л.","У баку {n} л."],

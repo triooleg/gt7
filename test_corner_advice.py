@@ -19,6 +19,36 @@ def codes(reports):
 
 
 class CornerAdviceTests(unittest.TestCase):
+    def test_consistent_lateral_error_only(self):
+        from ukrainian import translate
+        for sign, expected in ((1, "line_left"), (-1, "line_right")):
+            reports = history(exit_kmh=114, line_m=[sign*1.6]*3)
+            for report in reports:
+                report.update(surface="dry")
+                row = report["rows"][0]
+                row["kind"] = "corner"
+                row["ref"]["line_m"] = [0]*3
+            self.assertEqual(codes(reports), [expected])
+            self.assertIn("апексі", translate(LINES[expected]))
+            for r in reports:
+                r["surface"] = "wet"
+            self.assertEqual(codes(reports), [])
+            for r in reports:
+                r["surface"] = "dry"
+            row["actual"]["line_m"][0] = 0
+            self.assertEqual(codes(reports), [])
+
+    def test_measurement_requires_valid_segment_but_not_three_laps(self):
+        reports = history(1, brake_m=129, exit_kmh=112)
+        row = reports[0]["rows"][0]
+        self.assertEqual(advise(reports), [])
+        self.assertEqual(row["delta"]["brake_m"], 9)
+        self.assertEqual(row["delta"]["exit_kmh"], -8)
+        self.assertNotIn("offset_m", row["delta"])
+        row["reason"] = "traffic"
+        advise(reports)
+        self.assertNotIn("delta", row)
+
     def test_three_passes_without_retroactive_change(self):
         reports = history(brake_m=127, min_kmh=85, exit_kmh=114)
         self.assertEqual(advise([]), [])
@@ -119,6 +149,14 @@ def pedal_history(count=3, loss=320, *, actual=None, **metrics):
 
 
 class PedalAdviceTests(unittest.TestCase):
+    def test_late_release_requires_both_thresholds(self):
+        reports = pedal_history(actual=dict(taper_m=152, release_m=168), min_kmh=84, exit_kmh=114)
+        for report in reports:
+            report["rows"][0]["ref"]["pad"].update(taper_m=144, release_m=160)
+        self.assertEqual(codes(reports), ["release_earlier"])
+        reports[1]["rows"][0]["actual"]["pad"]["taper_m"] = None
+        self.assertEqual(codes(reports), [])
+
     def test_actual_minus_reference_and_count(self):
         reports = pedal_history(5, actual=dict(release_ms=170, delay_ms=90, rise_ms=None,
                                                 brake_m=118.6, gas_m=204, overlap_ms=0),
@@ -185,3 +223,80 @@ class PedalAdviceTests(unittest.TestCase):
             report["rows"][0]["actual"]["brake_m"] = 128
         self.assertEqual([r["n"] for r in advise(reports)], [3, 2])
         self.assertNotIn("advice", reports[-1]["rows"][0])
+
+
+class MemoryTests(unittest.TestCase):
+    def test_personal_goal_prefers_repeatable_loss_and_uses_exit(self):
+        from corner_advice import advise_with_memory
+        reports = history(brake_m=128, min_kmh=81, exit_kmh=112)
+        for report in reports:
+            row = report["rows"][0]
+            row.update(kind="corner", ms=5300, loss_ms=300)
+            other = dict(deepcopy(row), n=2, ms=4400, loss_ms=350)
+            report["rows"].extend([dict(kind="straight", start_m=260, end_m=370,
+                                        ms=2200, loss_ms=160), other])
+        advise_with_memory(None, reports[:2])
+        self.assertEqual(reports[1]["training_plan"],
+                         dict(reason="insufficient", attempts=3, count=2))
+        advise_with_memory(None, reports)
+        plan = reports[-1]["training_plan"]
+        self.assertEqual((plan["n"],plan["code"],plan["metric"]), (1,"brake_earlier","pair_ms"))
+        self.assertEqual((plan["baseline_ms"],plan["target_ms"],plan["loss_ms"]), (7500,7270,460))
+        self.assertEqual(plan["attempts"], 3)
+        reports[1]["rows"][1]["reason"] = "traffic"
+        advise(reports)
+        plan = reports[-1]["training_plan"]
+        self.assertEqual((plan["n"], plan["metric"], plan["target_ms"]), (2,"ms",4225))
+        for row in reports[-1]["rows"]:
+            row["loss_ms"] = -200
+        advise(reports)
+        self.assertEqual(reports[-1]["training_plan"]["reason"], "inconsistent")
+        reports[-1]["reason"] = "gap"
+        advise(reports)
+        self.assertEqual(reports[-1]["training_plan"]["reason"], "invalid")
+
+    def test_reopen_archive_and_detect_context_conflicts(self):
+        from corner_advice import advise_with_memory
+        from storage import SCHEMA, write_review
+        from tempfile import TemporaryDirectory
+        import sqlite3
+        from contextlib import closing
+        from pathlib import Path
+        import json
+
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "laps.sqlite"
+            a, b, now, later = history(4, gas_m=210, exit_kmh=116)
+            with closing(sqlite3.connect(path)) as db, db:
+                db.executescript(SCHEMA)
+                for report in (a, b, now, later):
+                    sid = "session" + report["lid"]
+                    report.update(sid=sid, input="wheel", surface="dry", mode="speed",
+                                  tyres=("RS","RS"), car=18, trackId="ring")
+                    db.execute("INSERT INTO sessions(id,car) VALUES(?,18)", (sid,))
+                    db.execute("INSERT INTO laps(id,sid,ms,reason) VALUES(?,?,80000,'candidate')",
+                               (report["lid"],sid))
+                    db.execute("""INSERT INTO lap_meta(lid,config,direction,reference,input,weather)
+                                  VALUES(?,'ring','X+','base','wheel','dry')""", (report["lid"],))
+                    write_review(db, report)
+            before = path.read_bytes()
+            self.assertEqual(advise_with_memory(path,[now])[0]["code"], "gas_earlier")
+            self.assertEqual(now["memory_count"], 2)
+            self.assertEqual(path.read_bytes(), before)
+            for patch in (dict(car=2), dict(trackId="ring2"), dict(tyres=["RH","RH"]),
+                          dict(mode="stable"), dict(config="other"), dict(reference="b"),
+                          dict(surface="wet"),dict(input="gyro")):
+                changed = dict(now, **patch)
+                self.assertEqual(advise_with_memory(path,[changed]), [])
+                self.assertEqual(changed["memory_count"],0)
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE lap_meta SET direction='X-' WHERE lid=?", (a["lid"],))
+                legacy = dict(b)
+                legacy.pop("car")
+                legacy.pop("trackId")
+                db.execute("UPDATE lap_reviews SET data=? WHERE lid=?", (json.dumps(legacy),b["lid"]))
+            self.assertEqual(advise_with_memory(path,[now]), [])
+            self.assertEqual(now["memory_count"],1)
+            self.assertEqual(advise_with_memory(path,[b,now]), [])
+            self.assertEqual(now["memory_count"],0)
+            self.assertEqual(advise_with_memory(path.with_suffix(".missing"), [now]), [])

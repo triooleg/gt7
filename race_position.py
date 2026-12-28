@@ -58,6 +58,12 @@ class PositionTracker:
             return None
         delta = previous - position
         action = "Выиграли" if delta > 0 else "Потеряли"
+        text = f"{action} позицию. Место {position}."
+        if lap == total:
+            if position == 1:
+                text = "Лидируем. Без риска до финиша."
+            elif delta < 0:
+                text = f"Место {position}. Приоритет выходу."
         return dict(
-            text=f"{action} позицию. Место {position}.", position=position, delta=delta
+            text=text, position=position, delta=delta
         )

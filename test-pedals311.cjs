@@ -7,13 +7,13 @@ const zone=(n,t)=>({n,start:t-.4,end:t+3.3,v:100,side:'Правый',
 const g={car:42,version:'learned1',length:480,duration:12,zones:[zone(1,2)],
   path:Array.from({length:13},(_,i)=>[40*i,0,0,i,40*i,144])};
 const duration={brake:.5,gas:.5,full:.65,release:.7,short:.4,quick:.35};
-function trial(profile=g){
+function trial(profile=g,lead={brake:.48,gas:.55,full:.55}){
   const trainer=new Guide(profile,true),cues=[],skips=[];
   trainer.onSkip=(c,r)=>skips.push(c.key+':'+r);
   function step(i,extra={},age=.04){
     const f={sid:'s',lid:'a',car:42,lap:1,t:i/20,mono:i/20,seq:i,pos:[2*i,0,0],
       speed:144,wheelKmh:[144,144,144,144],brake:0,gas:0,...extra};
-    const cue=trainer.process(f,{brake:.48,gas:.55,full:.55},duration,1,age);
+    const cue=trainer.process(f,lead,duration,1,age);
     if(cue?.priority===4)cues.push(cue.key);
     return trainer.locked;
   }
@@ -156,3 +156,25 @@ if(process.argv[2])replay(...process.argv.slice(2));
   assert(skips.includes('gas:gas'));
 }
 console.log('Exit prediction, release spacing and throttle suppression OK');
+{
+  const lead={brake:.81,gas:.88,full:.88,transport:.33};
+  for(const mode of ['smooth','rising','held','blip']){
+    const {step,cues,skips}=trial(g,lead);
+    for(let i=18;i<=98;i++){
+      const gas=mode==='rising'&&i>=79?Math.min(90,30+10*(i-79)):0;
+      const brake=mode==='held'&&i>=55&&i<65?70:
+        mode==='blip'&&i>=60&&i<=64?(i-59)*11:0;
+      step(i,{gas,brake});
+    }
+    assert(cues.includes('brake'));
+    if(mode==='smooth')assert.deepEqual(cues,['brake','gas','full']);
+    if(mode==='rising')assert(skips.includes('full:gas'));
+    if(mode==='held'||mode==='blip')assert(skips.includes('gas:brake'));
+  }
+  const d=new Guide(g,true).driver,z=g.zones[0],prev={mono:4.45,gas:75};
+  const f={lap:1,mono:4.5,gas:99,brake:0};
+  assert.equal(d.fullAdvance(z,f,prev,4.5,1,lead),0);
+  assert.equal(d.fullAdvance(z,{...f,lap:2},prev,4.5,1,lead),.42);
+  d.tyreChange('new');
+  assert.equal(d.fullExits.size,0);
+}

@@ -37,7 +37,7 @@ stale = float(env.get("STALE_MS", "750")) / 1000
 VOICE_PHASES = frozenset("queued start end skip cancel error resume ready off".split())
 VOICE_FIELDS = {
     "plan_id": frozenset("ABC"),
-    "tip": frozenset("brake_earlier brake_later gas_earlier gas_smooth release_smooth apex early_lift long short soft gradual".split()),
+    "tip": frozenset(corner_advice.LINES) | frozenset("long short soft gradual".split()),
     "kind": frozenset("coach lap engineer test system position fuel weather pit_stop pit_entry tyre_life heat corner strategy question".split()),
     "reason": frozenset((
         "stale late busy off hidden history important duplicate quiet expired superseded "
@@ -724,10 +724,15 @@ class Race(asyncio.DatagramProtocol):
             result = await asyncio.to_thread(self.identify, row)
         elif path.endswith("/laps"):
             result = await asyncio.to_thread(
-                rows, "SELECT * FROM laps WHERE sid=? ORDER BY rowid", (key,)
+                rows, "SELECT l.*,json_extract(r.data,'$.training_plan') AS training_plan FROM laps l "
+                      "LEFT JOIN lap_reviews r ON r.lid=l.id WHERE l.sid=? ORDER BY l.rowid", (key,)
             )
             stops = await asyncio.to_thread(
                 rows, "SELECT data FROM events WHERE sid=? AND id GLOB 'pit-*' ORDER BY rowid", (key,))
+            for lap in result:
+                plan = lap.pop("training_plan", None)
+                if plan:
+                    lap["training_plan"] = json.loads(plan)
             by_lap = {lap["lap"]: lap for lap in result}
             for item in stops:
                 event = json.loads(item["data"])
@@ -993,13 +998,16 @@ def make_app():
                 result.update(sid=sid, input=control, surface=surface, tyres=tyres, mode="stable" if key[1] else "speed")
                 if key not in pins:
                     raise web.HTTPNotFound()
+                result.update(car=profile["car"], trackId=profile.get("trackId") or profile["reference"])
                 group = (sid, key[1], profile["reference"], result.get("config"), control, surface, tyres)
                 history = histories.setdefault(group, [])
                 history.append(result)
                 del history[:-6]
                 if len(histories) > 6:
                     histories.pop(next(iter(histories)))
-                corner_advice.advise(history)
+                await asyncio.to_thread(corner_advice.advise_with_memory, db_path, history.copy())
+                if key not in pins:
+                    raise web.HTTPNotFound()
                 if hasattr(race, 'db'):
                     race.save('review', result)
                 reports[key] = result

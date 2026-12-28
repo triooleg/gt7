@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {collect}=require('./web/discord.js');
 const values={engineerVoice:'irina_uk',volume:'0.75',rate:'1.15',trimBrake:'100',trimGas:'-50',
   frequency29:'60',detail29:'minimal',cornerInput:'wheel'};
-const checked=new Set(['autoReaction','radioEffect','important','cornerEnabled']);
+const checked=new Set(['autoReaction','radioEffect','important','cornerEnabled','discordSyncDelay']);
 const control=id=>({value:values[id],checked:checked.has(id)});
 const store={'hc80.tyre.v1':'[40,100]','hc80.tyre.v1.front.RS':'[45,98]',
  'hc80.tyre.v1.rear.RS':'[50,10]','hc80.tyre.v1.private':'sensitive',
@@ -14,6 +14,7 @@ assert.equal(picks.engineerVoice,'irina_uk');
 assert.equal(picks['hc80.heatVoice.v1'],'true');
 assert.equal(picks['hc80.radioBeep'],'off');
 assert.equal(picks.coachProgress,'off');
+assert.equal(picks.syncDelay,'on');
 assert.equal(picks.trimGas,'-50');
 assert.equal(picks['hc80.tyre.v1.front.RS'],'[45,98]');
 assert(!('hc80.tyre.v1.rear.RS' in picks));
@@ -41,7 +42,13 @@ async function run(engine){
     const edit=req.postDataJSON();
     writes.push(edit);
     if(edit.engineerVoice)state={...state,settings:{...state.settings,...edit},voice:state.settings.engineerVoice};
-    else if(!edit.test)state={...state,...edit,status:edit.enabled?'live':'off'};
+    else if('enabled' in edit)state={...state,...edit,status:edit.enabled?'live':'off',actualDelay:edit.delay};
+    else if(!edit.test){
+     if('delay' in edit)state.delay=edit.delay;
+     if('syncDelay' in edit)state.settings={...state.settings,syncDelay:edit.syncDelay};
+     state.actualDelay=Math.min(450,state.delay+(state.settings.syncDelay==='on'?7:0));
+     await new Promise(resolve=>setTimeout(resolve,80));
+    }
    }else reads.push(req.method());
    return r.fulfill({json:state});
   });
@@ -69,14 +76,54 @@ async function run(engine){
   assert.equal(writes[0].settings.engineerVoice,'lada');
   assert.equal(writes[0].settings.coach,'1');
   assert.equal(writes[0].delay,230);
+  assert.equal(writes[0].settings.syncDelay,'on');
+  assert.equal(await p.textContent('#discordSyncLabel'),'Автокорекція затримки');
+  assert.equal(await p.textContent('#discordEarlier'),'Раніше +30 мс');
   assert.equal(JSON.parse(writes[0].settings['hc80.cockpit.v1.training']).serviceVoice,false);
   assert(!JSON.stringify(writes).includes('sensitive'));
+  await p.click('#discordEarlier');
+  await p.waitForFunction(()=>$('discordEffective').textContent==='Застосовано 267 мс');
+  assert.deepEqual(writes.at(-1),{delay:260});
+  await p.uncheck('#discordSyncDelay');
+  await p.waitForFunction(()=>$('discordEffective').textContent==='Застосовано 260 мс');
+  assert.deepEqual(writes.at(-1),{syncDelay:'off'});
+  await p.evaluate(()=>{
+   $('discordEarlier').click();$('discordEarlier').click();$('discordLater').click();
+  });
+  await p.waitForFunction(()=>$('discordEffective').textContent==='Застосовано 290 мс');
+  assert.deepEqual(writes.at(-1),{delay:290});
+  assert.equal(state.settings.syncDelay,'off');
+  await p.evaluate(()=>{
+   for(const value of [250,200,0]){$('discordDelay').value=value;$('discordDelay').dispatchEvent(new Event('input'))}
+  });
+  await p.waitForFunction(()=>$('discordEffective').textContent==='Застосовано 0 мс');
+  assert(await p.isDisabled('#discordLater'));
+  assert.deepEqual(writes.at(-1),{delay:0});
+  await p.evaluate(()=>{
+   $('discordDelay').value=450;$('discordDelay').dispatchEvent(new Event('input'));
+   $('discordSyncDelay').click();
+  });
+  await p.waitForFunction(()=>$('discordEffective').textContent==='Застосовано 450 мс');
+  assert(await p.isDisabled('#discordEarlier'));
+  assert.deepEqual(writes.at(-1),{delay:450,syncDelay:'on'});
   await p.click('#discordTest');
   await p.waitForSelector('#discordTest:enabled');
   assert.deepEqual(writes.at(-1),{test:true});
-  await p.selectOption('#speechLanguage','ru');
+  // Voice and delay can race each other while the previous POST is in flight.
+  await p.evaluate(()=>{
+   $('discordLater').click();
+   $('speechLanguage').value='ru';$('speechLanguage').dispatchEvent(new Event('change'));
+  });
   await p.waitForFunction(()=>$('discordStatus').textContent.includes('Денис · RU'));
+  assert.deepEqual(writes.at(-2),{delay:420});
   assert.deepEqual(writes.at(-1),{engineerVoice:'denis'});
+  assert(await p.isDisabled('#discordTest'));
+  await p.evaluate(()=>{
+   $('discordDelay').value=230;$('discordDelay').dispatchEvent(new Event('input'));
+  });
+  await p.waitForFunction(()=>$('discordEffective').textContent==='Застосовано 237 мс');
+  assert.deepEqual(writes.at(-1),{delay:230});
+  assert.equal(state.settings.engineerVoice,'denis');
   assert(await p.isDisabled('#discordTest'));
   state.voice='denis';
   await p.evaluate(()=>window.dispatchEvent(new Event('online')));

@@ -50,8 +50,8 @@ def _transition(times, values, start, end, falling=False):
         if first is not None and a < 80 <= b:
             last = times[i] + (times[i+1]-times[i])*_cross(a, b, 80)
             if start <= first < last <= end:
-                return round((last-first)*1000), round((-60 if falling else 60)/(last-first), 1)
-    return None, None
+                return round((last-first)*1000), round((-60 if falling else 60)/(last-first), 1), first
+    return None, None, None
 
 
 def _station(times, positions, t):
@@ -98,13 +98,14 @@ def measure(points):
     start, release = next(((a, b) for a, b in braking if b-a >= HOLD_SECONDS), (None, None))
     onset = next((a for a, b in throttle if b-a >= HOLD_SECONDS and a > times[0]
                   and (start is None or a >= start)), None)
-    release_ms = release_rate = rise_ms = rise_rate = delay_ms = None
+    release_ms = release_rate = rise_ms = rise_rate = delay_ms = taper = None
     if start is not None:
-        release_ms, release_rate = _transition(times, brake, start, times[-1], True)
+        # The 80→20% taper must belong to the first braking action.
+        release_ms, release_rate, taper = _transition(times, brake, start, release, True)
     if onset is not None:
         # A partial touch is an action for delay, but a subsequent full ramp
         # can still supply the first uninterrupted 20–80% measurement.
-        rise_ms, rise_rate = _transition(times, gas, onset, times[-1])
+        rise_ms, rise_rate, _ = _transition(times, gas, onset, times[-1])
         if release is not None and release < times[-1] and onset > times[0]:
             delay_ms = round((onset-release)*1000)
 
@@ -127,6 +128,8 @@ def measure(points):
     lift = next((b for a, b in _intervals(times, gas, 60)
                  if b-a >= HOLD_SECONDS and start is not None and b < start), None)
     return dict(lift_m=_station(times, positions, lift), release_ms=release_ms, rise_ms=rise_ms, release_rate=release_rate,
+                taper_m=_station(times, positions, taper),
+                release_m=_station(times, positions, release) if release != times[-1] else None,
                 rise_rate=rise_rate, lifts=lifts, overlap_ms=round(overlap*1000),
                 delay_ms=delay_ms, brake_m=_station(times, positions, start),
                 gas_m=_station(times, positions, onset), trace=_trace(positions, gas, brake))

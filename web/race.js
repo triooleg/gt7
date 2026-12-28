@@ -579,7 +579,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  q('distance').style.color=mark&&gap<=50&&['brake','soft'].includes(mark.key)?'#ffca66':'';
  const urgent=active?.priority===4,accent=urgent&&['brake','soft'].includes(action?.key)?'#ff766b':'#bdff43';
  q('cue').style.color=urgent?accent:'#f6f9fb';q('arrow').style.color=q('zone').style.color=accent;
- put('zone',!ok?'Состояние':m.turnTime&&!urgent?m.turnTime:z?'Зона '+z.n+' / '+profile.zones.length+' · '+z.side+(z.gain?' · −'+(z.gain/1000).toFixed(2)+' с':''):'Гоночный инженер');
+ put('zone',!ok?'Состояние':m.turnTime&&!urgent?m.turnTime:z?'Зона '+z.n+' / '+profile.zones.length+' · '+z.side+(z.gain?' · −'+(z.gain/1000).toFixed(2)+' с':''):m.forecast||'Гоночный инженер');
  let line=!ok?status:f.finished?'Финиш':!fresh?'Синхронизация':active?.text||m.err||m.approach||(z?z.side+' поворот':pt?'Прямая':coachOn?(coachMessage||'Поиск позиции'):m.reference?'Сравнение с эталоном':'Заезд без тренера');
  if(fresh&&m.pitStop?.active&&!active)line=m.serviceSummary||'Пит-стоп';
  if(!active&&!m.approach&&fresh&&!mark&&!m.pitStop?.active){

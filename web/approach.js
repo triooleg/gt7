@@ -5,6 +5,9 @@ const Approach = (() => {
     brake_earlier:'Начни тормозить чуть раньше.', brake_later:'Попробуй тормозить чуть позже.',
     gas_earlier:'Начни разгон чуть раньше.', gas_smooth:'Открывай газ плавнее.',
     release_smooth:'Отпускай тормоз плавнее.',
+    exit_focus:'Сохрани скорость на выходе.',
+    release_earlier:'Начни отпускать тормоз чуть раньше.',
+    line_left:'В апексе чуть левее.',line_right:'В апексе чуть правее.',
     apex:'Сохраняй скорость в апексе.', early_lift:'Сверь точку сброса газа.',
     short:'Короткое торможение.',
     soft:'Лёгкое торможение.', gradual:'Плавный разгон.'
@@ -131,8 +134,8 @@ const Approach = (() => {
         if(row.confirmations>=3&&Object.hasOwn(tips,row.code))tip=row.code;
       }
       if(drill&&Object.hasOwn(tips,drill.code))tip=drill.code;
-      if((tip==='gas_earlier'||tip==='brake_later'||tip==='apex'||tip==='early_lift')&&
-          (d.surface!=='dry'||d.gripLoss>=4||f.t<d.slipUntil||f.mono<d.coldUntil||
+      if((tip==='gas_earlier'||tip==='brake_later'||tip==='apex'||tip==='early_lift'||tip==='release_earlier'||tip.startsWith('line_'))&&
+          (d.surface!=='dry'||d.gripLoss>=4||f.t<d.slipUntil||f.mono<d.coldUntil||f.trafficConfirmed||f.offTrack||
            f.speed>referenceSpeed+1||planned?.shift>0))tip='';
       if(!tip)tip=referenceTip(z.marks);
       const text=tips[tip]||'';

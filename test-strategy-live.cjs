@@ -27,6 +27,50 @@ function fixture(extra={},response=()=>result(plan(5))){
 }
 (async()=>{
   {
+    // The runner never opens the manual strategy form.
+    const calls=[];
+    let muted=false,seq=1;
+    const live=StrategyLive.create({config:()=>null},()=>assert.fail('unexpected request'),
+      (key,f,valid,record)=>muted?false:calls.push({key,valid,record}));
+    function tick(fields={},forecast={},meta={}){
+      const f={sid:'s',lap:4,total:6,seq:seq++,fuel:7,capacity:100,speed:90,brake:0,last:90000,t:12,...fields};
+      const plan={sid:f.sid,lap:f.lap,seq:f.seq,version:8,samples:3,rate:5,remaining:3,
+        reserve:1,balance:-9,urgent:true,status:'pit',pit_lap:4,fill:9,...forecast};
+      const fuelMetrics={sid:f.sid,lap:f.lap,seq:f.seq,level:{state:'available',age_ms:14}};
+      live.frame({source:'live',state:'running',f,plan,fuelMetrics,...meta});
+    }
+    for(const p of [{samples:2},{lap:3},{sid:'x'},{balance:0},{seq:1000},{remaining:2},{urgent:false}])
+      tick({},p);
+    for(const m of [{source:'demo'},{state:'pause'},{age:181},{fuelMetrics:null},
+      {reversed:true},{pitStop:{active:true}},{invalidReason:'refuel'},{fraction:.82}])tick({},{},m);
+    tick({brake:90});
+    assert.equal(calls.length,0);
+    muted=true;tick();assert(!live.active());
+    muted=false;tick();tick();
+    assert(live.active());
+    assert.deepEqual(calls.map(c=>c.key),['box']);
+    assert(calls[0].valid());
+    tick({},{version:9});assert(!calls[0].valid());
+    calls[0].record.release();
+    tick({},{version:9});assert(calls[1].valid());
+    tick({},{version:9},{fraction:.8});assert(!calls[1].valid());
+    assert(live.active()); // no duplicate long fuel message
+    live.disconnect();assert(!live.active());
+    tick();assert.equal(calls.length,2);
+    tick({lap:6},{status:'save',remaining:1,balance:-.2});
+    assert(!live.active());
+    tick({lap:6,fuel:2},{status:'save',remaining:1,balance:-4});
+    assert.equal(calls[2].key,'fuelcritical');
+    assert(calls[2].valid());
+    tick({lap:6,finished:true});assert(!calls[2].valid());
+  }
+  {
+    const h=fixture({},()=>result(plan(1)));
+    const meta={plan:{urgent:true,status:'pit',reason:'latest'}};
+    h.tick(0,{},meta);await flush();h.tick(1,{},meta);
+    assert.deepEqual(h.voices.map(v=>v.key),['box8']);
+  }
+  {
     const h=fixture({multiplier:2});
     assert.deepEqual(h.requests[0].live,{});
     for(let i=0;i<=30;i++)h.tick(i);

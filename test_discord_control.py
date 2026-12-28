@@ -75,6 +75,50 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(c.config, dict(ENABLE, settings={**SETTINGS, **change}, revision=2))
         self.assertEqual(DiscordControl(self.folder, c.voices).config, c.config)
 
+    async def test_timing_only_keeps_player_and_pending_voice(self):
+        c = DiscordControl(self.folder, {"denis", "lada"})
+        with self.assertRaises(web.HTTPConflict):
+            await c.update({"delay": 0}, False)
+        await c.update(ENABLE, False)
+        await c.update({"engineerVoice": "lada"}, False)
+        await c.update(dict(LIVE, actualDelay=207), True)
+        frame = dict(lap=2, sid="race", lid="lap", seq=22)
+        c.mark_cue(frame, "brake", 2, 1, 22)
+        await c.update({"delay": 210}, False)
+        self.assertEqual(c.snapshot()["actualDelay"], 207)
+        self.assertEqual(c.snapshot()["status"], "live")
+        await c.update({"syncDelay": "off"}, False)
+        self.assertEqual(c.config["settings"], dict(SETTINGS, engineerVoice="lada", syncDelay="off"))
+        self.assertEqual(c.snapshot()["voice"], "denis")
+        self.assertEqual(c.current_cue(frame)["key"], "brake")
+        await c.update(dict(LIVE, actualDelay=210), True)
+        self.assertEqual(c.snapshot()["actualDelay"], 210)
+        await c.update({"delay": 450, "syncDelay": "on"}, False)
+        await c.update({"delay": 0}, False)
+        self.assertEqual(c.config["settings"]["syncDelay"], "on")
+        self.assertEqual(c.config["delay"], 0)
+        self.assertEqual(c.config, DiscordControl(self.folder, c.voices).config)
+        await c.update(dict(status="waiting", voice=""), True)
+        self.assertIsNone(c.snapshot()["actualDelay"])
+
+    async def test_timing_schema_and_relay_scope(self):
+        c = self.control
+        await c.update(ENABLE, False)
+        for x in (None, -1, 451, False, "123", 0.1):
+            with self.assertRaises(web.HTTPBadRequest):
+                await c.update({"delay": x}, False)
+            with self.assertRaises(web.HTTPBadRequest):
+                await c.update(dict(LIVE, actualDelay=x), True)
+        for changes in ({"syncDelay": "custom"}, {"delay": 200, "syncDelay": True},
+                        {"delay": 100, "voiceX": "1"}):
+            with self.assertRaises(web.HTTPBadRequest):
+                await c.update(changes, False)
+        with self.assertRaises(web.HTTPForbidden):
+            await c.update({"actualDelay": 300}, False)
+        with self.assertRaises(web.HTTPForbidden):
+            await c.update({"delay": 300}, True)
+        self.assertEqual(c.config, dict(ENABLE, revision=1))
+
     async def test_reject_bad_settings(self):
         c = self.control
         for x in (None, True, -1, 451, 2.5, "10"):

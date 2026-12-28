@@ -53,6 +53,15 @@ function connection(){
 }
 {
   const v=connection(),p=new AudioPump();
+  assert.equal(p.lag(v,0),null);
+  for(let i=0;i<6;i++){p.push(sample(),20*i);p.step(v,20*i+12)}
+  assert.equal(p.lag({ping:{udp:60,ws:100}},150),42);
+  assert.equal(p.lag({ping:{ws:100}},150),62);
+  assert.equal(p.lag({ping:{udp:60}},15000),null);
+  p.close();
+}
+{
+  const v=connection(),p=new AudioPump();
   p.push(sample(),100);p.step(v,100);
   assert.equal(v.packets.length,1);
   assert(v.packets[0].length>3);

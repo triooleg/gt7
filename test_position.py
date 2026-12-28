@@ -42,6 +42,11 @@ class PositionTests(unittest.TestCase):
         self.seq = 0
         self.now = 10
 
+    def test_last_lap(self):
+        self.feed(2, lap=4)
+        self.assertIn("Лидируем", self.feed(1, lap=4)[0]["text"])
+        self.assertIn("Приоритет", self.feed(2, lap=4)[0]["text"])
+
     def feed(self, position, count=65, **overrides):
         events = []
         for _ in range(count):

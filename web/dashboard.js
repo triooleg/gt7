@@ -127,7 +127,7 @@ function createDashboard({root,q,put,refresh,fmt}){
    else if(u.plan?.status==='save')cue='Экономия';
    else if(u.plan?.status==='pit')cue='В боксы';
    else if(plan)cue=plan;
-   note=short(summary||m.turnTime||advice||note);
+   note=short(summary||m.turnTime||advice||m.forecast||note);
    if(!action&&!summary&&!advice&&!m.turnTime&&m.economy?.text)note=short(m.economy.text);
    if(c.summary&&num(c.summary.added))note='Долито '+number(c.summary.added)+(c.summary.unit==='l'?' л':' п. п.');
    if(!action&&strategy?.action==='Мало топлива')cue='Мало топлива';

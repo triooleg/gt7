@@ -6,7 +6,40 @@ const {WebSocketServer}=require('ws');
 const http=require('node:http');
 const fs=require('node:fs');
 const path=require('node:path');
-const {openCoach,deferVoice}=require('./runner.cjs');
+const {once}=require('node:events');
+const {openCoach,deferVoice,needsRestart,link}=require('./runner.cjs');
+
+test('Runner consumes one delay sample per live heartbeat and discards stale data',async()=>{
+ const server=new WebSocketServer({host:'127.0.0.1',port:0});
+ await once(server,'listening');
+ const bot=link('test',server.address().port);
+ try{
+  const [peer]=await once(server,'connection');
+  await once(peer,'message');
+  for(const [status,lagMs,expected] of [['live',0,0],['live',42,42],['waiting',25,null],['live',null,null]]){
+   peer.send(JSON.stringify({status,lagMs}));
+   // A pong confirms processing of the preceding message.
+   peer.ping();await once(peer,'pong');
+   assert.equal(bot.status(),status);
+   assert.equal(bot.lag(),expected);
+   assert.equal(bot.lag(),null);
+  }
+ }finally{bot.close();server.close()}
+});
+
+test('Changing delay and synchronisation cannot restart an active coach or lose a pending voice',async()=>{
+ const old={enabled:true,settings:{coach:'1',engineerVoice:'denis'},delay:180};
+ const tuned={...old,settings:{...old.settings,syncDelay:'off'},delay:240};
+ const after={...tuned,settings:{...tuned.settings,engineerVoice:'lada'}};
+ const running={page:{evaluate:async()=>true}},paused={page:{evaluate:async()=>false}};
+ assert.equal(await needsRestart(running,old,tuned),false);
+ assert.equal(await needsRestart(paused,old,tuned),false);
+ assert.equal(await needsRestart(null,old,tuned),false);
+ assert.equal(await needsRestart(running,old,after),false);
+ assert.equal(await needsRestart(paused,old,after),true);
+ assert.equal(await needsRestart(running,old,{...after,enabled:false}),true);
+ assert.equal(await needsRestart(running,old,{...tuned,settings:{...tuned.settings,coach:'0'}}),true);
+});
 
 function wave(){
   const b=Buffer.alloc(44+9600);
@@ -58,7 +91,7 @@ test('Server coach generates real PCM without any phone. Delay is added once.',a
    const w=await openCoach(browser,cfg,{delay:180,settings:{coach:'1',engineerVoice:'irina'}},
      b=>{assert.equal(b.length,1920);frames.push(mono())});
    w.page.on('pageerror',e=>errors.push(e.message));
-   assert.deepEqual(await w.inspect(),{ok:true,voice:'irina'});
+   assert.deepEqual(await w.inspect(),{ok:true,voice:'irina',actualDelay:180});
    const ru={enabled:true,delay:180,settings:{coach:'1',engineerVoice:'irina'}};
    const uk={...ru,settings:{...ru.settings,engineerVoice:'irina_uk'}};
    assert.equal(await deferVoice(w,ru,uk),false);
@@ -73,6 +106,19 @@ test('Server coach generates real PCM without any phone. Delay is added once.',a
    }
    assert(frames.length>20);
    assert.equal(await deferVoice(w,ru,uk),true);
+   await w.page.evaluate(()=>{
+     window.previousCoach=trainer;
+     const adjust=window.homecatSetDelay;
+     window.homecatSetDelay=(...args)=>{window.lastTiming=args;return adjust(...args)};
+   });
+   const tuned={...uk,delay:240,settings:{...uk.settings,syncDelay:'off'}};
+   assert.equal(await needsRestart(w,ru,tuned),false);
+   assert.deepEqual(await w.inspect(tuned,63),{ok:true,voice:'irina',actualDelay:195});
+   assert.deepEqual(await w.page.evaluate(()=>window.lastTiming),[240,false,63]);
+   assert.equal(await w.page.evaluate(()=>trainer===window.previousCoach),true);
+   for(let n=210;n<=240;n+=15)assert.equal((await w.inspect(tuned)).actualDelay,n);
+   for(let n=225;n>=0;n-=15)assert.equal((await w.inspect({...tuned,delay:0})).actualDelay,n);
+   for(let n=15;n<=450;n+=15)assert.equal((await w.inspect({...tuned,delay:450})).actualDelay,n);
    assert.equal(await deferVoice(w,ru,{...uk,enabled:false}),false);
    assert.equal(await deferVoice(w,ru,{...uk,settings:{...uk.settings,coach:'0'}}),false);
    start=null;
@@ -80,7 +126,7 @@ test('Server coach generates real PCM without any phone. Delay is added once.',a
    assert.equal(await deferVoice(w,ru,uk),false);
    await w.context.close();
    const changed=await openCoach(browser,cfg,uk,()=>{});
-   assert.deepEqual(await changed.inspect(),{ok:true,voice:'irina_uk'});
+   assert.deepEqual(await changed.inspect(),{ok:true,voice:'irina_uk',actualDelay:180});
    assert.equal(await changed.page.inputValue('#speechLanguage'),'uk');
  }finally{await browser.close();sock.close();httpd.close()}
 });

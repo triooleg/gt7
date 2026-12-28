@@ -2,6 +2,13 @@
 
 Голосовой помощник для Gran Turismo 7. PS5 передаёт состояние машины, минисервер записывает заезд и готовит голос, момент воспроизведения подсказок определяет активный клиент на телефоне или минисервере. Управление остаётся у пилота.
 
+## 1.40.0 · Поправка Discord и анализ
+
+- Поток измерений проходит через AudioPump в discord-bot/live.cjs, runner/runner.cjs и RadioRoad.sync в web/road.js. Пульт web/discord.js меняет параметры через discord_control.py. Проверки в test-engineer40.cjs и тестах Discord.
+- web/coach.js разделяет измерения реакции на пять действий. web/app.js отменяет устаревшие команды до старта звука. RadioRoad.forecast и engineer.py дают прогноз по оставшейся части эталона.
+- corner_advice.py читает совместимые lap_reviews и формирует training_plan. web/corner-view.js и история кругов показывают цель. Изменения схемы SQLite нет.
+- web/strategy-live.js проверяет дефицит топлива, race_position.py обрабатывает подтверждённое изменение места на последнем круге.
+
 ## 1.39.2 · Автомобиль и трасса
 
 adaptive.choose сверяет идентификатор автомобиля, конфигурацию и траекторию. server.py возвращает контекст тренировки через sid, lid, car и trackId. optimal.build дополнительно проверяет конфигурацию и направление по lap_meta. web/app.js и web/approach.js отбрасывают устаревшие подсказки при смене контекста. Регрессии в test_adaptive.py, test_review_api.py, test_optimal.py и test-portrait.cjs.

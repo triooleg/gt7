@@ -21,6 +21,7 @@ class PedalTests(unittest.TestCase):
             self.assertEqual((p["release_rate"], p["rise_rate"]), (-200, 100))
             self.assertEqual((p["delay_ms"], p["overlap_ms"]), (450, 0))
             self.assertEqual((p["brake_m"], p["gas_m"]), (403., 435.))
+            self.assertEqual((p["taper_m"], p["release_m"]), (415., 423.75))
             self.assertLessEqual(len(p["trace"]), 80)
             self.assertEqual(p["trace"][0], [400, 0, 0])
             self.assertEqual(p["trace"][-1], [475, 100, 0])
@@ -39,7 +40,7 @@ class PedalTests(unittest.TestCase):
             p["brake"] *= .65
             p["gas"] *= .6
         p = measure(data)
-        for k in ("release_ms", "rise_ms", "release_rate", "rise_rate"):
+        for k in ("release_ms", "rise_ms", "release_rate", "rise_rate", "taper_m"):
             self.assertIsNone(p[k])
 
     def test_partial_touch_before_full_ramp(self):

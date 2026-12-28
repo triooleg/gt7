@@ -568,6 +568,8 @@ class Engineer:
             if 0 <= k < len(ref) - 1
         )
         p.update(match=s, delta=delta, offset=offset)
+        if abs(offset) <= 5 and .3 * ref[-1]["s"] <= s < ref[-1]["s"] and not p.get("pitActive"):
+            p["projectedMs"] = round(ref[-1]["t"] * 1000) + delta
         return s
 
     def coach(self, p, s):

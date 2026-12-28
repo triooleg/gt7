@@ -16,7 +16,17 @@ class AudioPump {
   }
   reset(){
     this.queue=[];this.next=0;this.tail=0;
+    this.residence=[];
     this.sent=0;this.dropped=0;
+  }
+  lag(connection,now){
+    // The receiving console buffer is not observable. Only estimate changes
+    // on our leg of the voice connection, never the absolute time at the TV.
+    const ping=connection?.ping;
+    const rtt=Number.isFinite(ping?.udp)&&ping.udp>0?ping.udp:ping?.ws;
+    const fresh=this.residence.filter(f=>now-f.at<12000).map(f=>f.ms).sort((a,b)=>a-b);
+    if(fresh.length<5||!Number.isFinite(rtt)||rtt<0||rtt>1000)return null;
+    return Math.round(rtt/2+fresh[fresh.length>>1]);
   }
   close(){this.reset();this.encoder.delete()}
   push(frame,now){
@@ -27,10 +37,12 @@ class AudioPump {
   step(connection,now){
     if(now<this.next)return;
     while(this.queue.length&&now-this.queue[0].now>80){this.queue.shift();this.dropped++}
-    const sample=this.queue.shift()?.frame;
+    const chunk=this.queue.shift(),sample=chunk?.frame;
     if(sample&&!sample.equals(empty)){
       this.tail=5;
       if(!connection.playOpusPacket(this.encoder.encode(sample,960)))throw Error('voice');
+      this.residence.push({at:now,ms:now-chunk.now});
+      if(this.residence.length>51)this.residence.shift();
       this.sent++;
     }else if(this.tail){
       if(!connection.playOpusPacket(silence))throw Error('silence');
@@ -128,7 +140,8 @@ function startRelay(client,owner,channel,secret,busy,port=8099){
   const server=new WebSocketServer({port,maxPayload:2048,perMessageDeflate:false});
   let runner;
   function report(status){
-    if(runner?.readyState===WebSocket.OPEN)runner.send(JSON.stringify({status}));
+    const lagMs=status==='live'?live.pump?.lag(live.connection,performance.now())??null:null;
+    if(runner?.readyState===WebSocket.OPEN)runner.send(JSON.stringify({status,lagMs}));
   }
   const live=new Live(client,owner,channel,busy,report);
   const check=()=>live.check();

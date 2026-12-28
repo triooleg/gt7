@@ -13,7 +13,7 @@ from aiohttp import web
 _SWITCH = ("on", "off")
 _OPTIONS = {
     "coach": ("0", "1"),
-    "coachProgress": _SWITCH, "autoReaction": _SWITCH,
+    "coachProgress": _SWITCH, "autoReaction": _SWITCH, "syncDelay": _SWITCH,
     "hc80.radioEffect": _SWITCH, "hc80.radioBeep": _SWITCH,
     "important": ("true", "false"), "hc80.heatVoice.v1": ("true", "false"),
     "hc80.corners.v1": _SWITCH,
@@ -68,6 +68,7 @@ class DiscordControl:
         self.test_id = 0
         self.last = -float("inf")
         self.status, self.voice = "off", ""
+        self.actual_delay = None
         self.cue = None
         self.config = dict(enabled=False, delay=180, settings={}, revision=0)
         try:
@@ -103,7 +104,8 @@ class DiscordControl:
         status = self.status if online else "error"
         return dict(self.config, testId=self.test_id, online=online,
                     status=status if self.config["enabled"] else "off",
-                    voice=self.voice if online else "")
+                    voice=self.voice if online else "",
+                    actualDelay=self.actual_delay if self.config["enabled"] and status=="live" else None)
 
     def mark_cue(self, f, key, lap, zone, seq):
         if (not f or not f.get("sid") or not f.get("lid") or f.get("finished")
@@ -127,18 +129,21 @@ class DiscordControl:
         if not isinstance(msg, dict):
             raise web.HTTPBadRequest()
         if relay:
-            if set(msg) != {"status", "voice"}:
+            if set(msg) not in ({"status", "voice"}, {"status", "voice", "actualDelay"}):
                 raise web.HTTPForbidden()
             if (msg["status"] not in ("off", "waiting", "connecting", "live", "error")
+                    or "actualDelay" in msg and (type(msg["actualDelay"]) is not int
+                                                 or not 0 <= msg["actualDelay"] <= 450)
                     or not isinstance(msg["voice"], str)
                     or msg["voice"] and msg["voice"] not in self.voices):
                 raise web.HTTPBadRequest()
             self.status, self.voice = msg["status"], msg["voice"]
+            self.actual_delay = msg.get("actualDelay")
             if self.status != "live":
                 self.cue = None
             self.last = time.monotonic()
             return
-        if "status" in msg or "voice" in msg:
+        if "status" in msg or "voice" in msg or "actualDelay" in msg:
             raise web.HTTPForbidden()
         async with self.lock:
             if set(msg) == {"test"} and msg["test"] is True:
@@ -146,7 +151,15 @@ class DiscordControl:
                     raise web.HTTPConflict()
                 self.test_id += 1
                 return
-            if set(msg) == {"engineerVoice"}:
+            if msg and msg.keys() <= {"delay", "syncDelay"}:
+                if not self.config["enabled"]:
+                    raise web.HTTPConflict()
+                cfg = dict(self.config, delay=msg.get("delay", self.config["delay"]))
+                if "syncDelay" in msg:
+                    cfg["settings"] = dict(cfg["settings"], syncDelay=msg["syncDelay"])
+                if not self.valid(cfg):
+                    raise web.HTTPBadRequest()
+            elif set(msg) == {"engineerVoice"}:
                 if not self.config["enabled"]:
                     raise web.HTTPConflict()
                 if not valid_setting("engineerVoice", msg["engineerVoice"], self.voices):
@@ -160,11 +173,16 @@ class DiscordControl:
             else:
                 raise web.HTTPBadRequest()
             if cfg != self.config:
+                # Timing updates leave the live player and its visual cue intact.
+                keep_live = (cfg["enabled"] and self.config["enabled"] and
+                             dict(cfg["settings"], syncDelay=None) ==
+                             dict(self.config["settings"], syncDelay=None))
                 cfg["revision"] += 1
                 await asyncio.to_thread(save, self.path, cfg)
                 self.config = cfg
-                self.cue = None
-                self.status = "connecting" if cfg["enabled"] else "off"
+                if not keep_live:
+                    self.cue = self.actual_delay = None
+                    self.status = "connecting" if cfg["enabled"] else "off"
 
     async def control(self, request):
         if request.method == "POST":

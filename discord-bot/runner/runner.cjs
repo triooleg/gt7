@@ -57,6 +57,7 @@ async function openCoach(browser,cfg,c,onFrame){
       if(location.origin!==origin)return;
       window.homecatRelay=true;
       window.homecatDelay=delay;
+      window.homecatSyncDelay=settings.syncDelay!=='off';
       for(const [key,val] of Object.entries(settings))localStorage.setItem(key,val);
       localStorage.setItem('hc80.backgroundVoice','off');
     },{settings:c.settings,delay:c.delay,origin:cfg.origin});
@@ -87,31 +88,46 @@ async function openCoach(browser,cfg,c,onFrame){
     },{tap:fs.readFileSync(__dirname+'/tap.cjs','utf8'),coach:c.settings.coach==='1'});
     return {
       context,page,
-      async inspect(){
+      async inspect(target=c,lagMs=null){
         if(Date.now()-lastAudio>4000)throw Error('audio stalled');
-        return page.evaluate(()=>({
-          voice:selector.value,
-          ok:enabled&&!blocked&&ctx.state==='running'&&ws?.readyState===1&&(state!=='running'||performance.now()-last<3000)
-        }));
+        return page.evaluate(({delay,auto,lagMs})=>{
+          const effective=window.homecatSetDelay(delay,auto,lagMs);
+          return {
+            voice:selector.value,actualDelay:Math.round(effective),
+            ok:enabled&&!blocked&&ctx.state==='running'&&ws?.readyState===1&&
+              Number.isFinite(effective)&&effective>=0&&effective<=450&&(state!=='running'||performance.now()-last<3000)
+          };
+        },{delay:target.delay,auto:target.settings.syncDelay!=='off',lagMs});
       },
       test:()=>page.evaluate(async()=>{await check()})
     };
   }catch(e){await context.close().catch(()=>{});throw e}
 }
 
-function link(secret){
-  const ws=new WebSocket('ws://127.0.0.1:18099',{handshakeTimeout:3000,maxPayload:1024});
-  let last=Date.now(),state=null;
+function link(secret,port=18099){
+  const ws=new WebSocket('ws://127.0.0.1:'+port,{handshakeTimeout:3000,maxPayload:1024});
+  let last=Date.now(),state=null,lagMs=null;
   const send=obj=>ws.send(JSON.stringify(obj));
   ws.on('open',()=>send({secret}));
   ws.on('error',()=>ws.terminate());
   ws.on('message',buf=>{
-    try{state=JSON.parse(buf).status;last=Date.now()}catch{ws.terminate()}
+    try{
+      const msg=JSON.parse(buf);
+      state=msg.status;last=Date.now();
+      lagMs=state==='live'&&Number.isFinite(msg.lagMs)?msg.lagMs:null;
+    }catch{ws.terminate()}
   });
   return {
     status(){
       if(ws.readyState>=2||Date.now()-last>4000)throw Error('bot unavailable');
       return state;
+    },
+    // Bot reports once a second. Do not count the same measurement twice
+    // when the settings loop polls the browser every 600 ms.
+    lag(){
+      const sample=Date.now()-last<1500?lagMs:null;
+      lagMs=null;
+      return sample;
     },
     send,close:()=>ws.terminate(),
     write(data){
@@ -122,15 +138,26 @@ function link(secret){
 
 // A voice change reloads the coach and its audio buffers. Keep the current
 // coach through the lap, even if the phone locks after submitting the change.
+function compatible(previous,next){
+  if(!previous?.enabled||!next.enabled)return false;
+  const {engineerVoice,syncDelay,...before}=previous.settings;
+  const {engineerVoice:requested,syncDelay:auto,...after}=next.settings;
+  return isDeepStrictEqual(before,after);
+}
 async function deferVoice(worker,previous,next){
-  if(!worker||!previous?.enabled||!next.enabled||previous.delay!==next.delay)return false;
-  const {engineerVoice,...before}=previous.settings;
-  const {engineerVoice:requested,...after}=next.settings;
-  if(!isDeepStrictEqual(before,after))return false;
+  if(!worker||!compatible(previous,next)||previous.settings.engineerVoice===next.settings.engineerVoice)return false;
   return worker.page.evaluate(()=>{
     const parked=radioFrame?.lap===0&&radioFrame.total===0&&radioFrame.speed===0;
     return state==='stale'||(state==='running'&&!parked&&!radioFrame?.finished);
   });
+}
+
+// Delay changes are consumed on the next inspection, even while another
+// voice is waiting for a pause. Keep comparing against the actual voice.
+async function needsRestart(worker,previous,next){
+  if(!compatible(previous,next))return true;
+  if(previous.settings.engineerVoice===next.settings.engineerVoice)return false;
+  return !await deferVoice(worker,previous,next);
 }
 
 async function run(cfg){
@@ -149,7 +176,7 @@ async function run(cfg){
     for(;;){
       heartbeat=Date.now();
       const c=await control(cfg);
-      if((active!==c.enabled||revision!==c.revision)&&!(await deferVoice(worker,applied,c))){
+      if((active!==c.enabled||revision!==c.revision)&&await needsRestart(worker,applied,c)){
         applied=c;
         active=c.enabled;revision=c.revision;testId=c.testId;
         bot.send({enabled:active});
@@ -157,7 +184,7 @@ async function run(cfg){
         await close();
         attempt=0;
       }
-      let status=active?bot.status():'off',voice='';
+      let status=active?bot.status():'off',voice='',actualDelay;
       if(status!=='live'){
         if(browser)await close();
         testId=c.testId;
@@ -176,14 +203,15 @@ async function run(cfg){
           }).finally(()=>{opening=null});
         }
       }else{
-        const check=await worker.inspect();
+        const check=await worker.inspect(c,bot.lag());
         if(!check.ok)throw Error('telemetry');
         ready=true;
         voice=check.voice;
+        actualDelay=check.actualDelay;
         if(c.testId!==testId){testId=c.testId;await worker.test()}
       }
       if(status!==reported){console.log('Discord',status);reported=status}
-      await control(cfg,{status,voice});
+      await control(cfg,{status,voice,actualDelay});
       await sleep(600);
     }
   }finally{bot.close();await close();clearInterval(watchdog)}
@@ -212,4 +240,4 @@ if(require.main===module){
     try{await run(cfg)}catch{console.error('Relay reconnect');await sleep(2500)}
   }})();
 }
-module.exports={control,openCoach,launch,probe,link,deferVoice};
+module.exports={control,openCoach,launch,probe,link,deferVoice,needsRestart};

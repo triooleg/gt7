@@ -28,6 +28,11 @@ def phrase(key, value, uk, add=None):
         whole = int(n)
         def form(forms):
             return forms[2] if 11 <= whole % 100 <= 14 else forms[0] if whole % 10 == 1 else forms[1] if 2 <= whole % 10 <= 4 else forms[2]
+        if key == "forecast":
+            whole, seconds = divmod(round(n * 10), 600)
+            unit = form(("хвилина","хвилини","хвилин") if uk else ("минута","минуты","минут"))
+            prefix = f"{whole} {unit} " if whole else ""
+            return text.replace("{n}", prefix + _spoken_number(seconds / 10, uk))
         litres = form(("літр","літри","літрів") if uk else ("литр","литра","литров"))
         percent = form(("відсоток","відсотки","відсотків") if uk else ("процент","процента","процентов"))
         if not n.is_integer():

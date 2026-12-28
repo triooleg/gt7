@@ -7,7 +7,7 @@
   const value=id=>q(id).value,flag=id=>q(id).checked?'on':'off';
   const settings={coach:coach?'1':'0',engineerVoice:value('engineerVoice'),
    volume:value('volume'),rate:value('rate'),important:String(q('important').checked),
-   coachProgress:flag('coachProgress'),autoReaction:flag('autoReaction'),
+   coachProgress:flag('coachProgress'),autoReaction:flag('autoReaction'),syncDelay:flag('discordSyncDelay'),
    trimBrake:value('trimBrake'),trimGas:value('trimGas'),
    'hc80.radioEffect':flag('radioEffect'),'hc80.radioBeep':flag('radioBeep'),
    'hc80.corners.v1':flag('cornerEnabled'),'hc80.corners.v1.input':value('cornerInput'),
@@ -31,6 +31,14 @@
  const q=id=>document.getElementById(id);
  const box=q('discordControl'),apply=q('discordApply'),stop=q('discordStop'),testButton=q('discordTest');
  const coachChoice=q('discordCoach'),delay=q('discordDelay'),note=q('discordNotice');
+ delay.insertAdjacentHTML('afterend',`
+  <div class="discordSteps">
+   <button type="button" id="discordEarlier"></button>
+   <button type="button" id="discordLater"></button>
+  </div>
+  <label><input type="checkbox" id="discordSyncDelay" checked><span id="discordSyncLabel"></span></label>
+  <p id="discordEffective" role="status"></p>`);
+ const earlier=q('discordEarlier'),later=q('discordLater'),auto=q('discordSyncDelay'),effective=q('discordEffective');
  const voiceNote=document.createElement('p');
  voiceNote.setAttribute('role','status');
  voiceNote.setAttribute('translate','no');
@@ -48,6 +56,9 @@
  #discordControl label[for]{justify-content:space-between;min-height:24px}
  #discordControl label span{color:#ecf2f8}
  #discordControl #discordDelay{width:100%;accent-color:var(--lime)}
+ #discordControl .discordSteps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #discordControl .discordSteps button{font-size:14px;padding:6px 2px;white-space:normal}
+ #discordControl #discordEffective{font-size:14px;color:var(--lime)}
  #discordControl button{min-height:44px;width:100%}
  #discordControl #discordApply{background:var(--lime);color:#10150a}
  #discordControl button:disabled{opacity:.48}
@@ -70,6 +81,7 @@
  });
  let state=null,editing=false,busy=false,loadingState=false,failed=false,notice='',serial=0;
  let pendingVoice='',names={},ukVoices=[];
+ let tuning={},debounce=0;
  const switching=()=>!!(state?.enabled&&state.settings?.engineerVoice&&state.voice&&state.voice!==state.settings.engineerVoice);
  const labelFor=id=>id&&[names[id]||id,ukVoices.includes(id)?'UK':'RU'].join(' · ');
  const active=()=>!!state?.enabled;
@@ -81,7 +93,7 @@
   q('discordBadge').textContent=w[key]||w.error;
   const voice=state?.voice||state?.settings?.engineerVoice;
   const label=labelFor(voice);
-  const current=on?[label,coach()?text('с тренером','з тренером'):text('без тренера','без тренера'),state.delay+' мс'].filter(Boolean).join(' · '):'';
+  const current=on?[label,coach()?text('с тренером','з тренером'):text('без тренера','без тренера')].filter(Boolean).join(' · '):'';
   const info=failed?w.failed:key==='live'?text('Минисервер передаёт звук. Телефон можно заблокировать.','Мінісервер передає звук. Телефон можна заблокувати.'):
    key==='error'||key==='offline'?text('Передача недоступна. Проверь бота и голосовой канал.','Передача недоступна. Перевір бота та голосовий канал.'):
    text('На PS5 войди в голосовой канал «Гоночный инженер» на сервере Homecat 80.',
@@ -94,14 +106,25 @@
   const status=[current,pending||info].filter(Boolean).join('. ');
   if(q('discordStatus').textContent!==status)q('discordStatus').textContent=status;
   q('discordCoachLabel').textContent=text('Тренер в Discord','Тренер у Discord');
-  q('discordDelayLabel').textContent=text('Компенсация задержки','Компенсація затримки');
-  q('discordHelp').textContent=text('180 мс — начальная оценка. Больше — команды раньше. Язык голоса и голос передаются автоматически. Во время заезда смена ждёт паузы или финиша. Для остальных настроек нажми «Применить настройки».',
-    '180 мс — початкова оцінка. Більше — команди раніше. Мова голосу та голос передаються автоматично. Під час заїзду зміна чекає паузи або фінішу. Для решти налаштувань натисни «Застосувати налаштування».');
+  q('discordDelayLabel').textContent=text('Базовая задержка','Базова затримка');
+  q('discordSyncLabel').textContent=text('Автокоррекция задержки','Автокорекція затримки');
+  earlier.textContent=text('Раньше +30 мс','Раніше +30 мс');
+  later.textContent=text('Позже −30 мс','Пізніше −30 мс');
+  const applied=on&&key==='live'&&Number.isInteger(state.actualDelay);
+  const actual=applied?text('Применено ','Застосовано ')+state.actualDelay+' мс':
+    on?text('Жду подтверждения от минисервера','Чекаю підтвердження від мінісервера'):'';
+  if(effective.textContent!==actual)effective.textContent=actual;
+  effective.hidden=!on;
+  q('discordHelp').textContent=text('Команды запаздывают? Нажми «Раньше». Если спешат — «Позже». Начни со 180 мс. Автокоррекция учитывает изменения задержки связи относительно базы. В Discord обе настройки действуют без перезапуска. Голос сменится в паузе или на финише. Для остальных настроек нажми «Применить настройки».',
+    'Команди запізнюються? Натисни «Раніше». Якщо поспішають — «Пізніше». Почни зі 180 мс. Автокорекція враховує зміни затримки зв’язку відносно бази. У Discord обидва параметри діють без перезапуску. Голос зміниться на паузі або фініші. Для решти налаштувань натисни «Застосувати налаштування».');
   apply.textContent=on?text('Применить настройки','Застосувати налаштування'):text('Включить Discord','Увімкнути Discord');
   stop.textContent=text('Отключить Discord · На телефон','Вимкнути Discord · На телефон');
   testButton.textContent=text('Проверить голос в Discord','Перевірити голос у Discord');
   stop.hidden=testButton.hidden=!on;
-  stop.disabled=delay.disabled=coachChoice.disabled=busy;
+  stop.disabled=coachChoice.disabled=busy;
+  auto.disabled=delay.disabled=!state||(!on&&busy);
+  earlier.disabled=delay.disabled||+delay.value>=450;
+  later.disabled=delay.disabled||+delay.value<=0;
   apply.disabled=busy||!state;
   testButton.disabled=busy||failed||switching()||!state?.online||key!=='live';
   q('discordMs').value=delay.value+' мс';
@@ -115,9 +138,10 @@
     state.online!==data.online||state.settings?.coach!==data.settings?.coach;
   if(state&&state.revision!==data.revision)notice='';
   state=data;failed=false;
-  if(!editing){
-   delay.value=String(data.delay);
-   coachChoice.checked=data.settings?.coach!=='0';
+  if(!editing)coachChoice.checked=data.settings?.coach!=='0';
+  if(active()||!editing){
+   if(!('delay' in tuning))delay.value=String(data.delay);
+   if(!('syncDelay' in tuning))auto.checked=data.settings?.syncDelay!=='off';
   }
   if(active()){
    if(trainer||loading)disableCoach();
@@ -150,6 +174,7 @@
     const voice=pendingVoice;pendingVoice='';
     selectVoice(voice);
    }
+   flushTiming();
   }
  }
  function open(){
@@ -181,7 +206,31 @@
  };
  stop.onclick=()=>request({enabled:false},'stopped');
  testButton.onclick=test;
- delay.oninput=coachChoice.onchange=()=>{editing=true;notice='';render()};
+ function flushTiming(){
+  if(busy||debounce||!Object.keys(tuning).length)return;
+  const body=tuning;tuning={};
+  if(active())request(body,'applied');
+ }
+ function adjust(delta,wait=0){
+  notice='';
+  if(!active()){editing=true;render();return}
+  Object.assign(tuning,delta);
+  clearTimeout(debounce);
+  debounce=wait?setTimeout(()=>{debounce=0;flushTiming()},wait):0;
+  render();flushTiming();
+ }
+ function step(ms){
+  delay.value=String(Math.min(450,Math.max(0,+delay.value+ms)));
+  adjust({delay:+delay.value});
+ }
+ earlier.onclick=()=>step(30);
+ later.onclick=()=>step(-30);
+ delay.oninput=()=>adjust({delay:+delay.value},180);
+ delay.onchange=()=>{
+  if('delay' in tuning||!busy&&+delay.value!==state?.delay)adjust({delay:+delay.value});
+ };
+ auto.onchange=()=>adjust({syncDelay:auto.checked?'on':'off'});
+ coachChoice.onchange=()=>{editing=true;notice='';render()};
  box.ontoggle=()=>{if(box.open)request()};
  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  const dialog=q('raceSettings');
@@ -192,6 +241,7 @@
  for(const type of ['pageshow','online'])window.addEventListener(type,()=>request());
  document.addEventListener('visibilitychange',()=>request());
  setInterval(()=>request(),4000);
+ setInterval(()=>{if(box.open&&active()&&state.status==='live')request()},1000);
  box.hidden=false;
  render();request();
 })();

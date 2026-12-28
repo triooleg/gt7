@@ -447,7 +447,7 @@ async function speak(e,test=false){
   const timing=telemetry.audio(e,start,wait);
   current.began=performance.now();
   if(e.cue){
-   if(volume.gain.value>0)trainer?.driver?.heard(e.cue,e.mono+e.age+wait+(performance.now()-start)/1000+relayDelay());
+   if(volume.gain.value>0)trainer?.driver?.heard(e.cue,e.mono+e.age+wait+(performance.now()-start)/1000+relayDelay(),radioFrame);
    const c=e.cue,ms=x=>Math.round(x*1000);
    send(['cue',c.key,c.lap,c.zone,e.seq,ms(c.target),ms(c.lead),ms(e.age),ms(wait)].join(':'));
   }
@@ -613,6 +613,15 @@ function frame(m){
  compounds.frame(m);pitPanel.frame(m);m.serviceSummary=pitPanel.summary();
  if(guideSound&&(m.pitStop?.active||f.finished||f.car!==guide?.car))cancel(true,'session');
  radioFrame=f;
+ // A fresh pedal sample can invalidate a scheduled Web Audio start.
+ // Never cut a command once its first syllable has started.
+ if(node&&current?.cue&&ctx.currentTime<current.audioStart&&
+    ['gas','quick','full'].includes(current.cue.key)){
+   const full=current.cue.key==='full';
+   if(f.gas>=(full?95:10))cancel(true,'gas');
+   else if(f.brake>=(full?10:60))cancel(true,'brake');
+   else if(trainer?.driver?.enabled&&trainer.driver.gripBlocked(f))cancel(true,'slip');
+ }
  updateCoach(m,f,clock&&f.mono?age/1000:Infinity);
  if(m.relayCue||relayBanner&&!relayBanner.hidden)showRelayCue(m,f,age);
  if((current?.kind==='position'&&(f.brake>2||f.gridPosition!==current.position||trainer&&!trainer.locked))||
@@ -632,6 +641,7 @@ function frame(m){
  primeFuel();
  if(outdated(current))cancel(true,'session');
  reviewFrame(m,f,age);
+ forecastFrame(m,f,age);
  if(reviewing?.lid===f.lid&&reviewing?.surface===weather.surface&&reviewing?.ref===guide?.reference)
   m.lossZone=reviewing?.lossZone;
  m.economy=economyCoach.snapshot();
@@ -765,6 +775,10 @@ $('history').onclick=async()=>{
    div.replaceChildren();
    for(const lap of await get('sessions/'+s.id+'/laps')){if(lap.reason==='postfinish')continue;
     const p=document.createElement('button');p.onclick=()=>replayLap(lap.id);p.textContent='Круг '+lap.lap+' · '+(lap.ms?fmt(lap.ms):'≈ '+fmt(lap.estimate))+' · '+({candidate:'Не проверено игрой',partial:'Неполный',open:'На трассе',postfinish:'После финиша',outside:'Выезд завершён',gap:'Разрыв',pause:'Пауза',pit:'Пит-лейн',interrupted:'Прерван'}[lap.reason]||lap.reason);div.append(p);
+    if(lap.training_plan){
+     const note=document.createElement('p');
+     note.textContent=CornerView.planText(lap.training_plan);div.append(note);
+    }
     for(const item of lap.stops||[]){
      const panel=document.createElement('section');panel.className='serviceRecord';
      const record=createPitPanel(panel);record.frame(item);div.append(panel);
@@ -1068,6 +1082,13 @@ function pulseBuffer(step){
  return clips[step]=buffer;
 }
 // The phone's audio trim and driver reaction are independent of Discord transport.
+if(window.homecatRelay){
+ const compensate=RadioRoad.sync(window.homecatDelay);
+ window.homecatSetDelay=(ms,auto,lagMs)=>{
+  window.homecatSyncDelay=auto;
+  return window.homecatDelay=compensate(ms,auto,lagMs);
+ };
+}
 function relayDelay(){return window.homecatRelay?Math.max(0,Math.min(450,Number(window.homecatDelay)||0))/1000:0}
 function updateCoach(m,f,age){
  if(!trainer)return;
@@ -1090,14 +1111,17 @@ function updateCoach(m,f,age){
  d.tyreChange(m.stint?.setId);
  if(m.pitStop?.active)d.clearTrials();
  d.gripLoss=m.stint?.loss||0;
+ if(d.surface!==weather.surface)d.clearTrials();
  d.surface=weather.surface;
  const correction=key=>autoReaction.checked?d.correction(key):0;
  const lead={autoGas:autoReaction.checked,brake:.48+$('trimBrake').value/1000+correction('brake'),gas:.55+$('trimGas').value/1000+correction('gas'),full:.55+$('trimGas').value/1000+correction('full')};
+ for(const key of ['soft','release'])lead[key]=.48+$('trimBrake').value/1000+correction(key);
  if(window.homecatRelay){
    lead.transport=relayDelay();
-   for(const key of ['brake','gas','full'])lead[key]+=lead.transport;
+   for(const key of ['brake','soft','release','gas','full'])lead[key]+=lead.transport;
  }
- txt('adaptiveStatus',weather.status+(autoReaction.checked?' · замеров реакции '+d.reactions.brake.length+' / '+d.reactions.gas.length:'')+(f.t<d.slipUntil&&d.gripBlocked(f)?' · скольжение':''));
+ const counts=['brake','soft','release','gas','full'].map(k=>d.reactions[k]?.length||0);
+ txt('adaptiveStatus',weather.status+(autoReaction.checked?' · замеров реакции · тормоз / лёгкий / отпускание / газ / полный газ · '+counts.join(' / '):'')+(f.t<d.slipUntil&&d.gripBlocked(f)?' · скольжение':''));
  const summary=(d.progress?' · Скорость':' · Стабильность')+' · тормоз '+Math.round(lead.brake*1000)+' мс · газ '+Math.round(lead.gas*1000)+' мс · полный газ '+Math.round(lead.full*1000)+' мс';
  const waiting=f.finished?'Финиш':m.state!=='running'||!f.lid||m.source!=='live'?'Жду заезд':
   m.pitStop?.active?'Пит-стоп':learning===f.lid?'Жду полный круг':guide.car&&f.car!==guide.car?'Другая машина':
@@ -1242,6 +1266,23 @@ const refuelGuide=createRefuelGuide([pitPanel.refuel,fillSummary],call=>{
    meta:{revision,plan_id,release(){}},load:()=>audioBuffer(url,5000),
    valid:()=>strategyView.config()===cfg&&performance.now()-last<=180&&valid()});
 });
+let projected=null,forecastLap=null;
+function forecastFrame(m,f,age){
+ projected=m.source==='live'&&state==='running'?RadioRoad.forecast(f,trainer,age):null;
+ if(!projected)return;
+ const label='Прогноз круга · '+fmt(Math.round(projected/100)*100).slice(0,-2);
+ m.forecast=label;
+ const allowed=()=>cockpit.frequency()>0&&!$('important').checked&&weather.surface==='dry';
+ if(!trainer||forecastLap===f.lid||!allowed()||f.t<projected*.00055||lapReport||
+    raceUpdates.size||adviceQueue.length||performance.now()-lastRadio<cockpit.frequency()*1000||
+    !clearStraight(f,4))return;
+ const n=Math.round(projected/100)/10,owner=trainer;
+ const valid=()=>allowed()&&trainer===owner&&radioFrame?.lid===f.lid&&projected!=null&&
+   Math.abs(projected-n*1000)<350&&!lapReport&&!raceUpdates.size;
+ const url=api+'audio/answer'+voiceQuery()+'&'+new URLSearchParams({sid:f.sid,code:'forecast',n});
+ if(enqueueAdvice('forecast','engineer',label,f,valid,5000,()=>clearStraight(radioFrame,4),
+    {forecast:true,load:()=>audioBuffer(url,4500)})!==false)forecastLap=f.lid;
+}
 let reviewing=null;
 function reviewFrame(m,f,age){
  const fresh=m.source==='live'&&state==='running'&&age<=180&&f.lid;
@@ -1265,8 +1306,9 @@ function reviewFrame(m,f,age){
      if(r.input!==cornerView.input())return;
      cornerView.show(r);
      if(lap.end||r.surface!==weather.surface||r.mode!==lap.mode||r.reference!==guide.reference)return;
-     const worst=r.rows?.filter(row=>row.kind==='corner'&&row.loss_ms>0&&!row.reason&&row.quality>=.6&&!r.reason&&r.quality>=.6&&row.ms>0&&row.ref_ms>0)
-       .sort((a,b)=>b.loss_ms-a.loss_ms)[0];
+     const cost=row=>row.pair_loss_ms??row.loss_ms;
+     const worst=r.rows?.filter(row=>row.kind==='corner'&&cost(row)>0&&!row.reason&&row.quality>=.6&&!r.reason&&r.quality>=.6&&row.ms>0&&row.ref_ms>0)
+       .sort((a,b)=>cost(b)-cost(a))[0];
      Object.assign(lap,{lossZone:worst?.n,ref:r.reference,surface:r.surface});
      approach.load(r,lap,()=>valid()&&r.input===cornerView.input()&&r.surface===weather.surface&&guide.reference===r.reference);
    }catch{if(attempt<3)setTimeout(()=>request(attempt+1),1400)}
@@ -1341,7 +1383,7 @@ function playAdvice(m,f,age){
   for(const {buffer,mask} of a.options||[]){
    const seconds=buffer.duration/(+$('rate').value);
 
-   const longRadio=!a.urgent&&(corner||a.logKind==='question'||a.logKind==='strategy'||seconds>2);
+   const longRadio=!a.urgent&&(corner||a.meta?.forecast||a.logKind==='question'||a.logKind==='strategy'||seconds>2);
    if(!fitsRadio(seconds)||longRadio&&!clearStraight(f,seconds+speechGap))continue;
    if(a.ready&&!a.ready(seconds,mask))continue;
    adviceQueue.splice(adviceQueue.indexOf(a),1);

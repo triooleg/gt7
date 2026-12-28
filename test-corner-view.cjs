@@ -82,8 +82,10 @@ restored.update(f,trainer,'Трасса');
 const goal={n:1,lid:'one',median_ms:300,spread_ms:10,before_ms:5300,pair_ms:10400,
   gear:3,speed:110,source:'base',code:'brake_earlier',advice:'Начни тормозить чуть раньше.'};
 const show=(lid,a=5300,b=5100)=>restored.show({lid,sid:'s',reference:'r',surface:'dry',mode:'stable',config:'a',practice:goal,
-  rows:[{kind:'corner',quality:1,n:1,source:'base',ms:a},{ms:b,quality:1}]});
+  rows:[{kind:'corner',quality:1,n:1,source:'base',ms:a,pair_ms:a+b,pair_loss_ms:a+b-10400,
+    delta:{brake_m:6,gas_m:-2,exit_kmh:-3}},{ms:b,quality:1,kind:'straight'}]});
 show('one');
+assert.match(controls.Rows.innerHTML,/Торможение позже на 6,0 м.*Газ раньше на 2,0 м.*Выход −3,0/);
 assert.match(controls.Result.textContent,/0.*3/);
 assert.equal(restored.practice({sid:'s'},'wet','stable','r')?.n,undefined);
 assert.equal(restored.practice({sid:'s'},'dry','stable','r').n,1);

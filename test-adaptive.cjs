@@ -48,6 +48,29 @@ assert.equal(plan(),zone);
 assert.equal(driver.correction('brake'),0);
 console.log('Speed, water, slip, reaction, sectors and original guide OK');
 
+// A light brake and a release are different reactions. Use pressure loss
+// from the local peak, not zero pressure at the end of the corner.
+{
+ const d=new TrackGuide(g,true).driver;
+ for(let i=0;i<3;i++){
+   const t=i*3;
+   d.heard({key:'soft'},t);
+   d.observe({...f,mono:t+.3,brake:15});
+   d.heard({key:i?'release':'short'},t+1,{brake:70});
+   for(let j=0;j<=7;j++)d.observe({...f,mono:t+1+.1*j,brake:j===7?59:69});
+ }
+ assert.equal(d.correction('soft'),-.12);
+ assert.equal(d.correction('release'),.12);
+ assert.equal(d.correction('brake'),0);
+ d.heard({key:'release'},11,{brake:80});
+ d.observe({...f,mono:10.9,brake:40});
+ d.observe({...f,mono:11.5,brake:0});
+ assert.equal(d.reactions.release.length,3);
+ d.heard({key:'quick'},12);
+ d.observe({...f,mono:12.4,gas:70,brake:75});
+ assert.equal(d.reactions.gas.length,0);
+}
+
 // Rejoining from the pits must establish a fresh lock. A passing line can
 // retain a previous lock on approach, but cannot establish one on its own.
 const straight={...g,path:Array.from({length:221},(_,i)=>[i*2,0,0,i*.05,i*2,144])};
