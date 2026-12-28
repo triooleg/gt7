@@ -65,6 +65,26 @@ class GuardTests(unittest.TestCase):
 
 
 class StageTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt", "Windows CMD only")
+    def test_launcher_forwards_negative_wsl_failure(self):
+        # Exercise the actual batch control flow without entering a real distro.
+        with tempfile.TemporaryDirectory(prefix="Тест Apex ") as folder:
+            content = (ROOT / "Start-Windows.cmd").read_text(encoding="utf8")
+            call = '"%WSLEXE%" -d Ubuntu-24.04 --exec /bin/bash ./deploy/start-wsl.sh'
+            self.assertEqual(content.count(call), 1)
+            content = content.replace(call, '"%ComSpec%" /d /c exit -1')
+            content = content.replace('if not exist "%WSLEXE%" goto missing', 'rem stub WSL')
+            (Path(folder) / "Start-Windows.cmd").write_text(content, encoding="utf8")
+            result = subprocess.run([os.environ["ComSpec"], "/d", "/c", "Start-Windows.cmd"],
+                                    cwd=folder, stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(b"Ubuntu-24.04", result.stdout)
+
+    def test_temporary_containers_have_separate_labels(self):
+        for name in ("deploy/install.sh", "scripts/run-demo.sh", "scripts/test.sh"):
+            text = (ROOT / name).read_text(encoding="utf8")
+            self.assertIn("docker run --rm --label com.docker.compose.project=apex-temporary", text)
+
     def test_interrupted_download_and_build(self):
         shell = Path("C:/Program Files/Git/usr/bin/sh.exe") if os.name == "nt" else Path("/bin/sh")
         if not shell.exists():
