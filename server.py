@@ -724,15 +724,17 @@ class Race(asyncio.DatagramProtocol):
             result = await asyncio.to_thread(self.identify, row)
         elif path.endswith("/laps"):
             result = await asyncio.to_thread(
-                rows, "SELECT l.*,json_extract(r.data,'$.training_plan') AS training_plan FROM laps l "
+                rows, "SELECT l.*,json_extract(r.data,'$.training_plan') AS training_plan, "
+                      "json_extract(r.data,'$.chains') AS chains FROM laps l "
                       "LEFT JOIN lap_reviews r ON r.lid=l.id WHERE l.sid=? ORDER BY l.rowid", (key,)
             )
             stops = await asyncio.to_thread(
                 rows, "SELECT data FROM events WHERE sid=? AND id GLOB 'pit-*' ORDER BY rowid", (key,))
             for lap in result:
-                plan = lap.pop("training_plan", None)
-                if plan:
-                    lap["training_plan"] = json.loads(plan)
+                for field in ("training_plan", "chains"):
+                    value = lap.pop(field, None)
+                    if value:
+                        lap[field] = json.loads(value)
             by_lap = {lap["lap"]: lap for lap in result}
             for item in stops:
                 event = json.loads(item["data"])

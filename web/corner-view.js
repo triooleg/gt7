@@ -258,6 +258,8 @@ window.CornerView=(()=>{
       const baseline=report.mode==='stable'?'Полный эталон':'Теоретический круг';
       q('Totals').textContent='Фактически · '+time(report.actual_ms)+'\n'+baseline+' · '+time(report.total_ms)+
         '\nРазница · '+seconds(report.loss_ms)+'\nПотери · '+seconds(sum)+' (оценка по участкам)';
+      for(const c of report.chains||[])q('Totals').textContent+='\nСвязка '+c.first+'–'+c.last+
+        ' · '+time(c.actual_ms)+' · Δ '+seconds(c.loss_ms);
       if(report.training_plan)q('Totals').textContent+='\n'+planText(report.training_plan);
       if(report.memory_count>0)q('Totals').textContent+='\nИз истории · '+report.memory_count;
       const sorted=list.map((r,i)=>({r,i}));

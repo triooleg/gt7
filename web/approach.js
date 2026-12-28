@@ -126,8 +126,11 @@ const Approach = (() => {
       let tip='';
       if(row){
         if(left<=15.5){
-          const sign=row.loss_ms>0?'+':row.loss_ms<0?'−':'';
-          m.turnTime=(row.approx?'≈ ':'')+seconds(row.ms)+' · Δ '+sign+seconds(Math.abs(row.loss_ms));
+          const chain=match&&report.r.chains?.find(c=>c.first<=z.n&&z.n<=c.last);
+          const diff=chain?chain.loss_ms:row.loss_ms;
+          const sign=diff>0?'+':diff<0?'−':'';
+          if(Number.isFinite(diff))m.turnTime=(chain?'Связка '+chain.first+'–'+chain.last+' · ':row.approx?'≈ ':'')+
+            seconds(chain?chain.actual_ms:row.ms)+' · Δ '+sign+seconds(Math.abs(diff));
         }
         // Only the server can confirm a recurring problem. Never infer a later
         // brake or earlier throttle from a time loss alone.

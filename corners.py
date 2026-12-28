@@ -170,9 +170,11 @@ def _review(db, lid, guide, ideal, result):
     fast = _fast(path)
     number = max(z["n"] for z in zones)
     rows, elapsed = [], 0
+    starts = []
     source = run = None
     for i, zone in enumerate(zones):
         left, right = station(cuts[i]), station(cuts[i+1])
+        starts.append(len(rows))
         part = sections[i] if sections else None
         if part and (part["start"] != cuts[i] or part["end"] != cuts[i+1] or part["n"] != zone["n"]):
             return result
@@ -229,5 +231,22 @@ def _review(db, lid, guide, ideal, result):
                              reason=reason, loss_ms=loss_ms(t0-r0, t1-r1),
                              actual=observed, ref=expected))
         elapsed += duration
+    # Use exactly the same cuts as the optimiser, including acceleration
+    # after the last apex. Keep the breakdown without counting it twice.
+    starts.append(len(rows))
+    if sections and ideal.get("chains"):
+        result["chains"] = []
+        for group in ideal["chains"]:
+            a, b = group["first"], group["last"]
+            block = rows[starts[a-1]:starts[b]]
+            if len({r["source"] for r in block}) != 1:
+                return result
+            valid = all(not r["reason"] and r["quality"] >= .6 for r in block)
+            measured = sum(r["ms"] for r in block) if valid else None
+            diff = measured-group["ms"] if valid else None
+            result["chains"].append(dict(group, actual_ms=measured, loss_ms=diff))
+            for r in block:
+                if r["kind"] == "corner":
+                    r.update(chain_loss_ms=diff, chain_first=a, chain_last=b)
     return dict(result, rows=rows, total_ms=total, loss_ms=actual.ms-total, reason=None,
                 quality=round(sum(r["quality"]*r["ms"] for r in rows)/actual.ms, 2))

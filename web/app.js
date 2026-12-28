@@ -775,6 +775,11 @@ $('history').onclick=async()=>{
    div.replaceChildren();
    for(const lap of await get('sessions/'+s.id+'/laps')){if(lap.reason==='postfinish')continue;
     const p=document.createElement('button');p.onclick=()=>replayLap(lap.id);p.textContent='Круг '+lap.lap+' · '+(lap.ms?fmt(lap.ms):'≈ '+fmt(lap.estimate))+' · '+({candidate:'Не проверено игрой',partial:'Неполный',open:'На трассе',postfinish:'После финиша',outside:'Выезд завершён',gap:'Разрыв',pause:'Пауза',pit:'Пит-лейн',interrupted:'Прерван'}[lap.reason]||lap.reason);div.append(p);
+    for(const c of lap.chains||[]){
+     const note=document.createElement('p');
+     note.textContent='Связка '+c.first+'–'+c.last+' · '+fmt(c.actual_ms)+' · Цель '+fmt(c.ms);
+     div.append(note);
+    }
     if(lap.training_plan){
      const note=document.createElement('p');
      note.textContent=CornerView.planText(lap.training_plan);div.append(note);
@@ -950,7 +955,9 @@ async function refreshTraining(f){
   if(speed&&data.ideal){
     trainer.driver.ideal=data.ideal;
     txt('ideal','Цель '+fmt(data.ideal.total_ms)+' · резерв '+(data.ideal.gain_ms/1000).toFixed(3)+' с · кругов '+data.ideal.laps);
-    txt('sectors',data.ideal.sections.map(s=>'Участок '+s.n+' · '+fmt(s.ms)+' · круг '+s.lap+' ('+fmt(s.lap_ms)+') · резерв '+((s.reference_ms-s.ms)/1000).toFixed(3)+' с').join(' / '));
+    const links=(data.ideal.chains||[]).map(c=>'Связка '+c.first+'–'+c.last+' · '+fmt(c.ms)+
+      ' · резерв '+(c.gain_ms/1000).toFixed(3)+' с');
+    txt('sectors',[...links,...data.ideal.sections.map(s=>'Участок '+s.n+' · '+fmt(s.ms)+' · круг '+s.lap+' ('+fmt(s.lap_ms)+') · резерв '+((s.reference_ms-s.ms)/1000).toFixed(3)+' с')].join(' / '));
   }
   await Promise.all([prepare(),prepare()]);
   if(valid())nextAttempt=data.pending?performance.now()+5000:Infinity;
@@ -1306,7 +1313,7 @@ function reviewFrame(m,f,age){
      if(r.input!==cornerView.input())return;
      cornerView.show(r);
      if(lap.end||r.surface!==weather.surface||r.mode!==lap.mode||r.reference!==guide.reference)return;
-     const cost=row=>row.pair_loss_ms??row.loss_ms;
+     const cost=row=>'chain_first' in row?(row.chain_loss_ms??0):(row.pair_loss_ms??row.loss_ms);
      const worst=r.rows?.filter(row=>row.kind==='corner'&&cost(row)>0&&!row.reason&&row.quality>=.6&&!r.reason&&r.quality>=.6&&row.ms>0&&row.ref_ms>0)
        .sort((a,b)=>cost(b)-cost(a))[0];
      Object.assign(lap,{lossZone:worst?.n,ref:r.reference,surface:r.surface});

@@ -111,6 +111,38 @@ class OptimalTests(unittest.TestCase):
         for key, value in (("brake_m", 150), ("gas_m", 168), ("full_m", 182)):
             self.assertAlmostEqual(parts[1][key], value, delta=.4)
 
+    def test_linked_turns_can_sacrifice_the_first_but_not_the_total(self):
+        guide = profile(3)
+        guide["zones"][0]["marks"][-1].update(t=3.6, s=72)
+        for n, times in enumerate(([360]*3, [330, 400, 360], [366, 336, 390], [360, 360, 348]), 1):
+            self.insert(lap(n, times))
+        result = build(self.path, guide)
+        self.assertEqual([p["lap"] for p in result["sections"]], [3, 3, 4])
+        self.assertEqual([p["ms"] for p in result["sections"]], [6100, 5600, 5800])
+        self.assertEqual(result["chains"], [dict(first=1, last=2, ms=11700, reference_ms=12000, gain_ms=300)])
+        self.assertEqual(result["gain_ms"], 500)
+        from corners import review
+        report = review(self.path, "lap1", guide, result)
+        self.assertEqual(report["chains"][0]["loss_ms"], 300)
+        self.assertEqual(report["chains"][0]["actual_ms"], 12000)
+        self.assertEqual(sum(r["loss_ms"] for r in report["rows"]), 500)
+
+    def test_three_turns_are_atomic_and_boundaries_are_inclusive(self):
+        guide = profile(3)
+        for z in guide["zones"][:2]:
+            t = z["entry"] + 1.5
+            z["marks"][-1].update(t=t, s=t*20)
+        self.insert(lap(1, [360]*3))
+        self.insert(lap(2, [330, 360, 400]))
+        self.insert(lap(3, [365, 365, 335]))
+        self.insert(lap(4, [330]*3), reason="pit")
+        result = build(self.path, guide)
+        self.assertEqual([p["lap"] for p in result["sections"]], [3]*3)
+        self.assertEqual(result["chains"][0]["last"], 3)
+        self.assertEqual(result["gain_ms"], 250)
+        guide["zones"][1]["marks"][0]["s"] = 271
+        self.assertEqual(build(self.path, guide)["chains"][0]["first"], 2)
+
     def test_skip_incomplete_or_unrelated_laps(self):
         guide = profile(2)
         self.insert(lap(1, [360]*2))

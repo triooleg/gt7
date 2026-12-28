@@ -336,3 +336,35 @@ for(const options of [{entry:6},{introFree:false}]){
  observe(8);driver.progress=false;assert.equal(target(9),zone);
 }
 console.log('Turn feedback, traction guards, rollback and stability PASS');
+
+// The first turn costs 100 ms, but earns 400 ms in the next. Keep the pass
+// intact even when the server finishes another calculation mid-combination.
+{
+ const second={...zone,n:2,start:10,end:16,entry:13,
+   marks:zone.marks.map(m=>({...m,s:m.s+280,t:m.t+7}))};
+ const pair={...straight,zones:[zone,second],length:800,duration:20,
+   path:Array.from({length:401},(_,i)=>[i*2,0,0,i*.05,i*2,144])};
+ const guide=new TrackGuide(pair,true),d=guide.driver;
+ const ideal={gain_ms:300,chains:[{first:1,last:2,gain_ms:300}],sections:[
+  {entry_kmh:90,brake_m:158,gas_m:242,full_m:282,reference_ms:9000,ms:9100},
+  {entry_kmh:90,brake_m:439,gas_m:521,full_m:561,reference_ms:11000,ms:10600}]};
+ d.ideal=ideal;
+ d.trials.set(1,{lap:0,next:-2});
+ const one=d.plan(zone,f,144,1,{},new Set());
+ assert.equal(one.shift,2);
+ assert.equal(one.marks[2].s,242);
+ d.ideal={...ideal,sections:[ideal.sections[0],{...ideal.sections[1],brake_m:437}]};
+ assert.equal(d.plan(second,f,144,10,{},new Set()).shift,1);
+ assert.equal(d.plan(second,{...f,trafficConfirmed:true},144,10,{},new Set()).shift,0);
+ d.progress=false;assert.equal(d.plan(zone,f,144,1,{},new Set()),zone);
+ d.progress=true;d.ideal=ideal;
+ const feedback=[];
+ for(let i=0;i<370;i++){
+  const t=i*.05,elapsed=t+Math.max(0,Math.min(.2,(t-2)/35))-Math.max(0,Math.min(.4,(t-10)/15));
+  const cue=guide.process({...f,sid:'s',lid:'l',total:1,seq:i,t:elapsed,mono:elapsed,
+    gas:100,pos:[40*t,0,0]}, {brake:.48,gas:.55},{r90:1,brake:.45},1,.02);
+  if(cue?.priority===1)feedback.push([cue.zone,cue.key]);
+ }
+ assert.deepEqual(feedback,[[2,'win2']]);
+}
+console.log('Linked entry sacrifice, locked source and combined feedback OK');

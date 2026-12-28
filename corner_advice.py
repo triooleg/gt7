@@ -143,6 +143,11 @@ def _passes(history, row):
         match = next((r for r in report["rows"] if r.get("n") == row["n"]), None)
         if not match or not _usable(match):
             continue
+        # Never train away a deliberate local sacrifice on a winning run.
+        if "chain_first" in row and (match.get("chain_first") != row["chain_first"]
+                or match.get("chain_last") != row["chain_last"]
+                or not _number(match.get("chain_loss_ms")) or match["chain_loss_ms"] < MIN_LOSS_MS):
+            break
         if any(match.get(k) != row.get(k) for k in ("source", "kind", "start_m", "end_m")):
             break
         if _number(match.get("loss_ms")) and match.get("actual") and match.get("ref"):

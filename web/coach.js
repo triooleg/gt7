@@ -105,6 +105,7 @@ class Driver {
   clearTrials(){
     this.exits??=new Map();this.exits.clear();
     this.fullExits??=new Map();this.fullExits.clear();
+    this.linked=new Map();
     this.turn=null;this.trials??=new Map();this.trials.clear();
   }
   canAdvance(f,lead){
@@ -144,7 +145,7 @@ class Driver {
   // An interrupted trace cannot establish an improvement.
   measure(z,f,prev,p){
     const br=z.marks[0];
-    if(br.key!=='brake'||p.time<z.start||prev.time>=z.end)return;
+    if(this.linked.get(z.n)?.lap===f.lap||br.key!=='brake'||p.time<z.start||prev.time>=z.end)return;
     if(!this.progress||!this.enabled||this.surface!=='dry'||this.gripLoss>=4||
        this.coldUntil>f.mono||this.slip||f.t<this.slipUntil||f.offTrack||f.trafficConfirmed||
        f.pitActive||f.pitExit||p.offset>6||prev.offset>6||!(p.time>prev.time)||
@@ -192,17 +193,36 @@ class Driver {
     }
     this.trials.set(z.n,{lap:f.lap,loss,exit,approach:run.approach,next});
   }
+  // Pin the complete source pass at the first approach. A delayed analysis
+  // must not replace only the second half of a combination already in use.
+  source(z,lap,t){
+    const fixed=this.linked.get(z.n);
+    if(fixed?.lap===lap)return fixed;
+    const ideal=this.ideal;
+    const chain=ideal?.chains?.find(c=>c.first<=z.n&&z.n<=c.last);
+    if(!chain)return {ideal};
+    const first=this.g.zones[chain.first-1];
+    const late=t>=first.marks[0].t;
+    const block={lap,chain,ideal:late?null:ideal};
+    if(t>=first.marks[0].t-8){
+      for(let i=chain.first;i<=chain.last;i++)this.linked.set(i,block);
+    }
+    return block;
+  }
   plan(z,f,ref,t,duration,sent){
     const br=z.marks[0],last=this.plans[z.n];
     if(!this.progress||!this.enabled||!Number.isFinite(br.v)||!(z.entry>br.t)||br.t-t>10||t>z.end+2)return z;
     if(last&&last.lap===f.lap&&last.surface===this.surface&&(sent.has(f.lap+':'+z.n+':'+br.key)||f.brake>=10||t>=br.t))return last;
-    const best=this.ideal?.sections[z.n-1];
+    const {ideal,chain}=this.source(z,f.lap,t);
+    const best=ideal?.sections[z.n-1];
     const wet=({dry:0,damp:1,wet:2,heavy:3})[this.surface]||0;
     const slip=f.t<this.slipUntil;
     // Allocate only observed gains. Never turn an overall deficit into a later brake.
-    const gain=best?best.reference_ms-best.ms:0;
-    const budget=this.ideal?.gain_ms||0;
-    const eligible=gain>=40&&budget>=gain&&best.brake_m!=null&&
+    const gain=chain?chain.gain_ms:best?best.reference_ms-best.ms:0;
+    const budget=ideal?.gain_ms||0;
+    const safe=!wet&&!slip&&!this.slip&&!(this.gripLoss>=4||this.coldUntil>f.mono||
+      f.pitActive||f.pitExit||f.offTrack||f.trafficConfirmed);
+    const eligible=(!chain||safe)&&gain>=40&&budget>=gain&&best.brake_m!=null&&
       Number.isFinite(best.entry_kmh)&&Math.abs(best.brake_m-br.s)<=16;
     const weight=eligible?clamp(.35+1.4*gain/budget,0,1):0;
     const diff=eligible?best.entry_kmh-z.v:0;
@@ -228,7 +248,7 @@ class Driver {
     const limit=Math.min(br.s,35,br.v*.22);
     const baseline=clamp(extra/25.92+brakeOffset,canPush?-delayLimit:0,limit);
     const result=this.trials.get(z.n);
-    const comparable=result?.lap===f.lap-1&&br.key==='brake'&&!wet&&!slip&&!this.slip&&
+    const comparable=!chain&&result?.lap===f.lap-1&&br.key==='brake'&&!wet&&!slip&&!this.slip&&
       !f.pitActive&&!f.pitExit&&!f.offTrack&&!f.trafficConfirmed&&!(this.coldUntil>f.mono)&&
       !(this.gripLoss>=4)&&grip>=.95;
     // A later trial may not offset extra braking distance or a faster section's earlier marker.
@@ -251,7 +271,7 @@ class Driver {
     if(marks[3].s<=marks[2].s){
       marks[2]=z.marks[2];marks[3]=z.marks[3];
     }
-    return this.plans[z.n]={...z,marks,v,shift,trial:baseline-shift,gain:weight?gain:0,lap:f.lap,surface:this.surface,audio:v===z.v?'in'+z.n:duration[audio]?audio:null};
+    return this.plans[z.n]={...z,marks,v,shift,chain,trial:baseline-shift,gain:weight&&!chain?gain:0,lap:f.lap,surface:this.surface,audio:v===z.v?'in'+z.n:duration[audio]?audio:null};
   }
 }
 // Metres, seconds and cosine of the angle to the tangent. See adaptive.matches.
@@ -530,9 +550,13 @@ class TrackGuide {
         warning={id:warnId,key:'tiplong',zone:z.n,lap,target:br.t,lead:brakeLead+left,wait:0,priority:2};
       }
       if(t<z.start-2.5 || t>z.end+2)continue;
-      if(prev.time<z.start&&t>=z.start)this.split={n:z.n,start:crossing(z.start)};
+      // Report the net result only at the last exit, so a deliberate
+      // sacrifice in the first bend never triggers an isolated loss call.
+      const chain=z.chain;
+      if((!chain||chain.first===z.n)&&prev.time<z.start&&t>=z.start)
+        this.split={n:chain?.last??z.n,from:z.start,start:crossing(z.start)};
       if(this.split?.n===z.n){
-        if(prev.time<z.end&&t>=z.end)this.split.diff=crossing(z.end)-this.split.start-(z.end-z.start);
+        if(prev.time<z.end&&t>=z.end)this.split.diff=crossing(z.end)-this.split.start-(z.end-this.split.from);
         // Keep the measured result briefly while the exit cue is playing.
         // The zone guard above expires it two seconds after the exit.
         const outId=f.lap+':out'+z.n;

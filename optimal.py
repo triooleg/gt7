@@ -151,6 +151,21 @@ def _actions(trace, times, zone, start, end):
                 gas_m=gas and round(gas["s"], 2), full_m=full and round(full["s"], 2))
 
 
+def _groups(zones):
+    """Partition at independent runs. Do not join across the timing line."""
+    start = 0
+    for i, (a, b) in enumerate(zip(zones, zones[1:]), 1):
+        full = next((m for m in a["marks"] if m["key"] == "full"), None)
+        brake = next((m for m in b["marks"] if m["key"] in ("brake", "soft")), None)
+        if (full and brake and 0 <= brake["t"] - full["t"] <= 4
+                and 0 <= brake["s"] - full["s"] <= 200):
+            continue
+        yield range(start, i)
+        start = i
+    if zones:
+        yield range(start, len(zones))
+
+
 def build(db_path, guide):
     """Return a theoretical lap from verified candidates, never a new reference."""
     zones = guide["zones"]
@@ -166,6 +181,7 @@ def build(db_path, guide):
             lap=lap, lap_ms=ms, lid=guide["reference"], entry_kmh=z["v"], brake_m=marks.get("brake", marks.get("soft")),
             gas_m=marks.get("gas"), full_m=marks.get("full"),
         ))
+    groups = list(_groups(zones))
     count = 0
     uri = Path(db_path).resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True, timeout=1)) as db:
@@ -203,9 +219,18 @@ def build(db_path, guide):
                     for s, duration in zip(sections, durations):
                         s.update(ms=duration, reference_ms=duration)
                 else:
-                    updates = [(s, duration, _actions(trace, times, z, s["start"], s["end"]))
-                               for s, duration, z in zip(sections, durations, zones)
-                               if duration is not None and duration < s["ms"]]
+                    # Minimise the sum over disjoint blocks. A slower first turn
+                    # can win, but only with the exit from that very same pass.
+                    updates = []
+                    for group in groups:
+                        if any(durations[i] is None for i in group):
+                            continue
+                        if sum(durations[i] - sections[i]["ms"] for i in group) >= 0:
+                            continue
+                        for i in group:
+                            s = sections[i]
+                            actions = _actions(trace, times, zones[i], s["start"], s["end"])
+                            updates.append((s, durations[i], actions))
                     for s, duration, actions in updates:
                         s.update(ms=duration, lap=number, lap_ms=official, lid=lid, **actions)
                 count += 1
@@ -213,4 +238,13 @@ def build(db_path, guide):
                 # A damaged sample must not replace even one reference section.
                 continue
     total = sum(s["ms"] for s in sections)
-    return dict(total_ms=total, gain_ms=max(0, ms-total), laps=count, sections=sections)
+    chains = []
+    for group in groups:
+        if len(group) < 2:
+            continue
+        actual = sum(sections[i]["ms"] for i in group)
+        baseline = sum(sections[i]["reference_ms"] for i in group)
+        chains.append(dict(first=sections[group[0]]["n"], last=sections[group[-1]]["n"],
+                           ms=actual, reference_ms=baseline, gain_ms=baseline-actual))
+    return dict(total_ms=total, gain_ms=max(0, ms-total), laps=count, sections=sections,
+                chains=chains)

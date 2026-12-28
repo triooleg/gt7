@@ -19,6 +19,15 @@ def codes(reports):
 
 
 class CornerAdviceTests(unittest.TestCase):
+    def test_winning_chain_does_not_trigger_isolated_correction(self):
+        reports = history(brake_m=127, min_kmh=85, exit_kmh=114)
+        for report in reports:
+            report["rows"][0].update(chain_first=1, chain_last=2, chain_loss_ms=300)
+        self.assertTrue(codes(reports))
+        for loss in (-100, None, 40):
+            reports[-1]["rows"][0]["chain_loss_ms"] = loss
+            self.assertEqual(codes(reports), [])
+
     def test_consistent_lateral_error_only(self):
         from ukrainian import translate
         for sign, expected in ((1, "line_left"), (-1, "line_right")):
