@@ -22,21 +22,48 @@ class Smoke {
         window=(Form)Activator.CreateInstance(app,BindingFlags.Instance|BindingFlags.NonPublic,null,new object[]{true},null);
         var timeout=DateTime.Now.AddMinutes(5);
         var timer=new Timer{Interval=500};
-        int result=1;
+        int result=1, stage=0;
         timer.Tick+=(s,e)=>{
             if((bool)Get("changing")&&DateTime.Now<timeout)return;
-            if((string)Get("state")=="running"&&((Button)Get("panel")).Enabled&&
-                ((Label)Get("pin")).Text.Length==6&&((NotifyIcon)Get("tray")).Visible){
-                var tray=(NotifyIcon)Get("tray");
-                var indicate=app.GetMethod("Indicate",BindingFlags.Instance|BindingFlags.NonPublic);
-                tray.Visible=false; // do not notify the desktop about a synthetic version
-                indicate.Invoke(window,new object[]{"2.1.0",false});
-                if(tray.Icon!=Get("update")||!tray.Text.Contains("2.1.0")||
-                    !((ToolStripMenuItem)Get("menuUpdate")).Text.Contains("2.1.0"))throw new Exception("Update badge");
-                indicate.Invoke(window,new object[]{"",false});
+            var tray=(NotifyIcon)Get("tray");
+            var power=(ToolStripMenuItem)Get("menuPower");
+            var button=(Button)Get("power");
+            var flag=Path.Combine(args[1],"server-stopped");
+            if(stage==0 && (string)Get("state")=="running" && ((Button)Get("panel")).Enabled &&
+               ((Label)Get("pin")).Text.Length==6 && tray.Visible && !(bool)Get("checking")){
+                var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+                var refresh=app.GetMethod("UpdateState",flags);
+                var pending=app.GetField("pending",flags);
+                tray.Visible=false;
+                pending.SetValue(window,"99.0.0");
+                refresh.Invoke(window,new object[]{null});
+                if(tray.Icon!=Get("update")||!tray.Text.Contains("99.0.0")||
+                    !((ToolStripMenuItem)Get("menuUpdate")).Text.Contains("99.0.0"))throw new Exception("Update badge");
+                pending.SetValue(window,"");
+                refresh.Invoke(window,new object[]{null});
                 if(tray.Icon!=Get("normal"))throw new Exception("Stale update badge");
-                result=0;Console.WriteLine("Tray, update badge, pairing code, dashboard and demo stream OK");
-            }else if(DateTime.Now<timeout && (string)Get("state")=="running")return;
+                power.PerformClick();
+                if(Get("host")!=null||!File.Exists(flag)||((Button)Get("panel")).Enabled||
+                   button.Text!="Запустить сервер"||button.Text!=power.Text)throw new Exception("Stop");
+                app.GetField("seconds",flags).SetValue(window,14);
+                app.GetMethod("Pulse",flags).Invoke(window,null);
+                if((bool)Get("changing")||Get("host")!=null)throw new Exception("Unexpected restart");
+                // A disposable loopback fixture can also exercise discovery and restart.
+                if(File.Exists(Path.Combine(args[1],"loopback-fixture"))){
+                    typeof(Button).GetMethod("OnClick",flags).Invoke(button,new object[]{EventArgs.Empty});
+                    if(File.Exists(flag))throw new Exception("Start");
+                    stage=1;
+                    return;
+                }
+                result=0;
+            }else if(stage==1 && Get("host")!=null && (string)Get("state")=="waiting" && button.Enabled){
+                if(button.Text!="Остановить сервер"||power.Text!=button.Text)throw new Exception("Power state");
+                power.PerformClick();
+                if(Get("host")!=null||!File.Exists(flag))throw new Exception("Second stop");
+                Console.WriteLine("Loopback restart and second stop OK");
+                result=0;
+            }else if(DateTime.Now<timeout)return;
+            if(result==0)Console.WriteLine("Tray, update badge, pairing, demo, manual stop and auto-scan suppression OK");
             else Console.WriteLine("Startup failed: "+((Label)Get("status")).Text);
             timer.Stop();
             app.GetMethod("Quit",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(window,new object[]{false});

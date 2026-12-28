@@ -36,7 +36,10 @@ class Apex : Form {
     Label status,details,pin,address;
     PictureBox qr;
     ComboBox ip;
-    Button panel,upgrade;
+    Button panel,upgrade,power,connectButton,scanButton,codeButton;
+    ToolStripMenuItem menuPower,menuPanel,menuSound;
+    bool stopped;
+    string StopFlag { get { return Path.Combine(store,"server-stopped"); } }
     ToolStripMenuItem menuUpdate;
     System.Windows.Forms.Timer tick=new System.Windows.Forms.Timer{Interval=1000};
     int seconds;
@@ -72,18 +75,18 @@ class Apex : Form {
         MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
         Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(15,19,25);
         TextAt("APEX RADIO",24,17,266,44,21,lime);
-        TextAt("СЕРВЕР   /   "+current,332,30,164,27,10,Color.Silver);
+        power=Btn("Остановить сервер",279,17,212,ToggleServer);
         status=TextAt("Поиск PlayStation 5…",24,76,469,55,14,Color.White);
         details=TextAt("Включите консоль в вашей домашней сети",25,133,470,43,10,Color.Silver);
         ip=new ComboBox{Bounds=new Rectangle(25,180,282,36),Font=new Font("Segoe UI",12),MaxLength=15};
         Controls.Add(ip);
-        Btn("Подключить PS5",319,173,172,Connect);
+        connectButton=Btn("Подключить PS5",319,173,172,Connect);
         panel=Btn("Открыть пульт",25,234,282,Open,true);panel.Enabled=false;
-        Btn("Найти заново",319,234,172,()=>Scan("scan",true));
+        scanButton=Btn("Найти заново",319,234,172,()=>Scan("scan",true));
         TextAt("Подключение телефона",25,307,292,28,13,Color.White);
         address=TextAt("Адрес появится после запуска",25,343,292,42,10,Color.Silver);
         pin=TextAt("—",25,382,275,51,22,lime);
-        Btn("Новый код",25,441,132,()=>Pair(true));
+        codeButton=Btn("Новый код",25,441,132,()=>Pair(true));
         Btn("Демо",168,441,139,async ()=>await Start(null,true));
         qr=new PictureBox{Bounds=new Rectangle(320,310,171,171),SizeMode=PictureBoxSizeMode.Zoom};
         Controls.Add(qr);
@@ -91,8 +94,10 @@ class Apex : Form {
         upgrade=Btn("Обновить",168,503,323,UpdateClick);
         var menu=new ContextMenuStrip();
         menu.Items.Add("Открыть Apex Radio",null,(s,e)=>Reveal());
-        menu.Items.Add("Пульт",null,(s,e)=>Open());
-        menu.Items.Add("Проверить звук",null,(s,e)=>Sound());
+        menuPower=new ToolStripMenuItem("Остановить сервер",null,(s,e)=>ToggleServer());
+        menuPanel=new ToolStripMenuItem("Пульт",null,(s,e)=>Open());
+        menuSound=new ToolStripMenuItem("Проверить звук",null,(s,e)=>Sound());
+        menu.Items.AddRange(new ToolStripItem[]{menuPower,menuPanel,menuSound});
         menuUpdate=new ToolStripMenuItem("Обновить",null,(s,e)=>UpdateClick());menu.Items.Add(menuUpdate);
         menu.Items.Add("Отключить Discord",null,(s,e)=>Discord(true));
         menu.Items.Add("Выход",null,(s,e)=>Quit(false));
@@ -102,7 +107,45 @@ class Apex : Form {
             else{quitting=true;tick.Stop();Stop();tray.Visible=false;tray.Dispose();}};
         Resize+=(s,e)=>{if(WindowState==FormWindowState.Minimized)Hide();};
         Shown+=async (s,e)=>{if(hidden)Hide();tick.Tick+=(a,b)=>Pulse();tick.Start();Check(false);
-            if(Environment.GetCommandLineArgs().Contains("/demo"))await Start(null,true);else Scan("scan",true);};
+            stopped=File.Exists(StopFlag);
+            if(Environment.GetCommandLineArgs().Contains("/demo"))await Start(null,true);
+            else if(stopped)ShowStopped();else Scan("scan",true);};
+    }
+    void RefreshPower(){
+        if(quitting)return;
+        bool idle=stopped&&host==null;
+        power.Text=menuPower.Text=idle?"Запустить сервер":demo&&host!=null?"Остановить демо":"Остановить сервер";
+        power.BackColor=idle?lime:Color.FromArgb(41,49,58);
+        power.ForeColor=idle?Color.Black:Color.White;
+        power.Enabled=menuPower.Enabled=!changing&&!installing&&preparing==null;
+        ip.Enabled=connectButton.Enabled=scanButton.Enabled=!stopped&&!changing&&!installing;
+        menuSound.Enabled=menuPanel.Enabled=codeButton.Enabled=panel.Enabled=host!=null&&url!=""&&!changing&&!installing;
+    }
+    void ShowStopped(){
+        status.Text="Сервер остановлен";
+        details.Text="Поиск PS5 и голос выключены. Для продолжения нажмите «Запустить сервер».";
+        address.Text="Пульт отключён";
+        RefreshPower();
+    }
+    void ToggleServer(){
+        if(!CanChange()||preparing!=null)return;
+        bool start=stopped&&host==null;
+        try{
+            if(start)File.Delete(StopFlag);
+            else{
+                Directory.CreateDirectory(store);
+                File.WriteAllText(StopFlag,"1");
+            }
+        }catch(IOException){Warn("Не удалось сохранить режим сервера.");return;}
+         catch(UnauthorizedAccessException){Warn("Нет доступа к папке настроек.");return;}
+        if(start){
+            stopped=false;retry=DateTime.MinValue;
+            Scan("scan",true);
+        }else{
+            stopped=true;Stop();demo=false;active=null;
+            data=Path.Combine(store,"data");
+            ShowStopped();
+        }
     }
     void Reveal(){WindowState=FormWindowState.Normal;Show();Activate();}
     void Warn(string msg){MessageBox.Show(this,msg,"Apex Radio",MessageBoxButtons.OK,MessageBoxIcon.Information);}
@@ -147,7 +190,8 @@ class Apex : Form {
         if(close.WaitOne(0)){Quit(true);return;}if(show.WaitOne(0))Reveal();
         seconds++;
         if(seconds%21600==0)Check(false);
-        if(changing||quitting||installing)return;
+        RefreshPower();
+        if(changing||quitting||installing||(stopped&&host==null))return;
         if(host!=null&&host.HasExited){
             Stop();status.Text="Сервер остановлен";details.Text="Проверьте порты и подключение. Повтор через 30 с.";
             retry=DateTime.Now.AddSeconds(30);
@@ -169,8 +213,8 @@ class Apex : Form {
         Scan("manual "+v,true);
     }
     async void Scan(string cmd,bool explicitAction){
-        if(changing||quitting||installing||Racing())return;
-        changing=true;
+        if(stopped||changing||quitting||installing||Racing())return;
+        changing=true;RefreshPower();
         try{
             if(host==null)status.Text="Поиск PlayStation 5…";
             var r=await Helper(cmd);if(quitting)return;
@@ -189,7 +233,7 @@ class Apex : Form {
             if(host!=null&&!demo&&active.ip==d.ip&&active.bind==d.bind)return;
             changing=false;await Start(d,false);
         }catch{if(host==null)status.Text="Проверьте адрес PS5 и локальную сеть";}
-        finally{changing=false;}
+        finally{changing=false;RefreshPower();}
     }
     void Stop(){
         if(preparing!=null&&!preparing.HasExited)preparing.Kill();
@@ -201,8 +245,8 @@ class Apex : Form {
         url="";state="";panel.Enabled=false;address.Text="Сервер остановлен";pin.Text="—";qr.Image=null;
     }
     async Task Start(Device d,bool simulate){
-        if(!CanChange())return;
-        changing=true;
+        if(!CanChange()||(!simulate&&stopped))return;
+        changing=true;RefreshPower();
         try{
             Stop();active=d;demo=simulate;
             data=Path.Combine(store,demo?"demo":"data");Directory.CreateDirectory(data);
@@ -229,7 +273,7 @@ class Apex : Form {
             Pair(false);
         }catch(Exception e){
             if(!quitting){Stop();retry=DateTime.Now.AddSeconds(60);status.Text="Ошибка запуска";details.Text=e.Message;}
-        }finally{changing=false;}
+        }finally{changing=false;RefreshPower();}
     }
     void ShowStatus(string line){
         var s=new JavaScriptSerializer().Deserialize<Result>(line);state=s.state;
@@ -247,18 +291,18 @@ class Apex : Form {
         try{
             string start=url;
             var r=await Helper("pair "+url+(renew?" new":""));
-            if(url!=start)return;
+            if(url!=start||host==null)return;
             pin.Text=r.code;
             using(var stream=new MemoryStream(Convert.FromBase64String(r.qr)))
             using(var img=Image.FromStream(stream)){var old=qr.Image;qr.Image=demo?null:new Bitmap(img);if(old!=null)old.Dispose();}
-        }catch{pin.Text="Повторите запрос";}finally{pairing=false;}
+        }catch{if(host!=null)pin.Text="Повторите запрос";}finally{pairing=false;}
     }
     void Open(){if(url!="")Process.Start(new ProcessStartInfo(url+"?race=1"){UseShellExecute=true});else Reveal();}
     async void Discord(bool disable){
         if(!CanChange())return;
         if(demo){Warn("Сначала подключите PS5.");return;}
         if(disable&&MessageBox.Show("Удалить подключение Discord на этом ПК?","Apex Radio",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
-        changing=true;
+        changing=true;RefreshPower();
         try{
             bool running=host!=null;
             if(disable)Stop();
@@ -267,7 +311,7 @@ class Apex : Form {
             if(code==2)return;if(code!=0)throw new IOException();
             changing=false;if(running)await Start(active,false);else Warn("Настройки сохранены.");
         }catch{Warn("Не удалось сохранить настройки Discord.");}
-        finally{changing=false;}
+        finally{changing=false;RefreshPower();}
     }
     async void Sound(){
         if(host==null||Racing()||changing||installing||preparing!=null)return;
@@ -275,6 +319,7 @@ class Apex : Form {
     }
     void UpdateState(string progress=null){
         if(quitting)return;
+        RefreshPower();
         upgrade.Enabled=menuUpdate.Enabled=progress==null;
         upgrade.Text=menuUpdate.Text=progress??(pending==""?"Обновить":"Обновить до "+pending);
         upgrade.BackColor=pending==""?Color.FromArgb(41,49,58):Color.DarkGreen;
