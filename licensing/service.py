@@ -334,7 +334,7 @@ def applications(data):
 
     async def media(request):
         name = request.match_info["name"]
-        if name not in {"seaside.jpg", "remote.png", "discord.png", "pair.png",
+        if name not in {"seaside.jpg", "discord-ps5.jpg", "remote.png", "discord.png", "pair.png",
                         "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav"}:
             raise web.HTTPNotFound()
         return web.FileResponse(Path(__file__).with_name("media") / name)

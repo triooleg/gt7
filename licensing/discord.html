@@ -19,11 +19,30 @@ aside,details,.diagram{background:#171f29;border:1px solid #324050;border-radius
 .phone{width:245px}pre{background:#090d11;border-radius:10px;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;color:#dbf2ff}
 code{overflow-wrap:anywhere;color:#d6e2ff}footer{padding:18px 0 45px}footer a{display:inline-block;margin-right:16px}
 @media(max-width:800px){.pair,.gallery{grid-template-columns:1fr;gap:20px}.intro{padding:30px 0}section{padding:30px 0}.gallery img{max-width:520px}header a{font-size:14px}.brand{font-size:18px}body{font-size:16px}nav a{padding:8px 10px}aside,details{padding:14px}}
+.intro{background:none;padding:0 0 12px}.hero{position:relative;isolation:isolate;padding:52px 0 42px}
+.hero:before,.cockpit{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:65% 60%;z-index:-2}
+.hero:before{content:"";z-index:-1;background:linear-gradient(90deg,#0b0f15 1%,#0b0f15ee 30%,#0b0f1580 50%,transparent 69%),linear-gradient(0deg,#0b0f15,transparent 17%);box-shadow:inset -14px 0 26px -15px #0b0f15}
+.hero h1{font-size:clamp(36px,4.3vw,54px)}.hero p{width:46%;margin-bottom:0;color:#dae2ef}
+.channel{position:absolute;right:3%;bottom:6%;display:flex;align-items:center;gap:10px;font:bold 15px Arial;border:1px solid #ffffff38;padding:11px 14px;background:#111423e8;border-radius:16px;box-shadow:0 6px 22px #03081488}
+.channel svg{color:#c2ff40;margin:0}.channel span{background:#4752c4;padding:5px 8px;border-radius:7px;font-size:12px}
+@media(min-width:801px){
+.hero{min-height:clamp(370px,38vw,455px);display:flex;flex-direction:column;justify-content:center}
+.cockpit{width:82%;left:auto;object-position:right center}
+.hero:before{background:linear-gradient(90deg,#0b0f15 18%,#0b0f15ed 35%,#0b0f1580 51%,transparent 66%),linear-gradient(0deg,#0b0f15,transparent 17%)}
+.hero h1{font-size:clamp(34px,4vw,50px)}}
+@media(max-width:800px){
+.hero{padding:30px 0 68vw}.hero p{width:100%}.hero h1{font-size:clamp(29px,7vw,44px)}
+.cockpit,.hero:before{inset:auto 0 0;height:68vw;object-position:right center}
+.hero:before{background:linear-gradient(#0b0f15,transparent 20%,transparent 77%,#0b0f15);box-shadow:none}
+.channel{bottom:2%;right:2%;font-size:14px;padding:7px 10px}nav{margin-top:16px}}
 </style></head><body>
 <header><div><a class="brand" href="/"><img width="40" height="40" src="/icon-192.png" alt="">APEX <em>RADIO</em></a><a href="/">← На головну</a></div></header>
-<main><div class="intro"><small>APEX RADIO &nbsp; / &nbsp; DISCORD &nbsp; / &nbsp; PS5</small>
+<main><div class="intro"><div class="hero">
+<img class="cockpit" width="1672" height="941" fetchpriority="high" src="/media/discord-ps5.jpg" alt="">
+<small>APEX RADIO &nbsp; / &nbsp; DISCORD &nbsp; / &nbsp; PS5</small>
 <h1>Як почути тренера<br><em>у голосовому чаті PS5</em></h1>
 <p>Створи власного бота Discord і запроси його в голосовий канал. Під час заїзду Apex Radio передаватиме туди підказки, а телефон залишиться пультом. Якщо бот уже працює, почни з <a href="#ps5">підключення консолі</a>.</p>
+<div class="channel" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>Гоночний інженер<span>Discord</span></div></div>
 <nav aria-label="Розділи"><a href="#voice">01 Канал</a><a href="#bot">02 Бот</a><a href="#install">03 Дозволи</a><a href="#server">04 Apex Radio</a><a href="#ps5">05 PS5</a><a href="#test">06 Звук</a><a href="#help">Допомога</a></nav></div>
 <aside><b>Перш ніж почати</b><br>Використовуй один особистий акаунт Discord для створення бота й підключення до PS5. Підказки чують усі в каналі, тому зручно створити власний сервер. На PS4 можна показувати статус гри, але голосовий чат Discord на самій консолі підтримує лише PS5. <a href="https://support.discord.com/hc/en-us/articles/4419534960919-Discord-and-PlayStation-Network-Connection-FAQ">Сумісність із PlayStation</a></aside>
 <section id="voice" class="pair"><div><div class="step">01 / DISCORD</div><h2>Створи голосовий канал</h2>

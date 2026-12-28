@@ -69,7 +69,7 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Discord", text)
         for name in ("coach.wav", "engineer.wav", "spotter.wav"):
             self.assertEqual((await self.public.get("/media/" + name)).status, 404)
-        for name in ("seaside.jpg", "remote.png", "discord.png", "pair.png",
+        for name in ("seaside.jpg", "discord-ps5.jpg", "remote.png", "discord.png", "pair.png",
                      "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav"):
             asset = await self.public.get("/media/" + name)
             self.assertEqual(asset.status, 200)
