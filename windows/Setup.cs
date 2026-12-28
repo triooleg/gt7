@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -141,6 +142,25 @@ internal static class Setup
                 }
             }
         }
+#if COMPACT
+        // Trust only the file list embedded in this release. Verify the staged
+        // copies before running the probe or requesting the old server to exit.
+        using (var sha = SHA256.Create())
+        foreach (var row in File.ReadLines(Path.Combine(dir, @"windows\runtime.sha256")))
+        {
+            string rel = row.Substring(65).Replace('/', '\\');
+            string src = Path.GetFullPath(Path.Combine(target, rel));
+            string dst = Path.GetFullPath(Path.Combine(dir, rel));
+            Require(src.StartsWith(target + "\\", StringComparison.OrdinalIgnoreCase) &&
+                    dst.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase),
+                    "Недопустимый путь компонента.");
+            Directory.CreateDirectory(Path.GetDirectoryName(dst));
+            File.Copy(src, dst);
+            using (var file = File.OpenRead(dst))
+                Require(Same(BitConverter.ToString(sha.ComputeHash(file)).Replace("-", ""), row.Substring(0,64)),
+                        "Компонент программы изменён. Повторите обновление из трея.");
+        }
+#endif
         foreach (var name in new[] { Program, Remover })
         {
             var file = new FileInfo(Path.Combine(dir, name));
@@ -331,6 +351,7 @@ internal static class Setup
                 worker.SetApartmentState(ApartmentState.STA);
                 worker.Start();
             };
+            if (update) form.Shown += (s,e) => action.PerformClick();
             Application.Run(form);
         }
     }
@@ -341,6 +362,9 @@ internal static class Setup
         try
         {
             Parse(args);
+#if COMPACT
+            Require(update, "Запустите обновление из меню сервера Apex Radio. Для новой установки используйте ApexRadioSetup.exe.");
+#endif
             ValidateOwner();
             if (uninstall && Same(Path.GetDirectoryName(Application.ExecutablePath), target))
             {

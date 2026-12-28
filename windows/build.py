@@ -144,6 +144,7 @@ def project_files():
 
 
 def package(work, payload):
+    reuse = {}
     with zipfile.ZipFile(payload, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=5) as archive:
         for name in APP_FILES:
             archive.write(work / name, name)
@@ -159,6 +160,10 @@ def package(work, payload):
                                                  "runner/runner.cjs", "runner/tap.cjs"}:
                     source = ROOT / "discord-bot" / rel
                 archive.write(source, dest + rel)
+                if folder == PYTHON or rel == "node.exe" or rel.startswith("node_modules/") or rel.startswith("runner/node_modules/"):
+                    reuse[dest + rel] = hashlib.sha256(source.read_bytes()).hexdigest()
+        manifest = "".join(f"{digest} {name}\n" for name, digest in sorted(reuse.items())).encode()
+        archive.writestr("windows/runtime.sha256", manifest)
         archive.writestr("py/python312._pth", PTH)
         names = archive.namelist()
         if len(set(n.casefold() for n in names)) != len(names):
@@ -170,6 +175,12 @@ def package(work, payload):
     with zipfile.ZipFile(payload) as archive:
         if archive.testzip() is not None:
             raise ValueError("ZIP integrity check failed")
+        # Include everything except verified, reusable runtime dependencies.
+        with zipfile.ZipFile(work / "update.zip", "w", zipfile.ZIP_DEFLATED) as small:
+            for name in archive.namelist():
+                if name not in reuse:
+                    small.writestr(name, archive.read(name))
+    return "ApexRadioUpdate-" + hashlib.sha256(manifest).hexdigest() + ".exe"
 
 
 def main():
@@ -180,8 +191,13 @@ def main():
         work = Path(folder)
         payload = work / "payload.zip"
         compile_args = binaries(work, version)
-        package(work, payload)
+        compact = package(work, payload)
+        compile_exe(work / compact, WIN / "Setup.cs", *compile_args, "/define:COMPACT",
+                    "/resource:" + str(work / "update.zip") + ",payload.zip")
         compile_exe(work / EXE, WIN / "Setup.cs", *compile_args, "/resource:" + str(payload) + ",payload.zip")
+        (work / compact).replace(NATIVE / compact)
+        (NATIVE / "update-name.txt").write_text(compact, "ascii")
+        print(compact, (NATIVE / compact).stat().st_size)
         (work / EXE).replace(NATIVE / EXE)
     digest = hashlib.sha256()
     with (NATIVE / EXE).open("rb") as stream:

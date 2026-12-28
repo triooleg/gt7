@@ -88,12 +88,12 @@ class Apex : Form {
         qr=new PictureBox{Bounds=new Rectangle(320,310,171,171),SizeMode=PictureBoxSizeMode.Zoom};
         Controls.Add(qr);
         Btn("Discord",25,503,132,()=>Discord(false));
-        upgrade=Btn("Проверить обновления",168,503,323,UpdateClick);
+        upgrade=Btn("Обновить",168,503,323,UpdateClick);
         var menu=new ContextMenuStrip();
         menu.Items.Add("Открыть Apex Radio",null,(s,e)=>Reveal());
         menu.Items.Add("Пульт",null,(s,e)=>Open());
         menu.Items.Add("Проверить звук",null,(s,e)=>Sound());
-        menuUpdate=new ToolStripMenuItem("Проверить обновления",null,(s,e)=>UpdateClick());menu.Items.Add(menuUpdate);
+        menuUpdate=new ToolStripMenuItem("Обновить",null,(s,e)=>UpdateClick());menu.Items.Add(menuUpdate);
         menu.Items.Add("Отключить Discord",null,(s,e)=>Discord(true));
         menu.Items.Add("Выход",null,(s,e)=>Quit(false));
         tray.ContextMenuStrip=menu;tray.Text="Apex Radio "+current;tray.Icon=normal;tray.Visible=true;
@@ -270,37 +270,69 @@ class Apex : Form {
         finally{changing=false;}
     }
     async void Sound(){
-        if(host==null||Racing()||changing||preparing!=null)return;
+        if(host==null||Racing()||changing||installing||preparing!=null)return;
         try{if(await Run("listen.py")!=0)Warn("Не удалось воспроизвести голос.");}catch{Warn("Проверьте звуковое устройство.");}
     }
+    void UpdateState(string progress=null){
+        if(quitting)return;
+        upgrade.Enabled=menuUpdate.Enabled=progress==null;
+        upgrade.Text=menuUpdate.Text=progress??(pending==""?"Обновить":"Обновить до "+pending);
+        upgrade.BackColor=pending==""?Color.FromArgb(41,49,58):Color.DarkGreen;
+        tray.Icon=pending==""?normal:update;
+        tray.Text=progress!=null?"Apex Radio • "+progress:
+            pending==""?"Apex Radio "+current:"Apex Radio • доступно обновление "+pending;
+    }
+    void UpdateClick(){
+        if(checking||installing||quitting)return;
+        if(changing||preparing!=null){Warn("Дождитесь завершения текущей операции и нажмите «Обновить» ещё раз.");return;}
+        if(CanChange())Check(true);
+    }
     async void Check(bool manual){
-        if(checking||installing)return;
+        if(checking||installing||quitting)return;
         checking=true;
+        // Automatic checks only announce a release. A click owns the entire
+        // transaction, including a lookup when no release was cached.
+        installing=manual;
+        bool downloaded=false;
         try{
-            var r=await Helper("check");if(quitting)return;
-            Indicate(r.version,manual);
-        }catch{if(manual)Warn("GitHub недоступен. Повторите проверку позже.");}
-        finally{checking=false;}
-    }
-    void Indicate(string version,bool manual){
-            bool notify=pending!=version;
-            pending=version;
-            tray.Icon=pending==""?normal:update;
-            tray.Text=pending==""?"Apex Radio "+current:"Apex Radio • доступно обновление "+pending;
-            upgrade.Text=menuUpdate.Text=pending==""?"Проверить обновления":"Обновить сервер до "+pending;
-            upgrade.BackColor=pending==""?Color.FromArgb(41,49,58):Color.DarkGreen;
-            if(pending!=""&&(notify||manual))tray.ShowBalloonTip(9000,"Apex Radio "+pending,"Обновление сервера доступно в меню значка.",ToolTipIcon.Info);
-            else if(manual)Warn("Установлена актуальная версия.");
-    }
-    async void UpdateClick(){
-        if(pending==""){Check(true);return;}
-        if(checking||!CanChange()||MessageBox.Show("Скачать и проверить установщик "+pending+"? Сервер будет перезапущен после подтверждения установки.","Apex Radio",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
-        installing=true;upgrade.Text="Загрузка и проверка…";
-        try{
+            if(!manual||pending==""){
+                UpdateState("Проверка на GitHub…");
+                var release=await Helper("check");
+                if(quitting)return;
+                bool notify=pending!=release.version;
+                pending=release.version??"";
+                if(!manual){
+                    if(notify&&pending!="")tray.ShowBalloonTip(9000,"Apex Radio "+pending,
+                        "Нажмите «Обновить» в меню значка. После установки сервер перезапустится.",ToolTipIcon.Info);
+                    return;
+                }
+            }
+            if(pending==""){Warn("Установлена актуальная версия "+current+".");return;}
+            if(Racing()){Warn("Начался заезд. Повторите обновление после финиша.");return;}
+            UpdateState("Загрузка и проверка "+pending+"…");
             var r=await Helper("download "+pending);
-            if(quitting||Racing()){Warn("Установка отложена до завершения заезда.");return;}
-            Process.Start(new ProcessStartInfo(r.file,"/update"){UseShellExecute=true});
-        }catch{Warn("Загрузка или проверка SHA-256 не удалась. Сервер продолжает работать.");}
-        finally{installing=false;upgrade.Text=menuUpdate.Text;}
+            if(quitting)return;
+            downloaded=true;
+            if(Racing()){Warn("Начался заезд. Повторите обновление после финиша.");return;}
+            string file=Path.GetFullPath(r.file),folder=Path.Combine(store,"updates");
+            if(!String.Equals(Path.GetDirectoryName(file),folder,StringComparison.OrdinalIgnoreCase)||
+               !String.Equals(Path.GetExtension(file),".exe",StringComparison.OrdinalIgnoreCase)||!File.Exists(file))
+                throw new IOException();
+            UpdateState("Установка "+pending+"…");
+            // The installer requests a graceful exit via Pulse after staging.
+            // Keep processing telemetry and Exit while preventing another click.
+            using(var installer=Process.Start(new ProcessStartInfo(file,"/update"){
+                WorkingDirectory=folder,UseShellExecute=false})){
+                await Task.Run(()=>installer.WaitForExit());
+            }
+        }catch{
+            if(!manual||quitting)return;
+            if(downloaded)Warn("Не удалось запустить обновление. Повторите попытку.");
+            else if(pending=="")Warn("Не удалось проверить версию на GitHub. Повторите попытку позже.");
+            else{
+                pending="";
+                Warn("Не удалось загрузить или проверить обновление. Повторите попытку позже.");
+            }
+        }finally{checking=false;installing=false;UpdateState();}
     }
 }

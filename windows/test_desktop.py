@@ -39,6 +39,30 @@ class DesktopTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 updates.select(dict(self.release, assets=[dict(self.asset, **change)]), "2.0.0")
 
+    def test_compact_update_requires_exact_runtime(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "windows").mkdir()
+            (root / "py").mkdir()
+            path = root / "py/python.exe"
+            path.write_bytes(self.blob)
+            manifest = (hashlib.sha256(self.blob).hexdigest()+" py/python.exe\n").encode()
+            name = "ApexRadioUpdate-" + hashlib.sha256(manifest).hexdigest() + ".exe"
+            asset = dict(self.asset, name=name, browser_download_url=self.asset["browser_download_url"].replace(updates.EXE, name))
+            self.release["assets"].append(asset)
+            choose = lambda: updates.select(self.release, "2.0.3", root)
+            self.assertFalse(choose()["compact"])
+            (root / "windows/runtime.sha256").write_bytes(manifest)
+            self.assertTrue(choose()["compact"])
+            self.assertEqual(choose()["url"], asset["browser_download_url"])
+            with patch.dict(asset, digest=""):
+                with self.assertRaises(ValueError):
+                    choose()
+            path.write_bytes(b"broken")
+            self.assertFalse(choose()["compact"])
+            path.unlink()
+            self.assertFalse(choose()["compact"])
+
     def test_corrupt_update_never_replaces_verified_file(self):
         info = updates.select(self.release, "2.0.0")
         with tempfile.TemporaryDirectory() as root:

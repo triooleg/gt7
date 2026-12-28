@@ -19,27 +19,60 @@ def version(value):
     return tuple(map(int, value.split(".")))
 
 
-def select(release, current):
+def runtime_id(root):
+    """Return the runtime fingerprint only if every reusable file is intact."""
+    try:
+        manifest = (root / "windows/runtime.sha256").read_bytes()
+        if not manifest:
+            return None
+        root = root.resolve()
+        for row in manifest.decode("utf8").splitlines():
+            expected, rel = row.split(" ", 1)
+            path = root / rel
+            if not path.resolve().is_relative_to(root) or path.is_symlink():
+                return None
+            with path.open("rb") as stream:
+                digest = hashlib.sha256()
+                while block := stream.read(1024*1024):
+                    digest.update(block)
+            if digest.hexdigest() != expected:
+                return None
+        return hashlib.sha256(manifest).hexdigest()
+    except (ValueError, OSError, RuntimeError):
+        return None
+
+
+def select(release, current, root=None):
     if release.get("draft", True) or release.get("prerelease", True):
         return None
     tag = release["tag_name"]
     if not tag.startswith("v") or version(tag[1:]) <= version(current):
         return None
-    url = f"https://github.com/{REPO}/releases/download/{tag}/{EXE}"
-    for item in release["assets"]:
-        if item["name"] == EXE:
+    assets = {item["name"]: item for item in release["assets"]}
+    if EXE not in assets:
+        return None
+    choices = [EXE]
+    if root and any(name.startswith("ApexRadioUpdate-") for name in assets):
+        fingerprint = runtime_id(root)
+        if fingerprint:
+            choices.insert(0, f"ApexRadioUpdate-{fingerprint}.exe")
+    for name in choices:
+        if name in assets:
+            item = assets[name]
+            url = f"https://github.com/{REPO}/releases/download/{tag}/{name}"
             digest = item.get("digest") or ""
             if (item["browser_download_url"] != url or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
                     or not 1024 < item["size"] < 1024**3):
                 raise ValueError("Invalid installer metadata")
-            return dict(version=tag[1:], url=url, sha=digest[7:], size=item["size"])
+            return dict(version=tag[1:], url=url, sha=digest[7:], size=item["size"],
+                        compact=name != EXE)
     return None
 
 
-def latest(current):
+def latest(current, root=None):
     with urlopen(Request(LATEST, headers={"User-Agent": "ApexRadio/" + current}),
                  timeout=12, context=ssl.create_default_context()) as response:
-        return select(json.loads(response.read(1024*1024)), current)
+        return select(json.loads(response.read(1024*1024)), current, root)
 
 
 def download(info, folder):
@@ -58,6 +91,6 @@ def download(info, folder):
                 tmp.write(block)
             if tmp.tell() != info["size"] or digest.hexdigest() != info["sha"]:
                 raise ValueError("Invalid SHA256")
-        return name.replace(folder / EXE)
+        return name.replace(folder / ("ApexRadioUpdate.exe" if info.get("compact") else EXE))
     finally:
         name.unlink(missing_ok=True)

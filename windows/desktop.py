@@ -53,7 +53,7 @@ def main(args):
         qrcode.make(values[0], box_size=6, border=4).save(image, format="PNG")
         return dict(code=pin.read_text("ascii"), qr=b64encode(image.getvalue()).decode())
     if cmd in ("check", "download"):
-        info = updates.latest((ROOT / "VERSION").read_text().strip())
+        info = updates.latest((ROOT / "VERSION").read_text().strip(), ROOT if cmd == "download" else None)
         if cmd == "check":
             return {"version": info["version"] if info else ""}
         if not info or info["version"] != values[0]:
