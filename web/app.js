@@ -743,8 +743,7 @@ function frame(m){
    identity=null;modeRevision++;fetching=false;activeLap=confirmed=learning='';
    if(reviewing&&(changedCar||sid&&sid!==reviewing.sid)){reviewing=null;cornerView.clear()}
    if(trainer)attachGuide({...baseGuide,lines:{...baseGuide.lines}});
-   txt('identity','Трасса не определена');txt('profileName','Тренер · ищу трассу');
-   txt('profileTime','—');txt('targets','');txt('ideal','Жду полный круг');txt('sectors','');
+   txt('identity','Трасса не определена');clearReference();
    raceSession='';raceCar=null;
  }
  if(sid)raceSession=sid;
@@ -799,6 +798,7 @@ function frame(m){
     (trainer?.quiet&&!current?.debrief&&!current?.exercise&&!current?.rankOnly&&!current?.lapTimeOnly&&!pausedResult(current)&&!current?.cue&&current?.priority<=2&&!testing))
    cancel(true,'superseded');
  identifyRace(m);
+ syncRemoteReference(m,f);
  playWeather(m,f,age);
  m.reversed=!!trainer?.reversed;
  if(trainer?.locked&&trainer.before&&guide?.length>0)m.fraction=trainer.before.s/guide.length;
@@ -888,6 +888,8 @@ function connect(){
 }
 function disconnectSocket(socket){
  if(socket!==ws)return;
+ if(trainer){modeRevision++;fetching=false;activeLap=confirmed=learning='';nextAttempt=0}
+ clearReference();
  pilotQuestions.reset();strategyLive.disconnect();economyCoach.disconnect();refuelGuide.disconnect();trainer?.reset();raceView.frame({state:'offline'});if(!testing)cancel(false,'disconnect');txt('link','Нет связи с сервером');timer=setTimeout(connect,retry*1000);retry=Math.min(15,retry*2);
 }
 setInterval(()=>{if(state==='running'&&performance.now()-last>(guideSound?250:750)){if(!testing)cancel(guideSound,'stale');$('dash').style.opacity=.35;txt('link','Данные устарели');if(performance.now()-last>3000)frame({state:'offline',stats:{},hz:0,err:'Проверьте соединение'})}},150);
@@ -1109,6 +1111,62 @@ function playWeather(m,f,age){
 }
 const progressSwitch=$('coachProgress'),autoReaction=$('autoReaction');
 let modeRevision=0;
+let remoteReference=null;
+function clearReference(label='Дождитесь начала заезда'){
+ remoteReference=null;
+ txt('profileName',label);txt('trainingState',label);
+ txt('targets','');$('referenceHint').hidden=true;
+ txt('ideal','Лучшие участки');txt('sectors','');$('idealPanel').hidden=true;
+}
+function showReference(zones,ideal){
+ txt('targets',zones.map(z=>'Зона '+z.n+' · '+z.side+' · вход около '+z.v+' км/ч').join(' / '));
+ $('referenceHint').hidden=false;
+ $('idealPanel').hidden=!ideal?.sections?.length;
+ if($('idealPanel').hidden){txt('ideal','Лучшие участки');txt('sectors','');return}
+ txt('ideal','Цель '+fmt(ideal.total_ms)+' · резерв '+(ideal.gain_ms/1000).toFixed(3)+' с · кругов '+ideal.laps);
+ const links=(ideal.chains||[]).map(c=>'Связка '+c.first+'–'+c.last+' · '+fmt(c.ms)+
+   ' · резерв '+(c.gain_ms/1000).toFixed(3)+' с');
+ txt('sectors',[...links,...ideal.sections.map(s=>'Участок '+s.n+' · '+fmt(s.ms)+' · круг '+s.lap+' ('+fmt(s.lap_ms)+') · резерв '+((s.reference_ms-s.ms)/1000).toFixed(3)+' с')].join(' / '));
+}
+// In Discord mode only the relay owns the coaching profile. Read its confirmed
+// choice without pinning a comparison, fetching audio or starting another coach.
+function syncRemoteReference(m,f){
+ if(trainer||!window.discordRemote?.coach()){
+  if(remoteReference)clearReference('Тренер выключен');
+  return;
+ }
+ if(m.source!=='live'||!f.sid||!f.lid||!(f.car>0)||!['running','pause'].includes(m.state)){
+  if(remoteReference)clearReference();
+  return;
+ }
+ const {sid,lid,car}=f,mode=progressSwitch.checked?'speed':'stable';
+ let view=remoteReference;
+ if(!view||view.sid!==sid||view.lid!==lid||view.car!==car||view.mode!==mode){
+  clearReference('Ищу трассу');
+  view=remoteReference={sid,lid,car,mode,due:0};
+ }
+ if(view.data){
+  const current=identity?.id===sid&&identity.car===car?identity:null;
+  const names=displayNames({id:sid,car,trackName:current?.trackName||view.data.trackName,carName:current?.carName||view.data.carName});
+  txt('profileName','Мои ориентиры · '+names.track+' · '+names.car);
+ }
+ if(performance.now()<view.due)return;
+ view.due=Infinity;
+ bounded(get('training?view=1&lid='+encodeURIComponent(lid)+'&mode='+mode),5000).then(data=>{
+  if(view!==remoteReference||trainer||!window.discordRemote?.coach())return;
+  if(data.waiting||data.sid!==sid||data.lid!==lid||data.car!==car||!data.trackId||!data.reference||
+     !(data.ms>0)||!Array.isArray(data.zones)){
+   clearReference('Жду полный круг');
+   view.data=null;view.due=performance.now()+1500;remoteReference=view;
+   return;
+  }
+  view.data=data;
+  txt('profileName','Мои ориентиры · '+(data.trackName||'Ищу трассу')+' · '+(data.carName||'Авто '+car));
+  txt('trainingState','Эталон '+fmt(data.ms));
+  showReference(data.zones,mode==='speed'&&data.ideal);
+  if(data.pending)view.due=performance.now()+3000;
+ }).catch(()=>{view.due=performance.now()+4000});
+}
 const legacyAdaptive=prefs.getItem('adaptive');
 progressSwitch.checked=(prefs.getItem('coachProgress')??legacyAdaptive)!=='off';
 autoReaction.checked=(prefs.getItem('autoReaction')??legacyAdaptive)!=='off';
@@ -1118,7 +1176,7 @@ function renderMode(){
  txt('modeTitle',speed?'Тренировка скорости':'Тренировка стабильности');
  txt('modeHint',speed?'Сравниваю повороты с лучшим кругом. Корректирую торможение по времени участка и скорости на выходе.':
    'Повторяем лучший полный круг. Скорость входа и точки педалей фиксированы, даже при смене покрытия.');
- $('idealPanel').hidden=!speed;
+ $('idealPanel').hidden=!speed||!$('sectors').textContent;
 }
 renderMode();
 progressSwitch.onchange=()=>{
@@ -1127,21 +1185,18 @@ progressSwitch.onchange=()=>{
  renderMode();
  // Ignore late responses from the other mode without restarting audio or rearming sent cues.
  modeRevision++;fetching=false;nextAttempt=0;
- txt('ideal','Лучшие участки');txt('sectors','');
+ clearReference('Ищу трассу');
  if(!trainer)return;
  const d=trainer.driver;
  d.progress=speed;d.plans={};d.ideal=null;d.clearTrials();
- if(guide.car===baseGuide.car)confirmed='';
+ confirmed='';
 };
 function attachGuide(profile){
  guide=profile;
  trainer=new TrackGuide(guide,true);
  trainer.driver.progress=progressSwitch.checked;
  trainer.onSkip=(cue,reason,f,age)=>logVoice({id:f.lid+cue.id,text:guide.lines[cue.key],cue,seq:f.seq,age},'skip',reason);
- txt('profileName','Мои ориентиры · '+guide.name);
- txt('profileTime',fmt(guide.times[0][1]));
- txt('targets',guide.zones.map(z=>'Зона '+z.n+' · '+z.side+' · вход около '+z.v+' км/ч').join(' / '));
- txt('ideal','Лучшие участки');txt('sectors','');
+ clearReference('Ищу трассу');
 }
 async function refreshTraining(f){
  const token=job,revision=modeRevision,lap=f.lid,query=voiceQuery('coach');
@@ -1161,8 +1216,7 @@ async function refreshTraining(f){
    nextAttempt=performance.now()+(early?400:5000);
    if(confirmed===lap&&trainer.sid===f.sid&&guide.car===f.car)return;
    confirmed='';learning=lap;
-   txt('profileName','Изучаю трассу');txt('profileTime','—');txt('targets','Нужен полный круг с торможением и разгоном.');
-   txt('ideal','Жду полный круг');txt('sectors','');return
+   clearReference('Изучаю трассу');txt('targets','Нужен полный круг с торможением и разгоном.');return
   }
   const profile=data.guide||baseGuide;
   if(profile.car!==f.car||data.trackId!=null&&profile.trackId!=null&&data.trackId!==profile.trackId)return;
@@ -1198,18 +1252,9 @@ async function refreshTraining(f){
     }
   }
   Object.assign(guide.lines,data.variants);
-  if(!confirmed){
-    txt('profileTime',fmt(guide.times[0][1]));
-    txt('targets',guide.zones.map(z=>'Зона '+z.n+' · '+z.side+' · вход около '+z.v+' км/ч').join(' / '));
-  }
+  showReference(guide.zones,speed&&data.ideal);
   confirmed=lap;learning='';
-  if(speed&&data.ideal){
-    trainer.driver.ideal=data.ideal;
-    txt('ideal','Цель '+fmt(data.ideal.total_ms)+' · резерв '+(data.ideal.gain_ms/1000).toFixed(3)+' с · кругов '+data.ideal.laps);
-    const links=(data.ideal.chains||[]).map(c=>'Связка '+c.first+'–'+c.last+' · '+fmt(c.ms)+
-      ' · резерв '+(c.gain_ms/1000).toFixed(3)+' с');
-    txt('sectors',[...links,...data.ideal.sections.map(s=>'Участок '+s.n+' · '+fmt(s.ms)+' · круг '+s.lap+' ('+fmt(s.lap_ms)+') · резерв '+((s.reference_ms-s.ms)/1000).toFixed(3)+' с')].join(' / '));
-  }
+  if(speed&&data.ideal)trainer.driver.ideal=data.ideal;
   await Promise.all([prepare(),prepare()]);
   if(valid())nextAttempt=data.pending?performance.now()+5000:Infinity;
  }catch{if(valid())nextAttempt=performance.now()+4000}
@@ -1238,11 +1283,9 @@ async function loadGuide(){
   guide=baseGuide=profile;
 
   syncCoach();
-  txt('profileName','Мои ориентиры · '+guide.name);
-  txt('profileTime',fmt(guide.times[0][1]));
   $('training').hidden=false;$('noProfile').hidden=true;
-  txt('targets',guide.zones.map(z=>'Зона '+z.n+' · '+z.side+' · вход около '+z.v+' км/ч').join('  /  '));
-  txt('trainingState',guide.car?'Эталон '+fmt(guide.times[0][1]):'Жду полный круг');
+  // The downloaded pedal pack is not evidence of the current track or car.
+  if(!trainer&&!remoteReference&&!loading)clearReference();
  }catch{}
 }
 for(const key of ['Brake','Gas']){
@@ -1274,7 +1317,7 @@ function disableCoach(){
  job++;trainer=null;loading=false;coachStatus='';
  clearRole('coach');
  raceView.clear();
- txt('trainingState','Тренер выключен');syncCoach();
+ clearReference('Тренер выключен');syncCoach();
 }
 async function startCoach(){
  if(window.discordRemote?.active())return window.discordRemote.toggleCoach();
@@ -1353,6 +1396,10 @@ if(window.homecatRelay){
 function relayDelay(){return window.homecatRelay?Math.max(0,Math.min(450,Number(window.homecatDelay)||0))/1000:0}
 function updateCoach(m,f,age){
  if(!trainer)return;
+ if(activeLap&&m.state!=='pause'&&(!f.sid||!f.lid||f.car!==raceCar||m.source!=='live')){
+   modeRevision++;fetching=false;activeLap=confirmed=learning='';nextAttempt=0;
+   clearReference();
+ }
  const drill=activeDrill(m,f);
  if(current?.pulse&&(drill?.mode!=='tones'||drill.n!==current.pulse.zone||
     current.lid!==f.lid||m.pitStop?.active||f.finished||!trainer.canPulse(f,age)))cancel(true,'change');
@@ -1871,7 +1918,7 @@ cockpit=Cockpit.create({
 const refreshPresets=RacePresets.mount(()=>({identity,f:radioFrame,
  locked:['running','stale'].includes(state)&&!radioFrame?.finished}),prefs);
 setInterval(()=>{if(panel.open&&$('presetBox').open)refreshPresets()},1000);
-window.addEventListener('discord-state',()=>{syncRaceVoice();syncCoach()});
+window.addEventListener('discord-state',()=>{renderMode();syncRaceVoice();syncCoach()});
 start();
 
 // Settings travel separately from server data. Never copy cookies or pairing.

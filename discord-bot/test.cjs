@@ -80,6 +80,33 @@ function connection(){
   console.log('Opus 20 ms, immediate onset, bounded queue, stale frames and silence OK');
 }
 
+{
+  const v=connection(),p=new AudioPump(),pcm=sample();
+  // The bot timer runs before the WebSocket delivery at the same deadline.
+  // A 1–9 ms wobble must not insert a 20 ms hole or build up queued speech.
+  const arrivals=Array.from({length:50},(_,i)=>i*20+[0,1,0,9,3][i%5]);
+  for(let t=0;t<=990;t++){
+    if(t%5===0)p.step(v,t);
+    if(arrivals[0]===t){
+      arrivals.shift();
+      p.push(pcm,t);p.step(v,t);
+    }
+  }
+  assert.equal(v.packets.length,50);
+  assert(v.packets.every(b=>b.length>3));
+  assert.equal(p.dropped,0);
+  assert.equal(p.queue.length,0);
+  const due=p.next;
+  for(const ms of [0,5,9])p.step(v,due+ms);
+  assert.equal(v.packets.length,50);
+  for(let n=0;n<5;n++)p.step(v,due+10+20*n);
+  assert.equal(v.packets.length,55);
+  assert(v.packets.slice(50).every(b=>b.length===3));
+  assert.equal(v.speaking,false);
+  p.close();
+  console.log('PCM jitter, no mid-word silence, bounded tail OK');
+}
+
 async function transport(){
   const client=new EventEmitter(),key=randomBytes(32).toString('hex');
   const id='100000000000000001',owner='pilot';

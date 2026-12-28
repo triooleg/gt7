@@ -1217,7 +1217,6 @@ def make_app(race=None):
         path = data / "sugo107376" / "guide.json"
         if source != "live":
             raise web.HTTPNotFound()
-        base = adaptive.read_guide(path) if path.is_file() else adaptive.starter()
         engine = race.engine
         stable = r.query.get("mode") == "stable"
         all_points = getattr(engine, "points", [])
@@ -1234,6 +1233,29 @@ def make_app(race=None):
 
         if type(car) is not int or car <= 0 or any(p.get("car") != car for p in points):
             return web.json_response({"waiting": True})
+        if r.query.get("view") == "1":
+            # A remote control must not choose a different reference, start
+            # analysis, or pin the pilot's training plan while reading it.
+            headers = {"Cache-Control": "no-store"}
+            profile = profiles.get((lid, sid, car, stable))
+            if not current_lap() or not profile or profile["car"] != car:
+                return web.json_response({"waiting": True}, headers=headers)
+            ref = profile["reference"]
+            track = profile.get("trackId") or ref
+            task = analyses.get((car, track, ref, lid))
+            ideal = None
+            if not stable and task and task.done() and not task.cancelled() and not task.exception():
+                ideal = task.result()
+            name = track if track != ref else None
+            if profile["version"] == "sugo107376":
+                name = "SUGO International Racing Course"
+            return web.json_response(dict(
+                sid=sid, lid=lid, car=car, trackId=track, reference=ref, ms=profile["times"][0][1],
+                carName=car_names.identify(car), trackName=name, ideal=ideal,
+                pending=not stable and (task is None or not task.done()),
+                zones=[{k: z[k] for k in ("n", "side", "v")} for z in profile["zones"]]),
+                headers=headers)
+        base = adaptive.read_guide(path) if path.is_file() else adaptive.starter()
         async with profile_lock:
             if not current_lap():
                 return web.json_response({"waiting": True})

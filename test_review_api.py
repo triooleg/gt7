@@ -28,19 +28,33 @@ class ReportPin(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(res.status, 200)
                     return await res.json()
 
-                a = dict(car=1, version="learned1", reference="a", trackId="ring", zones=[])
+                a = dict(car=1, version="learned1", reference="a", trackId="ring",
+                         times=[[2, 91234]], zones=[dict(n=1, side="Правый", v=100, marks=[])])
                 b = dict(a, car=2, reference="b")
                 with patch.object(server, "origin", str(c.make_url("/")).rstrip("/")), \
                         patch.object(server.adaptive, "choose", side_effect=[a,b,a]) as choose:
                     self.assertTrue((await request(""))["waiting"])
+                    view = "&lid=lap&view=1"
+                    self.assertTrue((await request(view))["waiting"])
+                    choose.assert_not_called()
                     one = await request()
+                    current = await request(view)
+                    self.assertEqual((current["ms"], current["reference"], current["trackName"]),
+                                     (91234, "a", "ring"))
+                    self.assertEqual(current["zones"], [dict(n=1, side="Правый", v=100)])
+                    self.assertNotIn("guide", current)
+                    speed = await c.get("/api/v1/training?mode=speed"+view, headers=auth)
+                    self.assertTrue((await speed.json())["waiting"])
                     self.assertEqual(len(choose.call_args.args[3]), 60)
                     self.assertEqual(len(choose.call_args.kwargs["start_trace"]), 240)
                     self.assertEqual((one["sid"], one["car"], one["trackId"]), ("first", 1, "ring"))
                     self.assertEqual((await request())["guide"], a)
                     engine.points = [dict(car=2, pos=[0,0,0])]*60
+                    self.assertTrue((await request(view))["waiting"])
                     self.assertEqual((await request())["guide"], b)
+                    self.assertEqual((await request(view))["reference"], "b")
                     engine.sid = "second"
+                    self.assertTrue((await request(view))["waiting"])
                     self.assertTrue((await request())["waiting"])  # wrong car returned by chooser
                     self.assertEqual(choose.call_count, 3)
                 def delayed(*args, **kwargs):

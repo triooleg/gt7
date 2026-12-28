@@ -106,6 +106,41 @@ async function run(engine){
   });
   await p.click('#discordApply');
   await p.waitForSelector('#discordTest:enabled');
+  // The packaged Prius/SUGO guide cannot identify a remote race.
+  await p.waitForFunction(()=>!!baseGuide);
+  await p.evaluate(async()=>{
+   const native=window.fetch;
+   const f={car:99,lap:1,sid:'car99',lid:'first'};
+   const sync=()=>syncRemoteReference({state:'running',source:'live'},f);
+   const next=()=>new Promise(resolve=>setTimeout(resolve,10));
+   const visible=()=>['trainingState','profileName','targets','sectors'].map(id=>$(id).textContent).join(' ');
+   const clean=()=>{
+    if(/SUGO|Prius|1:47\.376|Gr.4|2:23\.210/.test(visible())||$('targets').textContent||
+       $('sectors').textContent||!$('idealPanel').hidden||!$('referenceHint').hidden)throw Error('stale profile');
+   };
+   let complete;
+   window.fetch=async(path,init)=>{
+    const q=new URL(path,location.href).searchParams;
+    if(!path.includes('/training?'))return native(path,init);
+    if(q.get('view')!=='1'||init.cache!=='no-store')throw Error('mutable profile lookup');
+    const data={...f,trackId:'track',trackName:'Ring',reference:'ref',ms:143210,
+      carName:'Gr.4',zones:[{n:1,side:'Правый',v:91}],
+      ideal:{total_ms:138000,gain_ms:5210,laps:3,sections:[{n:1,ms:4000,lap:3,lap_ms:143210,reference_ms:4600}]}};
+    if(q.get('lid')==='stale')await new Promise(resolve=>{complete=resolve});
+    if(q.get('lid')==='mismatch')data.car=3659;
+    return new Response(JSON.stringify(data));
+   };
+   try{
+    clean();sync();await next();
+    if(!visible().includes('2:23.210')||!visible().includes('Gr.4')||!visible().includes('91')||
+       $('idealPanel').hidden||!$('sectors').textContent||trainer)throw Error('missing relay profile');
+    f.lid='stale';sync();clean();
+    f.sid='other';f.lid='mismatch';sync();await next();complete();await next();clean();
+    f.lid='next';progressSwitch.checked=false;sync();await next();
+    if(!$('idealPanel').hidden||$('sectors').textContent||!visible().includes('91'))throw Error('stable profile');
+    syncRemoteReference({state:'menu',source:'live'},{});clean();
+   }finally{window.fetch=native;progressSwitch.checked=true}
+  });
   assert.equal(writes[0].settings.engineerVoice,'lada');
   assert.equal(writes[0].settings.coachVoice,'irina');
   assert.equal(writes[0].settings.coachLevel,'72');

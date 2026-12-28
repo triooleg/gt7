@@ -37,6 +37,10 @@ class AudioPump {
   step(connection,now){
     if(now<this.next)return;
     while(this.queue.length&&now-this.queue[0].now>80){this.queue.shift();this.dropped++}
+    // The 5 ms timer can beat a PCM delivery by a few milliseconds. Don't
+    // insert a whole silent packet mid-word. Only wait for missing input at
+    // the first tail deadline, never for a queued frame or a new utterance.
+    if(!this.queue.length&&this.tail===5&&now-this.next<10)return;
     const chunk=this.queue.shift(),sample=chunk?.frame;
     if(sample&&!sample.equals(empty)){
       this.tail=5;

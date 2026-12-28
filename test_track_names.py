@@ -24,6 +24,21 @@ class TrackNameTests(unittest.TestCase):
                        [[20*i, 0, 0] for i in range(5)]):
             self.assertIsNone(identify(points))
 
+    def test_panorama_closed_lap(self):
+        # Synthetic path with a matching gate and envelope, including
+        # separate checks for wrong direction and implausible lap length.
+        corners = [(357, -1049), (-707, -1081), (-707, 1075), (622, 1075),
+                   (622, -1049), (357, -1049)]
+        def path(vertices):
+            points = [[x+(u-x)*i/100, 0, z+(v-z)*i/100]
+                      for (x,z),(u,v) in zip(vertices, vertices[1:]) for i in range(100)]
+            return points + points[:1]
+
+        self.assertIsNone(identify(path(corners)))
+        points = path(corners[:2] + [(-707, 200), (0, 1075), (622, 500)] + corners[-2:])
+        self.assertEqual(identify(points), "Mount Panorama Motor Racing Circuit")
+        self.assertIsNone(identify(points[::-1]))
+
 
 if __name__ == "__main__":
     unittest.main()

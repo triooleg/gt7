@@ -154,6 +154,10 @@ def package(work, payload):
             archive.write(path, name)
         for folder, dest in ((PYTHON, "py/"), (DISCORD, "discord-bot/")):
             for source, rel in staged_files(folder):
+                # Staged dependencies can outlive a change to our relay code.
+                if folder == DISCORD and rel in {"bot.cjs", "live.cjs", "windows.cjs",
+                                                 "runner/runner.cjs", "runner/tap.cjs"}:
+                    source = ROOT / "discord-bot" / rel
                 archive.write(source, dest + rel)
         archive.writestr("py/python312._pth", PTH)
         names = archive.namelist()

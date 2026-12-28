@@ -84,6 +84,13 @@ def identify(positions):
             continue
         if name.startswith("SUGO") and abs(start[1] - 16.85) > 3:
             continue
+        # The catalogue envelope for Mount Panorama extends far beyond
+        # the driveable circuit. Also accept the measured GT7 lap envelope,
+        # only after verifying the timing line, direction and lap length.
+        if closed and name == "Mount Panorama Motor Racing Circuit" and 6000 <= distance <= 6400:
+            if all(abs(v - limit) <= 16 for v, limit in zip(measured, (-707, -1081, 622, 1075))):
+                names.add(name)
+                continue
         if any((abs(v - limit) if closed else (limit - v if i < 2 else v - limit)) > 16
                for i, (v, limit) in enumerate(zip(measured, bounds))):
             continue
