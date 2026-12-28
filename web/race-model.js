@@ -60,8 +60,8 @@ const deriveRaceModel=(()=>{
      mark.t>=0&&mark.s>=0&&mark.s<=g.length))return;
   const mark=z.marks.find(item=>item.t>=stationTime&&item.s>=station);
   const key=a?.key==='short'?'release':a?.key==='quick'?'gas':a?.key;
-  if(pinned&&a.priority===4&&keys.includes(key)){
-   x.action={key,zone:z.n,lap,priority:4,start:ui.active.start,end:ui.active.end};
+  if(pinned&&(a.priority===4&&keys.includes(key)||a.priority===2&&key==='lift'&&f.brake<10)){
+   x.action={key,zone:z.n,lap,priority:a.priority,start:ui.active.start,end:ui.active.end};
   }
   if(!mark&&!x.action)return;
   x.wrap=wrap;x.stationTime=stationTime;

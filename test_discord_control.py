@@ -183,6 +183,27 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(web.HTTPBadRequest):
             await c.update(dict(LIVE, status="active"), True)
 
+    async def test_scheduled_visual_cancellation(self):
+        c = self.control
+        f = dict(lap=2, sid="race", lid="lap", seq=22)
+        await c.update(ENABLE, False)
+        await c.update(LIVE, True)
+        now = time.monotonic()
+        with patch("discord_control.time.monotonic", return_value=now) as clock:
+            gas = c.mark_cue(f, "gas", 2, 1, 22, 60)
+            self.assertIsNone(c.current_cue(f))
+            clock.return_value = now + .061
+            self.assertEqual(c.current_cue(f)["key"], "gas")
+            c.cancel_cue(gas)
+            self.assertIsNone(c.current_cue(f))
+            for key in ("gas", "quick", "full", "lift"):
+                c.mark_cue(f, key, 2, 1, 22)
+                self.assertIsNone(c.current_cue(dict(f, brake=85)))
+                self.assertIsNone(c.current_cue(f))
+            c.mark_cue(f, "brake", 2, 1, 22)
+            c.cancel_cue(gas)
+            self.assertEqual(c.current_cue(f)["key"], "brake")
+
     async def test_visual_cue_scope(self):
         c = self.control
         f = dict(lap=2, sid="race", lid="lap", seq=22)

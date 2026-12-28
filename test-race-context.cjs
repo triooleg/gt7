@@ -14,6 +14,9 @@ const model=(options={})=>{
  const {f,m,age=0,driver,profile:g=profile,...ui}=options;
  return deriveRaceModel(data(f,m),{...coach,...driver},g,age,ui);
 };
+const lift={start:0,end:900,action:{key:'lift',priority:2,lap:1,zone:1}};
+assert.equal(model({active:lift}).action.key,'lift');
+assert.equal(model({active:lift,f:{brake:85}}).action,null);
 const snap=model();
 assert.equal(snap.gap,200);
 assert.equal(snap.eta,4);

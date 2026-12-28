@@ -408,6 +408,7 @@ function cancel(keepReport=false,reason='superseded'){
  }
  voiceFilter?.clear();
  if(current){
+  if(current.cue)raceView.cancelVisual(current.cue);
   logVoice(current,'cancel',reason,{elapsed_ms:Math.round(performance.now()-current.began)});
   current=null;
  }
@@ -1356,7 +1357,7 @@ function showRelayCue(m,f,age){
    raceView.host.shadowRoot.append(relayBanner);
  }
  relayBanner.textContent=words[c.key][Number(document.documentElement.lang==='uk')];
- relayBanner.style.color=braking(c)?'#ff675e':'#bdff43';
+ relayBanner.style.color=c.key==='lift'?'#ffb653':braking(c)?'#ff675e':'#bdff43';
  relayBanner.hidden=false;
  clearTimeout(relayTimer);
  relayTimer=setTimeout(()=>{relayBanner.hidden=true},190);

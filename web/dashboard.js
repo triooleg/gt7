@@ -13,7 +13,7 @@ function createDashboard({root,q,put,refresh,fmt}){
  let on=false,failed=false,rank,details='';
  const cards=[...main.querySelectorAll('section>article')];
  const num=Number.isFinite,number=v=>num(v)?String(Math.round(v*10)/10).replace('.',','):'—';
- const pedals={brake:'Тормози',soft:'Мягче',release:'Отпускай',gas:'Газ',full:'Полный газ'};
+ const pedals={lift:'Сбрось газ',brake:'Тормози',soft:'Мягче',release:'Отпускай',gas:'Газ',full:'Полный газ'};
  const marks={brake:'До тормоза',soft:'До сброса',release:'До сброса',gas:'До газа',full:'До газа'};
  const set=(k,v)=>{if(main.dataset[k]!==v)main.dataset[k]=v};
  style.textContent=dashboardStyles;
@@ -137,7 +137,7 @@ function createDashboard({root,q,put,refresh,fmt}){
   q('arrow').hidden=!corner;
   if(!corner)q('distance').style.color='';
   q('zone').style.color=screen==='delay'||pit?'#ffb653':'#bdfe42';
-  q('cue').style.color=action?.key==='brake'?'#ff695e':action?'#bdfe42':'#f6f8fa';
+  q('cue').style.color=action?.key==='lift'?'#ffb653':['brake','soft'].includes(action?.key)?'#ff695e':action?'#bdfe42':'#f6f8fa';
   q('cue').title=cue;
   put('zone',label);put('cue',cue);put('note31',note);
   for(const [ids,values] of [[['mark','distance','unit'],first],[['target','entry','units'],second]]){

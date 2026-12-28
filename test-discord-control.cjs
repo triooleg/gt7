@@ -203,9 +203,24 @@ async function run(engine){
   await p.evaluate(()=>window.dispatchEvent(new Event('online')));
   await p.waitForSelector('#discordTest:enabled');
   await p.click('#backToRace');
-  await p.click('#quickCoach');
+  // Another phone changed the level since this page's last poll.
+  state.settings.coachLevel='67';
+  await p.evaluate(()=>{
+   $('discordEarlier').click();
+   raceView.q('quickCoach').click();
+  });
   await p.waitForFunction(()=>!discordRemote.coach());
-  assert.equal(writes.at(-1).settings.coach,'0');
+  assert.deepEqual(writes.at(-2),{delay:260});
+  assert.deepEqual(writes.at(-1),{coach:'0'});
+  assert.equal(state.settings.coachLevel,'67');
+  await p.evaluate(()=>{
+   raceView.q('quickCoach').click();
+   raceView.q('quickCoach').click();
+   $('discordLater').click();
+  });
+  await p.waitForFunction(()=>!$('discordApply').disabled&&!discordRemote.coach());
+  assert.deepEqual(writes.at(-2),{coach:'1'});
+  assert.deepEqual(writes.at(-1),{coach:'0',delay:230});
   assert(!await p.evaluate(()=>enabled||trainer||loading));
   const count=writes.length;
   await p.reload();
@@ -231,6 +246,12 @@ async function run(engine){
    assert(await p.evaluate(()=>$('panelBody').scrollWidth<=$('panelBody').clientWidth+1));
   }
   fail=true;
+  await p.click('#discordEarlier');
+  await p.waitForSelector('#discordNotice[data-error=yes]');
+  assert.equal(await p.inputValue('#discordDelay'),'230');
+  await p.uncheck('#discordSyncDelay');
+  await p.waitForSelector('#discordNotice[data-error=yes]');
+  assert(await p.isChecked('#discordSyncDelay'));
   await p.check('#engineerRole');
   await p.waitForSelector('#discordNotice[data-error=yes]');
   assert(!await p.isChecked('#engineerRole'));

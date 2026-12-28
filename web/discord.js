@@ -197,7 +197,7 @@
  });
  let state=null,editing=false,busy=false,loadingState=false,failed=false,notice='',serial=0;
  let pendingVoice='',names={},ukVoices=[];
- let tuning={},debounce=0;
+ let tuning={},debounce=0,sendingCoach;
  const switching=()=>!!(state?.enabled&&state.settings?.engineerVoice&&state.voice&&state.voice!==state.settings.engineerVoice);
  const labelFor=id=>id&&[names[id]||id,ukVoices.includes(id)?'UK':'RU'].join(' · ');
  const active=()=>!!state?.enabled;
@@ -299,7 +299,8 @@
   }
   if(active()){
    if(trainer||loading)disableCoach();
-   if(enabled||testing)setVoice(false,false);
+   // A role audition is intentionally local even when the race audio is remote.
+   if(enabled||(testing&&!current?.previewRole))setVoice(false,false);
   }
   if(active()||wasActive)showRoles();
   if(changed)window.dispatchEvent(new CustomEvent('discord-state',{detail:{enabled:active(),coach:coach(),status:state.status}}));
@@ -307,7 +308,7 @@
  async function request(body,ok){
   if(busy||(!body&&(loadingState||document.hidden||q('live').hidden)))return;
   const ticket=++serial,controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
-  if(body){busy=true;notice='';render()}else loadingState=true;
+  if(body){busy=true;sendingCoach=body.coach??body.settings?.coach;notice='';render()}else loadingState=true;
   try{
    const response=await fetch('/api/v1/discord',{cache:'no-store',signal:controller.signal,
     ...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
@@ -324,11 +325,16 @@
   }catch(error){
    if(ticket!==serial)return;
    if(body)notice=error.message==='moving'?'moving':'refused';
-   if(body&&active())showRoles();
+   if(body&&active()){
+    showRoles();
+    // A rejected hot adjustment must not leave a fictitious base on the slider.
+    if('delay' in body&&!body.settings&&!('delay' in tuning))delay.value=String(state.delay);
+    if('syncDelay' in body&&!('syncDelay' in tuning))auto.checked=state.settings?.syncDelay!=='off';
+   }
    failed=!body||!['response','moving'].includes(error.message);
   }finally{
    clearTimeout(timer);
-   if(body)busy=false;else loadingState=false;
+   if(body){busy=false;sendingCoach=undefined}else loadingState=false;
    if(ticket===serial)render();
    if(!busy&&pendingVoice&&state){
     const voice=pendingVoice;pendingVoice='';
@@ -349,8 +355,11 @@
   return request({test:true},'test');
  }
  function toggleCoach(){
-  if(!active()||busy)return;
-  return request({enabled:true,delay:state.delay,settings:{...state.settings,coach:coach()?'0':'1'}},'applied');
+  if(!active())return;
+  // Use the last intended value even while another command is travelling.
+  // A hot toggle must never overwrite other settings with an old snapshot.
+  const intended=tuning.coach??sendingCoach??state.settings?.coach;
+  adjust({coach:intended==='1'?'0':'1'});
  }
  function selectVoice(voice){
   if(busy||!state){pendingVoice=voice;return}

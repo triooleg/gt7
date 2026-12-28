@@ -12,7 +12,16 @@ def _report(row):
         data = json.loads(row.get("data"))
     except (TypeError, ValueError):
         return None
-    if (not isinstance(data, dict) or data.get("lap", row["lap"]) != row["lap"]
+    if not isinstance(data, dict):
+        return None
+    # Older reviews lack car. Only the joined session can supply that identity.
+    if "session_car" in row:
+        car = row["session_car"]
+        if (type(car) is not int or car <= 0 or data.get("sid") != row.get("sid")
+                or data.get("car", car) != car):
+            return None
+        data["car"] = car
+    if (data.get("lap", row["lap"]) != row["lap"]
             or data.get("lid") != row.get("id", data.get("lid"))
             or not all(data.get(k) for k in ("lid", "sid", "car", "reference", "config"))
             or not isinstance(data.get("rows"), list)):

@@ -41,6 +41,18 @@ class DriverReviewTests(unittest.TestCase):
                 rows = [sample(4), sample(3, **edits), sample(2)]
                 self.assertFalse(session_program(rows)["goals"])
 
+    def test_legacy_session_join(self):
+        rows = [dict(sample(n), id=str(n), sid="s", session_car=10) for n in (4, 3, 2)]
+        for row in rows:
+            data = json.loads(row["data"])
+            del data["car"]
+            row["data"] = json.dumps(data)
+        self.assertEqual(session_program(rows)["compared"], 3)
+        self.assertEqual(session_program(rows)["goals"][0]["n"], 1)
+        for edits in (dict(session_car=None), dict(session_car=11), dict(sid="other"),
+                      dict(id="other"), dict(session_car=11, data=sample(3)["data"])):
+            self.assertFalse(session_program([rows[0], dict(rows[1], **edits), rows[2]])["goals"])
+
     def test_chain_priority(self):
         for diff in (-100, 500):
             rows = [sample(n, (200, 300)) for n in (4, 3, 2)]

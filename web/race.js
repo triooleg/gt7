@@ -436,10 +436,15 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
       latestFrame.source!==m.source||session!==f.sid||key!==f.lid||guide!==profile||trainer!==coach||latestFrame.direction!==m.direction||latestFrame.trackId!==m.trackId){
      visual=null;clearTimeout(revealTimer);
    }
+   const held=visual?.action.key;
+   if((held==='lift'&&f.brake>=10)||(held==='full'&&f.brake>=10)||
+      (['gas','quick'].includes(held)&&f.brake>=60)){
+     visual=null;clearTimeout(revealTimer);
+   }
    const a=m.visualCue;
    if(!a||!coach?.locked||!num(a.wait)||a.wait<0)return;
    const start=performance.now()+a.wait*1000;
-   const pending=visual={action:a,start,end:start+(a.priority===4?1050:2400)};
+   const pending=visual={action:a,start,end:start+(a.key==='lift'?900:a.priority===4?1050:2400)};
    clearTimeout(revealTimer);
    function reveal(){
      if(pending!==visual)return;
@@ -448,6 +453,12 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
      else refresh();
    }
    if(a.wait)revealTimer=setTimeout(reveal,Math.ceil(a.wait*1000));
+ }
+ function cancelVisual(action){
+   if(visual?.action!==action)return;
+   visual=null;
+   clearTimeout(revealTimer);
+   refresh();
  }
  function clear(){
    if(!spoken)return;
@@ -631,7 +642,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  const words=({brake:'До торможения',soft:'До замедления',release:'До отпускания',gas:'До газа',full:'До полного газа'})[mark?.key];
 
  q('distance').style.color=mark&&gap<=50&&['brake','soft'].includes(mark.key)?'#ffca66':'';
- const urgent=active?.priority===4,accent=urgent&&['brake','soft'].includes(action?.key)?'#ff766b':'#bdff43';
+ const urgent=active?.priority===4||action?.key==='lift',accent=action?.key==='lift'?'#ffb653':urgent&&['brake','soft'].includes(action?.key)?'#ff766b':'#bdff43';
  q('cue').style.color=urgent?accent:'#f6f9fb';q('arrow').style.color=q('zone').style.color=accent;
  put('zone',!ok?'Состояние':m.turnTime&&!urgent?m.turnTime:z?'Зона '+z.n+' / '+profile.zones.length+' · '+z.side+(z.chain?' · Связка '+z.chain.first+'–'+z.chain.last:z.gain?' · −'+(z.gain/1000).toFixed(2)+' с':''):m.forecast||'Гоночный инженер');
  let line=!ok?status:f.finished?'Финиш':!fresh?'Синхронизация':active?.text||m.err||m.approach||(z?z.side+' поворот':pt?'Прямая':coachOn?(coachMessage||'Поиск позиции'):m.reference?'Сравнение с эталоном':'Заезд без тренера');
@@ -666,7 +677,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
    try{dashboard=createDashboard({root,q,put,refresh,fmt})}
    catch{console.warn('Apex Radio · классическая панель')}
  }
- const view={position:e=>dashboard?.position(e),host,frame,refresh,clear,cue,icon,q,modal,history:a=>history=a,
+ const view={position:e=>dashboard?.position(e),host,frame,refresh,clear,cancelVisual,cue,icon,q,modal,history:a=>history=a,
    heatValid:indices=>!!(heat&&q('heatVoice').checked&&!audioHidden()&&performance.now()-received<=180&&heat.valid(indices))};
  return view;
 }

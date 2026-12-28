@@ -9,24 +9,27 @@ const RacePresets=(()=>{
   return Object.fromEntries(modes[name].map((v,i)=>[fields[i],v]));
  }
  function key(identity,f){
-  return identity?.trackName&&identity.id===f?.sid&&identity.car===f.car&&f.car>0?
+  return identity?.trackName&&f?.sid&&identity.id===f.sid&&identity.car===f.car&&f.car>0?
    JSON.stringify([f.car,identity.trackName]):null;
  }
  function valid(p){
   return p&&['coachProgress','important','autoReaction','serviceVoice'].every(k=>typeof p[k]==='boolean')&&
    ['0','35','60','120'].includes(p.frequency29)&&['normal','minimal','detail'].includes(p.detail29)&&
-   ['trimBrake','trimGas'].every(k=>typeof p[k]==='string'&&p[k]!==''&&+p[k]>=-200&&+p[k]<=350&&+p[k]%25===0);
+   ['trimBrake','trimGas'].every(k=>typeof p[k]==='string'&&String(+p[k])===p[k]&&+p[k]>=-200&&+p[k]<=350&&+p[k]%25===0);
  }
  function mount(context,store){
   const q=id=>document.getElementById(id),storage='hc80.pairs.v1';
   const text=(ru,uk)=>document.documentElement.lang==='uk'?uk:ru;
   const say=(...args)=>q('presetStatus').textContent=text(...args);
+  let shownPair=null;
   function read(){
    try{const data=JSON.parse(store.getItem(storage));if(data&&typeof data==='object'&&!Array.isArray(data))return data}catch{}
    return {};
   }
   function refresh(){
    const {identity,f,locked}=context(),id=key(identity,f),saved=id&&valid(read()[id]);
+   if(shownPair!==id)say('','');
+   shownPair=id;
    q('presetPair').textContent=id?(identity.carName||'#'+f.car)+' · '+identity.trackName:
     text('Для сохранения нужна распознанная трасса и машина','Для збереження потрібні розпізнана траса та авто');
    q('presetSave').disabled=!id;
@@ -52,7 +55,12 @@ const RacePresets=(()=>{
   q('presetDiscord').onclick=()=>window.discordRemote.open();
   function update(action){
    const {identity,f}=context(),id=key(identity,f),all=read();
-   if(!id)return refresh();
+   // A new telemetry frame may arrive between rendering a name and the tap.
+   if(!id||shownPair!==id){
+    refresh();
+    say('Заезд изменился. Проверь машину и трассу.','Заїзд змінився. Перевір авто й трасу.');
+    return;
+   }
    if(action==='restore')return valid(all[id])&&apply(all[id]);
    if(action==='save'){
     all[id]=Object.fromEntries(fields.map(k=>[k,q(k).type==='checkbox'?q(k).checked:q(k).value]));

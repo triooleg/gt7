@@ -119,23 +119,32 @@ class DiscordControl:
                     voice=self.voice if online else "",
                     actualDelay=self.actual_delay if self.config["enabled"] and status=="live" else None)
 
-    def mark_cue(self, f, key, lap, zone, seq):
+    def mark_cue(self, f, key, lap, zone, seq, wait_ms=0):
         if (self.config["settings"].get("coach") == "0"
-                or not f or not f.get("sid") or not f.get("lid") or f.get("finished")
+                or not 0 <= wait_ms <= 500 or not f or not f.get("sid") or not f.get("lid") or f.get("finished")
                 or f.get("lap") != lap or not 1 <= zone <= 999
                 or key not in ("lift", "brake", "soft", "release", "short", "gas", "quick", "full")
                 or (f["seq"] - seq) % 2**32 > 24 or self.snapshot()["status"] != "live"):
             return
-        self.cue = (f["sid"], f["lid"], time.monotonic() + .9,
+        start = time.monotonic() + wait_ms / 1000
+        self.cue = (f["sid"], f["lid"], start,
                     dict(key=key, zone=zone, lap=lap, id=f"{lap}:{zone}:{seq}:{key}", priority=4, wait=0))
+
+        return self.cue
+
+    def cancel_cue(self, scheduled):
+        if scheduled is self.cue:
+            self.cue = None
 
     def current_cue(self, f):
         if self.cue:
-            sid, lid, expires, cue = self.cue
-            if (f and not f.get("finished") and f.get("sid") == sid and f.get("lid") == lid
-                    and f.get("lap") == cue["lap"] and time.monotonic() < expires
+            sid, lid, start, cue = self.cue
+            now = time.monotonic()
+            limit = {"full": 10, "lift": 10, "gas": 60, "quick": 60}.get(cue["key"])
+            if (f and not f.get("finished") and (limit is None or (f.get("brake") or 0) < limit) and f.get("sid") == sid and f.get("lid") == lid
+                    and f.get("lap") == cue["lap"] and now < start + .9
                     and self.snapshot()["status"] == "live"):
-                return cue
+                return cue if now >= start else None
             self.cue = None
 
     async def update(self, msg, relay):

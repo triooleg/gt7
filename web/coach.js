@@ -664,7 +664,12 @@ class TrackGuide {
       // Do not advance full throttle while a gas cue still occupies the channel.
       const initial=relay&&t>release.t&&f.gas>0&&f.gas<10&&f.gas>=prev.gas&&prev.brake<2&&
         this.sent.has(f.lap+':'+z.n+':'+gas.key)&&gas.t<full.t-1;
-      const extra=opening?(f.gas>=40?.18:.10):initial?Math.min(.18,lead.transport*.5):0;
+      // A slower exit with the brake already released and positive throttle
+      // can reach full pedal before the reference car does. Never bring this
+      // cue forward on a lift, during a brake transition or before release.
+      const deficit=g.path[this.index][5]-f.speed;
+      const under=relay&&t>=release.t&&deficit>8&&prev.brake<2&&f.gas>=40&&opening;
+      const extra=under?.30:opening?(f.gas>=40?.18:.10):initial?Math.min(.18,lead.transport*.5):0;
       const boost=predict&&free&&f.brake<2?clamp(eta(full.t)-fullLead,0,Math.max(learned,extra)):0;
       const room=interval-boost;
       const gap=(gas.t-release.t)*ratio+releaseLead-gasLead+Math.min(0,room);
@@ -744,10 +749,12 @@ class TrackGuide {
         }
         // Independent reaction times can invert very closely spaced deadlines.
         if(m===full)this.sent.add(f.lap+':'+z.n+':'+gas.key);
-        // With a learned early exit and a small pedal preload, spend the
-        // remaining scheduling window on transit, not Web Audio waiting.
-        if(m===gas&&relay&&predict&&wait>0&&f.gas>0&&f.gas<3&&
-           f.brake<60&&prev.brake>=f.brake&&gasLead>baseGas+.15){advance+=wait;wait=0}
+        // Spend up to one scheduling window on relay transit instead of
+        // queuing audio after we have evidence of an early exit.
+        const earlyGas=m===gas&&f.gas<3&&f.brake<60&&prev.brake>=f.brake&&
+          (easing||gasLead>baseGas+.15&&(f.gas>0||deficit>5));
+        const earlyFull=m===full&&opening&&f.brake<2&&boost>.15&&deficit>5;
+        if(relay&&predict&&wait>0&&(earlyGas||earlyFull)){advance+=wait;wait=0}
         if(m===gas)this.gasEnd={lid:f.lid,at:f.mono+age+Math.max(0,wait)+length(key)};
         return {key,id:tag,lap:f.lap,zone:z.n,target:exit?.t??m.t,lead:advance,wait:Math.max(0,wait),priority:4};
       }

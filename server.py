@@ -639,6 +639,7 @@ class Race(asyncio.DatagramProtocol):
         ws = web.WebSocketResponse(heartbeat=12, max_msg_size=2048)
         await ws.prepare(r)
         relay = r.get("relay", False)
+        scheduled = None
         q = self.clients[ws] = asyncio.Queue(5)
 
         q.voice = r.query.get("voice", "denis")
@@ -698,7 +699,7 @@ class Race(asyncio.DatagramProtocol):
                     if self.engine.sid and self.state()=="running":
                         lap,zone,seq,target,lead,age,wait = map(int,parts[2:])
                         if relay and self.discord:
-                            self.discord.mark_cue(self.frame, parts[1], lap, zone, seq)
+                            scheduled = self.discord.mark_cue(self.frame, parts[1], lap, zone, seq, wait)
                         self.stats["coach-scheduled"] += 1
                         self.save("event", dict(id=secrets.token_hex(16),sid=self.engine.sid,
                             type="coach-scheduled",voice=client_voice(q, {"kind": "coach"}) or q.voice,key=parts[1],lap=lap,zone=zone,seq=seq,
@@ -712,6 +713,8 @@ class Race(asyncio.DatagramProtocol):
                     "played",
                     "failed",
                 ):
+                    if relay and self.discord and msg.data == "coach-cancelled":
+                        self.discord.cancel_cue(scheduled)
                     self.stats[msg.data] += 1
         finally:
             task.cancel()
@@ -778,10 +781,12 @@ class Race(asyncio.DatagramProtocol):
                     reports = {}
                     if recent:
                         ids = [lap["id"] for lap in recent]
-                        reports = {r["lid"]: r["data"] for r in rows(
-                            "SELECT lid,data FROM lap_reviews WHERE lid IN (" +
+                        reports = {r["lid"]: r for r in rows(
+                            "SELECT r.lid,r.data,s.car AS session_car FROM lap_reviews r "
+                            "JOIN laps l ON l.id=r.lid JOIN sessions s ON s.id=l.sid "
+                            "WHERE r.lid IN (" +
                             ",".join("?" for _ in ids) + ")", ids)}
-                    return session_program(dict(lap, data=reports.get(lap["id"])) for lap in reversed(result))
+                    return session_program(dict(lap, **reports.get(lap["id"], {})) for lap in reversed(result))
                 result[0]["driver_review"] = await asyncio.to_thread(summarize)
             stops = await asyncio.to_thread(
                 rows, "SELECT data FROM events WHERE sid=? AND id GLOB 'pit-*' ORDER BY rowid", (key,))

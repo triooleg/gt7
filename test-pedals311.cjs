@@ -8,16 +8,39 @@ const g={car:42,version:'learned1',length:480,duration:12,zones:[zone(1,2)],
   path:Array.from({length:13},(_,i)=>[40*i,0,0,i,40*i,144])};
 const duration={brake:.5,gas:.5,full:.65,release:.7,short:.4,quick:.35};
 function trial(profile=g,lead={brake:.48,gas:.55,full:.55}){
-  const trainer=new Guide(profile,true),cues=[],skips=[];
+  const trainer=new Guide(profile,true),cues=[],skips=[],timing=[];
   trainer.onSkip=(c,r)=>skips.push(c.key+':'+r);
   function step(i,extra={},age=.04){
     const f={sid:'s',lid:'a',car:42,lap:1,t:i/20,mono:i/20,seq:i,pos:[2*i,0,0],
       speed:144,wheelKmh:[144,144,144,144],brake:0,gas:0,...extra};
     const cue=trainer.process(f,lead,duration,1,age);
-    if(cue?.priority===4)cues.push(cue.key);
+    if(cue?.priority===4){cues.push(cue.key);timing.push({i,...cue})}
     return trainer.locked;
   }
-  return {trainer,cues,skips,step};
+  return {trainer,cues,skips,step,timing};
+}
+{
+  const lead={brake:.66,gas:.73,full:.73,transport:.18};
+  for(const mode of ['easing','held','under','normal','off','lift','wet']){
+    const {step,trainer,timing}=trial(g,{...lead,autoGas:mode!=='off'});
+    if(mode==='wet')trainer.driver.surface='wet';
+    for(let i=18;i<=95;i++){
+      const brake=mode==='held'&&i>=57?76:
+        mode==='easing'&&i===60?39:mode==='easing'&&i>=51&&i<60?70:0;
+      const speed=i>=73&&mode!=='normal'?132:144;
+      const gas=i>=73?(mode==='lift'?140-i:50):0;
+      step(i,{brake,gas,speed});
+    }
+    const throttle=timing.find(c=>c.key==='gas'),full=timing.find(c=>c.key==='full');
+    if(mode==='held'){assert.deepEqual(timing.map(c=>c.key),['brake']);continue}
+    if(mode==='easing'){
+      assert.equal(throttle.i,60);assert.equal(throttle.wait,0);
+      assert(Math.abs(throttle.lead-.96)<.001);
+    }else assert(throttle.wait>0);
+    if(mode==='under'){
+      assert.equal(full.wait,0);assert(full.i<80);
+    }else if(mode!=='easing')assert(full.i>=80&&full.wait>0,mode);
+  }
 }
 {
   const {step,cues}=trial();
