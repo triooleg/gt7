@@ -74,7 +74,7 @@ class Driver {
   gripBlocked(f){
     if(this.slip)return true;
     if(f.t>=this.slipUntil)return false;
-    return f.t<this.spinUntil||this.surface!=='dry'||this.gripLoss>=4||this.coldUntil>f.mono||
+    return f.t<this.spinUntil||this.surface!=='dry'||this.gripLoss>=4||this.rearLoss>=4||this.coldUntil>f.mono||
       !(this.rolling?.count>=3&&f.t-this.rolling.start>=.09);
   }
   interpolate(x,i,j){
@@ -88,7 +88,7 @@ class Driver {
   // it downstream when the car rejoins substantially below reference speed.
   exitBrake(z,f,s,lead){
     const br=z.marks[0];
-    if(!this.progress||!this.enabled||this.g.version!=='learned1'||this.surface!=='dry'||this.gripLoss>=4||
+    if(!this.progress||!this.enabled||this.g.version!=='learned1'||this.surface!=='dry'||this.gripLoss>=4||this.rearLoss>=4||
        f.t<this.slipUntil||br.key!=='brake'||z.n!==1||!(br.t<10)||
        !(f.speed>z.v+5&&f.speed<br.v*.8&&f.brake===0&&f.gas>=50))return;
     const entry=this.interpolate(z.entry,3,4),distance=entry-br.s;
@@ -110,7 +110,7 @@ class Driver {
   }
   canAdvance(f,lead){
     return this.enabled&&this.progress&&lead.autoGas!==false&&this.surface==='dry'&&
-      !(this.gripLoss>=4||this.coldUntil>f.mono||f.t<this.slipUntil||this.slip||
+      !(this.gripLoss>=4||this.rearLoss>=4||this.coldUntil>f.mono||f.t<this.slipUntil||this.slip||
         f.offTrack||f.trafficConfirmed||f.pitActive||f.pitExit);
   }
   gasLead(z,f,prev,t,ratio,lead){
@@ -137,6 +137,21 @@ class Driver {
       return Math.min(last.extra,Math.max(0,.97+(lead.transport||0)-(lead.full??lead.gas)));
     return 0;
   }
+  setGrip(stint,f){
+    const c=stint?.condition;
+    // Do not treat a change of weather, a pit exit or a missing sensor as wear.
+    const known=stint&&stint.sid===f.sid&&!stint.confirm&&!f.pitActive&&!f.pitExit;
+    const usable=known&&c&&c.sid===f.sid&&c.lap===f.lap&&c.setId===stint.setId&&
+      c.surface===stint.surface&&c.laps>=3&&c.zones>=3&&['medium','high'].includes(c.confidence);
+    const loss=x=>usable&&Number.isFinite(x)&&x>=0&&x<=96?Math.min(12,100-x):0;
+    const front=loss(c?.front),rear=loss(c?.rear);
+    // The braking estimate already covers both axles. Avoid adding it twice.
+    const braking=known&&Number.isFinite(stint.loss)?clamp(stint.loss,0,20):0;
+    const grip=Math.max(braking,front,rear*.5);
+    if((grip>=4||rear>=4)!==(this.gripLoss>=4||this.rearLoss>=4))this.clearTrials();
+    this.gripLoss=grip;
+    this.rearLoss=rear;
+  }
   tyreChange(set){
     if(this.tyreSet!==set)this.clearTrials();
     this.tyreSet=set;
@@ -146,7 +161,7 @@ class Driver {
   measure(z,f,prev,p){
     const br=z.marks[0];
     if(this.linked.get(z.n)?.lap===f.lap||br.key!=='brake'||p.time<z.start||prev.time>=z.end)return;
-    if(!this.progress||!this.enabled||this.surface!=='dry'||this.gripLoss>=4||
+    if(!this.progress||!this.enabled||this.surface!=='dry'||this.gripLoss>=4||this.rearLoss>=4||
        this.coldUntil>f.mono||this.slip||f.t<this.slipUntil||f.offTrack||f.trafficConfirmed||
        f.pitActive||f.pitExit||p.offset>6||prev.offset>6||!(p.time>prev.time)||
        !(p.elapsed>prev.elapsed&&p.elapsed-prev.elapsed<=.15)||
@@ -220,9 +235,10 @@ class Driver {
     // Allocate only observed gains. Never turn an overall deficit into a later brake.
     const gain=chain?chain.gain_ms:best?best.reference_ms-best.ms:0;
     const budget=ideal?.gain_ms||0;
-    const safe=!wet&&!slip&&!this.slip&&!(this.gripLoss>=4||this.coldUntil>f.mono||
+    const rear=this.rearLoss>=4?this.rearLoss:0;
+    const safe=!rear&&!wet&&!slip&&!this.slip&&!(this.gripLoss>=4||this.coldUntil>f.mono||
       f.pitActive||f.pitExit||f.offTrack||f.trafficConfirmed);
-    const eligible=(!chain||safe)&&gain>=40&&budget>=gain&&best.brake_m!=null&&
+    const eligible=!rear&&(!chain||safe)&&gain>=40&&budget>=gain&&best.brake_m!=null&&
       Number.isFinite(best.entry_kmh)&&Math.abs(best.brake_m-br.s)<=16;
     const weight=eligible?clamp(.35+1.4*gain/budget,0,1):0;
     const diff=eligible?best.entry_kmh-z.v:0;
@@ -248,7 +264,7 @@ class Driver {
     const limit=Math.min(br.s,35,br.v*.22);
     const baseline=clamp(extra/25.92+brakeOffset,canPush?-delayLimit:0,limit);
     const result=this.trials.get(z.n);
-    const comparable=!chain&&result?.lap===f.lap-1&&br.key==='brake'&&!wet&&!slip&&!this.slip&&
+    const comparable=!rear&&!chain&&result?.lap===f.lap-1&&br.key==='brake'&&!wet&&!slip&&!this.slip&&
       !f.pitActive&&!f.pitExit&&!f.offTrack&&!f.trafficConfirmed&&!(this.coldUntil>f.mono)&&
       !(this.gripLoss>=4)&&grip>=.95;
     // A later trial may not offset extra braking distance or a faster section's earlier marker.
@@ -262,9 +278,14 @@ class Driver {
       if(i>=2){
         const opt=i===2?best?.gas_m:best?.full_m;
         const valid=weight&&opt!=null&&Math.abs(opt-s)<=14;
-        const change=wet||slip?(wet+Number(slip))*(i===2?1.2:2):
-          valid?clamp((opt-s)*weight,canPush?-3:0,3):0;
-        s=clamp(s+change,i===2?z.marks[1].s+.1:z.marks[2].s+.1,i===2?z.marks[3].s-.1:this.g.length);
+        // Progressive throttle: delay the action target, never the voice
+        // transport. Cap each step by local speed and leave the next brake free.
+        const traction=rear?Math.min(i===2?2:5,(m.v||v)/3.6*rear*(i===2 ? .006 : .014)):0;
+        const caution=Math.max(traction,(wet+Number(slip))*(i===2?1.2:2));
+        const change=caution||(valid?clamp((opt-s)*weight,canPush?-3:0,3):0);
+        const next=this.g.zones[z.n]?.marks[0];
+        const limit=i===2?z.marks[3].s-.1:rear&&next?Math.max(s,next.s-4):this.g.length;
+        s=clamp(s+change,i===2?z.marks[1].s+.1:z.marks[2].s+.1,limit);
       }
       return s===m.s?m:{...m,s,t:this.interpolate(s,4,3)};
     });
@@ -386,7 +407,7 @@ class TrackGuide {
   canPulse(f,age){
     return this.locked&&!this.wide&&!this.reversed&&!this.exiting&&f.gear!=='R'&&!f.pitActive&&
       !(f.pitExit&&f.t<15)&&f.brake===0&&age>=0&&age<=.18&&this.driver?.surface==='dry'&&
-      !(this.driver.gripLoss>=4||f.mono<this.driver.coldUntil||f.t<this.driver.slipUntil);
+      !(this.driver.gripLoss>=4||this.driver.rearLoss>=4||f.mono<this.driver.coldUntil||f.t<this.driver.slipUntil);
   }
   pulseReady(f,zone,age){
     const run=this.pulseRun;
@@ -628,7 +649,7 @@ class TrackGuide {
             br.key==='brake'&&f.t-this.driver.lastDrive<Math.min(.25,lead.transport));
           const braking=adaptive&&(lifting||(relay&&m===gas&&(f.brake>=60||f.brake>=5&&f.brake>prev.brake+3))||
             (f.brake>=75&&(predict||t>release.t+.12))||
-            (f.brake>=10&&(f.t<this.driver.slipUntil||this.driver.surface!=='dry'&&t>=release.t)));
+            (f.brake>=10&&(f.t<this.driver.slipUntil||(this.driver.surface!=='dry'||this.driver.rearLoss>=4)&&t>=release.t)));
           if(slip||braking||(m===full&&f.brake>(g.version==='sugo107376'&&z.n===6?40:10))){
             // The 90 ms scheduling window may include one more fresh sample.
             // Never use the late tolerance to resurrect a blocked command.

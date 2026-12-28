@@ -46,7 +46,9 @@ function fixture(){
   dash.stop();
   for(let i=from;i<=to;i++)dash.send({},{speed:144,t:i*.05,pos:[i*2,0,0]});
  };
- dash.run();
+ dash.run({stint:{sid:'s',setId:1,setLap:1,front:'RM',rear:'RH',condition:{
+   front:100,rear:94,confidence:'high',paceLossMs:275,remaining:3.4,zones:6,laps:3,replace:false
+ }}});
 }
 async function run(engine){
  const browser=await engine.launch();
@@ -89,7 +91,12 @@ async function run(engine){
      await p.setViewportSize({width,height});
      await p.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h&&matchMedia('(orientation:landscape)').matches===(w>h),[width,height]);
      // WebKit can retain the old dynamic viewport height while rotating.
-     if(mode==='adaptive')await p.waitForFunction(()=>Math.abs(dash.main.getBoundingClientRect().height-innerHeight)<2);
+     if(mode==='adaptive')await p.waitForFunction(()=>{
+      const columns=innerWidth>innerHeight&&innerHeight<=570?6:innerWidth>=720?3:2;
+      return Math.abs(dash.main.getBoundingClientRect().height-innerHeight)<2&&
+       getComputedStyle(dash.main).gridTemplateColumns.split(' ').length===columns;
+     });
+     await p.waitForFunction(()=>!dash.q('gripStrip42').hidden);
      await paint();
      const failures=await p.evaluate(()=>{
       const {q}=dash,issues=[];
@@ -103,6 +110,13 @@ async function run(engine){
        if(!inside(q(id),['km','gear'].includes(id)))issues.push(id);
       }
       if(q('km').textContent!=='182'||q('gear').textContent!=='5')issues.push('instruments');
+      const strip=q('gripStrip42'),tyres=q('wheels').closest('article').getBoundingClientRect();
+      const bounds=strip.getBoundingClientRect(),uk=document.documentElement.lang==='uk';
+      if(!inside(strip,true)||bounds.left<tyres.left||bounds.right>tyres.right||
+         bounds.bottom>tyres.bottom||bounds.top<q('w3').getBoundingClientRect().bottom-1)
+         issues.push(['grip-strip',bounds.top,bounds.bottom,tyres.bottom,q('w3').getBoundingClientRect().bottom,bounds.left,bounds.right,tyres.left,tyres.right]);
+      if(strip.textContent!==(uk?'Зчепл.':'Сцепл.')+' ≈ 100% / 94%')issues.push('grip-language');
+      if(!q('gripStats42').textContent.includes(uk?'Втрата темпу за коло':'Потеря темпа за круг'))issues.push('grip-details');
       for(const [id,back] of [['fuelPanel','fuelBack'],['wheels','back'],['menu','dismissPanel']]){
        q(id).click();
        const close=id==='menu'?$(back):q(back),dialog=close.closest('dialog');
@@ -118,15 +132,17 @@ async function run(engine){
       await shot(width+'x'+height);
       const safe=await p.evaluate(()=>{
        const root=dash.main.getRootNode();
-       const style=[...root.querySelectorAll('style')].find(s=>s.textContent.includes('main[data-screen]'));
-       const css=style.textContent;
+       // Keep the active shadow stylesheet intact across viewport rotations.
+       const css=[...root.querySelectorAll('style')].find(s=>s.textContent.includes('main[data-screen]')).textContent;
+       const style=document.createElement('style');
        style.textContent=css.replaceAll('env(safe-area-inset-top)','24px').replaceAll('env(safe-area-inset-bottom)','18px')
         .replaceAll('env(safe-area-inset-right)','14px').replaceAll('env(safe-area-inset-left)','14px');
+       root.append(style);
        const visible=['gear','km','cue'].every(id=>{
         const r=dash.q(id).getBoundingClientRect();
         return r.width&&r.height&&r.left>=14&&r.right<=innerWidth-14&&r.top>=24&&r.bottom<=innerHeight-18;
        });
-       style.textContent=css;
+       style.remove();
        return visible;
       });
       assert(safe,'safe area '+[lang,width,height]);

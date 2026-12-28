@@ -50,6 +50,10 @@ Object.assign(f,{fuel:24.8,capacity:50,total:8,mono:140});
 m.plan={range:3.2,balance:-6.4,balance_pct:-12.8,add:3,stamp:125,pit_lap:5,fill:29.5,target:31,status:'pit'};
 fuel('24,8 л','3,2 кр.','−6,4 л');
 ids.fuelPanel.onclick();assert(ids.fuelDetail.open);
+assert.doesNotMatch(ids.fuelPlan.textContent,/Проверить шины/);
+m.plan.tyreCheck=true;show();assert.match(ids.fuelPlan.textContent,/Проверить шины при заправке/);
+f.total=f.lap;show();assert.doesNotMatch(ids.fuelPlan.textContent,/Проверить шины/);
+f.total=8;show();
 assert.match(ids.fuelPlan.textContent,/круга 5\n.*\nДолить · 29,5 л\nПосле заправки · 31,0 л/);
 m.litres=false;fuel('49,6%','3,2 кр.','−12,8%');
 assert.match(ids.fuelPlan.textContent,/Долить · 59,0%\nПосле заправки · 62,0%/);
@@ -112,3 +116,30 @@ snapshot.f.tyres[1]=null;feed();
 assert.equal(wheel[1].children[5].textContent,'— Нет данных');
 assert.match(ids.axles.textContent,/перед — · зад \+2°/);
 console.log('heat profiles, service, valid alerts, signed slip and missing channels PASS');
+snapshot.grip.sid='s';
+const condition=snapshot.stint.condition={front:93.6,rear:87.8,confidence:'high',laps:4,
+ zones:6,remaining:0,replace:true,paceLossMs:450};
+feed();
+assert.equal(ids.gripStrip42.textContent,'Сцепл. ≈ 94% / 88%');
+assert.equal(ids.gripFront42.textContent,'94%');
+assert.equal(ids.gripRear42.textContent,'88%');
+assert.match(ids.gripStats42.textContent,/Высокая достоверность[\s\S]+0.450 с[\s\S]+≈ 0 кр\./);
+assert.equal(ids.gripAction42.textContent,'Планируйте замену шин');
+snapshot.f.total=1;snapshot.grip.replace=true;feed();
+assert(ids.gripAction42.hidden);assert.doesNotMatch(ids.gripInfo.textContent,/замену/);
+snapshot.f.total=5;snapshot.grip.replace=false;feed();
+assert.match(ids.wearInfo.textContent,/нет данных/);
+condition.confidence='medium';condition.rear=110;feed();
+assert.equal(ids.gripRear42.textContent,'—');
+assert.doesNotMatch(ids.gripStats42.textContent,/≈/);
+assert(ids.gripAction42.hidden);
+condition.confidence='high';condition.rear=88;
+for(const extra of [{source:'demo'},{age:181},{pitStop:{active:true}},
+ {stint:{...snapshot.stint,sid:'old'}},{stint:{...snapshot.stint,confirm:true}}]){
+ panel.frame({...snapshot,...extra});
+ assert.equal(ids.gripFront42.textContent,'—');
+ assert(ids.gripStrip42.hidden&&ids.gripAction42.hidden);
+ assert.doesNotMatch(ids.gripStats42.textContent,/0.450/);
+}
+feed();assert(!ids.gripStrip42.hidden);
+console.log('Axle grip estimates, confidence, no direct wear and stale guards PASS');

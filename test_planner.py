@@ -13,6 +13,48 @@ def calculate(live=None, **kwargs):
 
 
 class PlannerTests(unittest.TestCase):
+    def test_grip_aligns_service_with_reserve_and_rules(self):
+        c = dict(sid="test", lap=5, setId=0, surface="dry", front=95, rear=97,
+                 remaining=2.7, confidence="high", laps=4, zones=4, replace=False)
+        live = dict(sid="test", lap=5, condition=c)
+        r = calculate(live, laps=12, fuel=32, parallel=True)
+        self.assertEqual(r["window"], [5, 6])
+        plan = r["plans"][0]
+        self.assertTrue(plan["tyreCheck"])
+        self.assertEqual(plan["loss"], 32)
+        self.assertEqual(len(plan["stops"]), 1)
+        stop = plan["stops"][0]
+        self.assertEqual((stop["lap"], stop["compound"], stop["add"], stop["to"]), (6, "RM", 9, 31))
+        changes = calculate(live, laps=12, fuel=32, allowed=["RM","RH"], required=["RH"])
+        self.assertEqual(changes["plans"][0]["stops"][0]["compound"], "RH")
+        mixed = calculate(live, laps=12, fuel=32, allowed=["RM","RH"], rear="RH")
+        self.assertEqual(mixed["plans"][0]["stops"][0]["compound"], "unknown")
+        # Any of these invalidations restores the ordinary fuel window.
+        for invalid in (dict(sid="x"), dict(lap=4), dict(remaining=12),
+                        dict(laps=2), dict(zones=2), dict(front=99), dict(confidence="medium")):
+            with self.subTest(invalid=invalid):
+                p = calculate(dict(live, condition=dict(c, **invalid)), laps=12, fuel=32)["plans"][0]
+                self.assertEqual(p["stops"][0]["lap"], 10)
+                self.assertIsNone(p["stops"][0]["compound"])
+        for config in (dict(open=7), dict(capacity=26, fuel=26), dict(weather="wet")):
+            fallback = calculate(live, **dict(dict(laps=12, fuel=32), **config))["plans"][0]
+            self.assertEqual(len(fallback["stops"]), 1)
+            self.assertIsNone(fallback["stops"][0]["compound"])
+
+    def test_grip_separate_stop_and_last_lap(self):
+        c = dict(sid="test", lap=5, setId=0, surface="dry", front=90, rear=97,
+                 remaining=1., confidence="high", laps=4, zones=4, replace=False, paceLossMs=2000)
+        def schedule(**kw):
+            return calculate(dict(sid="test", lap=c["lap"], condition=c, **kw),
+                             laps=12, fuel=100)["plans"][0]["stops"]
+        self.assertFalse(schedule())
+        c.update(paceLossMs=5000)
+        self.assertEqual(schedule()[0]["lap"], 5)
+        c.update(remaining=None, replace=True, paceLossMs=2000)
+        self.assertEqual(schedule(passed=True)[0]["lap"], 6)
+        c.update(lap=12)
+        self.assertFalse(schedule())
+
     def test_saving_is_not_an_assumed_plan(self):
         result = calculate(refuel=False)
         self.assertEqual((result["target"], result["save"]), (4.7, .3))

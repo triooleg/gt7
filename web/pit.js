@@ -379,7 +379,8 @@ function createCompoundControls(root) {
     m.compound=label;
     m.checkIn=left;
     const loss=s.loss==null?'':' · снижение замедления '+s.loss+'%';
-    const forecast=left==null?'Недостаточно данных для прогноза':'До проверки ≈ '+left+' кр.';
+    const forecast=left!=null?'До проверки ≈ '+left+' кр.':
+      s.condition?.confidence==='high'&&Number.isFinite(s.condition.remaining)?'':'Недостаточно данных для прогноза';
     const completed=s.confirm?'—':Number.isFinite(s.setLap)&&Number.isFinite(m.f?.lap)?Math.max(0,m.f.lap-s.setLap):
       ('setLap' in s?'—':s.laps??'—');
     const confirm=s.confirm||m.grip?.confirm?' Подтвердите, меняли ли шины.':

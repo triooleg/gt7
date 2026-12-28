@@ -7,7 +7,7 @@ from math import dist, ceil, atan2
 from statistics import median
 from uuid import uuid4
 from race_position import PositionTracker, grid_pair
-from strategy import economy_budget, pit_window, tyre_tip, crossing, target_speed, line_tip
+from strategy import economy_budget, grip_horizon, pit_window, crossing, target_speed, line_tip
 
 
 # Minimum stable period for a changed pit window or the end of a refill.
@@ -141,6 +141,7 @@ class Engineer:
         self.candidate = None
         self.pit = None
         self.plan_version = 0
+        self.grip_stop = None
         self.lap_length = self.threat = self.refuelling = None
         self.last_hint = 0
         self.lap_tip = None
@@ -196,6 +197,7 @@ class Engineer:
         self.announced = False
         self.fuel0 = f["fuel"]
         self.tank = f["capacity"]
+        self.grip_stop = None
         self.prepare_fuel(f)
         self.done = set()
         self.warned = set()
@@ -223,6 +225,34 @@ class Engineer:
         if self.plan and self.plan["pit_lap"]:
             self.pit = self.plan
 
+    def tyre_update(self, f, condition):
+        # Stint finishes the preceding lap immediately after feed(). Only
+        # activate a new recommendation on this exact crossing, not mid-lap.
+        horizon = (grip_horizon(condition, self.sid, self.lap, "dry")
+                   if not self.reason and not f.get("pitActive") and self.plan
+                   and f["total"] > self.lap and len(self.burn) >= 3 else None)
+        if self.grip_stop:
+            old, set_id, fallback, economy = self.grip_stop
+            if old == horizon and condition["setId"] == set_id:
+                return
+            self.grip_stop = None
+            if not self.plan or not self.plan.get("tyreCheck"):
+                return
+            # A changed set or surface invalidates the previous advice.
+            # Restore the line estimate if there is no reliable position.
+            progress = self._progress(f)
+            restored = self._forecast(f, *progress) if progress else fallback
+            self.plan_version += 1
+            self.plan = dict(restored, version=self.plan_version) if restored else None
+            self.pit = self.plan if self.plan and self.plan["pit_lap"] else None
+            self.economy, self.threat = economy, None
+            return
+        if horizon and f["t"] == 0 and self.plan["status"] == "pit":
+            self.grip_stop = horizon, condition["setId"], self.plan, self.economy
+            self.prepare_fuel(f)
+            if not self.plan.get("tyreCheck"):
+                self.grip_stop = None
+
     def _forecast(self, f, fraction, source):
         if not self.burn:
             return None
@@ -232,7 +262,8 @@ class Engineer:
                    else capacity * .01)
         p = pit_window(remaining, f["fuel"], median(self.burn), capacity, reserve,
                        self.profile, lap=self.lap, fraction=fraction,
-                       source=source, stamp=self.now, version=self.plan_version)
+                       source=source, stamp=self.now, version=self.plan_version,
+                       grip=self.grip_stop[0] if self.grip_stop and not self.reason else None)
         if p:
             p.update(samples=len(self.burn), lap=self.lap, sid=self.sid, seq=f.get("seq"))
         return p
@@ -812,9 +843,8 @@ class Engineer:
         self.fuel_update(f)
         if not self.announced and (not self.grid or self.lap != 1 or f["t"] >= .5) and f["speed"] > 15 and f["brake"] < 10:
             text = f"Круг {self.lap}" + (f" из {f['total']}" if f["total"] else "")
-            tyre = tyre_tip(None, self.times)
-            if tyre and not self.pit:
-                text += ". " + tyre
-            self.announced = self.say(text, 2, service=bool(tyre and not self.pit))
+            # Pace alone is not tyre evidence. Stint schedules a separate,
+            # cancelable service report in a clear straight when confirmed.
+            self.announced = self.say(text, 2)
         self.straight_report(f)
         self.save("frame", f)

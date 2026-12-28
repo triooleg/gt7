@@ -220,6 +220,9 @@ class Race(asyncio.DatagramProtocol):
             self.voice_task = asyncio.create_task(self.voice_loop())
 
     def current_plan(self, event):
+        if event and event.get("kind") == "tyre_life" and "tyreRevision" in event:
+            return (event["sid"] == self.engine.sid and event["lap"] == self.engine.lap
+                    and event["tyreRevision"] == self.stint.revision)
         if not event or event.get("kind") != "fuel" or "planVersion" not in event:
             return True
         return (event["sid"] == self.engine.sid and event["lap"] == self.engine.lap
@@ -405,10 +408,12 @@ class Race(asyncio.DatagramProtocol):
                                        kind="Гонка" if f.get("total", 0)>0 else "Без лимита кругов",
                                        front=self.stint.front, rear=self.stint.rear, stint=self.stint.set_id,
                                        weather=self.stint.surface))
-            self.wheel_report = self.grip.update(f, self.pit_stop, self.stint.snapshot())
+            stint = self.stint.snapshot()
+            self.engine.tyre_update(f, stint["condition"])
+            self.wheel_report = self.grip.update(f, self.pit_stop, stint)
             if notice:
                 self.emit(dict(id=secrets.token_hex(16), kind="tyre_life", sid=sid, text=notice,
-                               lap=f["lap"], priority=2, ttl=50))
+                               lap=f["lap"], tyreRevision=self.stint.revision, priority=2, ttl=50))
         self.discard_old_plan()
         if not self.replay:
             self.processing.append(round((clock() - now) * 1000, 3))

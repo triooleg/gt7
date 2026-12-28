@@ -97,4 +97,9 @@ for (const end of [{state:'menu'}, {state:'running', f:{finished:true}}]) {
   assert.equal(weather.surface, 'dry');
   assert.deepEqual(messages, []);
 }
+weather.syncSurface('wet');
+assert.equal(weather.surface,'wet');
+weather.syncSurface('invalid');
+assert.equal(weather.surface,'wet');
+assert.deepEqual(messages, []);
 console.log('Покрытие, шины, напоминания по радару и смена заезда — OK');

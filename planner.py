@@ -5,6 +5,7 @@ from time import monotonic
 
 from stint import COMPOUNDS
 from pace_cost import PaceCost, compare
+from strategy import grip_horizon
 
 EPS = 1e-9
 MAX_STATES = 20000
@@ -99,6 +100,12 @@ class _Race:
                 or (self.change or minimum and self.service=="change") and len(self.allowed)==1):
             raise ValueError("rules")
         self.compound = front if front == rear else "unknown"
+        condition = live.get("condition")
+        self.horizon = grip_horizon(condition, live.get("sid"), self.lap,
+                                    live.get("weather", c.get("weather", "dry")))
+        if self.horizon:
+            self.replace = condition.get("replace") is True
+            self.pace_loss = _number(condition, "paceLossMs", 0, 7200000, 0) / 1000
         self.axles = {front, rear}
         self.missing = required - _codes(live, "used") - {self.compound}
         if not self.allowed and (self.change or self.service=="change"):
@@ -244,7 +251,7 @@ class _Race:
                                      uncertainty=uncertainty+spread*distance)
         return plan
 
-    def solve(self, finish, scenario, best, window):
+    def solve(self, finish, scenario, best, window, *, check_by=None, stop_count=None):
         distance = finish-self.lap+1-self.frac
         usable = self.cap-self.reserve
         short = distance*self.rate+self.reserve-self.fuel
@@ -260,7 +267,11 @@ class _Race:
             raise _Limit
         changes = max(int(self.change), self.need if self.service=="change" else 0)
         replacements = self.need if self.service=="tyres" else 0
-        for count in range(minimum, min(finish-self.lap, MAX_STOPS)+1):
+        if check_by is not None:
+            reach = min(reach, check_by)
+            replacements = max(replacements, 1)
+        counts = (stop_count,) if stop_count is not None else range(minimum, min(finish-self.lap, MAX_STOPS)+1)
+        for count in counts:
             if scenario != "laps" and self.pit is not None:
                 extra = int(scenario=="extra")
                 earliest = (distance-1-extra)*self.fastest+max(0,count-extra)*self.pit
@@ -269,9 +280,19 @@ class _Race:
             found = False
             for stops in self.schedules(self.open, finish, count, longest, reach):
                 for tyres in self.choices(count, self.compound, self.missing, changes, replacements):
+                    if check_by is not None and not tyres[0]:
+                        continue
+                    # A grip signal cannot identify an unknown or mixed set.
+                    # Preserve explicit compound obligations, otherwise ask
+                    # for a change without selecting a compound arbitrarily.
+                    if (check_by is not None and self.compound == "unknown"
+                            and not changes and not self.missing):
+                        tyres = ("unknown",) + tyres[1:]
                     plan = self.cost(stops, tyres, finish, scenario)
                     if plan is None:
                         continue
+                    if check_by is not None:
+                        plan["tyreCheck"] = True
                     found = True
                     if stops:
                         window.add(stops[0])
@@ -283,6 +304,26 @@ class _Race:
                 # Same mandatory services and fuel demand. Extra pit transits
                 # cannot improve the sequential plan.
                 return
+
+    def combine_service(self, finish, scenario, best, window):
+        """Prefer a joint visit. Never add a transit to an existing fuel schedule."""
+        if not self.horizon or self.horizon >= finish-self.lap+1:
+            return
+        check_by = max(self.lap+int(self.passed), self.lap+self.horizon-1)
+        if self.open > check_by or check_by >= finish:
+            return
+        stops = len(best[0]["stops"])
+        if not stops and not self.replace:
+            # Without a scheduled service, do not speculate on a faster new
+            # compound. Require the observed loss alone to cover the visit.
+            if self.pit is None or self.tyres is None or (finish-check_by)*self.pace_loss <= self.pit+self.tyres:
+                return
+        options, feasible = [], set()
+        self.solve(finish, scenario, options, feasible, check_by=check_by, stop_count=max(1, stops))
+        if options:
+            best[:] = options
+            window.clear()
+            window.update(feasible)
 
 
 def _calculate(body):
@@ -318,14 +359,17 @@ def _calculate(body):
         for scenario in scenarios:
             best = []
             groups.append(best)
+            feasible = set()
             end = nominal+int(scenario=="extra")
             if not race.laps and race.fastest < race.pace:
                 end = race.lap-1+ceil(race.time/race.fastest+race.frac-EPS)+int(scenario=="extra")
             if end > 1000:
                 raise _Limit
             for finish in range(end, (end-1 if race.laps else race.lap-1), -1):
-                race.solve(finish, scenario, best, window)
+                race.solve(finish, scenario, best, feasible)
                 if best:
+                    race.combine_service(finish, scenario, best, feasible)
+                    window.update(feasible)
                     break
     except _Limit:
         result.update(complete=False, reason="limit")

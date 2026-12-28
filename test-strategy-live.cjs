@@ -27,6 +27,28 @@ function fixture(extra={},response=()=>result(plan(5))){
 }
 (async()=>{
   {
+    const condition={sid:'s',lap:5,setId:0,surface:'dry',confidence:'high',
+      laps:4,zones:3,front:94,rear:97,remaining:2.5,replace:false};
+    const m={stint:{condition,setId:0}};
+    const h=fixture();
+    h.tick(40,{},m);await flush();
+    assert.deepEqual(h.requests.at(-1).live.condition,condition);
+    h.select(plan(5));await flush();
+    assert(!h.requests.at(-1).live.condition);
+    h.select(null);await flush();
+    assert.deepEqual(h.requests.at(-1).live.condition,condition);
+    h.tick(41,{},{stint:{condition,setId:1}});await flush();
+    assert(!h.requests.at(-1).live.condition);
+    for(const invalid of [{confidence:'medium'},{sid:'other'},{lap:3},{surface:'wet'}]){
+      const t=fixture();
+      t.tick(40,{},{stint:{condition:{...condition,...invalid},setId:0}});
+      assert(!t.requests.at(-1).live.condition);
+    }
+    const pending=fixture();
+    pending.tick(40,{},{stint:{...m.stint,confirm:true}});
+    assert(!pending.requests.at(-1).live.condition);
+  }
+  {
     // The runner never opens the manual strategy form.
     const calls=[];
     let muted=false,seq=1;

@@ -328,6 +328,8 @@ main #wait31 button{background:var(--green);color:#101709;padding:0 1.2em}
  main .times b,main #fuelPanel b,main .target b,main #entry,main #entry.time{font-size:1.08em}
  main #result{display:none}
  main #wheels b{font-size:1.28em}
+ main #wheels:has(#gripStrip42:not([hidden])) b{font-size:1.14em;line-height:1.06}
+ main #wheels:has(#gripStrip42:not([hidden])) b::after{font-size:10px;margin-top:1px}
  main #wheels{margin-top:0}
  main #wheels b::after,main article:not(.core) small,main .target small,main small,main #zone{font-size:11px;letter-spacing:0}
  main #arrow{width:36px}

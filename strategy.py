@@ -1,5 +1,5 @@
 from statistics import median
-from math import dist, isfinite
+from math import dist, floor, isfinite
 
 
 def target_speed(speeds):
@@ -47,8 +47,30 @@ def economy_budget(fuel, reserve, distance, burns):
                 samples=len(usable), actual=usable[-1], risk=min(usable) > target+1e-6)
 
 
+def grip_horizon(condition, sid, lap, surface):
+    """Completed laps from this timing line until the grip check, not tread life."""
+    c = condition
+    if (not isinstance(c, dict) or not sid or c.get("sid") != sid
+            or type(c.get("lap")) is not int or c["lap"] != lap
+            or type(c.get("setId")) is not int or c["setId"] < 0
+            or c.get("surface") != surface or surface != "dry"
+            or c.get("confidence") != "high"
+            or type(c.get("laps")) is not int or c["laps"] < 4
+            or type(c.get("zones")) is not int or c["zones"] < 3):
+        return None
+    axes = [c.get(k) for k in ("front", "rear") if c.get(k) is not None]
+    if (not axes or any(type(x) not in (int, float) or not 0 <= x <= 100 for x in axes)
+            or min(axes) > 96):
+        return None
+    if c.get("replace") is True:
+        return 1
+    left = c.get("remaining")
+    if type(left) in (int, float) and 0 <= left <= 10:
+        return max(1, floor(left))
+
+
 def pit_window(laps, fuel, rate, capacity, reserve, profile, *, lap=1, fraction=0.,
-               source="line", stamp=0., version=1):
+               source="line", stamp=0., version=1, grip=None):
     """Single decision in gauge units. Fraction is the share of lap burn already used."""
     if (not rate or rate <= 0 or not 0 <= fuel <= capacity or capacity <= 0
             or not 0 <= fraction <= 1 or not 0 <= reserve <= capacity):
@@ -90,6 +112,14 @@ def pit_window(laps, fuel, rate, capacity, reserve, profile, *, lap=1, fraction=
                 return plan
             k = options[0][1]
             reason, ranked = "ranked", True
+    # The default engineer knows neither the event's service times nor
+    # mandatory compounds. Only combine a *necessary* refuel with a check
+    # when a single earlier stop still reaches the finish with the reserve.
+    if (grip is not None and 1 <= grip < laps and accessible and deficit > 0
+            and not times and (laps-min(k, grip))*rate+reserve <= capacity):
+        k = min(k, grip)
+        plan["tyreCheck"] = True
+        reason = "combined"
     entry = fuel - (k-fraction)*rate
     goal = (laps-k)*rate + reserve
     if goal > capacity and accessible:

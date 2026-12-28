@@ -102,7 +102,15 @@ function createWeather(root, announce) {
     }
   }
   render();
-  return {frame, get imminent() { return remaining > 0 && remaining <= 60; }, get surface() { return surface; }, get status() { return status; }};
+  // Discord uses the driver's confirmed surface from the phone. Synchronise
+  // silently: this is state restoration, not a fresh radar observation.
+  function syncSurface(value){
+    if(!Object.hasOwn(options,value)||surface===value)return;
+    surface=value;
+    pending=null;
+    render();
+  }
+  return {frame,syncSurface, get imminent() { return remaining > 0 && remaining <= 60; }, get surface() { return surface; }, get status() { return status; }};
 }
 
 if (typeof module !== 'undefined') module.exports = {createWeather};

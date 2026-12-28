@@ -368,3 +368,34 @@ console.log('Turn feedback, traction guards, rollback and stability PASS');
  assert.deepEqual(feedback,[[2,'win2']]);
 }
 console.log('Linked entry sacrifice, locked source and combined feedback OK');
+
+// Relative axle indices are independent of speech latency and driver reaction.
+{
+ const d=new TrackGuide(straight,true).driver;
+ const car={...f,lap:5,sid:'test',mono:110};
+ const stint={sid:'test',setId:2,surface:'dry',loss:null};
+ const condition={sid:'test',lap:5,setId:2,surface:'dry',front:100,rear:100,
+   zones:8,laps:4,confidence:'high'};
+ const update=(extra={},status={})=>{
+  d.setGrip({...stint,...status,condition:{...condition,...extra}},car);
+  return d.plan(zone,car,144,1,{r84:1,r87:1},new Set());
+ };
+ const normal=update(),front=update({front:92});
+ assert.equal(normal.v,90);assert.equal(front.v,84);
+ assert.ok(front.shift>normal.shift);
+ assert.equal(front.marks[2].s,zone.marks[2].s);
+ assert.equal(update({front:92},{loss:8}).shift,front.shift);
+ const rear=update({rear:94,confidence:'medium'});
+ assert.ok(rear.marks[2].s>zone.marks[2].s);
+ assert.ok(rear.marks[3].s-zone.marks[3].s>rear.marks[2].s-zone.marks[2].s);
+ assert.equal(d.canAdvance(car,{}),false);
+ for(const bad of [{lap:4},{sid:'other'},{setId:1},{surface:'wet'},{confidence:'low'},{zones:1},{laps:2}]){
+   const p=update({front:90,rear:90,...bad});
+   assert.equal(p.shift,normal.shift);
+   assert.equal(p.marks[3].s,zone.marks[3].s);
+ }
+ assert.equal(update({rear:90},{confirm:true}).marks[2].s,zone.marks[2].s);
+ d.progress=false;
+ assert.equal(update({front:88,rear:90}),zone);
+}
+console.log('Axle-specific braking, progressive throttle and stale set guards OK');

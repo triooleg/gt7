@@ -119,7 +119,14 @@ dialog h2{font-size:1.1em}
 #wheelGrid b{font-size:1.85em;line-height:1.15;margin-top:.15em}
 #wheelGrid .thermal{font-weight:700;margin-bottom:.36em}
 #wheelGrid .risk{color:#ffcc7c;font-weight:700}
-#axles,#gripInfo{white-space:pre-line}
+#axles,#gripInfo,#gripStats42{white-space:pre-line}
+#gripStrip42{grid-column:1/-1;grid-row:3;white-space:nowrap;font-size:clamp(10px,.82em,16px);font-weight:700;line-height:1.32;color:var(--blue)}
+#gripStrip42[data-replace=yes],#gripAction42{color:#ffd285}
+#gripPanel42{padding:.7em;background:#10171e;border-radius:.7em;border:1px solid #32454f}
+#gripPanel42 .between{margin-top:.45em;gap:.4em}
+#gripPanel42 b{font-size:1.3em;color:var(--blue)}
+#gripPanel42 span{font-size:.86em}
+#gripPanel42 p{margin:.5em 0 0}
 #detail h3{margin:.8em 0 .4em;font-size:1.04em}
 #limits select{flex-basis:100%}
 #notice{color:#ffcd86}
@@ -184,7 +191,8 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 <path d="M46 7H54V150H46Z" fill="#baff46"/><path d="M26 15L43 19 32 22M74 15L57 19 68 22" fill="#defaff"/>
 <path d="M27 47Q50 36 73 47L65 67Q50 61 35 67ZM27 56L33 74 32 101 27 109ZM73 56L67 74 68 101 73 109ZM33 107Q50 114 67 107L72 126Q50 135 28 126Z" fill="#10181f" stroke="#314253"/>
 <path d="M25 135H40M60 135H75" stroke="#ff715f" stroke-width="4"/><path d="M18 144H82V151H18Z" stroke="#819098" fill="#20272c"/>
-<g fill="#65d6ff"><rect id="t0" x="9" y="24" width="10" height="29" rx="3"/><rect id="t1" x="81" y="24" width="10" height="29" rx="3"/><rect id="t2" x="9" y="105" width="10" height="29" rx="3"/><rect id="t3" x="81" y="105" width="10" height="29" rx="3"/></g></svg></div>
+<g fill="#65d6ff"><rect id="t0" x="9" y="24" width="10" height="29" rx="3"/><rect id="t1" x="81" y="24" width="10" height="29" rx="3"/><rect id="t2" x="9" y="105" width="10" height="29" rx="3"/><rect id="t3" x="81" y="105" width="10" height="29" rx="3"/></g></svg>
+<span id="gripStrip42" hidden></span></div>
 <button id="fuelPanel" aria-label="Топливо и прогноз" aria-haspopup="dialog">
 <small>Топливо</small><b id="fuel"></b><small>Запас</small><b id="range"></b>
 <small>Финиш</small><b id="balance"></b><span id="fuelTrack" class="bar"><i id="fuelbar"></i></span><small id="strategyAction" hidden></small><small hidden id="cost31"></small></button></article>
@@ -198,11 +206,19 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 </main>
 <dialog id="toolsDialog"><div class="between"><h2>Homecat 80 · Экран гонки</h2><button id="close">Закрыть</button></div><div id="tools"></div>
 <p>Минус — выигрыш к эталону. График показывает последние 12 секунд, выше — быстрее. Температуры показаны по колёсам, Δ — разница между самым горячим и холодным.</p>
+<p>Под машиной показано расчётное сцепление передней и задней оси. Нажмите на машину, чтобы увидеть прогноз.</p>
 <p>Голубое число сверху — разница скоростей в одной точке трассы, км/ч. Вход — скорость в точке поворота на эталонном круге. Расстояние по эталону приблизительное. Полоска оборотов показывает долю от наблюдаемого максимума за сессию.</p></dialog>
 <dialog id="detail" aria-labelledby="tyreTitle"><div class="between"><h2 id="tyreTitle">Шины</h2><small>↑ По ходу</small><button id="back">Закрыть</button></div>
-<p id="wheelInfo"></p><p id="axleProfiles"></p><div id="wheelGrid"></div>
+<p id="wheelInfo"></p>
+<div id="gripPanel42">
+<strong>Сцепление осей · оценка</strong>
+<div class="between"><span>Передняя ось<br><b id="gripFront42"></b></span><span>Задняя ось<br><b id="gripRear42"></b></span></div>
+<p id="gripStats42"></p><p id="gripAction42"></p>
+<p>100% — исходное сцепление комплекта. Это оценка по телеметрии, а не процент износа шин.</p>
+</div>
+<p id="axleProfiles"></p><div id="wheelGrid"></div>
 <p id="axles"></p><p id="slipInfo"></p><p id="wearInfo"></p>
-<h3>Сцепление</h3><p id="gripInfo"></p>
+<h3>Торможение и темп</h3><p id="gripInfo"></p>
 <div id="stint"></div>
 <h3>Температура и голос</h3>
 <label class="check"><input type="checkbox" id="heatVoice">Сообщать голосом о перегреве</label>
@@ -294,7 +310,44 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
    return el;
  });
  const signed=(v,unit)=>num(v)?(v>0?'+':v<0?'−':'')+Number(Math.abs(v).toFixed(1))+unit:'—';
+ const finalLap=f=>f?.total>0&&f.lap>=f.total;
+ function paintCondition(m,fresh){
+   const s=m.stint,f=m.f;
+   const live=fresh&&m.source==='live'&&!!f?.sid&&s?.sid===f.sid&&!s.confirm&&
+     !m.grip?.confirm&&!m.pitStop?.active&&!f.pitActive;
+   const c=live?s.condition:null;
+   const pct=n=>num(n)&&n>=0&&n<=100?Math.round(n)+'%':'—';
+   const front=pct(c?.front),rear=pct(c?.rear),measured=front!=='—'||rear!=='—';
+   put('gripFront42',front);put('gripRear42',rear);
+   const reliable=measured&&c.confidence==='high',replace=reliable&&c.replace===true&&!finalLap(f);
+   const strip=q('gripStrip42');
+   if(strip.hidden!==!measured)strip.hidden=!measured;
+   const flag=replace?'yes':'no';
+   if(strip.dataset.replace!==flag)strip.dataset.replace=flag;
+   put('gripStrip42',measured?'Сцепл. ≈ '+front+' / '+rear:'');
+   const lines=[];
+   if(!fresh)lines.push('Нет свежих данных');
+   else if(s?.confirm||m.grip?.confirm)lines.push('Подтвердите обслуживание');
+   else if(f?.pitActive||m.pitStop?.active)lines.push('В боксах');
+   else if(!measured)lines.push('Недостаточно данных');
+   if(c){
+     const quality=c.confidence==='high'?'Высокая достоверность':
+       c.confidence==='medium'?'Средняя достоверность':'Низкая достоверность';
+     if(measured)lines.push(quality);
+     if(Number.isInteger(c.laps)&&Number.isInteger(c.zones))
+       lines.push('Сопоставимых кругов · '+c.laps+' / зон · '+c.zones);
+     const loss=c.paceLossMs;
+     lines.push('Потеря темпа за круг · '+(num(loss)&&loss>=0?(loss/1000).toFixed(3)+' с':'—'));
+     const left=c.remaining;
+     lines.push('До снижения сцепления на 10% · '+(reliable&&num(left)&&left>=0?'≈ '+Number(left.toFixed(1))+' кр.':'—'));
+   }
+   put('gripStats42',lines.join('\n'));
+   put('gripAction42',replace?'Планируйте замену шин':'');
+   if(q('gripAction42').hidden!==!replace)q('gripAction42').hidden=!replace;
+   return replace;
+ }
  function paint(temps,fresh,m){
+   const replace=paintCondition(m,fresh);
    const g=m.grip;
    const grip=fresh&&m.source==='live'&&g&&g.state!=='stale'&&!(g.age_ms>180)&&
      ['sid','lap','seq'].every(k=>g[k]==null||g[k]===m.f[k])?g:null;
@@ -317,8 +370,8 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
    const summary=[trend+' · сопоставимых кругов '+(grip?.observations??'—')];
    if(num(grip?.brake_pct))summary.push('Тормозной путь '+signed(grip.brake_pct,'%'));
    if(num(grip?.pace_pct))summary.push('Время круга '+signed(grip.pace_pct,'%'));
-   if(grip?.replace)summary.push('Планируйте замену шин');
-   else if(num(grip?.recheck))summary.push('Повторная проверка через '+grip.recheck+' кр.');
+   if(!replace&&grip?.replace&&!finalLap(m.f))summary.push('Планируйте замену шин');
+   else if(!replace&&num(grip?.recheck))summary.push('Повторная проверка через '+grip.recheck+' кр.');
    put('gripInfo',summary.join('\n'));
    for(let i=0;i<4;i++){
      const t=temps[i], [lo,hi]=ranges[i]||[];
@@ -514,6 +567,7 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
        if(plan.pit_lap>0){
          details.push('В боксы в конце круга '+plan.pit_lap,
            'При въезде · '+amount(plan.entry_fuel),'Долить · '+amount(plan.fill),'После заправки · '+amount(plan.target));
+         if(plan.tyreCheck&&!finalLap(f))details.push('Проверить шины при заправке');
        }
        if(plan.reason==='multiple')details.push('Потребуется несколько остановок');
        if(plan.reason==='short'||plan.status==='save')details.push('Экономьте топливо');

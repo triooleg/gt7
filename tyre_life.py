@@ -1,6 +1,7 @@
 """Relative braking performance, not tyre wear or compound telemetry."""
 
-from math import dist, isfinite, floor
+from collections import defaultdict
+from math import dist, isfinite, floor, hypot
 from statistics import median
 
 INTERVAL_KMH = 10
@@ -31,6 +32,196 @@ def _braking_distance(trace, upper):
             return s + (t-s)*(v-lower)/(v-w) - high
 
 
+def _condition(laps=0, zones=0):
+    return dict(laps=laps, zones=zones, front=None, rear=None, confidence="low",
+                paceLossMs=None, remaining=None, replace=False)
+
+
+class _AxleTrend:
+    """Relative performance index. Slip by itself cannot identify tyre wear."""
+
+    def __init__(self):
+        self.base = None
+        self.history = []
+        self.laps = 0
+        self.condition = _condition()
+        self.start(True)
+
+    def start(self, partial):
+        self.skip = partial
+        self.origin = self.end = self.prev = None
+        self.buffer = []
+        self.samples = []
+        self.level = None
+        self.pace_ok = True
+
+    def observe(self, f):
+        if self.skip:
+            return
+        pos, t, s, speed = (f.get(k) for k in ("pos", "t", "s", "speed"))
+        fuel, tank = f.get("fuel"), f.get("capacity")
+        seq = f.get("seq")
+        if not (_vector(pos, 3) and _valid(t) and _valid(s) and _valid(speed)):
+            self.buffer.clear()
+            if self.origin is not None:
+                self.pace_ok = False
+            return
+        if self.origin is None:
+            if t > .5 or s > 10 or t < 0 or s < 0:
+                self.skip = True
+                return
+            self.origin = tuple(pos)
+            if _valid(tank) and _valid(fuel) and 0 <= fuel <= tank and tank > 0:
+                self.level = fuel/tank
+        if self.prev:
+            pt, ps, pn, pf = self.prev
+            if _valid(fuel) and _valid(pf) and fuel > pf+.05:
+                self.skip = True
+                return
+            # Exclude just the affected window. The next braking point can
+            # still match even when the recording missed a packet elsewhere.
+            if (not 0 < t-pt <= .18 or not 0 <= s-ps <= 5+(t-pt)*speed/2
+                    or type(seq) is int and type(pn) is int and (seq-pn) % 2**32 != 1):
+                self.buffer.clear()
+                if not 0 <= t-pt <= .35 or s < ps:
+                    self.pace_ok = False
+        self.prev = (t, s, seq, fuel)
+        self.end = tuple(pos)
+        wheels, brake, gas = f.get("wheelKmh"), f.get("brake"), f.get("gas")
+        if (f.get("offTrack") or f.get("trafficConfirmed") or f.get("gear") == "R"
+                or f.get("state", "running") != "running" or f.get("projectionOK") is False):
+            self.buffer.clear()
+            self.pace_ok = False
+            return
+        if (not 35 <= speed <= 500 or not _vector(wheels, 4)
+                or not _valid(brake) or not _valid(gas) or not 0 <= brake <= 100
+                or not 0 <= gas <= 100 or min(wheels) < .65*speed or max(wheels) > 1.35*speed):
+            self.buffer.clear()
+            return
+        # Average left and right to reduce the effect of differing turn radii.
+        slip = [50*(wheels[i]+wheels[i+1])/speed-100 for i in (0, 2)]
+        self.buffer.append((t, pos, speed, brake, gas, *slip))
+        if len(self.buffer) >= 64:
+            self.buffer.clear()
+        elif t-self.buffer[0][0] >= .35:
+            self._sample(s)
+            self.buffer.clear()
+
+    def _sample(self, s):
+        rows = self.buffer
+        if len(rows) < 4 or len(self.samples) >= 1024:
+            return
+        a, b, c = rows[0], rows[len(rows)//2], rows[-1]
+        dx, dz = c[1][0]-a[1][0], c[1][2]-a[1][2]
+        length = hypot(dx, dz)
+        if length < 3 or abs(length-b[2]*(c[0]-a[0])/3.6) > length*.2:
+            return
+        turn = ((b[1][0]-a[1][0])*dz-(b[1][2]-a[1][2])*dx)*4/length**2
+        brake, gas, front, rear = (median(r[k] for r in rows) for k in range(3, 7))
+        accel = (c[2]-a[2])/(3.6*(c[0]-a[0]))
+        if brake >= 55 and gas < 5 and accel < -3:
+            kind, performance = "brake", -accel
+            front, rear = -front, -rear
+        elif gas >= 65 and brake < 5 and accel > 1:
+            kind, performance = "drive", accel
+        elif abs(turn) >= .05 and brake < 20:
+            kind, performance = "bend", b[2]
+            front, rear = abs(front), abs(rear)
+        else:
+            return
+        self.samples.append((s, b[1], (dx/length, dz/length), turn, b[2], brake, gas,
+                             kind, performance, front, rear))
+
+    def _matches(self):
+        # A spatial grid avoids a full trace scan on every frame. Each 100 m
+        # region contributes once per phase, independent of time spent there.
+        grid = self.base[0]
+        scores = defaultdict(list)
+        for _, pos, heading, turn, speed, brake, gas, phase, perf, front, rear in self.samples:
+            x, z = floor(pos[0]/16), floor(pos[2]/16)
+            nearby = (v for i in range(x-1, x+2) for j in range(z-1, z+2)
+                      for v in grid.get((i, j, phase), ()))
+            ref = min(nearby, key=lambda v: dist(v[1], pos), default=None)
+            if not ref or dist(ref[1], pos) > 15 or dist(ref[2], heading) > .2:
+                continue
+            if (abs(ref[3]-turn) > .08 or abs(speed/ref[4]-1) > .12
+                    or abs(brake-ref[5]) > 10 or abs(gas-ref[6]) > 12):
+                continue
+            # Both physical performance and excess slip must deteriorate.
+            # Bound the index by the smaller change to reject pedal noise.
+            drop = max(0., min(20., 100*(1-perf/ref[8])))
+            scores[phase, int(ref[0]//100)].append(
+                (min(drop, max(0., front-ref[9])), min(drop, max(0., rear-ref[10]))))
+        return scores
+
+    def finish(self, lap):
+        self.condition = _condition(self.laps)
+        if self.skip or not self.prev or len(self.samples) < 3 or self.level is None:
+            return
+        t, s = self.prev[:2]
+        if s < 500 or t < 15 or dist(self.origin, self.end) > 45:
+            return
+        if self.base is None:
+            if not self.pace_ok or len({int(v[0]//100) for v in self.samples}) < 3:
+                return
+            grid = defaultdict(list)
+            for sample in self.samples:
+                x, _, z = sample[1]
+                grid[floor(x/16), floor(z/16), sample[7]].append(sample)
+            self.base = grid, self.level, t, s
+            self.laps = 1
+            self.condition = _condition(1)
+            return
+        _, level, duration, length = self.base
+        if abs(self.level-level) > MAX_TANK_DIFFERENCE or abs(s/length-1) > .025 or abs(t/duration-1) > .08:
+            return
+        scores = self._matches()
+        zones = len({i for _, i in scores})
+        if zones < 3:
+            return
+        self.laps += 1
+        # Keep each phase independent: long straights must not drown out
+        # reduced grip in braking zones, or vice versa.
+        phases = {kind for kind, _ in scores}
+        losses = [max((median(median(p[k] for p in values)
+                              for (kind, _), values in scores.items() if kind == phase)
+                       for phase in phases if sum(kind == phase for kind, _ in scores) >= 3),
+                      default=None) for k in (0, 1)]
+        pace = round((t-duration)*1000) if self.pace_ok else None
+        self.condition = dict(_condition(self.laps, zones), paceLossMs=max(0, pace) if pace is not None else None)
+        if None in losses:
+            return
+        if self.history and lap-self.history[-1][0] > 2:
+            self.history.clear()
+        self.history = (self.history+[(lap, *(round(x, 3) for x in losses), pace)])[-5:]
+        for k, key in enumerate(("front", "rear"), 1):
+            # A single bad lap must not drag a two-lap estimate into a warning.
+            recent = [h[k] for h in self.history[-3:]]
+            estimate = min(recent) if len(recent) == 2 else median(recent)
+            self.condition[key] = round(100-estimate, 1)
+        if len(self.history) < 2:
+            return
+        self.condition["confidence"] = "medium"
+        if (len(self.history) < 3 or self.history[-2][0] != lap-1
+                or any(h[3] is None for h in self.history[-3:])):
+            return
+        self.condition["confidence"] = "high"
+        for k in (1, 2):
+            y = [h[k] for h in self.history]
+            # A persistently poor set can plateau: absence of a slope rules
+            # out extrapolation, not an independent service recommendation.
+            if min(y[-2:]) >= 8 and min(h[3] for h in self.history[-2:]) >= duration*1000*PACE_LOSS_PCT/100:
+                self.condition["replace"] = True
+            x = [h[0] for h in self.history]
+            slope = median((y[j]-y[i])/(x[j]-x[i]) for j in range(len(y)) for i in range(j))
+            if (slope < .4 or y[-1] < 4 or any(b < a-.5 for a, b in zip(y, y[1:]))
+                    or any(abs(y[-1]-p-slope*(lap-i)) > 1.5 for i,p in zip(x,y))):
+                continue
+            remaining = max(0., (10-y[-1])/slope)
+            if remaining <= 10 and (self.condition["remaining"] is None or remaining < self.condition["remaining"]):
+                self.condition["remaining"] = round(remaining, 1)
+
+
 class TyreLife:
     """Estimate laps until comparable braking deceleration falls by 10%."""
 
@@ -38,7 +229,8 @@ class TyreLife:
         self.reset()
 
     def reset(self):
-        self.sid = self.lap = self.ref = None
+        self.axles = _AxleTrend()
+        self.sid = self.lap = self.ref = self.car = None
         self.count = 0
         self.history = []
         self.result = dict(laps=0, loss=None, remaining=None)
@@ -47,6 +239,7 @@ class TyreLife:
 
     def service(self, f):
         """Discard the pit lap but retain a baseline for a confirmed fuel-only stop."""
+        self.axles = _AxleTrend()
         self.sid = f["sid"]
         self._start(f["lap"], True)
         self.result = dict(laps=self.count, loss=None, remaining=None)
@@ -54,26 +247,37 @@ class TyreLife:
         self.evidence.clear()
 
     def _start(self, lap, partial):
+        self.axles.start(partial)
         self.lap, self.bad = lap, partial
         self.time = self.distance = self.fuel = None
         self.zones, self.window = [], []
         self.used = False
+
+    @property
+    def condition(self):
+        return self.axles.condition
 
     def update(self, f):
         sid, lap = f.get("sid"), f.get("lap")
         if not sid or type(lap) is not int or lap < 1 or f.get("finished"):
             self.reset()
             return self.result
-        if sid != self.sid or lap < self.lap or lap > self.lap + 1:
+        car = f.get("car")
+        if (sid != self.sid or lap < self.lap or lap > self.lap + 1
+                or self.car is not None and car is not None and self.car != car):
             self.reset()
             self.sid = sid
             self._start(lap, True)  # May be mid-lap on connection or service.
         elif lap != self.lap:
+            self.axles.finish(self.lap)
             self._finish()
             self._start(lap, False)
+        if car is not None:
+            self.car = car
         if f.get("pitActive"):
             self.reset()
             return self.result
+        self.axles.observe(f)
         if self.bad:
             return self.result
         t, s, fuel = f.get("t"), f.get("s"), f.get("fuel")

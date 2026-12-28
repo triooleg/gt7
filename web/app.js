@@ -201,8 +201,9 @@ async function recover(gesture=false){
 }
 let lapReport=null,completedReport=null;
 const raceUpdates=new Map();
-let fuelVersion=null;
+let fuelVersion=null,tyreRevision=null;
 function outdated(e){
+ if(e?.kind==='tyre_life'&&e.tyreRevision!=null)return e.tyreRevision!==tyreRevision;
  return e?.kind==='fuel'&&(strategyLive.active()||('planVersion' in e&&e.planVersion!==fuelVersion))||e?.logKind==='strategy'&&!e.valid();
 }
 function serviceMessage(e){
@@ -600,6 +601,7 @@ function frame(m){
  }
  state=m.state;generation=m.generation;
  fuelVersion=m.plan?.version??null;
+ tyreRevision=m.stint?.revision??null;
  if(outdated(current))cancel(true,'session');
  txt('link',(m.capture?.active?'● ЗАПИСЬ · ':'')+(m.source==='demo'?'ДЕМО · ':'')+labels[state]+' · '+m.hz+' Гц');
  const f=m.f||{};
@@ -610,6 +612,7 @@ function frame(m){
  telemetry.frame(m,clock,now);
  last=performance.now()-age;
  if(m.state==='running'&&age>180&&guideSound)cancel(true,'stale');
+ if(window.homecatRelay&&f.sid&&f.sid===m.stint?.sid)weather.syncSurface(m.stint.surface);
  compounds.frame(m);pitPanel.frame(m);m.serviceSummary=pitPanel.summary();
  if(guideSound&&(m.pitStop?.active||f.finished||f.car!==guide?.car))cancel(true,'session');
  radioFrame=f;
@@ -1117,7 +1120,7 @@ function updateCoach(m,f,age){
  }
  d.tyreChange(m.stint?.setId);
  if(m.pitStop?.active)d.clearTrials();
- d.gripLoss=m.stint?.loss||0;
+ d.setGrip(m.stint,f);
  if(d.surface!==weather.surface)d.clearTrials();
  d.surface=weather.surface;
  const correction=key=>autoReaction.checked?d.correction(key):0;

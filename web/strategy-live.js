@@ -347,18 +347,26 @@ const StrategyLive=(()=>{
         view.serviced?.(m.pitStop.lap);
       }
       const state=obligations();
-      const change=[condition,profilePace,profileRate,state.stops,state.used.join(','),state.changed].join(':');
+      const c=m.stint?.condition,manual=view.selected();
+      // Never replace a hand-picked fuel schedule with an automatic tyre
+      // decision. A selected combined plan remains eligible while supported.
+      const grip=c?.confidence==='high'&&(!manual||manual.tyreCheck)&&!m.stint.confirm&&
+        !m.invalidReason&&!m.reversed&&f.gear!=='R'&&c.sid===session&&c.lap===f.lap&&
+        c.surface===surface&&surface==='dry'&&c.setId===m.stint.setId?c:null;
+      const change=[condition,profilePace,profileRate,state.stops,state.used.join(','),state.changed,
+        grip?.remaining,grip?.replace,grip?.paceLossMs].join(':');
       const remaining=config.duration?Math.max(0,(config.remaining??config.duration)-(f.mono-raceStart-elapsedPause)):null;
       const liveData={...stats,...state,lap:f.lap,fraction,
         profilePace,profileRate,
         fuel:fraction===null&&!line.bad?line.fuel:fuel,capacity,front,rear,weather:surface,
         age:finite(m.stint?.setLap)?Math.max(0,f.lap-m.stint.setLap):null,
         passed,remaining,previous:(view.selected()||choice)?.stops[0]?.lap??null};
+      if(grip)liveData.condition=grip;
       const deviation=lastQuery&&lastQuery.fraction!=null&&fraction!==null&&rate>0&&
         Math.abs(lastQuery.fuel-fuel-rate*(fraction-lastQuery.fraction))>Math.max(.2,rate*.12);
       // An unconfirmed change or a replacement alert from TyreLife makes
       // extrapolating the previous set unsafe, even after a fuel-only stop.
-      const activeProfile=config.pace_model&&!m.stint?.confirm&&!m.stint?.assessment?.replace?
+      const activeProfile=config.pace_model&&!m.stint?.confirm&&!m.stint?.assessment?.replace&&!grip?.replace?
         m.driveProfile:null;
       const distanceChanged=distance!==f.total||profileSource!==activeProfile;
       profileSource=activeProfile;

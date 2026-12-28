@@ -29,6 +29,29 @@ class FuelStrategyTests(unittest.TestCase):
         self.assertEqual((p["pit_lap"], p["target"], p["fill"]), (5, 31, 29.5))
         self.assertEqual((p["entry_fuel"], p["deficit"], p["balance"]), (1.5, 29.5, -29.5))
 
+    def test_combined_service_revises_only_at_the_line_and_revokes_old_set(self):
+        c = dict(sid="race", lap=4, setId=0, surface="dry", front=94, rear=97,
+                 confidence="high", remaining=1.6, zones=3, laps=4)
+        self.e.tyre_update(dict(self.f, t=4), c)
+        self.assertEqual(self.e.plan["pit_lap"], 5)
+        self.e.tyre_update(dict(self.f, t=0), c)
+        self.assertEqual(self.e.plan["pit_lap"], 4)
+        self.assertEqual(self.e.economy["line"]["distance"], 1)
+        self.e.lap_length = 4000
+        p = self.update(s=600)
+        self.assertTrue(p["tyreCheck"])
+        self.assertEqual((p["target"], p["entry_fuel"], p["fill"]), (41, 11.5, 29.5))
+        self.e.tyre_update(dict(self.f, s=600, t=15, fuel=20), dict(c, setId=1))
+        self.assertEqual(self.e.plan["pit_lap"], 5)
+        self.assertGreater(self.e.plan["version"], p["version"])
+        self.assertNotIn("tyreCheck", self.e.plan)
+
+    def test_no_speculative_transit_or_late_refuel(self):
+        for fuel, capacity, laps in [(91,100,5), (21.5,32,5), (21.5,100,1), (6,100,5)]:
+            opts = (laps, fuel, 10, capacity, 1, {})
+            self.assertEqual(pit_window(*opts, grip=1), pit_window(*opts))
+        self.assertEqual(pit_window(8, 11, 10, 100, 1, {}, grip=3)["pit_lap"], 1)
+
     def test_line_and_confirmed_threat(self):
         p = self.update()
         self.assertEqual((p["source"], p["stamp"], p["pit_lap"]), ("line", 0, 5))
