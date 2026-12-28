@@ -66,6 +66,24 @@ class LearnedGuideTests(unittest.TestCase):
                 self.assertLess(marks[-1]["t"], z["end"])
                 self.assertGreater(marks[0]["v"], z["v"])
 
+    def test_windows_batched_packets(self):
+        rows = lap()
+        for i, row in enumerate(rows):
+            row["seq"] = (2**32 - 500 + round(i * 1.2)) % 2**32
+            row["t"] = (i // 2) * .04
+        before = [dict(row) for row in rows]
+        guide = make_guide(rows, 16000, "trial")
+        self.assertEqual(len(guide["zones"]), 2)
+        self.assertEqual(rows, before)
+        for bad in (dict(t=0), dict(seq=rows[99]["seq"]), dict(state="pause"),
+                    dict(seq=rows[99]["seq"] + 13), dict(t=2.9)):
+            changed = rows.copy()
+            changed[100] = dict(rows[100], **bad)
+            self.assertIsNone(make_guide(changed, 16000, "trial"))
+        for i, row in enumerate(rows):
+            row["seq"] = i
+        self.assertIsNone(make_guide(rows, 16000, "trial"))
+
     def test_invalid_lap(self):
         for bad in [dict(t=0), dict(t=math.nan), dict(pos=[1, 2]), dict(pos=[0, 5, 900]),
                     dict(pos=[math.inf, 0, 1]), dict(car=42), dict(lap=6), dict(lid="other"),

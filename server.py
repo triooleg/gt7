@@ -27,7 +27,6 @@ from engineer import Engineer, plural, spoken_time
 from storage import Store
 from speech import Speech, TEST, VOICES, UK_PAIRS, UK_NAMES, installed
 
-clock = time.monotonic
 root = Path(__file__).parent
 env = os.environ
 data = Path(env.get("DATA", "runtime"))
@@ -37,6 +36,8 @@ net = ipaddress.ip_network(env.get("LAN", "127.0.0.0/8"))
 ps5 = env.get("GT7_PS5_IP")
 origin = f"http://{bind}:{port}"
 source = env.get("SOURCE", "live")
+# Python 3.12 on Windows uses a coarse tick for monotonic(), often tying GT7 frames.
+clock = time.perf_counter if os.name == "nt" and source == "live" else time.monotonic
 stale = float(env.get("STALE_MS", "750")) / 1000
 
 VOICE_PHASES = frozenset("queued start end skip cancel error resume ready off".split())
@@ -745,7 +746,7 @@ class Race(asyncio.DatagramProtocol):
             while not ws.closed:
                 snapshot = self.snapshot()
                 if relay and source == "live" and not self.resetting:
-                    recording = self.recordings.observe(self.engine.sid, clock(),
+                    recording = self.recordings.observe(self.engine.sid, time.monotonic(),
                                                         self.discord.record_audio and self.discord.config["enabled"])
                     snapshot["recording"] = recording
                 if self.discord and not relay and snapshot["state"] == "running":

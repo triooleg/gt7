@@ -170,11 +170,46 @@ def _zones(rows, times, stations):
     return zones
 
 
+def _packet_times(rows, lap_ms):
+    """Recover a batched 60 Hz lap without changing recorded samples."""
+    if len(rows) < 480 or type(lap_ms) is not int or lap_ms <= 0:
+        return None
+    first = rows[0]["seq"]
+    if type(first) is not int or not 0 <= rows[0]["t"] <= .1:
+        return None
+    span = (rows[-1]["seq"] - first) % (1 << 32)
+    if abs((span + 1) / 60 - lap_ms / 1000) > .1:
+        return None
+    period = lap_ms / 1000 / (span + 1)
+    previous = previous_t = None
+    tied = False
+    timed = []
+    for row in rows:
+        t, seq = row["t"], row["seq"]
+        if not _number(t) or type(seq) is not int:
+            return None
+        offset = (seq - first) % (1 << 32)
+        if previous is not None:
+            if not 1 <= offset - previous <= 12 or not 0 <= t - previous_t <= .5:
+                return None
+            tied |= t == previous_t
+        if abs(t - offset * period) > .5:
+            return None
+        timed.append(dict(row, t=offset * period))
+        previous, previous_t = offset, t
+    return timed if tied else None
+
+
 def make_guide(rows, lap_ms, lid):
     """Return a learned1 path and ordered pedal zones, or None if unsuitable."""
     try:
         rows = list(rows)
         checked = _lap(rows, lap_ms, lid)
+        if checked is None:
+            recovered = _packet_times(rows, lap_ms)
+            if recovered:
+                rows = recovered
+                checked = _lap(rows, lap_ms, lid)
         if checked is None:
             return None
         times, stations = checked
