@@ -59,6 +59,12 @@ class Driver {
          f.pitActive||f.offTrack||f.trafficConfirmed||
          (this.pending.last!=null&&(f.mono-this.pending.last>.18||f.mono<=this.pending.last))){
         this.pending=null;
+      }else if(throttle&&crossed&&dt<=.95&&(f.brake>=30||this.pending.blip!=null)){
+        // A downshift blip must return below threshold before a new press
+        // can count. A sustained overlap is not a measurable reaction.
+        this.pending.blip??=f.mono;
+        if(f.mono-this.pending.blip>.25)this.pending=null;
+        else this.pending.last=f.mono;
       }else if(crossed||dt>.95){
         const a=this.reactions[pedal];
         if(dt>=.15&&dt<=.95&&!(throttle&&f.brake>=30)){
@@ -66,7 +72,10 @@ class Driver {
           this.rememberTurn(this.pending,dt,f);
         }
         this.pending=null;
-      }else this.pending.last=f.mono;
+      }else{
+        this.pending.last=f.mono;
+        if(throttle&&value<10)this.pending.blip=null;
+      }
     }
     const spin=f.speed>45&&f.gas>45&&f.wheelKmh?.some(v=>v>f.speed*1.18);
     const slip=spin||f.speed>45&&f.brake>30&&f.wheelKmh?.some(v=>v>0&&v<f.speed*.82);

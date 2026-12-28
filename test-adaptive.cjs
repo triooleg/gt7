@@ -69,6 +69,14 @@ console.log('Speed, water, slip, reaction, sectors and original guide OK');
  d.heard({key:'quick'},12);
  d.observe({...f,mono:12.4,gas:70,brake:75});
  assert.equal(d.reactions.gas.length,0);
+ d.observe({...f,mono:12.5,gas:0,brake:45});
+ d.observe({...f,mono:12.6,gas:30,brake:0});
+ assert.equal(d.reactions.gas.length,1);
+ assert(Math.abs(d.reactions.gas[0]-.6)<.001);
+ d.heard({key:'full'},13);
+ for(let j=0;j<6;j++)d.observe({...f,mono:13.2+j*.1,gas:100,brake:j?0:55});
+ assert.equal(d.pending,null);
+ assert.equal(d.reactions.full.length,0);
 }
 
 // Rejoining from the pits must establish a fresh lock. A passing line can
