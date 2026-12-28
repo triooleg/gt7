@@ -12,6 +12,7 @@ import data_usage
 from frozen import FrozenGuard
 from grip import Grip
 import corners, corner_advice, planner
+from driver_review import session_program
 import history, overlay
 from radio import LINES
 from answers import phrase as answer_phrase
@@ -770,6 +771,18 @@ class Race(asyncio.DatagramProtocol):
                       "json_extract(r.data,'$.chains') AS chains FROM laps l "
                       "LEFT JOIN lap_reviews r ON r.lid=l.id WHERE l.sid=? ORDER BY l.rowid", (key,)
             )
+            if result:
+                def summarize():
+                    # Bound the telemetry load, retaining official times for the full session.
+                    recent = [lap for lap in reversed(result) if lap["reason"] == "candidate"][:50]
+                    reports = {}
+                    if recent:
+                        ids = [lap["id"] for lap in recent]
+                        reports = {r["lid"]: r["data"] for r in rows(
+                            "SELECT lid,data FROM lap_reviews WHERE lid IN (" +
+                            ",".join("?" for _ in ids) + ")", ids)}
+                    return session_program(dict(lap, data=reports.get(lap["id"])) for lap in reversed(result))
+                result[0]["driver_review"] = await asyncio.to_thread(summarize)
             stops = await asyncio.to_thread(
                 rows, "SELECT data FROM events WHERE sid=? AND id GLOB 'pit-*' ORDER BY rowid", (key,))
             for lap in result:

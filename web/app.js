@@ -857,6 +857,38 @@ Analysis.create(get,(zone,lap,reference)=>{
  return true;
 });
 $('close').onclick=()=>$('historyDialog').close();
+function driverSummary(r){
+ const card=document.createElement('section');
+ card.className='teamCard';card.translate=false;
+ const t=(ru,uk)=>document.documentElement.lang==='uk'?uk:ru;
+ function line(value,tag='p'){
+  const el=document.createElement(tag);el.textContent=value;card.append(el);
+ }
+ const sec=ms=>(Math.abs(ms)/1000).toFixed(3).replace('.',',')+' с';
+ line(t('Разбор заезда','Розбір заїзду')+' · '+t('чистых кругов','чистих кіл')+' '+r.count,'h3');
+ if(!r.count){
+  line(t('Для сравнения нужен полный чистый круг.','Для порівняння потрібне повне чисте коло.'));
+  return card;
+ }
+ line(t('Лучший','Найкраще')+' '+fmt(r.best_ms)+' · '+t('Медиана','Медіана')+' '+fmt(r.median_ms));
+ if(r.change_ms!=null){
+  line(t('Разброс','Розкид')+' '+sec(r.spread_ms));
+  line(t('Последний круг относительно первого','Останнє коло відносно першого')+' · '+
+   (r.change_ms===0?t('одинаковое время','однаковий час'):
+   (r.change_ms<0?t('выиграл','виграв'):t('проиграл','програв'))+' '+sec(r.change_ms)));
+ }
+ line(t('План тренировки','План тренування'),'h4');
+ if(!r.goals.length){
+  line(r.compared<3?t('Сопоставимых разборов','Зіставних розборів')+' '+r.compared+'/3. '+
+   t('Проедь ещё чистые круги в тех же условиях.','Проїдь ще чисті кола за тих самих умов.'):
+   t('Повторяющихся потерь не выявлено. Попробуй сократить разброс за три круга.','Повторюваних втрат не виявлено. Спробуй зменшити розкид за три кола.'));
+ }else{
+  line(t('По одной цели за раз. Сравни медиану потерь к эталону за следующие три чистых круга.',
+   'По одній цілі за раз. Порівняй медіану втрат до еталона за наступні три чисті кола.'));
+  for(const g of r.goals)line(t('Поворот ','Поворот ')+g.n+' · '+sec(g.loss_ms)+' → ≤ '+sec(g.target_ms));
+ }
+ return card;
+}
 $('history').onclick=async()=>{
  cancel();const box=$('list');box.replaceChildren();$('historyDialog').showModal();
  const rows=await get('sessions');if(!rows.length)box.textContent='Записанных заездов пока нет';
@@ -873,7 +905,10 @@ $('history').onclick=async()=>{
   $('historyDialog').addEventListener('close',()=>observer.disconnect(),{once:true});
   b.onclick=async()=>{
    div.replaceChildren();
-   for(const lap of await get('sessions/'+s.id+'/laps')){if(lap.reason==='postfinish')continue;
+   const laps=await get('sessions/'+s.id+'/laps');
+   const review=laps[0]?.driver_review;
+   if(review)div.append(driverSummary(review));
+   for(const lap of laps){if(lap.reason==='postfinish')continue;
     const p=document.createElement('button');p.onclick=()=>replayLap(lap.id);p.textContent='Круг '+lap.lap+' · '+(lap.ms?fmt(lap.ms):'≈ '+fmt(lap.estimate))+' · '+({candidate:'Не проверено игрой',partial:'Неполный',open:'На трассе',postfinish:'После финиша',outside:'Выезд завершён',gap:'Разрыв',pause:'Пауза',pit:'Пит-лейн',interrupted:'Прерван'}[lap.reason]||lap.reason);div.append(p);
     for(const c of lap.chains||[]){
      const note=document.createElement('p');
