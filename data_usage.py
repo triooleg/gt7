@@ -36,7 +36,10 @@ _VOICE = """id GLOB 'voice-*' AND
 
 
 def _profiles(folder):
-    size, refs = 0, []
+    plans = folder / "exercise-plans.json"
+    if plans.is_symlink():
+        raise ValueError("Недоступный профиль")
+    size, refs = plans.stat().st_size if plans.is_file() else 0, []
     for name in ("profile.json", "coach/guide.json", "sugo107376/guide.json"):
         file = folder / name
         if file.is_symlink() or file.parent.is_symlink():
@@ -176,7 +179,7 @@ def _compact(db, busy):
 def _user_profiles(folder):
     # The installed SUGO guide and generated audio are outside this allowlist.
     profiles = []
-    for path in (folder / "profile.json", folder / "coach" / "guide.json"):
+    for path in (folder / "exercise-plans.json", folder / "profile.json", folder / "coach" / "guide.json"):
         try:
             parent = path.parent.lstat()
             if (not stat.S_ISDIR(parent.st_mode) or

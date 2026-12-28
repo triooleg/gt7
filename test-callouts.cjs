@@ -46,6 +46,13 @@ async function run(){
    if(radioUnsafe(f,20))throw Error('short loss of guide');
    current.unlockedAt=performance.now()-260;
    if(!radioUnsafe(f,20))throw Error('sustained loss of guide');
+   trainer={locked:false};
+   current={sid:f.sid,studyLap:'study',longRadio:true};
+   const lifted={...f,lid:'study',straight:false,gas:0,brake:8};
+   if(radioUnsafe(lifted,20)||!radioUnsafe({...lifted,pitActive:true},20)||
+      !radioUnsafe({...lifted,offTrack:true},20)||!radioUnsafe(lifted,250))throw Error('learning radio');
+   trainer.locked=true;
+   if(!radioUnsafe(lifted,20))throw Error('normal brake guard');
    trainer=saved;current=null;
    for(const rank of [6,7]){
     raceUpdates.set('position',{event,expires:performance.now()+30000,buffer});
@@ -63,6 +70,21 @@ async function run(){
     result.push(current?.id||'-');
     cancel(false);radioFreeAt=0;
    }
+   state='running';radioFrame=f;last=performance.now();
+   const g={car:1,trackId:'east',duration:45,path:Array.from({length:181},(_,i)=>[i*12.5,0,0,i/4,i*12.5,180]),
+    zones:[{marks:[20,21,22,23].map(t=>({t}))}]};
+   trainer={sid:f.sid,lid:f.lid,locked:true,g,before:{time:3},index:12,radioRoom:10};
+   confirmed=f.lid;guide=g;
+   const plan={revision:12,status:'active',car:1,trackId:'east',goals:[{n:1}],index:0};
+   exerciseClip={key:[f.sid,12,voiceQuery('coach')].join('/'),buffer};
+   playExercise(plan,f,220);
+   playExercise({...plan,waiting:'conditions'},f,20);
+   trainer.radioRoom=.1;playExercise(plan,f,20);
+   if(current||exerciseClip.sent)throw Error('blocked plan');
+   trainer.radioRoom=10;playExercise(plan,f,20);
+   if(current?.exercise!==12||voiceRole(current)!=='coach')throw Error('plan playback');
+   cancel(false);playExercise(plan,f,20);
+   if(current)throw Error('repeated plan');
    return result;
   },f);
   assert.deepEqual(results,['-','rank','time','menu']);

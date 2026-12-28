@@ -6,6 +6,7 @@ import re
 from aiohttp import web, WSMsgType
 from adapter import Decoder
 from capture import Recorder
+from exercises import Exercises, phrase as exercise_phrase
 from race_audio import RaceAudio
 import diagnostics
 from discord_control import DiscordControl
@@ -177,6 +178,7 @@ class Race(asyncio.DatagramProtocol):
         self.timings = {}
         self.clients = {}
         self.discord = None
+        self.exercises = Exercises(data)
         self.recordings = RaceAudio(data)
         self.voices = {}
         if not replay:
@@ -227,7 +229,10 @@ class Race(asyncio.DatagramProtocol):
     def save(self, k, v):
         if source == "live" and not self.replay:
             self.db.save(k, v)
+            if k == "confirm":
+                self.exercises.confirm(self.db, v[1])
             if k == "close" and v[2] == "candidate":
+                self.exercises.finish(self, v[3], v[0])
                 # One pass over every tenth position, once per full lap.
                 layout = overlay.identity(self.engine.points)
                 if layout:
@@ -536,6 +541,7 @@ class Race(asyncio.DatagramProtocol):
             clients=len(self.clients),
             free=round(self.db.free / 2**30, 1),
             invalidReason=(getattr(self.engine, 'reason', None) or None) if same_car else None,
+            exercise=self.exercises.current(self.engine) if same_car and source == "live" else None,
             plan=self.engine.plan if same_car else None,
             fuelMetrics=self.fuel_metrics(state) if same_car else None,
             pitStop=self.pit_stop if same_car else None,
@@ -577,6 +583,8 @@ class Race(asyncio.DatagramProtocol):
             self.udp.close()
             await asyncio.to_thread(self.recorder.stop)
         self.engine.finish("interrupted")
+        if self.exercises.tasks:
+            await asyncio.gather(*self.exercises.tasks)
         self.db.close()
         for voice in self.voices.values():
             voice.close()
@@ -1087,10 +1095,33 @@ def make_app():
                                   settings=dict(mode="stable" if stable else "speed",
                                                 reaction=r.query.get("reaction") == "1")))
         pins.setdefault((lid, stable), (profile, analysis, race.engine.sid, control, surface, tyres))
+        if hasattr(race, "exercises"):
+            race.exercises.bind(race.engine.sid, lid, profile, "stable" if stable else "speed",
+                                control, surface, tyres)
         while len(pins) > 8:
             old = next(iter(pins))
             pins.pop(old)
             reports.pop(old, None)
+
+    async def exercise(r):
+        if source != "live" or race.replay:
+            raise web.HTTPConflict()
+        if r.method == "GET":
+            sid, action = r.query.get("sid"), "get"
+        else:
+            if r.content_type != "application/json":
+                raise web.HTTPBadRequest()
+            try:
+                body = await r.json()
+            except ValueError:
+                raise web.HTTPBadRequest()
+            if not isinstance(body, dict):
+                raise web.HTTPBadRequest()
+            sid, action = body.get("sid"), body.get("action")
+        if not isinstance(sid, str) or not re.fullmatch("[a-f0-9]{32}", sid):
+            raise web.HTTPBadRequest()
+        result = await race.exercises.change(race.db, sid, action)
+        return web.json_response(result, headers={"Cache-Control": "no-store"})
 
     async def review(r):
         key = r.query.get("lid"), r.query.get("mode") == "stable"
@@ -1307,6 +1338,16 @@ def make_app():
                 "Content-Type": "application/javascript" if key == "wake-lib" else "application/octet-stream"})
         if name not in race.voices:
             raise web.HTTPNotFound()
+        if key == "exercise":
+            plan = race.exercises.current(race.engine)
+            if (not plan or plan["waiting"] or plan["status"] == "paused"
+                    or str(plan["revision"]) != r.query.get("revision")):
+                raise web.HTTPConflict()
+            if answer_lock.locked():
+                raise web.HTTPTooManyRequests()
+            async with answer_lock:
+                wav = await asyncio.to_thread(spoken, race.voices[name], exercise_phrase(plan, name in UK_NAMES))
+            return web.Response(body=wav, content_type="audio/wav", headers={"Cache-Control": "no-store"})
         if key == "answer":
             sid = r.query.get("sid")
             if source != "live" or not sid or sid != race.engine.sid:
@@ -1374,7 +1415,7 @@ def make_app():
     app.on_shutdown.append(shutdown)
     async def reset_history(busy):
         # Do not race the writer, an active session or a review of the old database.
-        if (race.resetting or race.engine.sid or race.voice_task and not race.voice_task.done()
+        if (race.resetting or race.exercises.lock.locked() or race.exercises.tasks or race.engine.sid or race.voice_task and not race.voice_task.done()
                 or drive_lock.locked() or review_lock.locked() or profile_lock.locked()
                 or any(not task.done() for task in analyses.values())):
             raise web.HTTPConflict()
@@ -1390,6 +1431,7 @@ def make_app():
                 race.recordings.times.clear()
                 result = await asyncio.to_thread(data_usage.reset_all, race.db.path,
                                                  race.recorder, busy=interrupted)
+            race.exercises = Exercises(data)
             for cache in (profiles, analyses, last_profile, pins, reports, histories):
                 cache.clear()
             race.voice_log.clear()
@@ -1419,7 +1461,7 @@ def make_app():
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|race-recorder|recordings|mp3-worker|lame|pcm-worklet|presets|panel|remote|discord|radio|data-usage|questions|answers|wake|wake-input|road|approach|locale|uk|vision|analysis|cockpit|strategy-view|driver-profile|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|recordings|remote|bootstrap|data-usage|discord)\.css|LAME-NOTICE\.txt|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|plan|race-recorder|recordings|mp3-worker|lame|pcm-worklet|presets|panel|remote|discord|radio|data-usage|questions|answers|wake|wake-input|road|approach|locale|uk|vision|analysis|cockpit|strategy-view|driver-profile|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|plan|recordings|remote|bootstrap|data-usage|discord)\.css|LAME-NOTICE\.txt|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/discord", discord.control),
             web.post("/api/v1/discord", discord.control),
             web.get("/api/v1/compare", compare),
@@ -1440,6 +1482,8 @@ def make_app():
             web.get("/api/v1/voice-log", voice_log),
             web.get("/api/v1/live", race.ws),
             web.get("/api/v1/audio/{key}", audio),
+            web.get("/api/v1/exercise", exercise),
+            web.post("/api/v1/exercise", exercise),
             web.post("/api/v1/recording", race.recordings.upload),
             web.get("/api/v1/sessions/{id}/audio", race.recordings.file),
             web.delete("/api/v1/sessions/{id}/audio", race.recordings.file),

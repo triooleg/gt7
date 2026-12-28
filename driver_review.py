@@ -61,7 +61,7 @@ def _goals(history):
     return chosen
 
 
-def session_program(rows):
+def comparable(rows):
     """Official pace for the session, goals only for the latest comparable stint."""
     times, history, lids = {}, [], set()
     boundary = None
@@ -95,6 +95,11 @@ def session_program(rows):
 
     pace = [times[n] for n in sorted(times)]
     history.reverse()
+    return pace, history
+
+
+def session_program(rows):
+    pace, history = comparable(rows)
     return dict(count=len(pace), best_ms=min(pace, default=None),
                 median_ms=round(median(pace)) if pace else None,
                 spread_ms=max(pace)-min(pace) if len(pace) >= 2 else None,

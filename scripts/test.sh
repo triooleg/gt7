@@ -21,7 +21,7 @@ case "${1:-all}" in
   --portrait)
     node test-portrait.cjs
     node test-dashboard-browser.cjs
-    for test in test-team.cjs test-discord-control.cjs test-presets.cjs test-review.cjs test-reconnect.cjs test-callouts.cjs test-recordings.cjs test-mp3.cjs; do
+    for test in test-team.cjs test-discord-control.cjs test-presets.cjs test-review.cjs test-reconnect.cjs test-callouts.cjs test-plan.cjs test-recordings.cjs test-mp3.cjs; do
       node "$test" --browser
     done
     exit 0 ;;
