@@ -15,7 +15,8 @@ async function check(engine){
   await page.route('http://localhost/**',route=>{
    const req=route.request(),u=new URL(req.url());
    if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:`
-    <meta name="viewport" content="width=device-width">
+    <!doctype html><html lang="ru"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <div id="raceSettings"><div id="panelBody"><section id="coachPage"></section></div></div>
     <button id="panelHistory" onclick="document.querySelector('dialog').showModal()">history</button>
     <dialog id="historyDialog"><div id="list"><div></div></div></dialog>`});
@@ -29,7 +30,11 @@ async function check(engine){
    return route.fulfill({json:plan});
   });
   await page.goto('http://localhost/');
-  for(const file of ['style','remote','plan'])await page.addStyleTag({path:'web/'+file+'.css'});
+  // Keep standards mode and the style cascade identical to the shipped panel.
+  const shell=require('node:fs').readFileSync('web/index.html','utf8');
+  const styles=[...shell.matchAll(/rel="stylesheet" href="\/([\w.-]+\.css)/g)];
+  assert(styles.some(([,file])=>file==='plan.css'));
+  for(const [,file] of styles)await page.addStyleTag({path:'web/'+file});
   await page.addScriptTag({path:'web/plan.js'});
   await page.evaluate(()=>trainingPlans.live(null,10));
   assert.equal(await page.inputValue('#holdSeconds'),'10');
@@ -72,8 +77,15 @@ async function check(engine){
   assert.match(await coach.innerText(),/0,256 с/);
   for(const [width,height] of [[390,844],[844,390],[320,620]]){
    await page.setViewportSize({width,height});
+   await page.evaluate(async()=>{
+    await document.fonts.ready;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   });
    for(const card of [history,coach]){
-    assert(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    const bounds=await card.evaluate(el=>({content:el.scrollWidth,box:el.clientWidth,
+     items:[...el.querySelectorAll('*')].filter(n=>n.scrollWidth>n.clientWidth+1)
+       .map(n=>[n.tagName,n.className,n.scrollWidth,n.clientWidth])}));
+    assert(bounds.content<=bounds.box+1,JSON.stringify({width,height,card:String(card),bounds}));
     assert((await card.locator('button').first().boundingBox()).height>=44);
    }
   }
