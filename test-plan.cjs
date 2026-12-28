@@ -19,6 +19,7 @@ async function check(engine){
     <div id="raceSettings"><div id="panelBody"><section id="coachPage"></section></div></div>
     <button id="panelHistory" onclick="document.querySelector('dialog').showModal()">history</button>
     <dialog id="historyDialog"><div id="list"><div></div></div></dialog>`});
+   if(u.pathname==='/api/v1/hold-time')return route.fulfill({json:req.postDataJSON()});
    if(u.pathname!=='/api/v1/exercise')return route.abort();
    if(req.method()==='POST'){
     const data=req.postDataJSON();writes.push(data);
@@ -30,6 +31,11 @@ async function check(engine){
   await page.goto('http://localhost/');
   for(const file of ['style','remote','plan'])await page.addStyleTag({path:'web/'+file+'.css'});
   await page.addScriptTag({path:'web/plan.js'});
+  await page.evaluate(()=>trainingPlans.live(null,10));
+  assert.equal(await page.inputValue('#holdSeconds'),'10');
+  await page.selectOption('#holdSeconds','20');
+  await page.waitForFunction(()=>!document.querySelector('#holdSeconds').disabled);
+  assert.equal(await page.inputValue('#holdSeconds'),'20');
   const coach=page.locator('#coachPage .exercise-plan'),history=page.locator('#list .exercise-plan');
   await page.locator('[data-exercise=history]').click();
   await page.evaluate(async s=>{

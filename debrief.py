@@ -3,6 +3,7 @@ import asyncio
 import json
 from math import isfinite
 
+from discord_control import save
 import corners
 from corner_advice import LINES, _usable
 from ukrainian import _form, translate
@@ -89,11 +90,35 @@ def latest(db, sid, car, guide):
 
 
 class BrakeHold:
-    def __init__(self):
+    choices = (0, 5, 10, 15, 20, 30, 45, 60)
+
+    def __init__(self, root=None):
+        self.seconds = 10
+        self.settings = asyncio.Lock()
+        if root is not None:
+            self.path = root / "brake-hold.json"
+            if self.path.exists():
+                try:
+                    seconds = json.loads(self.path.read_text("ascii"))
+                    if type(seconds) is int and seconds in self.choices:
+                        self.seconds = seconds
+                except (OSError, ValueError):
+                    pass
         self.key = self.token = self.last = self.review = None
         self.lock = asyncio.Lock()
 
+    async def configure(self, seconds):
+        if type(seconds) is not int or seconds not in self.choices:
+            raise ValueError("hold")
+        async with self.settings:
+            if self.seconds != seconds:
+                await asyncio.to_thread(save, self.path, seconds)
+                self.seconds = seconds
+                self.key = self.token = self.review = None
+
     def update(self, f, now):
+        if not self.seconds:
+            return
         key = f.get("sid"), f.get("lid"), f.get("car")
         if (not all(key) or f.get("state") != "running" or f.get("pitActive") or f.get("finished")
                 or f.get("speed", 99) > .5 or f.get("gas", 0) > 2 or (not self.token and f.get("brake", 0) < 5)):
@@ -105,7 +130,7 @@ class BrakeHold:
                 return
             self.key, self.since, self.token, self.review = key, now, None, None
         self.last = now
-        if not self.token and now-self.since > 15:
+        if not self.token and now-self.since >= self.seconds:
             self.token = str(f["seq"])
 
     async def read(self, race, token, uk):

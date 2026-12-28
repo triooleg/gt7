@@ -132,10 +132,48 @@
  if(window.homecatRelay){window.trainingPlans={mount(){},live(){}};return}
  const coach=panel(document.getElementById('coachPage'));
  render(coach);
+ const timing=node(document.getElementById('coachPage'),'section');
+ timing.className='teamCard';
+ timing.translate=false;
+ coach.box.after(timing);
+ const title=node(timing,'h3'),label=node(timing,'label'),caption=node(label,'span');
+ const delay=node(label,'select');
+ delay.id='holdSeconds';
+ delay.disabled=true;
+ const options=[0,5,10,15,20,30,45,60];
+ for(const value of options)node(delay,'option').value=String(value);
+ delay.value='10';
+ const help=node(timing,'small'),notice=node(timing,'p');
+ notice.setAttribute('role','status');
+ let saved=10,saving=false;
+ function language(){
+  title.textContent=text('Разбор на остановке','Розбір на зупинці');
+  caption.textContent=text('Удержание тормоза','Утримання гальма');
+  for(const option of delay.options)option.textContent=option.value==='0'?text('Выкл.','Вимк.'):option.value+' с';
+  help.textContent=text('Остановись вне боксов и держи тормоз без паузы в игре. При движении тренер вернётся к подсказкам.',
+   'Зупинися поза боксами й тримай гальмо без паузи у грі. Коли рушиш, тренер повернеться до підказок.');
+ }
+ language();
+ delay.onchange=async()=>{
+  const seconds=+delay.value;
+  saving=delay.disabled=true;
+  notice.textContent=text('Сохраняю…','Зберігаю…');
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
+  try{
+   const response=await fetch('/api/v1/hold-time',{method:'POST',headers:{'Content-Type':'application/json'},
+    signal:controller.signal,body:JSON.stringify({seconds})});
+   if(!response.ok||(await response.json()).seconds!==seconds)throw Error();
+   saved=seconds;
+   notice.textContent=text('Сохранено на сервере','Збережено на сервері');
+  }catch{
+   delay.value=String(saved);
+   notice.textContent=text('Не удалось сохранить. Проверь связь.','Не вдалося зберегти. Перевір зв’язок.');
+  }finally{clearTimeout(timer);saving=delay.disabled=false}
+ };
  document.getElementById('historyDialog').addEventListener('close',()=>{
   for(const view of panels)if(view.session)panels.delete(view);
  });
- new MutationObserver(()=>{for(const view of panels)if(!view.busy)render(view)})
+ new MutationObserver(()=>{language();for(const view of panels)if(!view.busy)render(view)})
   .observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  window.trainingPlans={
   mount(div,session,review){
@@ -145,7 +183,11 @@
    view.box.hidden=true;
    return request(view,'refresh');
   },
-  live(plan){
+  live(plan,seconds){
+   if(!saving&&options.includes(seconds)){
+    delay.disabled=false;
+    if(saved!==seconds){saved=seconds;delay.value=String(saved);notice.textContent=''}
+   }
    setPlan(coach,plan||null);
    if(plan&&panels.size>1)for(const view of panels){
     if(view.session&&(view.plan?.sid===plan.sid||view.session.id===plan.sid))setPlan(view,plan);

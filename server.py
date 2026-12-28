@@ -180,7 +180,7 @@ class Race(asyncio.DatagramProtocol):
         self.timings = {}
         self.clients = {}
         self.discord = None
-        self.hold = BrakeHold()
+        self.hold = BrakeHold(data)
         self.exercises = Exercises(data)
         self.recordings = RaceAudio(data)
         self.voices = {}
@@ -548,6 +548,7 @@ class Race(asyncio.DatagramProtocol):
             clients=len(self.clients),
             free=round(self.db.free / 2**30, 1),
             invalidReason=(getattr(self.engine, 'reason', None) or None) if same_car else None,
+            holdSeconds=self.hold.seconds,
             debrief=self.hold.token if same_car and state == "running" else None,
             exercise=self.exercises.current(self.engine) if same_car and source == "live" else None,
             plan=self.engine.plan if same_car else None,
@@ -1111,6 +1112,18 @@ def make_app():
             pins.pop(old)
             reports.pop(old, None)
 
+    async def hold_time(r):
+        if source != "live" or race.replay or r.content_type != "application/json":
+            raise web.HTTPBadRequest()
+        try:
+            body = await r.json()
+            if not isinstance(body, dict):
+                raise web.HTTPBadRequest()
+            await race.hold.configure(body.get("seconds"))
+        except ValueError:
+            raise web.HTTPBadRequest()
+        return web.json_response({"seconds": race.hold.seconds}, headers={"Cache-Control": "no-store"})
+
     async def exercise(r):
         if source != "live" or race.replay:
             raise web.HTTPConflict()
@@ -1446,7 +1459,7 @@ def make_app():
     app.on_shutdown.append(shutdown)
     async def reset_history(busy):
         # Do not race the writer, an active session or a review of the old database.
-        if (race.resetting or race.exercises.lock.locked() or race.exercises.tasks or race.engine.sid or race.voice_task and not race.voice_task.done()
+        if (race.resetting or race.hold.settings.locked() or race.exercises.lock.locked() or race.exercises.tasks or race.engine.sid or race.voice_task and not race.voice_task.done()
                 or drive_lock.locked() or review_lock.locked() or profile_lock.locked()
                 or any(not task.done() for task in analyses.values())):
             raise web.HTTPConflict()
@@ -1462,7 +1475,7 @@ def make_app():
                 race.recordings.times.clear()
                 result = await asyncio.to_thread(data_usage.reset_all, race.db.path,
                                                  race.recorder, busy=interrupted)
-            race.hold = BrakeHold()
+            race.hold = BrakeHold(data)
             race.exercises = Exercises(data)
             for cache in (profiles, analyses, last_profile, pins, reports, histories):
                 cache.clear()
@@ -1514,6 +1527,7 @@ def make_app():
             web.get("/api/v1/voice-log", voice_log),
             web.get("/api/v1/live", race.ws),
             web.get("/api/v1/audio/{key}", audio),
+            web.post("/api/v1/hold-time", hold_time),
             web.get("/api/v1/exercise", exercise),
             web.post("/api/v1/exercise", exercise),
             web.post("/api/v1/recording", race.recordings.upload),

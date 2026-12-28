@@ -702,7 +702,7 @@ $('saveAlias').onclick=()=>{
 const pitPanel=createPitPanel($('pitPanel'),(stop,key)=>compounds.select(stop,key));
 let raceSession='',raceCar=null;
 function frame(m){
- window.trainingPlans?.live(m.exercise);
+ window.trainingPlans?.live(m.exercise,m.holdSeconds);
  if(current?.exercise&&(!m.exercise||m.exercise.waiting||m.exercise.revision!==current.exercise))cancel(true,'change');
  const sid=m.f?.sid;
  const car=m.f?.car;
