@@ -52,8 +52,13 @@ async function setupPortrait(p,initialPair=false){
    if(file==='api/v1/sessions')return route.fulfill({json:[]});
    if(file==='api/v1/training'){
     const lid=url.searchParams.get('lid');
-    const guide=lid==='other'?{...profile,car:99,reference:'auto',version:'learned1',name:'Мой круг'}:null;
-    return route.fulfill({json:{lid,guide,variants:guide?{r103:'Правый 103'}:{},learning:lid==='new'}});
+    const other=lid==='other'||lid==='other-pit';
+    const guide=other?{...profile,car:99,reference:'auto',version:'learned1',name:'Мой круг',
+      zones:[{...profile.zones[0],v:87}]}:null;
+    if(other)return route.fulfill({json:{lid,sid:'s',trackId:'sugo',car:99,guide,variants:{r87:'Правый 87'}}});
+    if(lid==='wrong-car')return route.fulfill({json:{lid,sid:'s',trackId:'sugo',car:99,guide:null,variants:{}}});
+    if(lid==='wrong-sid')return route.fulfill({json:{lid,sid:'old',trackId:'sugo',car:3659,guide:null,variants:{}}});
+    return route.fulfill({json:{lid,guide,variants:{},learning:lid==='new'}});
    }
    if(file==='api/v1/guide')return route.fulfill({json:profile});
    if(file.startsWith('api/v1/audio/'))return route.fulfill({path:'audio/0.wav',contentType:'audio/wav'});
@@ -190,9 +195,25 @@ async function run(engine){
    await p.evaluate(()=>{delete sample.pitStop;sample.f.car=99;sample.f.lid='new';push()});
    await p.waitForFunction(()=>coachStatus==='Жду полный круг');
    await p.evaluate(()=>{sample.f.lid='other';push()});
-   await p.waitForFunction(()=>guide.version==='learned1'&&!!clips.r103);
+   await p.waitForFunction(()=>guide.version==='learned1'&&!!clips.r87);
+   assert(await p.evaluate(()=>{
+    if(guide.car!==99||guide.zones[0].v!==87||guide.trackId!=='sugo')return false;
+    window.otherTrainer=trainer;
+    trainer.driver.reactions.brake.push(.5);
+    sample.pitStop={active:true,done:false,id:'stop2',lap:4};
+    sample.f.lid='other-pit';push();
+    delete sample.pitStop;push();
+    return trainer===otherTrainer;
+   }));
+   await p.waitForFunction(()=>confirmed==='other-pit'&&!fetching);
+   assert(await p.evaluate(()=>trainer===otherTrainer&&trainer.driver.reactions.brake.length===1));
+   for(const lid of ['wrong-car','wrong-sid']){
+    await p.evaluate(lid=>{sample.f.car=3659;sample.f.lid=lid;push()},lid);
+    await p.waitForFunction(()=>!fetching);
+    assert(await p.evaluate(()=>!confirmed&&!trainer.locked&&trainer.driver.reactions.brake.length===0));
+   }
    await p.evaluate(()=>{sample.f.car=3659;sample.f.lid='l';push()});
-   await p.waitForFunction(()=>guide.reference==='personal'&&confirmed==='l');
+   await p.waitForFunction(()=>guide.reference==='personal'&&confirmed==='l'&&guide.zones[0].v===103);
    assert(await p.evaluate(()=>{
     Object.assign(sample.f,{sid:'second',lid:'new'});push();
     const reset=!confirmed&&!trainer.locked&&raceView.q('name').textContent==='Тренер · ищу трассу'&&!$('targets').textContent;

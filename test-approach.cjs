@@ -14,7 +14,7 @@ function fixture(loss=213,code='brake_earlier'){
   const g={reference:'best',car:10,path:[[0,0,0,0,0,130]],zones:[zone(1,20),zone(2,40)]};
   const driver={surface:'dry',plans:{}};
   const trainer={sid:f.sid,lid:f.lid,g,driver,before:{},locked:true,index:0};
-  const lap={sid:f.sid,lid:f.lid,lap:f.lap};
+  const lap={sid:f.sid,lid:f.lid,car:f.car,lap:f.lap};
   const row={n:1,kind:'corner',ms:5742,ref_ms:5742-loss,loss_ms:loss,quality:.9,code,confirmations:3};
   const r={sid:f.sid,lid:'lap3',reference:'best',surface:'dry',tyres:['RM','RM'],quality:.95,rows:[row]};
   function frame(t,age=0,focus=null){
@@ -156,11 +156,21 @@ for(const change of [q=>q.m.state='pause',q=>q.f.pitActive=true,q=>q.trainer.loc
   assert.equal(q.calls.length,1);
 }
 for(const change of [q=>q.trainer.reversed=true,q=>q.f.gear='R',q=>q.m.state='pause',
+    q=>q.f.car=q.g.car=22,q=>q.g.trackId='other-layout',
     q=>q.f.finished=true,q=>q.f.lid='other',q=>q.m.pitStop={active:true}]){
   const q=fixture();
   q.load();q.frame(6);
   change(q);q.frame(6.3,300);
   assert(!q.calls[0].meta.keep());
+}
+{
+  const q=fixture();
+  q.load();q.frame(6);
+  const old=q.calls[0];
+  q.f.car=q.g.car=22;
+  q.frame(6.1);
+  assert(!old.valid()&&!old.meta.keep(),'a different car cannot inherit a queued instruction');
+  assert.equal(q.m.turnTime,'','the old car report must not be shown on the new car');
 }
 {
   const q=fixture(-263,null);

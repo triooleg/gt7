@@ -31,11 +31,11 @@ const Approach = (() => {
     function sample(m,trainer){
       const {f,stint}=m, g=trainer.g, t=trainer.before.time;
       const surface=trainer.driver?.surface, set=stint?.setId;
-      if(run&&(run.sid!==f.sid||run.reference!==g.reference||run.car!==f.car||
+      if(run&&(run.sid!==f.sid||run.reference!==g.reference||run.car!==f.car||run.trackId!==g.trackId||
          run.surface!==surface||run.set!==set))breakTrace(true);
       if(run?.lid!==f.lid){
         previous=run&&run.lap+1===f.lap?run:null;
-        run={sid:f.sid,lid:f.lid,lap:f.lap,car:f.car,reference:g.reference,surface,set,rows:new Map()};
+        run={sid:f.sid,lid:f.lid,lap:f.lap,car:f.car,trackId:g.trackId,reference:g.reference,surface,set,rows:new Map()};
         breakTrace();
       }
       if(!Number.isFinite(f.t)||!Number.isFinite(f.mono)){breakTrace();return previous}
@@ -77,7 +77,7 @@ const Approach = (() => {
            !Number.isFinite(row.ms)||!Number.isFinite(row.loss_ms)||row.loss_ms!==row.ms-row.ref_ms)continue;
         rows.set(row.n,row);
       }
-      report={r,lap:{lid:lap.lid,lap:lap.lap},rows,valid};
+      report={r,lap:{lid:lap.lid,lap:lap.lap,car:lap.car},rows,valid};
     }
     function frame(m,trainer,age,focus,drill){
       const last=current||held;
@@ -92,6 +92,7 @@ const Approach = (() => {
         // unfinished measurement. A fresh matching frame must rearm playback.
         if(g&&last&&m.source==='live'&&(m.state==='running'||m.state==='stale')&&
            f?.lid===last.lid&&f.sid===last.sid&&g.reference===last.reference&&
+           last.car===f.car&&last.trackId===g.trackId&&
            f.car===g.car&&!f.pitActive&&!m.pitStop?.active&&!f.finished&&
            f.gear!=='R'&&!trainer.reversed&&!trainer.wide&&f.speed>=25&&
            (!trainer.locked||age>180||m.state==='stale'))held=last;
@@ -99,7 +100,11 @@ const Approach = (() => {
         return '';
       }
       const previous=timing.sample(m,trainer);
-      if(session!==f.lid){session=f.lid;queued.clear()}
+      if(session?.lid!==f.lid||session.sid!==f.sid||session.car!==f.car||
+         session.trackId!==g.trackId||session.reference!==g.reference){
+        session={lid:f.lid,sid:f.sid,car:f.car,trackId:g.trackId,reference:g.reference};
+        queued.clear();
+      }
       // Never skip over an intervening turn, even in single-zone practice.
       const z=g.zones.find(zone=>zone.marks[3].t>=t);
       if(!z||focus&&focus!==z.n||drill&&(drill.n!==z.n||drill.mode==='silent'))return '';
@@ -110,6 +115,7 @@ const Approach = (() => {
       const left=(marks[0].t-t)*Math.min(1,referenceSpeed/f.speed)-age/1000;
       if(left<=0||left>18)return '';
       const match=report&&report.lap.lid===f.lid&&report.lap.lap===f.lap&&report.r.sid===f.sid&&
+        (report.lap.car==null||report.lap.car===f.car)&&
         report.r.reference===g.reference&&report.r.surface===d?.surface&&report.valid()&&
         (!report.r.tyres||!m.stint||report.r.tyres[0]===m.stint.front&&report.r.tyres[1]===m.stint.rear);
       const reviewed=match&&report.rows.get(z.n);
@@ -135,7 +141,7 @@ const Approach = (() => {
       const id=f.lid+':'+z.n, sid=f.sid, reference=g.reference;
       const origin=reviewed?report:previous||null;
       const now=performance.now();
-      current={id,origin,tip,left,at:now-age,lid:f.lid,sid,reference};
+      current={id,origin,tip,left,at:now-age,lid:f.lid,sid,reference,car:f.car,trackId:g.trackId};
       const old=queued.get(id);
       const timeMs=row?.ms??null, deltaMs=row?.loss_ms??null;
       if(old&&reviewed&&old.tip===tip&&old.timeMs===timeMs&&old.deltaMs===deltaMs){

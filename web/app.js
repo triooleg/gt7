@@ -557,7 +557,7 @@ function identifyRace(m){
  txt('identity',names.track+' · '+names.car);
  if(trainer&&guide.car===f.car&&confirmed===f.lid){
    guide.trackName=names.track;
-   txt('profileName','Тренер · '+(names.track==='Трасса не определена'?'ищу трассу':names.track));
+   txt('profileName','Тренер · '+(names.track==='Трасса не определена'?'ищу трассу':names.track)+' · '+names.car);
  }
 }
 $('saveAlias').onclick=()=>{
@@ -567,20 +567,24 @@ $('saveAlias').onclick=()=>{
  txt('aliasInfo',a&&b?'Сохранено на этом телефоне':'Не удалось сохранить');
 };
 const pitPanel=createPitPanel($('pitPanel'),(stop,key)=>compounds.select(stop,key));
-let raceSession='';
+let raceSession='',raceCar=null;
 function frame(m){
  const sid=m.f?.sid;
+ const car=m.f?.car;
+ const changedCar=sid&&raceCar&&car>0&&car!==raceCar&&m.source==='live'&&m.state==='running';
  const keepFinish=lapReport?.event.finished&&(!sid||sid===lapReport.event.sid&&m.f?.finished)&&
    ['running','pause','menu','unconfirmed'].includes(m.state);
- if((sid&&raceSession&&sid!==raceSession)||(raceSession&&m.state==='menu')){
+ if(changedCar||(sid&&raceSession&&sid!==raceSession)||(raceSession&&m.state==='menu')){
    if(!testing&&!keepFinish)cancel(false,'session');
    identity=null;modeRevision++;fetching=false;activeLap=confirmed=learning='';
+   if(reviewing&&(changedCar||sid&&sid!==reviewing.sid)){reviewing=null;cornerView.clear()}
    if(trainer)attachGuide({...baseGuide,lines:{...baseGuide.lines}});
    txt('identity','Трасса не определена');txt('profileName','Тренер · ищу трассу');
    txt('profileTime','—');txt('targets','');txt('ideal','Жду полный круг');txt('sectors','');
-   raceSession='';
+   raceSession='';raceCar=null;
  }
  if(sid)raceSession=sid;
+ if(sid&&car>0&&m.source==='live'&&m.state==='running')raceCar=car;
  if(m.f?.mono){
   const transit=performance.now()-1000*m.f.mono;
   fastestTransit=Math.min(transit,fastestTransit);
@@ -872,13 +876,14 @@ function attachGuide(profile){
 async function refreshTraining(f){
  const token=job,revision=modeRevision,lap=f.lid,query=voiceQuery();
  const speed=progressSwitch.checked;
- const valid=()=>token===job&&revision===modeRevision&&activeLap===lap&&!!trainer;
+ const valid=()=>token===job&&revision===modeRevision&&activeLap===lap&&
+   raceSession===f.sid&&raceCar===f.car&&!!trainer;
  fetching=true;nextAttempt=performance.now()+1800;
  try{
   const data=await bounded(get('training?lid='+encodeURIComponent(lap)+'&mode='+(speed?'speed':'stable')+'&input='+cornerView.input()+'&surface='+weather.surface+'&reaction='+Number(autoReaction.checked)),10000);
   if(!valid())return;
   const early=f.t>=0&&f.t<3&&f.speed>50;
-  if(data.waiting||data.lid!==lap){
+  if(data.waiting||data.lid!==lap||data.sid!=null&&data.sid!==f.sid||data.car!=null&&data.car!==f.car){
    if(early)nextAttempt=performance.now()+240;
    return;
   }
@@ -890,7 +895,7 @@ async function refreshTraining(f){
    txt('ideal','Жду полный круг');txt('sectors','');return
   }
   const profile=data.guide||baseGuide;
-  if(profile.car!==f.car)return;
+  if(profile.car!==f.car||data.trackId!=null&&profile.trackId!=null&&data.trackId!==profile.trackId)return;
   const keys=Object.keys(data.variants);
   async function prepare(){
    while(keys.length&&valid()){
@@ -901,7 +906,11 @@ async function refreshTraining(f){
     clips[key]=b;duration[key]=b.duration;
    }
   }
-  const changed=guide.reference!==profile.reference;
+  // Older servers identify the layout by the recorded reference lap.
+  // Never use display names or aliases to decide whether two runs match.
+  const trackId=data.trackId??profile.trackId??profile.reference;
+  const samePair=guide.car===profile.car&&(guide.trackId??guide.reference)===trackId;
+  const changed=!samePair||guide.reference!==profile.reference;
   // Activate pedals immediately. A missing speed clip only suppresses that introduction.
   if(profile.version==='learned1'){
     const needed=!speed||weather.surface==='dry'?0:weather.surface==='damp'?-3:-6;
@@ -912,8 +921,8 @@ async function refreshTraining(f){
   if(changed||learning){
     const previous=trainer;
     if(guideSound)cancel(true,'change');
-    attachGuide({...profile,lines:{...profile.lines}});
-    if(previous.sid===f.sid&&previous.g.car===profile.car){
+    attachGuide({...profile,trackId,lines:{...profile.lines}});
+    if(samePair&&previous.sid===f.sid){
       trainer.driver.reactions=previous.driver.reactions;
       trainer.driver.samples=previous.driver.samples;
     }
@@ -1068,6 +1077,8 @@ function updateCoach(m,f,age){
  if(f.lid&&m.source==='live'&&m.state==='running'&&!f.finished&&baseGuide.reference){
    if(activeLap!==f.lid){
      const continuous=confirmed===activeLap&&trainer.sid===f.sid&&trainer.lap+1===f.lap&&guide.car===f.car;
+     // A slow response for the previous lap must not hold up this one.
+     if(fetching){modeRevision++;fetching=false}
      activeLap=f.lid;nextAttempt=0;confirmed=continuous?activeLap:'';
    }
    if(!m.pitStop?.active&&!fetching&&performance.now()>=nextAttempt)refreshTraining(f);
@@ -1089,8 +1100,8 @@ function updateCoach(m,f,age){
  txt('adaptiveStatus',weather.status+(autoReaction.checked?' · замеров реакции '+d.reactions.brake.length+' / '+d.reactions.gas.length:'')+(f.t<d.slipUntil&&d.gripBlocked(f)?' · скольжение':''));
  const summary=(d.progress?' · Скорость':' · Стабильность')+' · тормоз '+Math.round(lead.brake*1000)+' мс · газ '+Math.round(lead.gas*1000)+' мс · полный газ '+Math.round(lead.full*1000)+' мс';
  const waiting=f.finished?'Финиш':m.state!=='running'||!f.lid||m.source!=='live'?'Жду заезд':
-  m.pitStop?.active?'Пит-стоп':learning===f.lid?'Жду полный круг':baseGuide.reference&&confirmed!==f.lid?'Изучаю трассу':
-  f.car!==guide.car?'Другая машина':ctx.state!=='running'?'Вернуть звук':age>.18?'Синхронизация':'';
+  m.pitStop?.active?'Пит-стоп':learning===f.lid?'Жду полный круг':guide.car&&f.car!==guide.car?'Другая машина':
+  baseGuide.reference&&confirmed!==f.lid?'Изучаю трассу':ctx.state!=='running'?'Вернуть звук':age>.18?'Синхронизация':'';
  const wasLocked=trainer.locked;
  if(waiting){
   if(guideSound)cancel(true,'stale');
@@ -1241,8 +1252,8 @@ function reviewFrame(m,f,age){
  }else if(f.finished)return;
  if(!fresh&&!f.finished)return;
  if(reviewing?.lid===f.lid)return;
- const prev=reviewing,lap=reviewing={end:f.finished,lid:f.lid,sid:f.sid,lap:f.lap,mode:progressSwitch.checked?'speed':'stable'};
- if(!prev||prev.sid!==f.sid||prev.lap+1!==f.lap){cornerView.clear();return}
+ const prev=reviewing,lap=reviewing={end:f.finished,lid:f.lid,sid:f.sid,car:f.car,lap:f.lap,mode:progressSwitch.checked?'speed':'stable'};
+ if(!prev||prev.sid!==f.sid||prev.car!==f.car||prev.lap+1!==f.lap){cornerView.clear();return}
  const valid=()=>reviewing===lap&&!!trainer&&cornerView.enabled();
  async function request(attempt){
    if(!valid())return;
@@ -1250,7 +1261,7 @@ function reviewFrame(m,f,age){
      const r=await get('corners?lid='+encodeURIComponent(prev.lid)+'&mode='+prev.mode);
      if(!valid())return;
      if(r.waiting)throw Error();
-     if(r.sid!==lap.sid||r.lid!==prev.lid)return;
+     if(r.sid!==lap.sid||r.lid!==prev.lid||r.car!=null&&r.car!==lap.car)return;
      if(r.input!==cornerView.input())return;
      cornerView.show(r);
      if(lap.end||r.surface!==weather.surface||r.mode!==lap.mode||r.reference!==guide.reference)return;

@@ -118,20 +118,35 @@ def matches(guide, trace):
     return progress >= MIN_TRACE
 
 
-def choose(db_path, base, car, trace, rejoin=False, fastest=False):
+def choose(db_path, base, car, trace, rejoin=False, fastest=False, start_trace=None):
     from learn_track import make_guide
-    pinned = car == base["car"] and matches(base, trace)
+    from track_names import identify
+    if type(car) is not int or car <= 0 or not trace:
+        return None
+    if start_trace is None and not rejoin:
+        start_trace = trace
+    live_track = identify(start_trace) if start_trace else None
+    pinned = (car == base["car"] and matches(base, trace)
+              and (not live_track or not base.get("trackId") or base["trackId"] == live_track))
     if pinned and not fastest:
         return base
-    if not trace:
-        return None
     from contextlib import closing
     with closing(sqlite3.connect(Path(db_path).resolve().as_uri()+"?mode=ro", uri=True)) as db:
-        laps = db.execute("""SELECT l.id,l.ms FROM laps l JOIN sessions s ON l.sid=s.id
-                           WHERE s.car=? AND l.reason='candidate' AND l.ms>0 ORDER BY l.ms""", (car,))
-        for lid, ms in laps:
+        # Older databases have no lap_meta. Never substitute a different car
+        # just because it has already traversed the same start/finish line.
+        meta = {row[1] for row in db.execute("PRAGMA table_info(lap_meta)")}
+        layout = "m.config" if "config" in meta else "NULL"
+        join = "LEFT JOIN lap_meta m ON m.lid=l.id" if "config" in meta else ""
+        laps = db.execute(f"""SELECT l.id,l.ms,{layout} FROM laps l JOIN sessions s ON l.sid=s.id
+                           {join} WHERE s.car=? AND l.reason='candidate' AND l.ms>0 ORDER BY l.ms""", (car,))
+        best = None
+        for lid, ms, config in laps:
             if pinned and ms >= base["times"][0][1]:
                 break
+            if config and live_track and config != live_track:
+                continue
+            if best and (not config or config == best["trackId"]):
+                continue
             first = db.execute("SELECT data FROM samples WHERE lid=? ORDER BY id LIMIT 1", (lid,)).fetchone()
             if not first:
                 continue
@@ -145,12 +160,22 @@ def choose(db_path, base, car, trace, rejoin=False, fastest=False):
             rows = [json.loads(x[0]) for x in db.execute(
                 "SELECT data FROM samples WHERE lid=? ORDER BY id", (lid,))]
             g = make_guide(rows, ms, lid)
-            if g and matches(g, trace):
+            if g and g["car"] == car and matches(g, trace):
+                # A common straight can fit two layouts. Wait until the trace
+                # separates them instead of selecting the shorter circuit.
+                track = config or identify([p[:3] for p in g["path"]])
+                if live_track and track and track != live_track:
+                    continue
+                if best and track != best["trackId"]:
+                    return None
+                g["trackId"] = track or live_track or lid
                 g["lines"] = {k: v for k, v in base["lines"].items() if not k.startswith("in")}
                 for z in g["zones"]:
                     g["lines"]["in"+str(z["n"])] = variant(z)[1]
-                return g
-    return base if pinned else None
+                if live_track or not track:
+                    return g
+                best = g
+    return best or (base if pinned else None)
 
 
 if __name__ == "__main__":

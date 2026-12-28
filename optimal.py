@@ -169,12 +169,22 @@ def build(db_path, guide):
     count = 0
     uri = Path(db_path).resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True, timeout=1)) as db:
+        # Reject known layout conflicts before reading any samples. Older laps
+        # without metadata still need to pass the full geometric trace check.
+        layout = ""
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='lap_meta'").fetchone():
+            layout = (
+                "AND NOT EXISTS (SELECT 1 FROM lap_meta a JOIN lap_meta b ON b.lid=l.id "
+                "WHERE a.lid=:ref AND (a.config<>b.config OR a.direction<>b.direction "
+                "OR a.track<>b.track)) "
+            )
         candidates = db.execute(
             "SELECT l.id,l.sid,l.lap,l.ms FROM laps l JOIN sessions s ON s.id=l.sid "
-            "WHERE l.reason='candidate' AND l.ms>0 AND l.lap>0 AND s.car=? "
+            "WHERE l.reason='candidate' AND l.ms>0 AND l.lap>0 AND s.car=:car "
+            + layout +
             "AND (SELECT count(*) FROM samples x WHERE x.lid=l.id) BETWEEN l.ms * .05994 - 3 AND l.ms * .06 + 3 "
-            "ORDER BY (l.id=?) DESC, l.ms, l.rowid",
-            (guide["car"], guide["reference"]),
+            "ORDER BY (l.id=:ref) DESC, l.ms, l.rowid",
+            {"car": guide["car"], "ref": guide["reference"]},
         ).fetchall()
         for lid, sid, number, official in candidates:
             try:

@@ -11,6 +11,45 @@ import server
 
 
 class ReportPin(unittest.IsolatedAsyncioTestCase):
+    async def test_training_cache_requires_current_session_and_car(self):
+        with TemporaryDirectory() as d, patch.multiple(
+            server, source="live", data=Path(d), net=ipaddress.ip_network("127.0.0.0/8")
+        ):
+            Path(d, "sessions.json").write_text(json.dumps({"fixture": time.time()+60}))
+            app = server.make_app()
+            engine = app.cleanup_ctx[0].__self__.engine
+            app.cleanup_ctx.clear()
+            engine.sid, engine.lid = "first", "lap"
+            engine.points = [dict(car=1, pos=[0,0,0])]*300
+            auth = {"Cookie":"hc=fixture"}
+            async with TestClient(TestServer(app)) as c:
+                async def request(query="&lid=lap"):
+                    res = await c.get("/api/v1/training?mode=stable"+query, headers=auth)
+                    self.assertEqual(res.status, 200)
+                    return await res.json()
+
+                a = dict(car=1, version="learned1", reference="a", trackId="ring", zones=[])
+                b = dict(a, car=2, reference="b")
+                with patch.object(server, "origin", str(c.make_url("/")).rstrip("/")), \
+                        patch.object(server.adaptive, "choose", side_effect=[a,b,a]) as choose:
+                    self.assertTrue((await request(""))["waiting"])
+                    one = await request()
+                    self.assertEqual(len(choose.call_args.args[3]), 60)
+                    self.assertEqual(len(choose.call_args.kwargs["start_trace"]), 240)
+                    self.assertEqual((one["sid"], one["car"], one["trackId"]), ("first", 1, "ring"))
+                    self.assertEqual((await request())["guide"], a)
+                    engine.points = [dict(car=2, pos=[0,0,0])]*60
+                    self.assertEqual((await request())["guide"], b)
+                    engine.sid = "second"
+                    self.assertTrue((await request())["waiting"])  # wrong car returned by chooser
+                    self.assertEqual(choose.call_count, 3)
+                def delayed(*args, **kwargs):
+                    engine.sid = "next"
+                    return b
+                with patch.object(server, "origin", str(c.make_url("/")).rstrip("/")), \
+                        patch.object(server.adaptive, "choose", side_effect=delayed):
+                    self.assertTrue((await request())["waiting"])
+
     async def test_locked_control_and_access(self):
         with TemporaryDirectory() as d, patch.multiple(
             server, source="live", data=Path(d), net=ipaddress.ip_network("127.0.0.0/8")

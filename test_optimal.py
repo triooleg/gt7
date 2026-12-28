@@ -66,6 +66,28 @@ class OptimalTests(unittest.TestCase):
                 (p["lid"], row["seq"], json.dumps(row)) for row in rows
             ))
 
+    def test_training_sections_are_specific_to_car_layout_and_direction(self):
+        # Identical XYZ on purpose: no faster section from another pair may win.
+        with self.db:
+            self.db.execute("INSERT INTO sessions(id,car) VALUES('other',900)")
+        for n, (car, layout, direction, frames) in enumerate([
+            (3659, "GP", "X+", 360), (900, "GP", "X+", 300),
+            (3659, "Short", "X+", 310), (3659, "GP", "X-", 320),
+            (3659, "GP", "X+", 345),
+        ], 1):
+            rows = lap(n, [frames, 360], car)
+            if car == 900:
+                for row in rows:
+                    row["sid"] = "other"
+            self.insert(rows)
+            with self.db:
+                self.db.execute("INSERT INTO lap_meta(lid,config,direction) VALUES(?,?,?)",
+                                (rows[0]["lid"], layout, direction))
+        result = build(self.path, profile(2))
+        self.assertEqual(result["laps"], 2)
+        self.assertEqual(result["sections"][0]["lid"], "lap5")
+        self.assertEqual(result["gain_ms"], 250)
+
     def test_same_crossings_different_paces(self):
         guide = profile(6)
         before = json.dumps(guide)

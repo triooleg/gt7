@@ -3,12 +3,54 @@ from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import adaptive
 from test_learn_track import lap
 
 
 class SelectionTests(unittest.TestCase):
+    def test_car_layout_pairs(self):
+        from contextlib import closing
+        from storage import migrate
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "laps.db"
+            base = adaptive.starter()
+            with closing(sqlite3.connect(path)) as db:
+                migrate(db)
+                def add(lid, car, track, offset=0, brake=3, recorded=None):
+                    rows = lap(brakes=(brake, 10))
+                    for p in rows:
+                        p.update(sid=lid, lid=lid, car=recorded or car)
+                        p["pos"][0] += offset
+                    db.execute("INSERT INTO sessions(id,car) VALUES(?,?)", (lid, car))
+                    db.execute("INSERT INTO laps(id,sid,lap,ms,reason) VALUES(?,?,5,16000,'candidate')", (lid,lid))
+                    db.execute("INSERT INTO lap_meta(lid,config) VALUES(?,?)", (lid, track))
+                    db.executemany("INSERT INTO samples(lid,data) VALUES(?,?)",
+                                   [(lid, json.dumps(p)) for p in rows])
+                    db.commit()
+                    return [p["pos"] for p in rows[:100:3]]
+
+                first = add("a", 712, "ring")
+                add("b", 713, "ring", brake=4)
+                second = add("c", 712, "oval", offset=900)
+                add("bad", 714, "ring", recorded=712)
+                for fast in (False, True):
+                    for car, trace, lid, track, brake in ((712, first, "a", "ring", 3),
+                                                          (713, first, "b", "ring", 4),
+                                                          (712, second, "c", "oval", 3),
+                                                          (712, first, "a", "ring", 3)):
+                        g = adaptive.choose(path, base, car, trace, fastest=fast)
+                        self.assertEqual((g["car"], g["reference"], g["trackId"]), (car, lid, track))
+                        self.assertEqual(g["zones"][0]["marks"][0]["t"], brake)
+                self.assertIsNone(adaptive.choose(path, base, 713, second))
+                self.assertIsNone(adaptive.choose(path, base, 714, first))
+                self.assertIsNone(adaptive.choose(path, base, 715, first))
+                add("other", 712, "shortcut")
+                self.assertIsNone(adaptive.choose(path, base, 712, first))
+                with patch("track_names.identify", return_value="shortcut"):
+                    self.assertEqual(adaptive.choose(path, base, 712, first)["reference"], "other")
+
     def test_entry_on_installed_guide(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "guide.json"

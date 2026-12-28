@@ -1016,50 +1016,58 @@ def make_app():
         points = all_points[:60]
         sid = getattr(engine, "sid", None)
         lid = getattr(engine, "lid", None)
-        if not r.query.get("lid"):
-            profile = base if base["car"] else None
-        elif lid != r.query["lid"] or not points:
+        if not sid or not lid or lid != r.query.get("lid") or not points:
             return web.json_response({"waiting": True})
-        else:
-            async with profile_lock:
-                profile = profiles.get((lid, stable))
-                car = points[0]["car"]
+        car = points[0].get("car")
+
+        def current_lap():
+            return (race.engine is engine and engine.sid == sid and engine.lid == lid
+                    and engine.points is all_points and bool(all_points) and all_points[-1].get("car") == car)
+
+        if type(car) is not int or car <= 0 or any(p.get("car") != car for p in points):
+            return web.json_response({"waiting": True})
+        async with profile_lock:
+            if not current_lap():
+                return web.json_response({"waiting": True})
+            profile = profiles.get((lid, sid, car, stable))
+            if profile is None:
+                # A session has one layout. Keep the confirmed pair across
+                # pit exits but never across a new session or a car change.
+                profile = last_profile.get((sid, car, stable))
                 if profile is None:
-                    # The timing line can be crossed in the pit lane. Keep the
-                    # session's guide and let TrackGuide re-lock on fresh XYZ.
-                    previous = last_profile.get((sid, stable)) if sid else None
-                    if previous and previous["car"] == car:
-                        # Pin across the entire stint and subsequent laps, including pit exits.
-                        profile = previous
-                    elif len(points) < 18:
+                    if len(points) < 18:
                         return web.json_response({"waiting": True})
-                    else:
-                        profile = await asyncio.to_thread(
-                            adaptive.choose, db_path, base, car, [p["pos"] for p in points], False, stable)
-                    if not profile and len(all_points) >= 36:
+                    # A longer prefix can disambiguate catalogued layouts on
+                    # retries. Keep the cost of path projection bounded.
+                    start = [p["pos"] for p in all_points[:240]]
+                    profile = await asyncio.to_thread(
+                        adaptive.choose, db_path, base, car, start[:60], False, stable, start_trace=start)
+                    if not profile and len(all_points) >= 36 and current_lap():
                         trace = [p["pos"] for p in all_points[-36:]]
-                        profile = await asyncio.to_thread(adaptive.choose, db_path, base, car, trace, True, stable)
-                    if getattr(engine, "lid", None) != lid:
-                        return web.json_response({"waiting": True})
-                    if profile:
-                        for cache, current in ((profiles, lid), (last_profile, sid)):
-                            for key in list(cache):
-                                if key[0] != current:
-                                    del cache[key]
-                            cache[current, stable] = profile
+                        profile = await asyncio.to_thread(
+                            adaptive.choose, db_path, base, car, trace, True, stable, start_trace=start)
+                if not current_lap() or (profile and profile["car"] != car):
+                    return web.json_response({"waiting": True})
+                if profile:
+                    for cache, prefix in ((profiles, (lid, sid, car)), (last_profile, (sid, car))):
+                        for key in list(cache):
+                            if key[:-1] != prefix:
+                                del cache[key]
+                        cache[(*prefix, stable)] = profile
         if not profile:
-            return web.json_response({"learning": True, "lid": lid})
+            return web.json_response({"learning": True, "lid": lid, "sid": sid, "car": car})
         learned = profile["version"] == "learned1"
+        pair = dict(sid=sid, car=car, trackId=profile.get("trackId") or profile["reference"])
         shifts = () if stable else adaptive.SHIFTS
         variants = adaptive.turn_lines(profile, (0,) + shifts if learned else shifts)
         allowed.update(variants)
         if stable:
             if lid and r.query.get('lid') == lid:
                 pin(r, profile, True)
-            return web.json_response(dict(lid=lid, guide=profile if learned else None,
+            return web.json_response(dict(**pair, lid=lid, guide=profile if learned else None,
                                           variants=variants, pending=False, ideal=None),
                                      headers={"Cache-Control": "no-store"})
-        key = profile["reference"], lid
+        key = car, pair["trackId"], profile["reference"], lid
         if key not in analyses and not any(not task.done() for task in analyses.values()):
             analyses.clear()
             analyses[key] = asyncio.create_task(asyncio.to_thread(optimal.build, db_path, profile))
@@ -1069,7 +1077,7 @@ def make_app():
             pin(r, profile, False, task)
         pending = not task or not task.done()
         ideal = None if pending or task.exception() else task.result()
-        return web.json_response(dict(lid=lid, guide=profile if learned else None,
+        return web.json_response(dict(**pair, lid=lid, guide=profile if learned else None,
                                       variants=variants, pending=pending, ideal=ideal),
                                  headers={"Cache-Control": "no-store"})
 
