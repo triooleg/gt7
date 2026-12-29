@@ -381,7 +381,7 @@ function pausedResult(e){
 }
 function finishAllowed(e){
  if(pausedResult(e))return true;
- return e?.kind==='lap_result'&&e.finished&&(!radioFrame?.sid||radioFrame.sid===e.sid)&&
+ return (e?.kind==='lap_result'||e?.paceFinish)&&e.finished&&(!radioFrame?.sid||radioFrame.sid===e.sid)&&
    (radioFrame?.finished||!radioFrame?.sid)&&['running','pause','menu','unconfirmed'].includes(state);
 }
 function playUpdate(f,onlyPit=false,onlyRank=false){
@@ -583,6 +583,7 @@ async function speak(e,test=false){
    if(e.previewRole)mixMessage('Проверка завершена');
    current=null;
    if(report){completedReport=e.id;lapReport=null}
+   if(report&&e.finished)window.PaceRadio?.afterFinish(e);
    guideSound=false;node=null;priority=0;testing=false;
    send(e.cue?'coach-played':'played');
    txt('speaker',enabled?'ИНЖЕНЕР　/　НА СВЯЗИ':'ПРОВЕРКА ЗАВЕРШЕНА');
@@ -796,6 +797,7 @@ function frame(m){
  compounds.frame(m);pitPanel.frame(m);m.serviceSummary=pitPanel.summary();
  if(guideSound&&(m.pitStop?.active||f.finished||f.car!==guide?.car))cancel(true,'session');
  radioFrame=f;
+ window.PaceRadio?.observe(m,f,age);
  stopReview(m,f,age);
  recordMix?.(m.recording);
  // A fresh pedal sample can invalidate a scheduled Web Audio start.
@@ -812,7 +814,7 @@ function frame(m){
  if((voiceRole(current)==='spotter'&&(!RadioRoad.spotCurrent(current,f,age)||f.brake>2&&f.speed>5||current.kind==='position'&&trainer&&!trainer.locked&&(!current.rankOnly||trainer.anchor||trainer.before)))||
     (current?.meta?.finishCall&&current.lap!==f.lap)||
     (current?.longRadio&&radioUnsafe(f,age))||
-    (trainer?.quiet&&!current?.debrief&&!current?.exercise&&!current?.rankOnly&&!current?.lapTimeOnly&&!pausedResult(current)&&!current?.cue&&current?.priority<=2&&!testing))
+    (trainer?.quiet&&!current?.paceParked&&!current?.debrief&&!current?.exercise&&!current?.rankOnly&&!current?.lapTimeOnly&&!pausedResult(current)&&!current?.cue&&current?.priority<=2&&!testing))
    cancel(true,'superseded');
  identifyRace(m);
  syncRemoteReference(m,f);
@@ -849,6 +851,7 @@ function frame(m){
  playAdvice(m,f,age);
  if(!lapReport?.event.lapTimeOnly)playLapReport(f);
  playUpdate(f);
+ window.PaceRadio?.play(m,f,age);
  if(window.mobileInBackground){draw(m.f);return}
  $('dash').style.opacity=state==='stale'?.35:1;
  txt('lap',f.finished?'Финиш':f.lap>0?f.lap+(f.total?' / '+f.total:''): '—');txt('last',fmt(f.last));txt('speed',f.speed==null?'—':Math.round(f.speed));txt('gear',f.gear??'—');
@@ -890,6 +893,7 @@ function connect(){
   if(m.visualOnly||!roleAllowed(m))return;
   if(m.kind==='coach_tip'){if(enabled)queueUpdate(m);return}
   if(enabled&&(m.kind==='straight'||m.kind==='grid'||m.kind==='position'||m.kind==='fuel'||m.kind==='pit_stop'||m.kind==='pit_entry'||m.kind==='tyre_life')){queueUpdate(m);return}
+  if(m.kind==='lap_result')window.PaceRadio?.result(m);
   if(m.kind==='lap_result'&&enabled){
    if(m.id===lapReport?.event.id||m.id===completedReport){logVoice(m,'skip','duplicate');return}
    if(lapReport){
@@ -1155,6 +1159,30 @@ $('history').onclick=async()=>{
    const review=laps[0]?.driver_review;
    if(review)div.append(driverSummary(review));
    window.trainingPlans?.mount(div,s,review);
+   if(window.Pilot&&laps.some(l=>l.reason==='candidate')){
+    const holder=document.createElement('div'),show=document.createElement('button');
+    const tr=(ru,uk,en)=>document.documentElement.lang==='en'?en:document.documentElement.lang==='uk'?uk:ru;
+    show.textContent=tr('Мой пилотаж · карта и цели','Мій пілотаж · мапа й цілі','My driving · map and goals');
+    div.append(holder);holder.append(show);
+    show.onclick=async()=>{
+     show.disabled=true;
+     show.textContent=tr('Сравниваю круги…','Порівнюю кола…','Comparing laps…');
+     try{
+      const data=await get('sessions/'+encodeURIComponent(s.id)+'/pilot');
+      if(!data?.count){
+       show.textContent=tr('Нужен полный круг без разрывов','Потрібне повне коло без розривів','Complete a lap without gaps');
+       return;
+      }
+      const names=displayNames(s);
+      window.Pilot.mount(holder,{...data,car:names.car,track:data.track||names.track});
+      show.remove();
+     }catch(err){
+      show.disabled=false;
+      show.textContent=err.message==='409'?tr('Открой разбор после заезда','Відкрий розбір після заїзду','Open review after driving'):
+       tr('Повторить разбор','Повторити розбір','Retry review');
+     }
+    };
+   }
    for(const lap of laps){if(lap.reason==='postfinish')continue;
     const p=document.createElement('button');p.onclick=()=>replayLap(lap.id);p.textContent='Круг '+lap.lap+' · '+(lap.ms?fmt(lap.ms):'≈ '+fmt(lap.estimate))+' · '+({candidate:'Не проверено игрой',partial:'Неполный',open:'На трассе',postfinish:'После финиша',outside:'Выезд завершён',gap:'Разрыв',pause:'Пауза',pit:'Пит-лейн',interrupted:'Прерван'}[lap.reason]||lap.reason);div.append(p);
     for(const c of lap.chains||[]){

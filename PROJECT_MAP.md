@@ -1,5 +1,10 @@
 # Карта проекта Homecat 80
 
+## 2.28.0 · Пилотаж
+
+- pilot_metrics.py проверяет непрерывность, измеряет педали и совмещает участки. pilot_profile.py рассчитывает относительные оценки. pilot_program.py восстанавливает прогресс по записям. pilot_history.py читает SQLite в режиме только чтения. GET /api/v1/sessions/{id}/pilot запускает разбор вне активной езды.
+- web/pilot.js показывает профиль, карту и экспорт. web/pace-radio.js собирает подтверждённые времена и через web/app.js передаёт сводки в общую очередь. Проверки — test_pilot_metrics.py, test_pilot_profile.py, test_pilot_history.py, test-pilot.cjs и test-pace-radio.cjs.
+
 ## 2.18.0 · Дистанция до финиша
 
 - web/finish-distance.js объединяет лимит кругов из GT7, ручную дистанцию и часы web/strategy-live.js. Пульт и вопросы используют одну оценку. web/app.js проверяет свободное время и приоритет команд. На Android без панели резервный вариант в Coach.java работает по точной дистанции.

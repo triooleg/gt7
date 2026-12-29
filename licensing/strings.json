@@ -1,4 +1,20 @@
 {
+  "pilotTitle": {
+    "uk": "Де подивитися карту втрат і зберегти результат?",
+    "en": "Where can I see the track map and save my result?"
+  },
+  "pilotInfo": {
+    "uk": "Після заїзду відкрий історію кіл, вибери заїзд і натисни «Мій пілотаж». Порівняй роботу педалей і швидкість на виході. За наявності зіставних кіл вибери ділянку на карті, щоб побачити виграний або втрачений час. Потенційний час поєднує найкращі сумісні ділянки. Після трьох кіл з’явиться ціль тренування. Картку результату можна зберегти у PNG.",
+    "en": "After driving, open lap history, select a session and tap My driving. Check pedal use and exit speed. With comparable laps, select a map segment to see time gained or lost. Potential lap time combines your best compatible segments. A training target appears after three comparable laps. Save your result as a PNG card."
+  },
+  "paceTitle": {
+    "uk": "Що говорить інженер у боксах?",
+    "en": "What will I hear in the pits?"
+  },
+  "paceInfo": {
+    "uk": "Під час зупинки інженер назве загальний темп заїзду, якщо є хоча б три зіставні кола. Це медіана часу кола без стартового кола й кіл із заїздом у бокси. Щойно авто рушить, зведення припиниться. Команди гальмування та газу мають пріоритет.",
+    "en": "When the car stops for service, the engineer reports your median race pace if at least three comparable laps are available. The opening lap and pit laps are excluded. The message stops when the car moves. Brake and throttle cues take priority."
+  },
   "title": {
     "uk": "Apex Radio — голосовий тренер для Gran Turismo 7 на PS5",
     "en": "Apex Radio — Voice coach for Gran Turismo 7 on PS5"

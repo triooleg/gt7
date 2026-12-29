@@ -1437,6 +1437,18 @@ def make_app(race=None):
                                       variants=variants, pending=pending, ideal=ideal),
                                  headers={"Cache-Control": "no-store"})
 
+    pilot_lock = asyncio.Lock()
+
+    async def pilot_review(r):
+        # Do not compete with pedal processing or read trajectories on every
+        # visit to the history list. Trigger only on explicit request.
+        if pilot_lock.locked() or (race.state() == "running" and not (race.frame or {}).get("finished")):
+            raise web.HTTPConflict()
+        import pilot_history
+        async with pilot_lock:
+            result = await asyncio.to_thread(pilot_history.report, db_path, r.match_info["id"])
+        return web.json_response(result, headers={"Cache-Control": "no-store"})
+
     async def analysis(r):
         query = dict(r.query)
         headers = {"Cache-Control": "no-store"}
@@ -1702,7 +1714,7 @@ def make_app(race=None):
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|plan|race-recorder|recordings|mp3-worker|lame|pcm-worklet|presets|panel|remote|discord|radio|data-usage|questions|answers|wake|wake-input|road|approach|locale|uk|en|vision|analysis|cockpit|strategy-view|driver-profile|finish-distance|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|plan|recordings|remote|bootstrap|data-usage|discord)\.css|LAME-NOTICE\.txt|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|plan|race-recorder|recordings|mp3-worker|lame|pcm-worklet|presets|panel|remote|discord|radio|data-usage|questions|answers|wake|wake-input|road|approach|locale|uk|en|vision|analysis|cockpit|strategy-view|driver-profile|pilot|pace-radio|finish-distance|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|plan|recordings|remote|bootstrap|data-usage|discord)\.css|LAME-NOTICE\.txt|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/discord", discord.control),
             web.post("/api/v1/discord", discord.control),
             web.get("/api/v1/compare", compare),
@@ -1732,6 +1744,7 @@ def make_app(race=None):
             web.get("/api/v1/sessions/{id}/audio", race.recordings.file),
             web.delete("/api/v1/sessions/{id}/audio", race.recordings.file),
             web.get("/api/v1/sessions", race.history),
+            web.get("/api/v1/sessions/{id}/pilot", pilot_review),
             web.get("/api/v1/sessions/{id}/laps", race.history),
             web.get("/api/v1/sessions/{id}/identity", race.history),
             web.get("/api/v1/laps/{id}/samples", race.history),
