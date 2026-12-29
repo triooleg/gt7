@@ -1,6 +1,7 @@
 """One service history per live session. Compound is always driver-confirmed."""
 from math import floor
 from tyre_life import TyreLife
+from pace_trend import pace_loss
 
 
 COMPOUNDS = frozenset("unknown RH RM RS IM W CH CM CS SH SM SS dirt snow road sport".split())
@@ -22,7 +23,7 @@ class Stint:
     def clear(self):
         self.revision += 1
         self.warned = set()
-        self.notice_lap = None
+        self.notice_lap = self.pace_checked = None
         self.life.reset()
         self.estimate = dict(laps=0, loss=None, remaining=None)
         self.announced = None
@@ -103,6 +104,19 @@ class Stint:
         if f.get("finished") or type(self.lap) is not int or self.lap < 1:
             return
         message = self._advice(f.get("total") or 0)
+        if self.pace_checked != self.lap:
+            self.pace_checked = self.lap
+            loss = pace_loss(self.life.pace_times)
+            if (not message and loss and self.surface == "dry" and "pace" not in self.warned
+                    and self.notice_lap != self.lap and not self.replacement_announced):
+                self.warned.add("pace")
+                if loss < .95:
+                    change = f"Темп упал на {floor(loss*10+.5)} десятых секунды."
+                else:
+                    sec = round(loss)
+                    unit = "секунду" if sec == 1 else "секунды" if sec < 5 else "секунд"
+                    change = f"Темп упал примерно на {sec} {unit}."
+                message = change + " Возможен износ шин."
         if message:
             self.notice_lap = self.lap
         return message

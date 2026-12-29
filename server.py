@@ -1589,6 +1589,8 @@ def make_app(race=None):
                 raise web.HTTPForbidden()
             try:
                 text = answer_phrase(r.query["code"], r.query.get("n"), name in UK_NAMES, r.query.get("add"))
+                if r.query["code"] in ("fuelL", "fuelP") and "reach" in r.query:
+                    text += " " + answer_phrase("range", r.query["reach"], name in UK_NAMES)
             except (ValueError, KeyError, TypeError):
                 raise web.HTTPBadRequest()
             if answer_lock.locked():

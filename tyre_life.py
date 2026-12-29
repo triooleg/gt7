@@ -229,6 +229,7 @@ class TyreLife:
         self.reset()
 
     def reset(self):
+        self.pace_times = []
         self.axles = _AxleTrend()
         self.sid = self.lap = self.ref = self.car = None
         self.count = 0
@@ -239,6 +240,7 @@ class TyreLife:
 
     def service(self, f):
         """Discard the pit lap but retain a baseline for a confirmed fuel-only stop."""
+        self.pace_times = []
         self.axles = _AxleTrend()
         self.sid = f["sid"]
         self._start(f["lap"], True)
@@ -269,6 +271,15 @@ class TyreLife:
             self.sid = sid
             self._start(lap, True)  # May be mid-lap on connection or service.
         elif lap != self.lap:
+            if (not self.bad and self.axles.pace_ok and not self.axles.skip
+                    and self.distance is not None and self.distance >= 500 and self.time >= 15
+                    and dist(self.origin, self.end) <= 45):
+                # Prefer the official time only if it belongs to this crossing.
+                last = f.get("last")
+                seconds = last/1000 if _valid(last) and abs(last/1000-self.time) < .35 else self.time
+                self.pace_times = (self.pace_times + [seconds])[-5:]
+            else:
+                self.pace_times = []
             self.axles.finish(self.lap)
             self._finish()
             self._start(lap, False)

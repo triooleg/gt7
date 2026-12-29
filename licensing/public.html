@@ -210,11 +210,51 @@ body{overflow-x:clip}
  #platforms .choice img{height:auto}
  #platforms .choices{gap:16px}
 }
+#coach-progress{display:flex;align-items:center;gap:clamp(16px,3vw,34px)}
+#coach-progress img{width:clamp(210px,22vw,270px);height:auto;flex:none}
+.practice-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.practice-cards article{display:flex;flex-direction:column;padding:clamp(18px,2vw,26px);background:linear-gradient(135deg,#1c2926,#151e27 70%);border-color:#334b40}
+.practice-cards article+article{background:linear-gradient(135deg,#1e2839,#151e27 70%);border-color:#35475e}
+.practice-cards article>div{display:flex;align-items:center;gap:clamp(16px,2vw,26px)}
+.practice-cards img{width:36%;max-width:180px;height:auto}
+.practice-cards span{display:block;margin-bottom:8px;color:#c2ff40;letter-spacing:.08em;font-size:12px;text-transform:uppercase}
+.practice-cards article+article span,.practice-cards article+article a{color:#a4d7ff}
+.practice-cards h3{font-size:clamp(20px,2vw,25px);line-height:1.15;text-wrap:balance;margin:0}
+.practice-cards p{margin:18px 0;font-size:16px}
+.practice-cards a{margin-top:auto;align-self:start;font-weight:bold;font-size:15px}
+@media(max-width:920px){.practice-cards{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.practice-cards article>div{flex-direction:column;align-items:start}.practice-cards img{width:100%;max-width:270px;align-self:center}}
+#nav-toggle{display:none}
+header strong{white-space:nowrap}
+#site-links{flex:1;flex-wrap:nowrap;justify-content:space-evenly;gap:6px;background:none;padding:0}
+#site-links a{font-size:14px;white-space:nowrap;padding:10px 0}
+#site-links a:last-child{color:#bfc5ff}
+#site-links a[aria-current]{color:#c2ff40;box-shadow:inset 0 -2px #c2ff40}
+@media(max-width:1120px){
+ header{padding:10px 0;row-gap:8px}
+ html{scroll-padding-top:80px}
+ #nav-toggle{display:flex;align-items:center;gap:7px;margin-left:auto;font-size:14px;padding:8px 10px;color:#fff}
+ #nav-toggle[aria-expanded=true]{color:#c2ff40;border-color:#c2ff40}
+ #site-links{order:1;flex:none;width:100%;display:none;overflow:auto;max-height:calc(100dvh - 94px);padding:5px 0}
+ #nav-toggle[aria-expanded=true]+#site-links{display:grid;grid-template-columns:1fr 1fr}
+ #site-links a{padding:12px 14px;background:#19212a;border-radius:10px;font-size:15px}
+ #site-links a[aria-current]{background:#233020;box-shadow:none}
+}
+@media(max-width:680px){
+ #coach-progress{flex-direction:column;align-items:start}
+ #coach-progress img{width:min(100%,270px);align-self:center}
+ html{scroll-padding-top:70px}
+}
 </style></head>
 <body><main>
 <header><img src="/icon-192.png" width="50" height="50" alt=""><strong>APEX <em>RADIO</em></strong>
-<div class="links"><a href="#team">{{team}}</a><a href="/discord{{query}}">Discord</a><a href="#platforms">{{install}}</a><a href="#phone">{{publicRemote}}</a><a href="#stats">{{stats}}</a></div>
-<a class="pill" href="#platforms">{{start}}</a><a id="locale" hreflang="{{switchLang}}" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchLabel}}" title="{{switchLabel}}">{{switchText}}</a></header>
+<button id="nav-toggle" class="pill" aria-controls="site-links" aria-expanded="false"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M1 4h18M1 10h18M1 16h18" stroke="currentColor" stroke-width="2"/></svg>{{navMenu}}</button>
+<nav class="links" id="site-links" aria-label="{{navMenu}}">
+<a href="#platforms">{{install}}</a><a href="#team">{{team}}</a><a href="#coach-progress">{{navProgress}}</a><a href="#review">{{navReview}}</a>
+<a href="#android">Android</a><a href="#start">Windows</a><a href="#phone">{{publicRemote}}</a>
+<a href="#faq">FAQ</a><a href="#stats">{{stats}}</a><a href="/discord{{query}}">Discord ↗</a>
+</nav>
+<a id="locale" hreflang="{{switchLang}}" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchLabel}}" title="{{switchLabel}}">{{switchText}}</a></header>
 <div class="hero">
 <div class="copy">
 <div class="eyebrow"><u></u> {{assistant}}</div>
@@ -234,7 +274,7 @@ body{overflow-x:clip}
 <div class="choices">
 <article class="choice"><img src="/media/platform-android.webp" alt="" width="600" height="400" loading="lazy">
 <div><h3>Android <span>8+ · Beta</span></h3><p>{{platformAndroid}}</p>
-<a class="download" href="https://github.com/triooleg/gt7/releases/download/v2.14.3/ApexRadio.apk">{{downloadAndroid}} ↓</a>
+<a class="download" href="https://github.com/triooleg/gt7/releases/download/v2.15.0/ApexRadio.apk">{{downloadAndroid}} ↓</a>
 <a class="next" href="#android">{{androidSteps}} ↘</a></div></article>
 <article class="choice"><img src="/media/platform-windows.webp" alt="" width="600" height="400" loading="lazy">
 <div><h3>Windows <span>10 / 11 · x64</span></h3><p>{{platformWindows}}</p>
@@ -257,9 +297,24 @@ body{overflow-x:clip}
 <article><h3>{{spotter}}</h3><p>{{spotterInfo}}</p><button data-voice="spotter">{{spotterSay}}</button></article>
 </div><audio id="sample" preload="none"></audio><small id="audioError" role="status"></small>
 <aside id="coach-progress" aria-labelledby="progress-title">
-<h3 id="progress-title">{{progressTitle}}</h3>
-<p>{{progressInfo}}</p>
-</aside></div>
+<img width="270" height="180" src="/media/coach-line.webp" loading="lazy" alt="">
+<div><h3 id="progress-title">{{progressTitle}}</h3>
+<p>{{progressInfo}}</p></div>
+</aside>
+<div class="practice-cards">
+<article>
+<div><img width="270" height="180" loading="lazy" src="/media/rookie.webp" alt="">
+<h3><span>{{rookieLabel}}</span>{{rookieGoal}}</h3></div>
+<p>{{rookieDrill}}</p>
+<a href="#team">{{rookieLink}} ↗</a>
+</article>
+<article>
+<div><img width="270" height="180" loading="lazy" src="/media/pro.webp" alt="">
+<h3><span>{{proLabel}}</span>{{proGoal}}</h3></div>
+<p>{{proDrill}}</p>
+<a href="#review">{{proLink}} ↓</a>
+</article>
+</div></div>
 <section class="block" id="review">
 <svg class="signal" viewBox="0 0 300 120" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="4" aria-hidden="true">
 <path d="M4 60H37M45 54V66M53 48V72M61 40V80M69 50V70M77 56V64M85 44V76M93 26V94M101 10V110M109 34V86M117 48V72M125 43V77M133 53V67M141 56V64M149 48V72M157 36V84M165 28V92M173 42V78M181 50V70M189 56V64M197 53V67M205 42V78M213 48V72M221 54V66M229 57V63M237 60H296"/>
@@ -290,9 +345,9 @@ body{overflow-x:clip}
 <div class="tg-actions"><a class="tg-link" href="https://t.me/ApexRadioGT7" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 3.3c.8-.3 1.4.2 1.2 1.3L19.5 20c-.2 1-1 1.3-1.8.7l-5.1-3.8-2.5 2.4c-.4.4-.7.6-1.1.6l.4-5.6 10.2-9c.5-.4.2-.6-.4-.3L6.7 12.9l-5.2-1.6c-1.1-.4-1.1-1.1.2-1.6Z"/></svg>{{telegramAction}}</a>
 <a class="tg-link tg-chat" href="/chat" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-9l-6 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h6"/></svg>{{publicCommunityChat}}</a></div></aside>
 <div id="android" class="block">
-<div><div class="eyebrow">ANDROID &nbsp; / &nbsp; APK · 2.14.3 BETA</div>
+<div><div class="eyebrow">ANDROID &nbsp; / &nbsp; APK · 2.15.0 BETA</div>
 <h2>{{androidTitle}}</h2><p>{{androidIntro}}</p>
-<div class="actions"><a href="https://github.com/triooleg/gt7/releases/download/v2.14.3/ApexRadio.apk" class="download">{{downloadAndroid}} ↓</a></div>
+<div class="actions"><a href="https://github.com/triooleg/gt7/releases/download/v2.15.0/ApexRadio.apk" class="download">{{downloadAndroid}} ↓</a></div>
 <figure><img src="/media/android-voice.webp" alt="" width="960" height="640" loading="lazy">
 <figcaption><svg width="26" height="24" viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 10v4m5-9v14m6-17v20m6-15v10m5-7v4"/></svg>{{androidCaption}}</figcaption></figure></div>
 <ol>
@@ -412,23 +467,36 @@ async function refresh(){
  }
 }
 refresh();setInterval(refresh,60000);
-const links=document.querySelectorAll('.links a[href^="#"]');
+const menu=el('site-links'),toggle=el('nav-toggle');
+function setMenu(open){toggle.setAttribute('aria-expanded',String(open))}
+toggle.addEventListener('click',()=>setMenu(toggle.getAttribute('aria-expanded')!=='true'));
+menu.addEventListener('click',()=>setMenu(false));
+document.addEventListener('click',e=>{if(!toggle.contains(e.target)&&!menu.contains(e.target))setMenu(false)});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&toggle.getAttribute('aria-expanded')==='true'){setMenu(false);toggle.focus()}
+});
+const links=[...menu.querySelectorAll('a[href^="#"]')];
+const targets=links.map(link=>el(link.hash.slice(1)));
+let marked,scheduled=false;
+function highlight(){
+ scheduled=false;
+ const line=el('locale').getBoundingClientRect().bottom+40;
+ const index=targets.reduce((last,node,i)=>node.getBoundingClientRect().top<=line?i:last,-1);
+ if(index===marked)return;
+ marked=index;
+ links.forEach((link,i)=>i===index?link.setAttribute('aria-current','location'):link.removeAttribute('aria-current'));
+}
+function queueHighlight(){if(!scheduled){scheduled=true;requestAnimationFrame(highlight)}}
+addEventListener('scroll',queueHighlight,{passive:true});
+addEventListener('resize',queueHighlight);
+highlight();
 if('IntersectionObserver' in window){
  const reveal=new IntersectionObserver(entries=>{
   for(const e of entries)if(e.isIntersecting){
    e.target.classList.add('entered');reveal.unobserve(e.target);
   }
  },{rootMargin:'0px 0px -5% 0px'});
- document.querySelectorAll('.telegram,.block,.roles article,.choice,li,details,.grid,section').forEach(item=>reveal.observe(item));
- const active=new IntersectionObserver(entries=>{
-  for(const e of entries)if(e.isIntersecting){
-   for(const link of links){
-    if(link.hash==='#'+e.target.id)link.setAttribute('aria-current','location');
-    else link.removeAttribute('aria-current');
-   }
-  }
- },{rootMargin:'-20% 0px -45% 0px'});
- document.querySelectorAll('.block').forEach(block=>active.observe(block));
+ document.querySelectorAll('.telegram,.block,.roles article,.practice-cards article,.choice,li,details,.grid,section').forEach(item=>reveal.observe(item));
 }
 </script><script nonce="__NONCE__">
 function keepSection(){document.getElementById('locale').hash=location.hash}

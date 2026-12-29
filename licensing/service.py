@@ -635,7 +635,7 @@ def applications(data):
 
     async def media(request):
         name = request.match_info["name"]
-        if name not in {"android-voice.webp", "platform-android.webp", "platform-windows.webp", "platform-linux.webp",
+        if name not in {"rookie.webp", "pro.webp", "coach-line.webp", "android-voice.webp", "platform-android.webp", "platform-windows.webp", "platform-linux.webp",
                         "traffic.js", "seaside.jpg", "discord-ps5.jpg", "remote.png", "discord.png", "pair.png",
                         "windows.png", "windows-en.png", "remote-en.png", "discord-en.png", "pair-en.png",
                         "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav",

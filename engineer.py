@@ -320,6 +320,16 @@ class Engineer:
         self.plan = new
         self.pit = new if new["pit_lap"] else None
 
+    def range_call(self, fuel):
+        p = self.plan
+        if not p or not p["rate"] or self.refuelling:
+            return ""
+        n = int(max(0, fuel-p["reserve"])/p["rate"])
+        if n > 1000:
+            return ""
+        return (f" Запас на {n} {plural(n, 'круг', 'круга', 'кругов')}."
+                if n else " Запас меньше круга.")
+
     def fuel_update(self, f):
         fuel, capacity = f["fuel"], f["capacity"]
         if not 0 <= fuel <= capacity or capacity <= 0 or capacity != self.tank:
@@ -353,7 +363,11 @@ class Engineer:
         text = f"Топливо. {percent} {plural(percent, 'процент', 'процента', 'процентов')}."
         urgent = False
         if p:
-            if len(self.burn) == 1 or self.lap % 3 == 0:
+            text += self.range_call(fuel)
+            early = p["pit_lap"] == self.lap + 2 and p["deficit"] and p["fill"]
+            if early:
+                text += " До финиша с резервом не хватит. Планируй заправку через два круга."
+            if not early and not p["urgent"] and (len(self.burn) == 1 or self.lap % 3 == 0):
                 tenths = round(p["percent_per_lap"] * 10)
                 n, fraction = divmod(tenths, 10)
                 if fraction:
@@ -367,11 +381,7 @@ class Engineer:
                 text += " По расчёту до финиша хватит."
             else:
                 imminent = p["pit_lap"] in (self.lap, self.lap+1)
-                if not imminent:
-                    n = int(p["range"])
-                    text += (f" Запас на {n} {plural(n, 'круг', 'круга', 'кругов')}."
-                             if n else " Запас меньше круга.")
-                if p["deficit"] and not imminent:
+                if p["deficit"] and not imminent and not early:
                     if self.profile.get("litres") is True:
                         text += f" До финиша с резервом не хватает литров: {ceil(p['deficit'])}."
                     else:
@@ -723,6 +733,9 @@ class Engineer:
                          ("Проигрываем " if d > 0 else "Выигрываем ") + f"{abs(d)} десятых секунды")
         if f.get("capacity", 0) > 0 and 0 <= f["fuel"] <= f["capacity"]:
             parts.append(f"Остаток в процентах: {round(100*f['fuel']/f['capacity'])}")
+            reach = self.range_call(f["fuel"])
+            if reach:
+                parts.append(reach.strip(" ."))
         # Fuel remains useful on the next straight. A speed or pace
         # snapshot must never wait there long enough to become misleading.
         metrics = {}

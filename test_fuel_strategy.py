@@ -18,6 +18,20 @@ class FuelStrategyTests(unittest.TestCase):
         self.e.fuel_update(dict(self.f, t=now, fuel=fuel, **kwargs))
         return self.e.plan
 
+    def test_range_and_advance_notice(self):
+        self.e.lap_length = 4000
+        self.e.prepare_fuel(dict(self.f, fuel=36))
+        self.update(fuel=34, s=600)
+        text = self.calls[-1]["text"]
+        self.assertIn("Запас на 3 круга", text)
+        self.assertIn("Планируй заправку через два круга", text)
+        self.assertEqual(self.e.range_call(10.999), " Запас меньше круга.")
+        self.assertEqual(self.e.range_call(11), " Запас на 1 круг.")
+        self.e.prepare_fuel(dict(self.f, fuel=81))
+        self.update(now=40, fuel=79, s=600)
+        self.assertIn("Запас на 7 кругов", self.calls[-1]["text"])
+        self.assertNotIn("заправку", self.calls[-1]["text"])
+
     def test_one_instruction(self):
         self.e.lap_length = 4000
         p = self.update(s=600)

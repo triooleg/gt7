@@ -71,6 +71,18 @@
     "uk": "Тренер",
     "en": "Coach"
   },
+  "navMenu": {
+    "uk": "Меню",
+    "en": "Menu"
+  },
+  "navProgress": {
+    "uk": "Прогрес",
+    "en": "Progress"
+  },
+  "navReview": {
+    "uk": "Розбір",
+    "en": "Debrief"
+  },
   "progressTitle": {
     "uk": "З кожним колом тренер краще знає твій темп",
     "en": "Your coach learns your pace lap by lap"
@@ -78,6 +90,38 @@
   "progressInfo": {
     "uk": "Увімкни «Прогрес» у налаштуваннях тренера. З кожним чистим колом тренер порівнює, як ти проходиш повороти на цьому авто й трасі, та уточнює, коли гальмувати й додавати газ. Навіть трохи швидший вихід із повороту перед довгою прямою може помітно покращити час кола.",
     "en": "Turn on “Progress” in the coach settings. With each clean lap, the coach compares how you take corners in this car on this track and refines when to call for braking and throttle. Even a small gain in exit speed before a long straight can make a noticeable difference to your lap time."
+  },
+  "rookieLabel": {
+    "uk": "Для новачків",
+    "en": "For beginners"
+  },
+  "rookieGoal": {
+    "uk": "Знайди точку гальмування",
+    "en": "Find your braking point"
+  },
+  "rookieDrill": {
+    "uk": "Проїдь чисте коло й вимкни «Прогрес». Вибери один складний поворот. Коли почуєш «Гальмуй», запам’ятай орієнтир біля траси. Повтори маневр тричі, щоб навчитися стабільно входити в поворот і раніше відкривати газ.",
+    "en": "Set a clean lap and turn off “Progress”. Pick one tricky corner. When you hear “Brake”, note a trackside marker. Repeat the turn three times to build a consistent entry and get back on the throttle sooner."
+  },
+  "rookieLink": {
+    "uk": "Послухати підказки команди",
+    "en": "Listen to the team"
+  },
+  "proLabel": {
+    "uk": "Для профі",
+    "en": "For experienced drivers"
+  },
+  "proGoal": {
+    "uk": "Відіграй десяті у зв’язці",
+    "en": "Find tenths through a sequence"
+  },
+  "proDrill": {
+    "uk": "Увімкни «Прогрес» і порівняй два повороти поспіль зі своїм найкращим колом. Спробуй трохи пізніше повернути в першому, щоб краще вийти з другого. За голосовими підказками перевір, чи виграв час на всій зв’язці.",
+    "en": "Turn on “Progress” and compare two linked corners with your best lap. Try a slightly later turn-in at the first to improve your exit from the second. Listen for time gained or lost in each corner to judge the whole sequence."
+  },
+  "proLink": {
+    "uk": "Як розібрати повороти",
+    "en": "How to review your corners"
   },
   "coachInfo": {
     "uk": "Допомагає пройти поворот. Запам’ятовує орієнтири для кожного авто на кожній трасі, враховує твою реакцію та затримку звуку.",

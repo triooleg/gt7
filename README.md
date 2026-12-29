@@ -10,7 +10,7 @@
 
 | Платформа | Завантажити | Як запустити |
 |---|---|---|
-| **Android 8+** · сервер і пульт на телефоні | **[APK 2.14.3 · бета](https://github.com/triooleg/gt7/releases/download/v2.14.3/ApexRadio.apk)** | [Налаштувати без ПК](android/README.md) |
+| **Android 8+** · сервер і пульт на телефоні | **[APK 2.15.0 · бета](https://github.com/triooleg/gt7/releases/download/v2.15.0/ApexRadio.apk)** | [Налаштувати без ПК](android/README.md) |
 | **Windows 10 / 11 x64** · без Docker і WSL | **[Стабільний EXE](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe)** | [Інструкція зі скриншотами](docs/uk/Windows-Native.md) |
 | **Linux** · Ubuntu 24.04 та Docker | **[ZIP із майстром встановлення](https://github.com/triooleg/gt7/archive/refs/heads/main.zip)** | [Встановлення](docs/uk/Linux.md) · [Керування сервером](linux-control/README.md) |
 
@@ -45,7 +45,7 @@
 
 На Windows 10 перевірено встановлення в окрему папку. Windows 11 ще потребує перевірки. Для Ubuntu всередині Windows доступний [альтернативний запуск через WSL 2 або віртуальну машину](docs/uk/Windows.md).
 
-[Перевірка EXE](docs/Windows-QA.md) · [Перевірка Ubuntu](docs/uk/Local-QA.md) · [Випуск Windows і SHA-256](https://github.com/triooleg/gt7/releases/latest) · [Випуск Android і SHA-256](https://github.com/triooleg/gt7/releases/tag/v2.14.3)
+[Перевірка EXE](docs/Windows-QA.md) · [Перевірка Ubuntu](docs/uk/Local-QA.md) · [Випуск Windows і SHA-256](https://github.com/triooleg/gt7/releases/latest) · [Випуск Android і SHA-256](https://github.com/triooleg/gt7/releases/tag/v2.15.0)
 
 ## Що показує панель
 

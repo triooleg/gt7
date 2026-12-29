@@ -184,8 +184,9 @@ function createPilotQuestions(){
   if(!active()||!snapshot||performance.now()-at>180)return show('offline');
   const id=++revision,{f}=snapshot,plan=snapshot.strategy?.revision;
   const [key,n]=PilotQuestions.answer(k,snapshot);
+  const reach=k==='fuel'&&key!=='missing'?PilotQuestions.answer('range',snapshot)[1]:undefined;
   const text=phrase(PilotAnswers[key]).replace('{n}',document.documentElement.lang==='en'?String(n):String(n).replace('.',','));
-  $('answer').textContent=text;
+  $('answer').textContent=text+(reach==null?'':' '+phrase(PilotAnswers.range).replace('{n}',String(reach)));
   if(!enabled)return;
   const signature=JSON.stringify([key,n]);
   const valid=()=>id===revision&&active()&&snapshot?.f.sid===f.sid&&snapshot.f.lid===f.lid&&
@@ -193,7 +194,7 @@ function createPilotQuestions(){
     signature===JSON.stringify([...PilotQuestions.answer(k,snapshot),undefined].slice(0,2));
   const deadline=pending?.until??performance.now()+12000;
   pending={k,valid,until:deadline,id,f,plan,retry:performance.now()+1000};
-  const url=api+'audio/answer'+voiceQuery()+'&'+new URLSearchParams({sid:f.sid,code:key,n:n??0});
+  const url=api+'audio/answer'+voiceQuery()+'&'+new URLSearchParams({sid:f.sid,code:key,n:n??0,...(reach==null?{}:{reach})});
   enqueueAdvice('ask'+id,'question',text,f,valid,deadline-performance.now(),null,
     {load:()=>audioBuffer(url,6000),started:()=>{if(pending?.id===id)pending=null}});
  }

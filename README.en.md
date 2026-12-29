@@ -8,7 +8,7 @@ Apex Radio turns live GT7 telemetry from your PS5 into spoken braking and thrott
 
 | Platform | Download | Get started |
 |---|---|---|
-| **Android 8+** · server and remote in one app | **[APK 2.14.3 · beta](https://github.com/triooleg/gt7/releases/download/v2.14.3/ApexRadio.apk)** | [Set up without a PC](android/README.md#english) |
+| **Android 8+** · server and remote in one app | **[APK 2.15.0 · beta](https://github.com/triooleg/gt7/releases/download/v2.15.0/ApexRadio.apk)** | [Set up without a PC](android/README.md#english) |
 | **Windows 10 / 11 x64** · no Docker or WSL required | **[Stable installer](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe)** | [Windows walkthrough](docs/windows/README.en.md) |
 | **Linux** · Ubuntu 24.04 and Docker | **[Source ZIP with setup wizard](https://github.com/triooleg/gt7/archive/refs/heads/main.zip)** | [Install on Linux](docs/en/Linux.md) · [Local control panel](#linux-control-panel) |
 
@@ -45,6 +45,6 @@ Windows and Linux use local Piper speech. Windows downloads about 330 MiB of mod
 
 Timing depends on telemetry, your audio route and reaction time. Tire wear and changing grip are estimates. Apex Radio does not drive the car. This independent project is not affiliated with PlayStation or Polyphony Digital.
 
-[Windows release](https://github.com/triooleg/gt7/releases/latest) · [Android release](https://github.com/triooleg/gt7/releases/tag/v2.14.3) · [Report a problem](https://github.com/triooleg/gt7/issues) · [Community chat](https://ap-radio.yoleotard.com/chat)
+[Windows release](https://github.com/triooleg/gt7/releases/latest) · [Android release](https://github.com/triooleg/gt7/releases/tag/v2.15.0) · [Report a problem](https://github.com/triooleg/gt7/issues) · [Community chat](https://ap-radio.yoleotard.com/chat)
 
 English speech uses [Piper LibriTTS-R medium](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/libritts_r/medium/MODEL_CARD), trained on [LibriTTS-R](https://www.openslr.org/141/) by Koizumi et al. ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The demo clips are synthesized from original race instructions.

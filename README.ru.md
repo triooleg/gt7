@@ -8,7 +8,7 @@ Apex Radio получает телеметрию GT7 с PS5. Тренер изу
 
 | Платформа | Скачать | Как настроить |
 |---|---|---|
-| **Android 8+** · сервер и пульт в одном приложении | **[APK 2.14.3 · бета](https://github.com/triooleg/gt7/releases/download/v2.14.3/ApexRadio.apk)** | [Запуск без ПК](android/README.md#запуск-на-телефоне) |
+| **Android 8+** · сервер и пульт в одном приложении | **[APK 2.15.0 · бета](https://github.com/triooleg/gt7/releases/download/v2.15.0/ApexRadio.apk)** | [Запуск без ПК](android/README.md#запуск-на-телефоне) |
 | **Windows 10 / 11 x64** · без Docker и WSL | **[Стабильный EXE](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe)** | [Установка в картинках](docs/windows/README.ru.md) |
 | **Linux** · Ubuntu 24.04 и Docker | **[ZIP с мастером установки](https://github.com/triooleg/gt7/archive/refs/heads/main.zip)** | [Установка](#чистая-установка) · [Локальная панель](linux-control/README.md) |
 

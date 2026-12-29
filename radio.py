@@ -60,7 +60,11 @@ def saving(tenths):
 
 
 LINES.update(box="В боксы на этом круге.", fuelcritical="Топливо на исходе.")
+LINES.update(fuelsoon="До финиша с резервом не хватит. Планируй заправку через два круга.",
+             fuelnext="До финиша с резервом не хватит. Планируй заправку на следующем круге.",
+             reach0="Запас меньше круга.")
 for n in range(1, 201):
+    LINES[f"reach{n}"] = f"Запас на {n} " + plural(n, "круг.", "круга.", "кругов.")
     LINES[f"box{n}"] = LINES["box"] + f" Долить {n} " + plural(n, "литр.", "литра.", "литров.")
 for n in range(1, 100):
     LINES[f"save{n}"] = f"Экономь {saving(n)} на круг."

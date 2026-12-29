@@ -185,6 +185,7 @@ const StrategyLive=(()=>{
       const valid=()=>!!(connection===epoch&&session===sid&&line?.lap===lap&&current?.fresh&&config&&
         (danger?critical||report?.urgent:rev===revision&&!pending&&!critical&&!report?.urgent&&
           card?.plan_id===report?.plan_id&&card?.sid===report?.sid&&
+          (tag!=='forecast'||current.forecast===key)&&
           (tag!=='pace'||paceState?.key===key&&paceState.confirmed)&&
           (tag!=='box'||current.canEnter&&card.chosen.stops[0].add===report.chosen?.stops[0]?.add)));
       if(valid()){
@@ -192,6 +193,7 @@ const StrategyLive=(()=>{
           release:()=>{if(announced.get(token)===record)announced.delete(token)}};
         announced.set(token,record);
         if(announce(key,f,valid,record)===false)record.release();
+        return announced.has(token);
       }
     }
 
@@ -403,6 +405,20 @@ const StrategyLive=(()=>{
       }
       if(report.reason==='selection')return;
       if(pending||critical||report.urgent||m.reversed||f.gear==='R')return;
+      // Only warn for an actual refuelling stop in the selected scenario.
+      // A timed finish can require an extra lap; use the solver's finish lap.
+      const until=stop?.lap-f.lap, reach=m.strategy.range;
+      const finishDistance=report.chosen?.laps-f.lap+1-fraction;
+      if(config.refuel&&stop?.add>0&&[1,2].includes(until)&&fraction!==null&&
+         report.rate>0&&finite(reach)&&finishDistance>reach+1e-6&&
+         (!config.duration||remaining>0)&&!m.fuelMetrics?.constant&&!refuel&&!passed){
+        const count=Math.floor(reach);
+        const cue=until===2?'fuelsoon':'fuelnext';
+        current.forecast=cue+(count<=200?count:'');
+        if(line.warned!==revision&&f.speed>=25&&f.brake<=5){
+          if(voice(current.forecast,f,'forecast'))line.warned=revision;
+        }
+      }
       if(config.pace_model&&stop?.lap!==f.lap)comparePace(f);
       if(stop?.lap===f.lap&&current.canEnter){
         const litres=stop.add;

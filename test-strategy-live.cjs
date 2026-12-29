@@ -26,6 +26,20 @@ function fixture(extra={},response=()=>result(plan(5))){
     disable(){settings=null;view.onchange()},view};
 }
 (async()=>{
+  for(const [remaining,refuel,add,fuel,expected] of [
+    [80,true,12,18,'fuelsoon3'],[80,false,12,18,null],[80,true,0,18,null],
+    [80,true,12,60,null],[0,true,12,18,null]
+  ]){
+    const h=fixture({duration:80,remaining,laps:null,refuel},()=>result(plan(3,300,add)));
+    const fields={fuel,speed:120,brake:0};
+    h.tick(0,fields);await flush();h.tick(.1,fields);h.tick(.2,fields);
+    assert.deepEqual(h.voices.map(v=>v.key),expected?[expected]:[]);
+    if(expected){
+      assert(h.voices[0].valid());
+      h.tick(.3,{...fields,fuel:50});
+      assert(!h.voices[0].valid());
+    }
+  }
   {
     const condition={sid:'s',lap:5,setId:0,surface:'dry',confidence:'high',
       laps:4,zones:3,front:94,rear:97,remaining:2.5,replace:false};

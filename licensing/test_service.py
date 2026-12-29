@@ -60,8 +60,8 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             page = await (await self.public.get("/?lang=" + lang)).text()
             for anchor in ("android", "platforms"):
                 self.assertIn(f'id="{anchor}"', page)
-            self.assertEqual(page.count("/releases/download/v2.14.3/ApexRadio.apk"), 2)
-            self.assertIn("APK · 2.14.3 BETA", page)
+            self.assertEqual(page.count("/releases/download/v2.15.0/ApexRadio.apk"), 2)
+            self.assertIn("APK · 2.15.0 BETA", page)
             lock_setting = "Звук під час блокування екрана" if lang == "uk" else "Audio with screen locked"
             self.assertIn(lock_setting, page)
             for platform in ("android", "windows", "linux"):
@@ -394,7 +394,10 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
                     self.assertNotIn('href="/discord?lang=en', await page.text())
             page = await self.public.get(path, headers={"Accept-Language":"fr","Cookie":"apex_lang=uk"})
             self.assertEqual(page.headers["Content-Language"], "uk")
-        self.assertEqual((await self.public.get("/media/android-voice.webp")).status, 200)
+        for name in ("android-voice", "pro", "rookie", "coach-line"):
+            image = await self.public.get(f"/media/{name}.webp")
+            self.assertEqual(image.status, 200)
+            self.assertEqual(image.content_type, "image/webp")
 
     async def test_isolation(self):
         health = await self.public.get("/healthz")

@@ -27,6 +27,28 @@ class LifeTests(TestCase):
         f.update(lap=lap+1, s=0, t=0, pos=[172, 0, 0])
         return self.life.update(f)
 
+    def test_progressive_pace_warning_without_direct_wear(self):
+        from stint import Stint
+        import english, ukrainian
+        stint = Stint()
+        calls = []
+        stint.update(dict(sid="A", lap=1), None)
+        for lap in range(2, 8):
+            duration = 30 + (lap-2)*.2
+            for i in range(300):
+                angle = tau*i/300
+                f = dict(sid="A", lap=lap, s=3.6*i, t=duration*i/300, speed=130,
+                         pos=[172*cos(angle), 0, 172*sin(angle)], fuel=45,
+                         gas=70, brake=0, wheelKmh=[130]*4)
+                call = stint.update(f, None)
+                if call:
+                    calls.append((lap, call))
+        self.assertEqual(calls, [(6, "Темп упал на 6 десятых секунды. Возможен износ шин.")])
+        self.assertIn("Possible tire wear", english.translate(calls[0][1]))
+        self.assertIn("Можливий знос шин", ukrainian.translate(calls[0][1]))
+        stint.select(dict(sid="A",stop=None,surface="wet"))
+        self.assertFalse(stint.life.pace_times)
+
     def test_projection(self):
         for lap in range(2, 5):
             self.assertIsNone(self.drive(lap, 2*(lap-2))["remaining"])

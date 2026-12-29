@@ -1670,6 +1670,15 @@ async function requestPlan(body){
  return data;
 }
 function announcePlan(key,f,valid,meta){
+ const forecast=/^(fuelsoon|fuelnext)([0-9]*)$/.exec(key);
+ if(forecast){
+  const [,call,n]=forecast;
+  const keys=n?['reach'+n,call]:[call];
+  const label=(n?(Number(n)?'Запас кругов: '+n:'Запас меньше круга')+' · ':'')+
+   (call==='fuelsoon'?'Заправка через два круга':'Заправка на следующем круге');
+  return enqueueAdvice(keys,'strategy',label,f,valid,40000,undefined,
+    {...meta,options:[{keys},{keys:[call]}]});
+ }
  const label=key==='paceeco'?'По прогнозу экономить быстрее.':
    key==='pacepit'?'По прогнозу остановка быстрее.':
    key==='fuelcritical'?'Критический остаток топлива':
