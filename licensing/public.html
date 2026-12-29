@@ -176,7 +176,17 @@ body{overflow-x:clip}
 #coach-progress h3{color:#c2ff40;font-size:20px;margin-bottom:6px}
 #coach-progress p{margin:0;max-width:85ch}
 #coach-progress,#platforms .notice,#android aside{border-left:3px solid #c2ff40;padding:16px 20px;background:#161f29;border-radius:0 14px 14px 0;max-width:none;font-size:16px}
-#android{display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(28px,6vw,80px)}
+#android{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:24px clamp(28px,5vw,70px);align-items:start;grid-template-rows:auto 1fr}
+#android ol{grid-column:2;grid-row:1/3}
+#android figure{margin:0;background:linear-gradient(120deg,#1e2d22,#141c25);border:1px solid #364639;border-radius:18px;overflow:hidden}
+#android img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;height:auto;border-radius:0}
+#android figcaption{display:flex;gap:10px;align-items:center;padding:14px 18px;font-size:15px;color:#d5e0ce}
+#android figcaption svg{flex:none;color:#c2ff40}
+#android h2,#android h3{text-wrap:balance}
+#android li:last-child{padding-bottom:0}
+#android .ready{display:inline-flex;align-items:center;gap:7px;background:#202c20;color:#c2ff40;padding:4px 10px;border-radius:18px;font-size:14px;font-weight:bold;margin-top:9px}
+#android .ready:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+#android .signalHint{display:block;margin-top:6px}
 #android aside p{margin:0 0 12px}
 #android aside a{display:block;margin-top:10px}
 #android .actions{margin:20px 0 26px}
@@ -191,7 +201,7 @@ body{overflow-x:clip}
  #platforms .choice img{height:100%;min-height:0}
 }
 @media(max-width:740px){
- #android{grid-template-columns:1fr}#android ol{margin-top:0}
+ #android{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:26px}#android ol{margin-top:0;grid-area:auto}
  #android li{padding-left:54px}
  #android h3{font-size:21px}
 }
@@ -224,7 +234,7 @@ body{overflow-x:clip}
 <div class="choices">
 <article class="choice"><img src="/media/platform-android.webp" alt="" width="600" height="400" loading="lazy">
 <div><h3>Android <span>8+ · Beta</span></h3><p>{{platformAndroid}}</p>
-<a class="download" href="https://github.com/triooleg/gt7/releases/download/v2.14.1/ApexRadio.apk">{{downloadAndroid}} ↓</a>
+<a class="download" href="https://github.com/triooleg/gt7/releases/download/v2.14.3/ApexRadio.apk">{{downloadAndroid}} ↓</a>
 <a class="next" href="#android">{{androidSteps}} ↘</a></div></article>
 <article class="choice"><img src="/media/platform-windows.webp" alt="" width="600" height="400" loading="lazy">
 <div><h3>Windows <span>10 / 11 · x64</span></h3><p>{{platformWindows}}</p>
@@ -280,17 +290,19 @@ body{overflow-x:clip}
 <div class="tg-actions"><a class="tg-link" href="https://t.me/ApexRadioGT7" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 3.3c.8-.3 1.4.2 1.2 1.3L19.5 20c-.2 1-1 1.3-1.8.7l-5.1-3.8-2.5 2.4c-.4.4-.7.6-1.1.6l.4-5.6 10.2-9c.5-.4.2-.6-.4-.3L6.7 12.9l-5.2-1.6c-1.1-.4-1.1-1.1.2-1.6Z"/></svg>{{telegramAction}}</a>
 <a class="tg-link tg-chat" href="/chat" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-9l-6 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h6"/></svg>{{publicCommunityChat}}</a></div></aside>
 <div id="android" class="block">
-<div><div class="eyebrow">ANDROID &nbsp; / &nbsp; APK · 2.14.1 BETA</div>
+<div><div class="eyebrow">ANDROID &nbsp; / &nbsp; APK · 2.14.3 BETA</div>
 <h2>{{androidTitle}}</h2><p>{{androidIntro}}</p>
-<div class="actions"><a href="https://github.com/triooleg/gt7/releases/download/v2.14.1/ApexRadio.apk" class="download">{{downloadAndroid}} ↓</a></div>
-<aside><h3>{{androidPC}}</h3><p>{{androidPCSteps}}</p><a href="#phone">{{browserOption}} ↘</a></aside></div>
+<div class="actions"><a href="https://github.com/triooleg/gt7/releases/download/v2.14.3/ApexRadio.apk" class="download">{{downloadAndroid}} ↓</a></div>
+<figure><img src="/media/android-voice.webp" alt="" width="960" height="640" loading="lazy">
+<figcaption><svg width="26" height="24" viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 10v4m5-9v14m6-17v20m6-15v10m5-7v4"/></svg>{{androidCaption}}</figcaption></figure></div>
 <ol>
 <li><h3>{{androidInstall}}</h3>{{androidInstallInfo}}</li>
-<li><h3>{{androidFind}}</h3>{{androidFindInfo}}</li>
+<li><h3>{{androidFind}}</h3>{{androidFindInfo}}<br><span class="ready">{{androidConnected}}</span><span class="signalHint">{{androidFallback}}</span></li>
 <li><h3>{{androidVoice}}</h3>{{androidVoiceInfo}}<a href="/discord{{query}}#android">{{androidDiscord}} ↗</a></li>
-<li><h3>{{androidLap}}</h3>{{androidLapInfo}}</li>
 <li><h3>{{androidKeep}}</h3>{{androidKeepInfo}}</li>
-</ol></div>
+<li><h3>{{androidLap}}</h3>{{androidLapInfo}}</li>
+</ol>
+<aside><h3>{{androidPC}}</h3><p>{{androidPCSteps}}</p><a href="#phone">{{browserOption}} ↘</a></aside></div>
 <div id="start" class="block"><div class="intro"><div><div class="eyebrow">{{startLabel}}</div><h2>{{setup}}<br>{{firstLap}}</h2><p>{{needs}}</p>
 <div class="resources"><a href="https://github.com/triooleg/gt7/blob/main/{{windows}}">{{guide}}</a><a href="#phone">{{publicSetUpYourPhone}}</a></div></div><div class="paths"><p><b>{{localTitle}}</b> {{localPath}}</p><p><b>{{consoleTitle}}</b> <a href="/discord{{query}}">{{psPath}}</a></p></div></div>
 <ol><li><div><h3>{{installServer}}</h3><a href="https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe">{{getInstaller}}</a> {{requirements}}</div></li>

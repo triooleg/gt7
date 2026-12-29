@@ -652,6 +652,7 @@ function draw(f){
  const [x,,z]=f.pos,prev=path.at(-1);
  if(prev&&Math.hypot(x-prev[0],z-prev[1])<4)return;
  path.push([x,z]);if(path.length>5000)path.shift();
+ if(window.mobileInBackground)return;
  let xs=path.map(p=>p[0]),zs=path.map(p=>p[1]),a=Math.min(...xs),b=Math.min(...zs),w=Math.max(...xs)-a,h=Math.max(...zs)-b,k=Math.min(350/(w||1),160/(h||1));
  const xy=([u,v])=>[190+(u-a-w/2)*k,95+(v-b-h/2)*k];
  g.clearRect(0,0,380,190);g.beginPath();for(const p of path)g.lineTo(...xy(p));
@@ -841,6 +842,7 @@ function frame(m){
  playAdvice(m,f,age);
  if(!lapReport?.event.lapTimeOnly)playLapReport(f);
  playUpdate(f);
+ if(window.mobileInBackground){draw(m.f);return}
  $('dash').style.opacity=state==='stale'?.35:1;
  txt('lap',f.finished?'Финиш':f.lap>0?f.lap+(f.total?' / '+f.total:''): '—');txt('last',fmt(f.last));txt('speed',f.speed==null?'—':Math.round(f.speed));txt('gear',f.gear??'—');
  txt('delta',f.delta==null?'—':(f.delta>0?'+':'')+(f.delta/1000).toFixed(3));

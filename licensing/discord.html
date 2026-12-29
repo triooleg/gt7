@@ -39,8 +39,13 @@ code{overflow-wrap:anywhere;color:#d6e2ff}footer{padding:18px 0 45px}footer a{di
 #locale:hover,#locale:focus-visible{background:#c2ff40;color:#10141a}
 @media(max-width:490px){header>div,.brand{gap:6px}header a{font-size:12px}.brand{font-size:15px}.brand img{width:27px;height:27px}}
 .trafficChoice{display:block;font:14px/1.55 Arial;color:#b7c6d7;max-width:850px;margin:14px auto 28px;cursor:pointer}.trafficChoice input{accent-color:#bffc39;width:17px;height:17px;vertical-align:middle}
-#android{background:#171f29;border:1px solid #364639;border-radius:18px;margin:24px 0;padding:clamp(16px,3vw,28px)}
-#android h3{color:#c2ff40}
+#android{background:linear-gradient(120deg,#1e2d22,#141c25 68%);border:1px solid #364639;border-radius:18px;margin:24px 0;padding:clamp(16px,3vw,28px)}
+#android h3{color:#c2ff40;margin-bottom:10px}
+#android .steps{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+#android .steps a{display:inline-block;padding:9px 14px;background:#263444;color:#f5f8fa;border-radius:12px;font-size:15px}
+#android .steps a:first-child{background:#c2ff40;color:#0b0f15;font-weight:bold}
+#android .steps a:hover,#android .steps a:focus-visible{text-decoration:underline}
+#android figcaption strong{display:block;font-size:16px;color:#ecf6e6;line-height:1.4;margin-bottom:10px}
 #android img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
 #android ol{margin-bottom:0}
 #android figcaption{margin:12px auto 0;max-width:380px}
@@ -81,9 +86,10 @@ code{overflow-wrap:anywhere;color:#d6e2ff}footer{padding:18px 0 45px}footer a{di
 <p>{{discordFinishYourSessionAndExit}}</p>
 <aside><b>{{discordProtectTheTokenLikeA}}</b> {{discordOpen}} <b>Bot → Reset Token</b> {{discordInThePortalConfirmAnd}}</aside>
 <div id="android" class="pair"><div><h3>{{dcAndroid}}</h3><a href="#voice">{{dcAndroidPrerequisite}}</a>
-<ol><li>{{dcPrepare}}</li><li>{{dcSave}}</li><li>{{dcEnable}}</li></ol></div>
-<figure><img src="/media/platform-android.webp" alt="" loading="lazy" width="600" height="400">
-<figcaption>{{dcRemote}}<br><a href="/{{query}}#android">{{androidSteps}} ↗</a></figcaption></figure></div>
+<ol><li>{{dcPrepare}}</li><li>{{dcSave}}</li><li>{{dcEnable}}</li></ol>
+<div class="steps"><a href="#ps5">05 · PS5 ↓</a><a href="#test">{{discord06Sound}} ↓</a></div></div>
+<figure><img src="/media/android-voice.webp" alt="" loading="lazy" width="600" height="400">
+<figcaption><strong>{{androidCaption}}</strong>{{dcRemote}}<br><a href="/{{query}}#android">{{androidSteps}} ↗</a></figcaption></figure></div>
 <div class="pair"><div><h3>{{discordWindows10And11}}</h3>
 <ol><li>{{discordInstall}} <a href="/{{query}}#start">Apex Radio</a>{{discordYouNeedEdgeOrChrome}} <b>Discord</b>.</li>
 <li>{{discordEnterTheNumericVoiceChannel}} <code>Bot</code>{{discordNeitherTheClientSecretNor}}</li>

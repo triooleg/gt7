@@ -1,8 +1,10 @@
 'use strict';
 // Exactly one Discord frame per message. Only the engineer mix enters this node.
 class RadioTap extends AudioWorkletProcessor {
-  constructor(){
+  constructor(options){
     super();
+    this.keepPauses=!!options?.processorOptions?.keepPauses;
+    this.quiet=0;
     this.block=new Int16Array(960);
     this.n=0;
     this.alive=0;
@@ -16,8 +18,13 @@ class RadioTap extends AudioWorkletProcessor {
       this.block[this.n++]=v;
       if(v)this.sound=true;
       if(this.n===960){
-        if(this.sound||++this.alive>=25){
-          this.port.postMessage({pcm:this.sound?this.block:null,time:currentTime});
+        // Preserve short pauses on Android. Five zero frames complete the
+        // Discord tail, then the idle worklet returns to two updates per second.
+        if(this.sound&&this.keepPauses)this.quiet=5;
+        const deliver=this.sound||this.quiet>0;
+        if(!this.sound&&this.quiet)this.quiet--;
+        if(deliver||++this.alive>=25){
+          this.port.postMessage({pcm:deliver?this.block:null,time:currentTime});
           this.alive=0;
         }
         this.n=0;this.sound=false;

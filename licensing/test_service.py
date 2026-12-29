@@ -60,8 +60,8 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             page = await (await self.public.get("/?lang=" + lang)).text()
             for anchor in ("android", "platforms"):
                 self.assertIn(f'id="{anchor}"', page)
-            self.assertEqual(page.count("/releases/download/v2.14.1/ApexRadio.apk"), 2)
-            self.assertIn("APK · 2.14.1 BETA", page)
+            self.assertEqual(page.count("/releases/download/v2.14.3/ApexRadio.apk"), 2)
+            self.assertIn("APK · 2.14.3 BETA", page)
             lock_setting = "Звук під час блокування екрана" if lang == "uk" else "Audio with screen locked"
             self.assertIn(lock_setting, page)
             for platform in ("android", "windows", "linux"):
@@ -382,21 +382,35 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result.headers["Cache-Control"], "no-store")
         self.assertEqual((await (await self.public.get("/")).text()).count('href="/chat"'), 2)
 
+    async def test_primary_language(self):
+        for path in ("/", "/discord"):
+            for value, expected in (("ru-RU,en;q=0.8","uk"), ("UK-ua","uk"), ("de,ru;q=0.5","en"),
+                                    ("fr;q=0.3,ru;q=0.7","uk"), ("ru;q=0","en"), ("","en")):
+                page = await self.public.get(path, headers={"Accept-Language":value})
+                self.assertEqual(page.headers["Content-Language"], expected)
+                self.assertNotIn("apex_lang", page.cookies)
+                self.assertIn("Accept-Language",page.headers["Vary"])
+                if expected == "en":
+                    self.assertNotIn('href="/discord?lang=en', await page.text())
+            page = await self.public.get(path, headers={"Accept-Language":"fr","Cookie":"apex_lang=uk"})
+            self.assertEqual(page.headers["Content-Language"], "uk")
+        self.assertEqual((await self.public.get("/media/android-voice.webp")).status, 200)
+
     async def test_isolation(self):
         health = await self.public.get("/healthz")
         self.assertEqual(await health.json(), {"ok": True, "service": "apex-radio-licensing"})
-        public_page = await self.public.get("/")
+        public_page = await self.public.get("/", headers={"Accept-Language":"uk"})
         self.assertEqual(public_page.status, 200)
         self.assertIn("Стеж за трасою", await public_page.text())
         self.assertEqual(public_page.headers["Content-Language"], "uk")
-        for page in (public_page, await self.public.get("/?lang=ru")):
+        for page in (public_page, await self.public.get("/?lang=ru", headers={"Accept-Language":"ru"})):
             html = await page.text()
             self.assertEqual(page.headers["Content-Language"], "uk")
             self.assertIn("Новини каналу", html)
             self.assertNotIn("Смотри на трассу", html)
             self.assertIn('href="/discord', html)
             self.assertEqual(html.count('href="https://t.me/ApexRadioGT7"'), 2)
-        guide = await self.public.get("/discord")
+        guide = await self.public.get("/discord", headers={"Accept-Language":"uk"})
         self.assertEqual(guide.status, 200)
         self.assertEqual(guide.headers["Content-Language"], "uk")
         self.assertIn("img-src 'self'", guide.headers["Content-Security-Policy"])

@@ -65,7 +65,7 @@ final class RacePanel {
                 long now=SystemClock.elapsedRealtime();
                 if(now-lastReport>=10000){
                     lastReport=now;
-                    if(result!=null&&result.matches("\"[a-z]{1,16} [a-z]{1,16} [0-9]{1,12} [0-9]{1,12} [0-9]{1,12} [01]\""))
+                    if(result!=null&&result.matches("\"[a-z]{1,16} [a-z]{1,16} [0-9]{1,12} [0-9]{1,12} [0-9]{1,12} [01](?: [0-9]{1,12}){8}\""))
                         Log.i("ApexBackground",result+" udp="+service.frames);
                 }
                 handler.postDelayed(this,1000);

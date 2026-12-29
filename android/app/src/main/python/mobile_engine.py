@@ -150,8 +150,14 @@ def _install_relay(app, bridge, race, origin):
                             lag = data.get("lagMs")
                             # 'off' is the auth acknowledgement before enabled=true.
                             if status != "off":
-                                await ws.send_json(dict(status=status, lagMs=lag if live and
-                                                        _finite(lag) and 0 <= lag <= 1000 else None))
+                                result = dict(status=status, lagMs=lag if live and
+                                              _finite(lag) and 0 <= lag <= 1000 else None)
+                                stats = data.get("stats")
+                                keys = ("received", "sent", "dropped", "gaps", "flush", "maxInterval")
+                                if isinstance(stats, dict) and all(
+                                        type(stats.get(k)) is int and 0 <= stats[k] < 10**12 for k in keys):
+                                    result["stats"] = [stats[k] for k in keys]
+                                await ws.send_json(result)
 
                     async def audio():
                         async for msg in ws:
@@ -159,7 +165,8 @@ def _install_relay(app, bridge, race, origin):
                                 break
                             if msg.type == WSMsgType.BINARY and len(msg.data) == 1920:
                                 if live:
-                                    await asyncio.wait_for(node.send_bytes(msg.data), .08)
+                                    # A single slow local write must not tear down the voice session.
+                                    await asyncio.wait_for(node.send_bytes(msg.data), .2)
                             elif msg.type == WSMsgType.TEXT and msg.json() == {"flush": True}:
                                 await node.send_json({"flush": True})
                             else:

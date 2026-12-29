@@ -1,5 +1,11 @@
 # Карта проекта Homecat 80
 
+## 2.14.3 · Звук при заблокированном экране
+
+- На Android порт из `discord-bot/runner/tap.cjs` передаётся в Worker из `android/discord/mobile-panel.js`. Через локальный мост `mobile_engine.py` кадры поступают в `discord-bot/live.cjs`. Последние восемь счётчиков ApexBackground показывают перегрузку сокета, опоздание, приём, отправку речи, потери, разрывы, отмены и максимальный интервал отправки речи в мс. Они не измеряют воспроизведение на PS5.
+- Проверки транспорта — `node --test android/discord/background.test.cjs discord-bot/test-jitter.cjs`. Для проверки звука на консоли запустить отложенную пробу на пульте, заблокировать Android, затем проверить команды в заезде.
+- `licensing/service.py` выбирает язык публичных страниц по параметру lang, сохранённому выбору и Accept-Language. Разделы #android используют `licensing/media/android-voice.webp`.
+
 ## 2.14.1 · Фоновая работа Android
 
 RaceService удерживает локальную сессию RacePanel.java между окнами и привязку процесса BotService через MobileHost. В android/discord/mobile-panel.js находятся восстановление канала, фоновая диагностика и отложенная проверка звука. Проверки выполняются командой node --test android/discord/background.test.cjs android/discord/test.cjs. Счётчики ApexBackground показывают стадию подключения, состояние Web Audio, полученные кадры, отправленные блоки PCM, блоки со звуком и признак активного тренера. Поле udp показывает число кадров на входе службы до передачи в Python. Они не измеряют задержку воспроизведения на консоли.

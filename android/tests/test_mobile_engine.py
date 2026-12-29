@@ -164,7 +164,7 @@ class MobileTests(unittest.IsolatedAsyncioTestCase):
                 return sock
             await sock.send_json(dict(status="off",lagMs=None))
             self.assertEqual(await sock.receive_json(),{"enabled":True})
-            await sock.send_json(dict(status="live",lagMs=59,extra="not forwarded"))
+            await sock.send_json(dict(status="live",lagMs=59,stats=dict(received=9,sent=8,dropped=1,gaps=0,flush=2,maxInterval=23,other=42),extra="not forwarded"))
             if await sock.receive_bytes()==pcm:
                 got.set()
             await sock.receive()
@@ -176,7 +176,7 @@ class MobileTests(unittest.IsolatedAsyncioTestCase):
             self.bridge.config = dict(port=upstream.port,secret=token)
             async with self.c.ws_connect(path) as ws:
                 self.assertEqual((await ws.receive_json())["status"],"connecting")
-                self.assertEqual(await ws.receive_json(),dict(status="live",lagMs=59))
+                self.assertEqual(await ws.receive_json(),dict(status="live",lagMs=59,stats=[9,8,1,0,2,23]))
                 with self.assertRaises(WSServerHandshakeError) as duplicate:
                     await self.c.ws_connect(path)
                 self.assertEqual(duplicate.exception.status,409)

@@ -75,7 +75,7 @@ async function start(input,client) {
         const app = await client.application.fetch();
         const owner = app.owner?.id;
         if (!owner || app.owner.members || (input.owner && input.owner !== owner)) throw Error('owner');
-        const relay = startRelay(client,owner,input.channel,input.secret,()=>false,input.port,'127.0.0.1');
+        const relay = startRelay(client,owner,input.channel,input.secret,()=>false,input.port,'127.0.0.1',true);
         relay.server.once('error', () => reject(Error('listener')));
         relay.server.once('listening', () => resolve(relay));
       } catch { reject(Error('ready')); }

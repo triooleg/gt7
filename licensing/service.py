@@ -555,8 +555,18 @@ def applications(data):
             pages[name, lang] = re.sub(r"\{\{(\w+)\}\}", lambda m: strings[m[1]][lang], template)
 
     def language(request):
-        value = request.query.get("lang", request.cookies.get("apex_lang"))
-        return "en" if value == "en" else "uk"
+        for choice in (request.query.get("lang"), request.cookies.get("apex_lang")):
+            if choice in ("uk", "en"):
+                return choice
+        if request.app is admin:
+            return "uk"
+        best, lang = 0.0, "en"
+        for item in request.headers.get("Accept-Language", "").lower().split(","):
+            match = re.fullmatch(r"([a-z]{1,8})(?:-[a-z0-9]{1,8})*(?:\s*;\s*q=(0(?:\.\d*)?|1(?:\.0*)?))?", item.strip())
+            if match and float(match[2] or 1) > best:
+                best = float(match[2] or 1)
+                lang = "uk" if match[1] in ("uk", "ru") else "en"
+        return lang
 
     logo = Path(__file__).with_name("icon-192.png")
     if not logo.is_file():
@@ -598,6 +608,9 @@ def applications(data):
     def html(request, name):
         lang = language(request)
         template = pages[name, lang]
+        # Navigation in automatic mode must not create a manual preference.
+        if name != "admin" and lang == "en" and request.query.get("lang") != "en":
+            template = template.replace('href="/discord?lang=en', 'href="/discord').replace('href="/?lang=en', 'href="/')
         nonce = secrets.token_urlsafe(24)
         policy = (f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; "
                   "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
@@ -606,7 +619,8 @@ def applications(data):
         if name == "discord":
             policy = policy.replace("img-src 'self'", "img-src 'self' https://support.discord.com")
         response = web.Response(text=template.replace("__NONCE__", nonce), content_type="text/html",
-                                headers={"Content-Security-Policy": policy, "Content-Language": lang})
+                                headers={"Content-Security-Policy": policy, "Content-Language": lang,
+                                         "Vary": "Cookie, Accept-Language"})
         if request.query.get("lang") in ("uk", "en"):
             # Host-only display preference, independent of in-memory admin authentication.
             response.set_cookie("apex_lang", lang, max_age=31536000, httponly=True,
@@ -621,7 +635,7 @@ def applications(data):
 
     async def media(request):
         name = request.match_info["name"]
-        if name not in {"platform-android.webp", "platform-windows.webp", "platform-linux.webp",
+        if name not in {"android-voice.webp", "platform-android.webp", "platform-windows.webp", "platform-linux.webp",
                         "traffic.js", "seaside.jpg", "discord-ps5.jpg", "remote.png", "discord.png", "pair.png",
                         "windows.png", "windows-en.png", "remote-en.png", "discord-en.png", "pair-en.png",
                         "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav",

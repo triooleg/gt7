@@ -42,12 +42,13 @@
  let adjust=RadioRoad.sync(+lead.value);
  let socket=null,stage='off',attempt=0,deadline=0,tap=null,source=null,muted=false,enabledAt=0;
  let sent=0,voiced=0,testAt=0,retryAt=0,failures=0,requested=false;
+ let upstream=[0,0,0,0,0,0],backpressure=0,late=0;
  const lockTest=q('mobileLockTest');
  const prepared=new WeakMap();
  window.mobileDelay=0;
  const tr=(uk,en,ru)=>document.documentElement.lang==='en'?en:document.documentElement.lang==='ru'?ru:uk;
  function timing(lag){
-  window.mobileDelay=muted?adjust(+lead.value,auto.checked,lag):0;
+  window.mobileDelay=muted?adjust(+lead.value,auto.checked,lag)+20:0;
   const unit=tr(' мс',' ms',' мс');
   q('mobileMs').textContent=lead.value+unit;
   earlier.disabled=+lead.value>=450;later.disabled=+lead.value<=0;
@@ -129,6 +130,7 @@
  }
  function route(message){
   if(!['live','off','connecting','waiting','error'].includes(message.status))return stop('error');
+  if(Array.isArray(message.stats)&&message.stats.length===6&&message.stats.every(Number.isSafeInteger))upstream=message.stats;
   if(message.reason==='configuration')return stop('configuration');
   if(message.status==='off')return stop();
   if(message.status==='live'&&!muted){
@@ -138,6 +140,7 @@
    tap.connect(ctx.destination);
    source.disconnect(ctx.destination);
    failures=0;muted=true;enabledAt=ctx.currentTime;
+   socket.enable?.(enabledAt);
    adjust=RadioRoad.sync(+lead.value);
   }else if(message.status!=='live')local();
   const previous=stage;stage=message.status;
@@ -155,6 +158,61 @@
   }
   return prepared.get(context);
  }
+ // The AudioWorklet and socket exchange frames directly on a dedicated
+ // thread. Only relay status and user commands cross the UI thread.
+ function audioWorker(){
+  let ws,live=false,enabledAt=Infinity,origin=null;
+  let sent=0,voiced=0,backpressure=0,late=0;
+  self.onmessage=({data})=>{
+   if(data.url){
+    ws=new WebSocket(data.url);
+    ws.onclose=ws.onerror=()=>self.postMessage(null);
+    ws.onmessage=e=>{
+     live=JSON.parse(e.data).status==='live';
+     if(!live)enabledAt=Infinity;
+     self.postMessage({status:e.data,sent,voiced,backpressure,late});
+    };
+    data.port.onmessage=({data:{pcm,time}})=>{
+     if(!live||time<enabledAt||ws.readyState!==1)return;
+     // Compare clocks in this worker, independently of dashboard stalls.
+     const skew=performance.now()-time*1000;
+     if(origin===null||!pcm||skew<origin)origin=skew;
+     if(!pcm||pcm.byteLength!==1920)return;
+     if(skew-origin>80){late++;return}
+     if(ws.bufferedAmount>=4*1920){backpressure++;return}
+     ws.send(pcm);sent++;
+     if(pcm.some(x=>Math.abs(x)>32))voiced++;
+    };
+   }else if(data.flush){
+    enabledAt=data.at;
+    if(ws.readyState===1)ws.send('{"flush":true}');
+   }else if(data.at!==undefined){
+    origin=null;enabledAt=data.at;
+   }
+  };
+ }
+ function audioSocket(url,port){
+  if(typeof Worker==='undefined')return new WebSocket(url);
+  const src=URL.createObjectURL(new Blob(['('+audioWorker.toString()+')()'],{type:'text/javascript'}));
+  let worker;
+  try{worker=new Worker(src)}finally{URL.revokeObjectURL(src)}
+  const client={
+   readyState:0,
+   enable(at){worker.postMessage({at})},
+   send(){worker.postMessage({flush:true,at:ctx.currentTime})},
+   close(){client.readyState=3;worker.terminate()}
+  };
+  worker.onerror=()=>client.onerror?.();
+  worker.onmessage=({data})=>{
+   if(socket!==client)return;
+   if(!data)return client.onclose?.();
+   client.readyState=1;
+   ({sent,voiced,backpressure,late}=data);
+   client.onmessage({data:data.status});
+  };
+  try{worker.postMessage({url,port},[port])}catch(e){client.close();throw e}
+  return client;
+ }
  async function start(){
   retryAt=0;requested=true;
   const current=++attempt;
@@ -167,18 +225,21 @@
    if(current!==attempt)return;
    if(context!==ctx||context.state!=='running')throw Error('audio');
    source=volume;
-   tap=new AudioWorkletNode(ctx,'radio-tap',{channelCount:1,channelCountMode:'explicit',outputChannelCount:[1]});
+   tap=new AudioWorkletNode(ctx,'radio-tap',{processorOptions:{keepPauses:true},channelCount:1,channelCountMode:'explicit',outputChannelCount:[1]});
    tap.onprocessorerror=()=>{if(current===attempt)stop('audio')};
-   const ws=socket=new WebSocket('ws://'+location.host+'/api/v1/mobile-relay');
+   upstream=[0,0,0,0,0,0];sent=voiced=late=backpressure=0;
+   const ws=socket=audioSocket('ws://'+location.host+'/api/v1/mobile-relay',tap.port);
    watchdog(30000);
    ws.onmessage=e=>{
     if(socket!==ws)return;
     try{route(JSON.parse(e.data))}catch{stop('error')}
    };
    ws.onclose=ws.onerror=()=>{if(socket===ws)stop('error')};
-   tap.port.onmessage=({data})=>{
-    if(socket!==ws||ws.readyState!==1||!muted||stage!=='live'||ws.bufferedAmount>0)return;
-    if(!data.pcm||data.pcm.byteLength!==1920||data.time<enabledAt||context.currentTime-data.time>.08)return;
+   if(!ws.enable)tap.port.onmessage=({data})=>{
+    if(socket!==ws||ws.readyState!==1||!muted||stage!=='live' )return;
+    if(!data.pcm||data.pcm.byteLength!==1920||data.time<enabledAt)return;
+    if(context.currentTime-data.time>.08){late++;return}
+    if(ws.bufferedAmount>=4*1920){backpressure++;return}
     try{ws.send(data.pcm);sent++;if(data.pcm.some(x=>Math.abs(x)>32))voiced++}catch{stop('error')}
    };
   }catch{if(current===attempt)stop('audio')}
@@ -211,7 +272,7 @@
    if(ctx?.state==='suspended'&&!radio.paused)recover();
    maintain();
   }
-  return [stage,ctx?.state||'none',window.mobileReceived||0,sent,voiced,trainer?1:0].join(' ');
+  return [stage,ctx?.state||'none',window.mobileReceived||0,sent,voiced,trainer?1:0,backpressure,late,...upstream].join(' ');
  };
  backgroundVoice.addEventListener('change',()=>{testAt=0;render()});
  window.addEventListener('pagehide',suspend);

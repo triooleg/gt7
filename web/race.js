@@ -418,14 +418,14 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  }
  function draw(){
    raf=0;
-   if(host.hidden)return;
+   if(host.hidden||window.mobileInBackground)return;
    const now=performance.now();
    if(!model||model.fresh&&now-received>180&&!demo||model.ok&&now-received>=750&&!demo||
       context.expiresAt&&now>=context.expiresAt)project(now);
    render(latestFrame,trainer,guide);
  }
  function refresh(){
-   if(host.hidden)return;
+   if(host.hidden||window.mobileInBackground)return;
    project(performance.now());
    if(!dashboard?.enabled())draw();
    else if(!raf)raf=requestAnimationFrame(draw);

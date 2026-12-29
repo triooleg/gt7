@@ -6,16 +6,26 @@ const {joinVoiceChannel,VoiceConnectionStatus:V}=require('@discordjs/voice');
 const Opus=require('opusscript');
 const silence=Buffer.from([0xf8,0xff,0xfe]);
 const empty=Buffer.alloc(1920);
+const counters=()=>({received:0,sent:0,dropped:0,gaps:0,flush:0,maxInterval:0});
 
 // One 20 ms mono frame per Discord packet. No stream prefetch or unbounded
 // backpressure: missed deadlines must not become delayed instructions.
 class AudioPump {
-  constructor(){
+  constructor(android=false,stats=android?counters():null){
+    this.stats=stats;
     this.encoder=new Opus(48000,1,Opus.Application.VOIP);
+    if(android){
+      // Opus in-band FEC for voice receivers that can recover a lost packet.
+      this.encoder.encoderCTL(4002,24000); // OPUS_SET_BITRATE
+      this.encoder.encoderCTL(4012,1);     // OPUS_SET_INBAND_FEC
+      this.encoder.encoderCTL(4014,10);    // OPUS_SET_PACKET_LOSS_PERC
+    }
     this.reset();
   }
   reset(){
+    if(this.stats&&this.queue)this.stats.dropped+=this.queue.length;
     this.queue=[];this.next=0;this.tail=0;
+    this.gapPending=this.inSpeech=false;
     this.residence=[];
     this.sent=0;this.dropped=0;
   }
@@ -29,30 +39,61 @@ class AudioPump {
     return Math.round(rtt/2+fresh[fresh.length>>1]);
   }
   close(){this.reset();this.encoder.delete()}
+  flush(){
+    this.queue.length=0;
+    // A deliberate cancellation is not a mid-word gap or a transport drop.
+    this.gapPending=this.inSpeech=false;
+    if(this.stats)this.stats.flush++;
+  }
+  drop(){
+    this.queue.shift();this.dropped++;
+    if(this.stats)this.stats.dropped++;
+  }
   push(frame,now){
     if(frame.length!==1920)throw Error('PCM');
-    if(this.queue.length===4){this.queue.shift();this.dropped++}
+    if(this.stats)this.stats.received++;
+    // A coalesced Android delivery may include a frame due now and four
+    // followers. The playback deadline below still discards PCM over 80 ms.
+    if(this.queue.length===(this.stats?5:4))this.drop();
+    // One packet of runway at the start of an Android talkspurt. The phone
+    // advances its cue schedule by the same amount. Never wait per packet.
+    if(this.stats&&!this.next&&!this.queue.length)this.next=now+20;
     this.queue.push({frame,now});
   }
   step(connection,now){
     if(now<this.next)return;
-    while(this.queue.length&&now-this.queue[0].now>80){this.queue.shift();this.dropped++}
+    while(this.queue.length&&now-this.queue[0].now>80)this.drop();
     // The 5 ms timer can beat a PCM delivery by a few milliseconds. Don't
     // insert a whole silent packet mid-word. Only wait for missing input at
     // the first tail deadline, never for a queued frame or a new utterance.
-    if(!this.queue.length&&this.tail===5&&now-this.next<10)return;
+    // On Android allow one extra 20 ms packet of jitter only on underrun.
+
+    if(!this.queue.length&&this.tail===5&&now-this.next<(this.stats?30:10))return;
     const chunk=this.queue.shift(),sample=chunk?.frame;
     if(sample&&!sample.equals(empty)){
       this.tail=5;
       if(!connection.playOpusPacket(this.encoder.encode(sample,960)))throw Error('voice');
+      if(this.stats){
+        if(this.inSpeech)this.stats.maxInterval=Math.max(this.stats.maxInterval,Math.round(now-this.lastVoice));
+        this.lastVoice=now;
+        this.stats.sent++;
+        if(this.gapPending)this.stats.gaps++;
+        this.inSpeech=true;
+        this.gapPending=false;
+      }
       this.residence.push({at:now,ms:now-chunk.now});
       if(this.residence.length>51)this.residence.shift();
       this.sent++;
     }else if(this.tail){
       if(!connection.playOpusPacket(silence))throw Error('silence');
+      if(this.stats){
+        if(sample)this.gapPending=this.inSpeech=false; // source silence
+        else if(this.inSpeech)this.gapPending=true;
+      }
       if(!--this.tail){
+        this.gapPending=this.inSpeech=false;
         connection.setSpeaking(false);
-        console.log('Opus sent',this.sent,'dropped',this.dropped);
+        if(!this.stats)console.log('Opus sent',this.sent,'dropped',this.dropped);
         this.sent=this.dropped=0;
       }
     }else{
@@ -119,7 +160,7 @@ class Live {
     }
     this.statusTo('connecting');
     try{
-      this.pump=new AudioPump();
+      this.pump=new AudioPump(!!this.stats,this.stats);
       this.timeout=performance.now()+15000;
       const v=this.connection=this.join({guildId:ch.guild.id,channelId:ch.id,
         adapterCreator:ch.guild.voiceAdapterCreator,selfDeaf:true,selfMute:false,daveEncryption:true});
@@ -138,16 +179,17 @@ class Live {
   }
 }
 
-function startRelay(client,owner,channel,secret,busy,port=8099,host=undefined){
+function startRelay(client,owner,channel,secret,busy,port=8099,host=undefined,android=false){
   if(!/^\d{15,22}$/.test(channel)||Buffer.byteLength(secret)<32)throw Error('relay configuration');
   const expected=Buffer.from(secret);
   const server=new WebSocketServer({port,host,maxPayload:2048,perMessageDeflate:false});
   let runner;
   function report(status){
     const lagMs=status==='live'?live.pump?.lag(live.connection,performance.now())??null:null;
-    if(runner?.readyState===WebSocket.OPEN)runner.send(JSON.stringify({status,lagMs}));
+    if(runner?.readyState===WebSocket.OPEN)runner.send(JSON.stringify({status,lagMs,stats:live.stats}));
   }
   const live=new Live(client,owner,channel,busy,report);
+  if(android)live.stats=counters();
   const check=()=>live.check();
   const disconnect=()=>{if(live.enabled)live.stop('waiting')};
   client.on(Events.VoiceStateUpdate,check);
@@ -187,7 +229,7 @@ function startRelay(client,owner,channel,secret,busy,port=8099,host=undefined){
           const msg=JSON.parse(data);
           if(typeof msg.enabled==='boolean')live.enable(msg.enabled);
           else if(msg.flush===true){
-            if(live.pump)live.pump.queue.length=0;
+            if(live.pump)live.pump.flush();
           }
           else ws.terminate();
         }
