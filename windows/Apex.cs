@@ -119,12 +119,38 @@ class Apex : Form {
     DateTime retry=DateTime.MinValue;
     Color lime=Color.FromArgb(192,252,50);
     static EventWaitHandle close,show;
+    RegisteredWaitHandle showListener;
+    bool restoring;
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool IsIconic(IntPtr target);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool ShowWindow(IntPtr target,int command);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool AllowSetForegroundWindow(int pid);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr GetLastActivePopup(IntPtr owner);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetForegroundWindow(IntPtr target);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool IsWindowVisible(IntPtr target);
 
     [STAThread] static void Main(string[] args){
         bool first;
+        show=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\ApexRadio.Show");
         using(var mutex=new Mutex(true,@"Local\ApexRadio.Desktop",out first)){
-            show=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\ApexRadio.Show");
-            if(!first){show.Set();return;}
+            if(!first){
+                // Pass the shortcut's foreground permission only to this installation.
+                using(var self=Process.GetCurrentProcess())
+                foreach(var p in Process.GetProcessesByName(self.ProcessName))using(p){
+                    try{
+                        if(p.Id!=self.Id && p.SessionId==self.SessionId &&
+                           String.Equals(p.MainModule.FileName,Application.ExecutablePath,StringComparison.OrdinalIgnoreCase))
+                            AllowSetForegroundWindow(p.Id);
+                    }catch(System.ComponentModel.Win32Exception){}
+                    catch(InvalidOperationException){}
+                }
+                show.Set();return;
+            }
             close=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\ApexRadio.Exit");
             Directory.SetCurrentDirectory(root);
             Application.EnableVisualStyles();
@@ -200,12 +226,18 @@ class Apex : Form {
         Bind(menu.Items.Add("",null,(s,e)=>Discord(true)),()=>T("Відключити Discord","Disconnect Discord"));
         Bind(menu.Items.Add("",null,(s,e)=>Quit(false)),()=>T("Вийти","Exit"));
         tray.ContextMenuStrip=menu;tray.Text="Apex Radio "+current;tray.Icon=normal;tray.Visible=true;
-        tray.DoubleClick+=(s,e)=>Reveal();tray.BalloonTipClicked+=(s,e)=>Reveal();
+        tray.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left)Reveal();};
+        tray.BalloonTipClicked+=(s,e)=>Reveal();
         FormClosing+=(s,e)=>{if(!quitting&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}
-            else{quitting=true;tick.Stop();Stop();tray.Visible=false;tray.Dispose();}};
-        Resize+=(s,e)=>{if(WindowState==FormWindowState.Minimized)Hide();};
+            else{quitting=true;if(showListener!=null)showListener.Unregister(null);
+                tick.Stop();Stop();tray.Visible=false;tray.Dispose();}};
+        Resize+=(s,e)=>{if(!restoring&&WindowState==FormWindowState.Minimized)Hide();};
         RefreshPower();
         Shown+=async (s,e)=>{if(hidden)Hide();stopped=File.Exists(StopFlag);
+            showListener=ThreadPool.RegisterWaitForSingleObject(show,(state,timedOut)=>{
+                try{BeginInvoke((Action)Reveal);}
+                catch(InvalidOperationException){} // Form has already closed.
+            },null,Timeout.Infinite,false);
             tick.Tick+=(a,b)=>Pulse();tick.Start();Check(false);await CheckLicense(null);};
     }
     bool Licensed {get{return license!=null&&license.allowed;}}
@@ -370,7 +402,29 @@ class Apex : Form {
             ShowStopped();
         }
     }
-    void Reveal(){WindowState=FormWindowState.Normal;Show();Activate();}
+    void Reveal(){
+        if(quitting||IsDisposed)return;
+        // A hidden WinForms window can report Normal while its HWND is still iconic.
+        restoring=true;
+        try{
+            if(!Visible)Show();
+            if(WindowState==FormWindowState.Minimized||IsIconic(Handle)){
+                ShowWindow(Handle,9); // SW_RESTORE
+                WindowState=FormWindowState.Normal;
+            }
+        }finally{restoring=false;}
+        var area=Screen.FromControl(this).WorkingArea;
+        var title=Rectangle.Intersect(area,new Rectangle(Left,Top,Width,SystemInformation.CaptionHeight));
+        if(title.Width<80||title.Height<10)
+            Location=new Point(area.Left+Math.Max(0,(area.Width-Width)/2),area.Top+Math.Max(0,(area.Height-Height)/2));
+        var popup=GetLastActivePopup(Handle);
+        if(popup!=Handle && IsWindowVisible(popup)){
+            var dialog=Control.FromHandle(popup) as Form;
+            if(dialog!=null && dialog.WindowState==FormWindowState.Minimized)dialog.WindowState=FormWindowState.Normal;
+            SetForegroundWindow(popup);return;
+        }
+        BringToFront();Activate();SetForegroundWindow(Handle);
+    }
     void Warn(string msg){MessageBox.Show(this,msg,"Apex Radio",MessageBoxButtons.OK,MessageBoxIcon.Information);}
     bool Confirm(string message,string action){
         using(var f=new Form{Text=T("Apex Radio • Підтвердження","Apex Radio • Confirm"),Icon=Icon,Font=Font,BackColor=BackColor,
@@ -442,7 +496,7 @@ class Apex : Form {
         finally{reporting=false;}
     }
     void Pulse(){
-        if(close.WaitOne(0)){Quit(true);return;}if(show.WaitOne(0))Reveal();
+        if(close.WaitOne(0)){Quit(true);return;}
         seconds++;
         if(DateTime.UtcNow>=nextUpdateCheck)Check(false);
         if(!licensing&&DateTime.UtcNow>=licenseCheck)PollLicense();

@@ -93,8 +93,34 @@ class Smoke {
             client.UploadString(url+"api/v1/pair",((Label)Get("pin")).Text);
         }
     }
+    static void CheckReveal(NotifyIcon tray){
+        var click=typeof(NotifyIcon).GetMethod("OnMouseClick",BindingFlags.Instance|BindingFlags.NonPublic);
+        window.Hide();
+        click.Invoke(tray,new object[]{new MouseEventArgs(MouseButtons.Right,1,0,0,0)});
+        if(window.Visible)throw new Exception("Right click exposed window");
+        window.Left=-32000;
+        click.Invoke(tray,new object[]{new MouseEventArgs(MouseButtons.Left,1,0,0,0)});
+        if(!window.Visible||!Screen.FromControl(window).WorkingArea.IntersectsWith(window.Bounds))
+            throw new Exception("Tray reveal outside screen");
+        window.WindowState=FormWindowState.Minimized;
+        var tick=(Timer)Get("tick");
+        tick.Stop();
+        var signal=(System.Threading.EventWaitHandle)app.GetField("show",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null);
+        signal.Set();
+        var watch=Stopwatch.StartNew();
+        while((!window.Visible||window.WindowState!=FormWindowState.Normal)&&watch.ElapsedMilliseconds<2000){
+            Application.DoEvents();System.Threading.Thread.Sleep(5);
+        }
+        if(!window.Visible||window.WindowState!=FormWindowState.Normal)throw new Exception("Shortcut reveal");
+        window.Hide();tick.Start();
+        Console.WriteLine("Tray, offscreen and shortcut restore without polling OK: "+watch.ElapsedMilliseconds+" ms");
+    }
     [STAThread] static int Main(string[] args){
         if(args.Length!=2||args[0]!="/demo"||!Path.GetFullPath(args[1]).Contains(@"\runtime\"))return 2;
+        Application.ThreadException+=(s,e)=>{
+            Console.Error.WriteLine(e.Exception);
+            Environment.Exit(1);
+        };
         var file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ApexRadio.exe");
         app=Assembly.LoadFrom(file).GetType("Apex");
         app.GetField("store",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,Path.GetFullPath(args[1]));
@@ -114,6 +140,9 @@ class Smoke {
             if(stage==0 && (string)Get("state")=="running" && ((Button)Get("panel")).Enabled &&
                ((Label)Get("pin")).Text.Length==6 && tray.Visible && !(bool)Get("checking")){
                 var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+                timer.Stop();
+                CheckReveal(tray);
+                timer.Start();
                 CheckLabels();
                 CheckBindings();
                 var remaining=(DateTime)Get("nextUpdateCheck")-DateTime.UtcNow;
