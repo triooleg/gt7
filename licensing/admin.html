@@ -75,6 +75,20 @@ nav{margin-top:18px}
 #traffic meter::-webkit-meter-optimum-value{background:var(--lime)}
 @media(max-width:680px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#traffic meter{display:none}}
 .serverLine{border:0;border-top:1px solid var(--edge);margin:20px 0}
+#installList{border-top:1px solid var(--edge);margin-top:14px;padding-top:4px}
+#installList summary{font-weight:650;padding:5px 0}
+#serverMessage{color:var(--muted);font-size:14px;margin-top:12px}
+.serverCard{background:#0e151e;border-radius:12px;padding:15px;margin:10px 0;border:1px solid #2a3745}
+.serverCard .row{gap:8px}
+.serverCard strong{font-family:Consolas,monospace;font-size:15px}
+.serverCard .liveState{color:#b9c3cf;font-size:13px;font-weight:600}
+.serverCard .liveState.active{color:var(--lime)}
+.serverCard dl{display:grid;grid-template-columns:1fr 1fr 1fr .8fr;gap:14px;margin:12px 0 0}
+.serverCard dt{font-size:13px;color:var(--muted)}
+.serverCard dd{font-size:15px;font-weight:600;margin:3px 0 0;overflow-wrap:anywhere}
+.serverCard small{display:block;font-weight:400;font-size:13px}
+#winPager{font-size:14px}
+@media(max-width:760px){.serverCard dl{grid-template-columns:repeat(2,minmax(0,1fr))}.serverCard{padding:12px}.serverCard dd{font-size:14px}#winPager{gap:5px}#winPager button{padding:7px}}
 </style>
 </head>
 <body>
@@ -123,6 +137,13 @@ APEX <em>RADIO</em></div>
 <div><span>{{winLicensed}}</span><output id="winLicensed">—</output></div>
 </div>
 <p>{{winToday}} <output id="winToday">—</output> · {{winActivated}} <output id="winActivated">—</output></p>
+<details id="installList">
+<summary>{{installedList}}</summary>
+<p>{{installedInfo}}</p>
+<div role="status" id="serverMessage"></div>
+<div id="serverRows"></div>
+<div class="row" id="winPager" hidden><button id="winPrev">{{adminBack}}</button><span id="winPage"></span><button id="winNext">{{adminNext}}</button></div>
+</details>
 <details id="winHelp"><summary>{{winHow}}</summary><p>{{winHelp}}</p></details>
 </section>
 <details id="security">
@@ -165,8 +186,50 @@ function clearCode(){
   $('code').textContent='';
   $('copy').textContent='{{adminCopy}}';
 }
+let winPageIndex=0, listGeneration=0;
+function serverCard(item){
+  const card=node('div','','serverCard'),head=node('div','','row'),fields=node('dl','');
+  head.append(node('strong','#'+item.ref+(item.version?' · v'+item.version:'')),
+    node('span',item.online?'● {{winIsOnline}}':'○ {{winIsOffline}}','liveState'+(item.online?' active':'')));
+  function add(label,value,detail,style=''){
+    const box=node('div',''),dd=node('dd',value,style);
+    if(detail)dd.append(node('small',detail));
+    box.append(node('dt',label),dd);fields.append(box);
+  }
+  add(item.installed_at?'{{winInstallDate}}':'{{winFirstSeen}}',date(item.installed_at||item.first_seen));
+  add('{{winLastSeen}}',item.last_online?date(item.last_online):'{{winNoOnline}}');
+  const labels={trial:'{{winTrial}}',licensed:'{{winLicensed}}',expired:'{{adminExpired}}',
+    revoked:'{{adminRevoked}}',unknown:'{{winNotVerified}}'};
+  add('{{winPlan}}',labels[item.status],item.expires_at?date(item.expires_at):'',
+    ['revoked','expired'].includes(item.status)?'expired':'');
+  add('{{winDays}}',item.days===null?'—':String(item.days),'',item.days>0?'active':'');
+  card.append(head,fields);return card;
+}
+async function refreshServers(){
+  if(!token||!$('installList').open||document.hidden)return;
+  const stamp=++listGeneration;
+  try{
+    const r=await api('windows?page='+winPageIndex);
+    if(stamp!==listGeneration)return;
+    winPageIndex=r.page;
+    $('serverMessage').textContent=r.total?'{{winFound}} '+r.total:'{{winEmpty}}';
+    $('serverRows').replaceChildren(...r.items.map(serverCard));
+    $('winPager').hidden=r.pages<=1;
+    $('winPrev').disabled=!r.page;$('winNext').disabled=r.page+1>=r.pages;
+    $('winPage').textContent=(r.page+1)+' / '+r.pages;
+  }catch{
+    if(stamp!==listGeneration)return;
+    $('serverRows').replaceChildren();$('winPager').hidden=true;
+    $('serverMessage').textContent='{{trafficUnavailable}}';
+  }
+}
+$('installList').ontoggle=()=>{if($('installList').open)refreshServers()};
+$('winPrev').onclick=()=>{winPageIndex--;refreshServers()};
+$('winNext').onclick=()=>{winPageIndex++;refreshServers()};
 let visitTimer, pollGeneration=0;
 function stopTraffic(){
+  listGeneration++;winPageIndex=0;$('installList').open=false;
+  $('serverRows').replaceChildren();$('serverMessage').textContent='';$('winPager').hidden=true;
   pollGeneration++;
   clearTimeout(visitTimer);
   $('trafficRows').replaceChildren();
@@ -177,6 +240,7 @@ function stopTraffic(){
 async function refreshTraffic(){
   clearTimeout(visitTimer);
   if(!token||document.hidden)return;
+  refreshServers();
   const generation=++pollGeneration;
   try{
     const r=await api('analytics');
@@ -225,8 +289,8 @@ async function api(path,data){
   if(data)headers['Content-Type']='application/json';
   const request=await fetch('/api/'+path,{method:data?'POST':'GET',headers,
     body:data?JSON.stringify(data):undefined,credentials:'omit',cache:'no-store',
-    signal:path==='analytics'?AbortSignal.timeout(10000):undefined});
-  if(session!==token && path==='analytics')throw Error('{{adminSessionExpiredSignInAgain}}');
+    signal:(path==='analytics'||path.startsWith('windows?'))?AbortSignal.timeout(10000):undefined});
+  if(session!==token && (path==='analytics'||path.startsWith('windows?')))throw Error('{{adminSessionExpiredSignInAgain}}');
   if(!request.ok){
     if(request.status===401){
       exit();

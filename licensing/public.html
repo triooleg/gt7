@@ -105,13 +105,63 @@ body{overflow-x:clip}
 #locale{display:inline-flex;align-items:center;justify-content:center;min-width:42px;min-height:36px;padding:0 8px;color:#c2ff40;background:#19212a;border:1px solid #46505a;border-radius:10px;font:700 13px Arial,sans-serif;text-decoration:none}
 #locale:hover,#locale:focus-visible{background:#c2ff40;color:#10141a}
 @media(max-width:460px){header img{width:30px;height:30px}header strong{font-size:17px}.pill{font-size:12px;padding:7px}header{gap:5px}}
-#start .paths{margin:20px 0;padding:18px;border-left:3px solid #c2ff40;background:#161f29;border-radius:0 14px 14px 0}
-#start .paths b{display:block;font:700 18px/1.3 Arial;color:white;margin-bottom:4px}#start .paths p{font-size:16px;margin:0 0 10px}#start .paths p:last-child{margin:0}
-#start figure{margin:18px 0 0}#start figure img{display:block;width:100%;max-width:522px;height:auto;border-radius:9px}
-#start figcaption{font-size:15px;line-height:1.45;margin-top:10px;color:#c7d4e0}
-#start .audioShot{display:flex;align-items:center;gap:16px}#start .audioShot a{width:45%;max-width:210px;flex:none}
-#start .audioShot figcaption{margin:0}#start li{overflow-wrap:anywhere}
-@media(max-width:480px){#start .audioShot{display:block}#start .audioShot a{display:block;width:100%;margin:0 auto 12px}}
+/* Keep instructions in reading order, with paired steps on wider screens. */
+#start .intro,#start ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px clamp(20px,4vw,54px)}
+#start .intro{align-items:center;margin-bottom:36px}
+#start .intro p{font-size:18px;line-height:1.55;margin:0;max-width:560px}
+#start .paths{padding:18px 22px;border-left:3px solid #c2ff40;background:#161f29;border-radius:0 14px 14px 0}
+#start .paths b{font:700 18px/1.3 Arial;color:white;margin:0 0 4px}
+#start .paths p{font-size:16px}
+#start .paths p+p{border-top:1px solid #303b48;margin-top:14px;padding-top:14px}
+#start .resources{display:flex;gap:8px 22px;flex-wrap:wrap;margin-top:16px}
+#start ol{margin-top:0}
+#start li{min-width:0;padding:0;overflow-wrap:anywhere;display:flex;flex-direction:column}
+#start li>div{padding-left:60px}
+#start li:last-child{grid-column:1/-1;padding:22px 0 0 60px;border-top:1px solid #303b48}
+#start li:last-child:before{top:22px}
+#start figure{margin:auto 0 0;padding-top:18px}
+#start figure>a{display:grid;place-items:center;padding:18px;border-radius:18px;border:1px solid #303b48;background:radial-gradient(ellipse at 50% 96%,#27392a,#161f29 74%);cursor:zoom-in}
+#start figure>a:hover,#start figure>a:focus-visible{border-color:#c2ff40}
+#start figure img{display:block;width:100%;height:clamp(288px,32vw,388px);object-fit:contain;border-radius:0}
+#start figcaption{font-size:15px;line-height:1.5;margin-top:12px;color:#acb9c8}
+@supports(grid-template-rows:subgrid){
+ @media(min-width:741px){
+  #start li:nth-child(3),#start li:nth-child(4){display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:18px}
+  #start figure{margin:0;padding:0}
+ }
+}
+#review{position:relative;isolation:isolate;overflow:hidden;margin:0 0 44px;padding:clamp(22px,3.5vw,42px);border:1px solid #364639;background:linear-gradient(115deg,#1e2d22,#141c25 65%)}
+#review .eyebrow{display:flex;align-items:center;gap:6px}
+#review h2{font-size:clamp(30px,3.6vw,44px);margin:14px 0}
+#review>p{margin-bottom:28px;color:#c5d0da}
+#review .signal{position:absolute;z-index:-1;top:36px;right:3%;width:26%;opacity:.72;color:#c2ff40}
+#review ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0}
+#review li{padding:22px;border-radius:16px;border:1px solid #303b48;background:#10171fcc;line-height:1.55}
+#review li:before{display:block;position:static;margin-bottom:14px}
+#review li h3{font-size:21px;line-height:1.22;text-wrap:balance}
+#review li p{margin:0}
+#review details{margin-top:24px;border-top:1px solid #3a484a;border-bottom:0}
+#review summary{padding:18px 0 0;line-height:1.35}
+#review details p{margin:14px 0 0}
+@media(max-width:1060px){
+ #review .signal{display:none}
+ #review ol{grid-template-columns:1fr}
+ #review li{padding:18px 18px 18px 76px}
+ #review li:before{position:absolute;left:16px;top:18px}
+}
+@media(max-width:740px){
+ #start .intro,#start ol{grid-template-columns:1fr;gap:22px}
+ #start .intro p{font-size:16px}
+ #start figure img{height:auto;max-height:410px}
+ #start .audioShot img{width:min(205px,100%)}
+ #start li h3{font-size:21px;line-height:1.25}
+ #review{padding:18px;margin:0 0 32px}
+ #review li{padding:16px}
+ #review li:before{position:static;float:left;margin:0 12px 8px 0}
+ #review li h3{display:flex;align-items:center;min-height:42px;font-size:19px}
+ #review li p{clear:both}
+ #review summary{font-size:16px}
+}
 .trafficChoice{display:block;font:14px/1.55 Arial;color:#b7c6d7;max-width:850px;margin:14px auto 28px;cursor:pointer}.trafficChoice input{accent-color:#bffc39;width:17px;height:17px;vertical-align:middle}
 </style></head>
 <body><main>
@@ -140,11 +190,14 @@ body{overflow-x:clip}
 <article><h3>{{spotter}}</h3><p>{{spotterInfo}}</p><button data-voice="spotter">{{spotterSay}}</button></article>
 </div><audio id="sample" preload="none"></audio><small id="audioError" role="status"></small></div>
 <section class="block" id="review">
-<div class="eyebrow">{{reviewTag}}</div><h2>{{reviewTitle}}</h2>
+<svg class="signal" viewBox="0 0 300 120" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="4" aria-hidden="true">
+<path d="M4 60H37M45 54V66M53 48V72M61 40V80M69 50V70M77 56V64M85 44V76M93 26V94M101 10V110M109 34V86M117 48V72M125 43V77M133 53V67M141 56V64M149 48V72M157 36V84M165 28V92M173 42V78M181 50V70M189 56V64M197 53V67M205 42V78M213 48V72M221 54V66M229 57V63M237 60H296"/>
+</svg>
+<div class="eyebrow"><u aria-hidden="true"></u>{{reviewTag}}</div><h2>{{reviewTitle}}</h2>
 <p>{{reviewIntro}}</p>
-<ol><li><h3>{{reviewStart}}</h3>{{reviewSetup}}</li>
-<li><h3>{{reviewBrake}}</h3>{{reviewStop}}</li>
-<li><h3>{{reviewListen}}</h3>{{reviewAdvice}}</li></ol>
+<ol><li><h3>{{reviewStart}}</h3><p>{{reviewSetup}}</p></li>
+<li><h3>{{reviewBrake}}</h3><p>{{reviewStop}}</p></li>
+<li><h3>{{reviewListen}}</h3><p>{{reviewAdvice}}</p></li></ol>
 <details><summary>{{reviewDelay}}</summary><p>{{reviewControl}}</p></details>
 </section>
 <div id="discord" class="block"><div>
@@ -165,14 +218,14 @@ body{overflow-x:clip}
 <div><h2 id="tg-title">{{telegramTitle}}</h2><p>{{telegramText}}</p></div>
 <div class="tg-actions"><a class="tg-link" href="https://t.me/ApexRadioGT7" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 3.3c.8-.3 1.4.2 1.2 1.3L19.5 20c-.2 1-1 1.3-1.8.7l-5.1-3.8-2.5 2.4c-.4.4-.7.6-1.1.6l.4-5.6 10.2-9c.5-.4.2-.6-.4-.3L6.7 12.9l-5.2-1.6c-1.1-.4-1.1-1.1.2-1.6Z"/></svg>{{telegramAction}}</a>
 <a class="tg-link tg-chat" href="/chat" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-9l-6 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h6"/></svg>{{publicCommunityChat}}</a></div></aside>
-<div id="start" class="block split"><div><div class="eyebrow">{{startLabel}}</div><h2>{{setup}}<br>{{firstLap}}</h2><p>{{needs}}</p>
-<div class="paths"><p><b>{{localTitle}}</b> {{localPath}}</p><p><b>{{consoleTitle}}</b> <a href="/discord{{query}}">{{psPath}}</a></p></div><a href="https://github.com/triooleg/gt7/blob/main/{{windows}}">{{guide}}</a><br><a href="#phone">{{publicSetUpYourPhone}}</a></div>
-<ol><li><h3>{{installServer}}</h3><a href="https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe">{{getInstaller}}</a> {{requirements}}</li>
-<li><h3>{{console}}</h3>{{search}}</li>
-<li><h3>{{linkRemote}}</h3>{{linkSteps}}
-<figure><a href="/media/windows{{imageSuffix}}.png"><img loading="lazy" width="522" height="597" src="/media/windows{{imageSuffix}}.png" alt="{{windowAlt}}"></a><figcaption>{{sampleOnly}}</figcaption></figure></li>
-<li><h3>{{enable}}</h3>{{select}} <a href="/discord{{query}}">{{discord}}</a> {{join}}
-<figure class="audioShot"><a href="/media/pair{{imageSuffix}}.png"><img loading="lazy" width="585" height="1266" src="/media/pair{{imageSuffix}}.png" alt="{{audioAlt}}"></a><figcaption>{{coachHint}}</figcaption></figure></li>
+<div id="start" class="block"><div class="intro"><div><div class="eyebrow">{{startLabel}}</div><h2>{{setup}}<br>{{firstLap}}</h2><p>{{needs}}</p>
+<div class="resources"><a href="https://github.com/triooleg/gt7/blob/main/{{windows}}">{{guide}}</a><a href="#phone">{{publicSetUpYourPhone}}</a></div></div><div class="paths"><p><b>{{localTitle}}</b> {{localPath}}</p><p><b>{{consoleTitle}}</b> <a href="/discord{{query}}">{{psPath}}</a></p></div></div>
+<ol><li><div><h3>{{installServer}}</h3><a href="https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe">{{getInstaller}}</a> {{requirements}}</div></li>
+<li><div><h3>{{console}}</h3>{{search}}</div></li>
+<li><div><h3>{{linkRemote}}</h3>{{linkSteps}}
+</div><figure><a href="/media/windows{{imageSuffix}}.png"><img loading="lazy" width="522" height="597" src="/media/windows{{imageSuffix}}.png" alt="{{windowAlt}}"></a><figcaption>{{sampleOnly}}</figcaption></figure></li>
+<li><div><h3>{{enable}}</h3>{{select}} <a href="/discord{{query}}">{{discord}}</a> {{join}}
+</div><figure class="audioShot"><a href="/media/pair{{imageSuffix}}.png"><img loading="lazy" width="585" height="1266" src="/media/pair{{imageSuffix}}.png" alt="{{audioAlt}}"></a><figcaption>{{coachHint}}</figcaption></figure></li>
 <li><h3>{{clean}}</h3>{{drive}} <a href="#review">{{reviewTitle}} ↗</a></li></ol></div>
 <section id="phone" class="block">
 <div class="eyebrow">{{publicRemotePlatforms}}</div>

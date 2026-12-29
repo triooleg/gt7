@@ -1470,5 +1470,57 @@
   "reviewControl": {
     "uk": "У пульті відкрий «Тренер» → «Розбір на зупинці» → «Утримання гальма». Типово це 10 с. Обери інтервал від 5 до 60 с або вимкни розбір.",
     "en": "On the remote, go to Coach → Review when stopped → Hold brake. The default is 10 s. Choose an interval from 5 to 60 s or turn the review off."
+  },
+  "installedList": {
+    "uk": "Список серверів Windows",
+    "en": "Windows server list"
+  },
+  "installedInfo": {
+    "uk": "Час на цьому пристрої. З версії 2.8.0 показуємо дату першого встановлення у профілі. Якщо її немає, вказуємо перший звіт. Неповну добу рахуємо як цілу.",
+    "en": "Times are local to this device. Version 2.8.0 or later reports the first install date for the profile. Otherwise we show the first report. Partial days round up."
+  },
+  "winIsOnline": {
+    "uk": "Онлайн",
+    "en": "Online"
+  },
+  "winIsOffline": {
+    "uk": "Офлайн",
+    "en": "Offline"
+  },
+  "winInstallDate": {
+    "uk": "Встановлено",
+    "en": "Installed"
+  },
+  "winFirstSeen": {
+    "uk": "Перший звіт",
+    "en": "First report"
+  },
+  "winLastSeen": {
+    "uk": "Востаннє онлайн",
+    "en": "Last online"
+  },
+  "winNoOnline": {
+    "uk": "Немає даних",
+    "en": "No data"
+  },
+  "winPlan": {
+    "uk": "Доступ і термін дії",
+    "en": "Access and expiry"
+  },
+  "winDays": {
+    "uk": "Днів залишилося",
+    "en": "Days left"
+  },
+  "winNotVerified": {
+    "uk": "Не підтверджено",
+    "en": "Unconfirmed"
+  },
+  "winFound": {
+    "uk": "Усього серверів —",
+    "en": "Total servers —"
+  },
+  "winEmpty": {
+    "uk": "Звітів із Windows ще немає.",
+    "en": "No Windows reports yet."
   }
 }

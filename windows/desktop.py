@@ -20,7 +20,8 @@ def choose(found, previous):
 
 
 def report(status, expiry, running):
-    from apex_license import NoRedirect, ORIGIN, windows_installation
+    import time
+    from apex_license import Entitlement, NoRedirect, ORIGIN, windows_installation
     from urllib.request import Request, build_opener
 
     installation = windows_installation()
@@ -30,6 +31,12 @@ def report(status, expiry, running):
     payload = dict(id=installation, version=(ROOT / 'VERSION').read_text().strip(),
                    state=state, running=running == '1',
                    expires_at=int(expiry) if expiry.isdigit() else None)
+    try:
+        started = Entitlement.read_start(Path(os.environ['APEX_LICENSE_HOME']) / 'license-start')
+        if 0 < started <= time.time():
+            payload['installed_at'] = started
+    except (KeyError, OSError, ValueError):
+        pass  # An unavailable installation date must not suppress the heartbeat.
     request = Request(ORIGIN + '/v1/windows', data=json.dumps(payload).encode(),
                       headers={'Content-Type': 'application/json'})
     with build_opener(NoRedirect()).open(request, timeout=5):

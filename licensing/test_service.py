@@ -75,6 +75,68 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("apex_lang", (await client.get(path + "?lang=unknown")).cookies)
         self.assertEqual((await self.admin.get("/api/licenses", headers={"Cookie": "apex_lang=en"})).status, 401)
 
+    async def test_windows_inventory(self):
+        path = "/api/windows"
+        self.assertEqual((await self.public.get(path)).status, 404)
+        self.assertEqual((await self.admin.get(path)).status, 401)
+        await self.login()
+        async def page(index=0):
+            response = await self.admin.get(path + f"?page={index}", headers=self.headers)
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            return await response.json()
+        self.assertFalse((await page())["items"])
+        self.assertEqual((await self.admin.get(path+"?page=-1", headers=self.headers)).status, 400)
+        now = int(time.time())
+        event = dict(id=secrets.token_hex(16), state="trial", running=False,
+                     version="2.7.0", expires_at=now+90000)
+        async def report(**extra):
+            self.assertEqual((await self.public.post("/v1/windows", json=event | extra)).status, 204)
+        await report()
+        first = (await page())["items"][0]
+        self.assertIsNone(first["installed_at"])
+        self.assertIsNone(first["last_online"])
+        self.assertNotIn(event["id"], str(first))
+        self.assertEqual(first["days"], 2)
+        await report(running=True, installed_at=now-3600, version="2.8.0")
+        active = (await page())["items"][0]
+        self.assertEqual(active["version"], "2.8.0")
+        self.assertTrue(active["online"])
+        self.assertGreaterEqual(active["last_online"], now)
+        with patch("licensing.service.time.time", return_value=now+300):
+            self.assertFalse((await page())["items"][0]["online"])
+            await report()
+        stopped = (await page())["items"][0]
+        self.assertEqual(stopped["ref"], first["ref"])
+        self.assertFalse(stopped["online"])
+        self.assertEqual(stopped["installed_at"], now-3600)
+        self.assertEqual(stopped["last_online"], active["last_online"])
+        await report(expires_at=now-1)
+        self.assertEqual((await page())["items"][0]["days"], 0)
+        code = (await self.create(7))["code"]
+        await self.public.post("/v1/check", json=dict(code=code, device=self.device, installation_id=event["id"]))
+        licensed = (await page())["items"][0]
+        self.assertEqual((licensed["status"],licensed["days"]), ("licensed",7))
+        self.assertNotIn(code, str(licensed))
+        await self.admin.post("/api/licenses/1/revoke", json={}, headers=self.headers)
+        await report(state="licensed")
+        self.assertEqual((await page())["items"][0]["status"], "revoked")
+        for _ in range(20):
+            await report(id=secrets.token_hex(16))
+        self.assertEqual(len((await page())["items"]),20)
+        self.assertEqual((await page(1))["items"][0]["ref"], first["ref"])
+
+    def test_windows_upgrade(self):
+        with closing(sqlite3.connect(self.data / "licenses.sqlite3")) as db, db:
+            db.execute("ALTER TABLE windows_installs DROP COLUMN installed_at")
+            db.execute("ALTER TABLE windows_installs DROP COLUMN last_online")
+            db.execute("INSERT INTO windows_installs(profile,first_seen,seen,running) VALUES(?,?,?,1)",
+                       (secrets.token_bytes(32), 100, 200))
+        for _ in range(2):
+            result = service.Licenses(self.data).windows_page(0)["items"][0]
+            self.assertEqual(result["last_online"],200)
+            self.assertIsNone(result["installed_at"])
+
     async def test_windows_profiles(self):
         await self.login()
         async def report():

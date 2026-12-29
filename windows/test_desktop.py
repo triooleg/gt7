@@ -39,6 +39,7 @@ class ReportingTests(unittest.TestCase):
 
     def test_heartbeat_payload(self):
         with patch('urllib.request.build_opener') as opener, \
+                patch.dict(os.environ, {}, clear=True), \
                 patch.object(apex_license, 'windows_installation', return_value=None) as installation:
             desktop.report('trial', '123', '0')
             opener.assert_not_called()
@@ -52,6 +53,21 @@ class ReportingTests(unittest.TestCase):
                 self.assertEqual(json.loads(request.data), dict(id='a'*32, state=expected,
                     version=(desktop.ROOT / 'VERSION').read_text().strip(),
                     expires_at=123 if live else None, running=live))
+
+    def test_heartbeat_first_install_timestamp(self):
+        with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, APEX_LICENSE_HOME=home), \
+                patch('urllib.request.build_opener') as opener, \
+                patch.object(apex_license, 'windows_installation', return_value='a'*32):
+            stamp = Path(home) / 'license-start'
+            for raw in (None, 'bad', '0', '-1', '9999999999999', '1700000000', '\ufeff1700000000\n'):
+                if raw is not None:
+                    stamp.write_text(raw, encoding='utf8')
+                desktop.report('active', '1900000000', '1')
+                payload = json.loads(opener.return_value.open.call_args.args[0].data)
+                if raw and '1700000000' in raw:
+                    self.assertEqual(payload['installed_at'], 1700000000)
+                else:
+                    self.assertNotIn('installed_at', payload)
 
     def test_link_only_on_real_license_verification(self):
         with patch.object(apex_license, 'build_opener') as client, \

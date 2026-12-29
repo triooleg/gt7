@@ -74,6 +74,12 @@ class Licenses:
                     PRIMARY KEY(day,license_id)) WITHOUT ROWID;
             """)
             with db:
+                columns = {r[1] for r in db.execute("PRAGMA table_info(windows_installs)")}
+                if "installed_at" not in columns:
+                    db.execute("ALTER TABLE windows_installs ADD COLUMN installed_at INTEGER")
+                if "last_online" not in columns:
+                    db.execute("ALTER TABLE windows_installs ADD COLUMN last_online INTEGER")
+                    db.execute("UPDATE windows_installs SET last_online=seen WHERE running=1 AND seen>0")
                 db.execute("INSERT OR IGNORE INTO stats_since VALUES(1,?)", (int(time.time()),))
 
     def issue(self, days, label):
@@ -162,7 +168,7 @@ class Licenses:
                     checks24=checks, confirmed24=confirmed, active=active, days=days)
 
     def windows_ping(self, data):
-        if set(data) != {"id", "version", "state", "running", "expires_at"}:
+        if set(data) - {"installed_at"} != {"id", "version", "state", "running", "expires_at"}:
             raise web.HTTPBadRequest()
         key, version, state, running, expires = (data[k] for k in ("id","version","state","running","expires_at"))
         now = int(time.time())
@@ -172,14 +178,55 @@ class Licenses:
                 or type(running) is not bool
                 or (expires is not None and (type(expires) is not int or not 0 <= expires <= 253402300799))):
             raise web.HTTPBadRequest()
+        installed = data.get("installed_at")
+        if installed is not None and (type(installed) is not int or not 0 < installed <= now + 60):
+            installed = None  # Ignore an invalid clock without losing server status.
         trial = min(expires, now + 30 * DAY) if state == "trial" and expires else None
         with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute("""INSERT INTO windows_installs(profile,first_seen,seen,version,running,state,trial_end)
-                          VALUES(?,?,?,?,?,?,?)
+            db.execute("""INSERT INTO windows_installs(profile,first_seen,seen,version,running,state,trial_end,installed_at,last_online)
+                          VALUES(?,?,?,?,?,?,?,?,?)
                           ON CONFLICT(profile) DO UPDATE SET
                           seen=excluded.seen,version=excluded.version,running=excluded.running,
-                          state=excluded.state,trial_end=excluded.trial_end""",
-                       (digest(key), now, now, version, running, state, trial))
+                          state=excluded.state,trial_end=excluded.trial_end,
+                          installed_at=COALESCE(windows_installs.installed_at,excluded.installed_at),
+                          last_online=COALESCE(excluded.last_online,windows_installs.last_online)""",
+                       (digest(key), now, now, version, running, state, trial, installed, now if running else None))
+
+    def windows_page(self, page):
+        size = 20
+        now = int(time.time())
+        with closing(sqlite3.connect(self.path)) as db:
+            db.row_factory = sqlite3.Row
+            db.execute("BEGIN")
+            total = db.execute("SELECT count(*) FROM windows_installs").fetchone()[0]
+            page = min(page, max(0, (total - 1) // size))
+            rows = db.execute("""SELECT w.profile,w.first_seen,w.installed_at,w.last_online,
+                    w.version,w.running,w.seen,w.state,w.trial_end,l.expires_at,l.revoked
+                FROM windows_installs w LEFT JOIN licenses l ON l.id=w.license_id
+                ORDER BY w.first_seen DESC,w.rowid DESC LIMIT ? OFFSET ?""", (size,page*size))
+            items = []
+            for row in rows:
+                expiry = row["expires_at"]
+                if expiry and not row["revoked"] and expiry > now:
+                    status = "licensed"
+                elif row["state"] == "trial" and row["trial_end"]:
+                    expiry = row["trial_end"]
+                    status = "trial" if expiry > now else "expired"
+                elif row["revoked"] is not None:
+                    status, expiry = "revoked", None
+                elif expiry or row["state"] == "expired":
+                    status = "expired"
+                else:
+                    status = "unknown"
+                days = max(0, (expiry - now + DAY - 1) // DAY) if expiry else (
+                    0 if status in ("expired", "revoked") else None)
+                items.append(dict(
+                    ref=hashlib.sha256(row["profile"]).hexdigest()[:10].upper(),
+                    installed_at=row["installed_at"], first_seen=row["first_seen"],
+                    last_online=row["last_online"], version=row["version"],
+                    online=bool(row["running"] and row["seen"] > now-180),
+                    status=status, expires_at=expiry, days=days))
+        return dict(items=items, page=page, total=total, pages=(total + size - 1)//size)
 
     def windows_report(self):
         now = int(time.time())
@@ -580,6 +627,12 @@ def applications(data):
         result = await asyncio.to_thread(db.issue, data.get("days"), data.get("label", ""))
         return web.json_response(result, status=201)
 
+    async def servers(request):
+        page = request.query.get("page", "0")
+        if not re.fullmatch("[0-9]{1,8}", page):
+            raise web.HTTPBadRequest()
+        return web.json_response(await asyncio.to_thread(db.windows_page, int(page)))
+
     async def listing(request):
         page = request.query.get("page", "0")
         if not re.fullmatch("[0-9]{1,8}", page):
@@ -599,7 +652,7 @@ def applications(data):
     admin = web.Application(client_max_size=2048, middlewares=[no_cache, auth])
     admin.add_routes([web.get("/", index), web.post("/api/login", login), web.post("/api/credentials", credentials),
                       web.post("/api/logout", logout), web.post("/api/licenses", issue),
-                      web.get("/api/analytics", analytics), web.get("/api/licenses", listing),
+                      web.get("/api/windows", servers), web.get("/api/analytics", analytics), web.get("/api/licenses", listing),
                       web.post(r"/api/licenses/{id:[0-9]{1,18}}/revoke", revoke)])
     return public, admin
 
