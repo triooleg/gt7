@@ -38,6 +38,7 @@ code{overflow-wrap:anywhere;color:#d6e2ff}footer{padding:18px 0 45px}footer a{di
 #locale{display:inline-flex;align-items:center;justify-content:center;min-width:42px;min-height:36px;padding:0 8px;color:#c2ff40;background:#19212a;border:1px solid #46505a;border-radius:10px;font:700 13px Arial,sans-serif;text-decoration:none}
 #locale:hover,#locale:focus-visible{background:#c2ff40;color:#10141a}
 @media(max-width:490px){header>div,.brand{gap:6px}header a{font-size:12px}.brand{font-size:15px}.brand img{width:27px;height:27px}}
+.trafficChoice{display:block;font:14px/1.55 Arial;color:#b7c6d7;max-width:850px;margin:14px auto 28px;cursor:pointer}.trafficChoice input{accent-color:#bffc39;width:17px;height:17px;vertical-align:middle}
 </style></head><body>
 <header><div><a class="brand" href="/{{query}}"><img width="40" height="40" src="/icon-192.png" alt="">APEX <em>RADIO</em></a><a href="/{{query}}">{{discordHome}}</a><a id="locale" hreflang="{{switchLang}}" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchLabel}}" title="{{switchLabel}}">{{switchText}}</a></div></header>
 <main><div class="intro"><div class="hero">
@@ -141,6 +142,8 @@ docker compose ps engineer</pre>
 <details><summary>{{discordTheBotJoinedButI}}</summary><p>{{discordCheckTheBotVolumeAudio}}</p></details>
 <details><summary>{{discordWhereCanIReportA}}</summary><p>{{discordIn}} <a href="https://github.com/triooleg/gt7/issues">GitHub Issues</a> {{discordIncludeYourApexRadioVersion}}</p></details></section>
 </main><footer><a href="/{{query}}">Apex Radio</a><a href="https://docs.discord.com/developers/quick-start/getting-started">{{discordCreateABot}}</a><a href="https://support.discord.com/hc/en-us/articles/206346498-Where-can-I-find-my-User-Server-Message-ID">{{discordChannelId}}</a><a href="https://www.playstation.com/en-us/support/games/discord-voice-chat/">{{discordPlaystationSupport}}</a><a href="https://t.me/ApexRadioGT7">Telegram</a>{{discordGuide}}</footer>
+<label class="trafficChoice"><input id="tracking" type="checkbox"> {{trafficConsent}}</label>
+<script defer nonce="__NONCE__" src="/media/traffic.js"></script>
 <script nonce="__NONCE__">
 function keepSection(){document.getElementById('locale').hash=location.hash}
 keepSection();window.addEventListener('hashchange',keepSection);

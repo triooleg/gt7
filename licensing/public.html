@@ -112,6 +112,7 @@ body{overflow-x:clip}
 #start .audioShot{display:flex;align-items:center;gap:16px}#start .audioShot a{width:45%;max-width:210px;flex:none}
 #start .audioShot figcaption{margin:0}#start li{overflow-wrap:anywhere}
 @media(max-width:480px){#start .audioShot{display:block}#start .audioShot a{display:block;width:100%;margin:0 auto 12px}}
+.trafficChoice{display:block;font:14px/1.55 Arial;color:#b7c6d7;max-width:850px;margin:14px auto 28px;cursor:pointer}.trafficChoice input{accent-color:#bffc39;width:17px;height:17px;vertical-align:middle}
 </style></head>
 <body><main>
 <header><img src="/icon-192.png" width="50" height="50" alt=""><strong>APEX <em>RADIO</em></strong>
@@ -205,6 +206,8 @@ body{overflow-x:clip}
 <p>{{explanation}}</p>
 </div><footer><a class="download" href="https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe">{{download}}</a>
 <a href="https://github.com/triooleg/gt7/blob/main/{{readme}}">{{help}}</a><a href="https://t.me/ApexRadioGT7" target="_blank" rel="noopener noreferrer">Telegram · @ApexRadioGT7</a><a href="/chat" target="_blank" rel="noopener noreferrer">{{publicChatAndFeedback}}</a><a href="https://github.com/triooleg/gt7/releases/latest">{{release}}</a><span id="updated">{{frequency}}</span></footer>
+<label class="trafficChoice"><input id="tracking" type="checkbox"> {{trafficConsent}}</label>
+<script defer nonce="__NONCE__" src="/media/traffic.js"></script>
 <small>{{credits}} · <a href="https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/libritts_r/medium">Piper LibriTTS-R</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
 </main>
 <script nonce="__NONCE__">

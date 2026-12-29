@@ -274,6 +274,85 @@ async def no_cache(request, handler):
     return response
 
 
+class SiteTraffic:
+    """Daily counts in a separate file. Only active browsers stay in memory."""
+    def __init__(self, data):
+        self.path = data / "traffic.sqlite3"
+        self.active = {}
+        self.lock = asyncio.Lock()
+
+    def prune(self, now):
+        while self.active and (now - self.active[next(iter(self.active))][0] >= 60
+                               or len(self.active) > 5000):
+            del self.active[next(iter(self.active))]
+
+    def database(self, day):
+        db = sqlite3.connect(self.path, timeout=1)
+        try:
+            db.execute("""CREATE TABLE IF NOT EXISTS daily(
+                day INTEGER PRIMARY KEY, visitors INTEGER, home INTEGER, discord INTEGER,
+                uk INTEGER, en INTEGER, downloads INTEGER, telegram INTEGER)""")
+            db.execute("CREATE TABLE IF NOT EXISTS seen(day INTEGER, browser BLOB PRIMARY KEY)")
+            db.execute("CREATE INDEX IF NOT EXISTS seen_day ON seen(day)")
+            db.execute("DELETE FROM seen WHERE day < ?", (day,))
+            db.execute("DELETE FROM daily WHERE day < ?", (day - 6,))
+            return db
+        except Exception:
+            db.close()
+            raise
+
+    def record(self, day, key, page, lang, event):
+        view = event == "view"
+        with closing(self.database(day)) as db, db:
+            new = db.execute("INSERT OR IGNORE INTO seen VALUES(?,?)", (day, key)).rowcount
+            db.execute("""INSERT INTO daily VALUES(?,?,?,?,?,?,?,?)
+                ON CONFLICT(day) DO UPDATE SET visitors=visitors+excluded.visitors,
+                home=home+excluded.home, discord=discord+excluded.discord,
+                uk=uk+excluded.uk, en=en+excluded.en, downloads=downloads+excluded.downloads,
+                telegram=telegram+excluded.telegram""",
+                (day, new, view and page == "/", view and page == "/discord",
+                 view and lang == "uk", view and lang == "en",
+                 event == "download", event == "telegram"))
+
+    async def visit(self, value):
+        if set(value) != {"id", "page", "lang", "event"}:
+            raise web.HTTPBadRequest()
+        browser, page, lang, event = (value[k] for k in ("id", "page", "lang", "event"))
+        if (not isinstance(browser, str) or not re.fullmatch("[0-9a-f]{32}", browser)
+                or page not in ("/", "/discord") or lang not in ("uk", "en")
+                or event not in ("view", "pulse", "download", "telegram", "leave")):
+            raise web.HTTPBadRequest()
+        async with self.lock:
+            day = int(time.time() // DAY)
+            key = digest(f"{day}:{browser}")
+            self.prune(time.monotonic())
+            if event == "leave":
+                self.active.pop(key, None)
+                return
+            if event != "pulse" or key not in self.active:
+                await asyncio.to_thread(self.record, day, key, page, lang, event)
+            # Merge tabs and keep the most recently visible page.
+            self.active.pop(key, None)
+            self.active[key] = (time.monotonic(), page)
+            self.prune(time.monotonic())
+
+    def history(self, day):
+        with closing(self.database(day)) as db, db:
+            db.row_factory = sqlite3.Row
+            rows = {r["day"]: dict(r) for r in db.execute("SELECT * FROM daily")}
+        return [rows.get(i, dict(day=i, visitors=0, home=0, discord=0,
+                                 uk=0, en=0, downloads=0, telegram=0))
+                for i in range(day - 6, day + 1)]
+
+    async def report(self, request):
+        async with self.lock:
+            days = await asyncio.to_thread(self.history, int(time.time() // DAY))
+            self.prune(time.monotonic())
+            online = len(self.active)
+            home = sum(page == "/" for _, page in self.active.values())
+            return web.json_response(dict(online=online, home=home, discord=online-home, days=days))
+
+
 def applications(data):
     db = Licenses(data)
     account = AdminAccount(data, db.path)
@@ -281,6 +360,16 @@ def applications(data):
     sessions = {}
     login_limit = Limit(8)
     checks = Limit(600)
+    visits = Limit(3000)
+    traffic = SiteTraffic(data)
+
+    async def visit(request):
+        visits.take(request)
+        if request.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+            raise web.HTTPForbidden()
+        await traffic.visit(await body(request))
+        return web.Response(status=204)
+
     stats_lock = asyncio.Lock()
     cached_stats = None
     generation = 0
@@ -358,7 +447,7 @@ def applications(data):
 
     async def media(request):
         name = request.match_info["name"]
-        if name not in {"seaside.jpg", "discord-ps5.jpg", "remote.png", "discord.png", "pair.png",
+        if name not in {"traffic.js", "seaside.jpg", "discord-ps5.jpg", "remote.png", "discord.png", "pair.png",
                         "windows.png", "windows-en.png", "remote-en.png", "discord-en.png", "pair-en.png",
                         "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav",
                         "coach-en.wav", "engineer-en.wav", "spotter-en.wav"}:
@@ -447,11 +536,11 @@ def applications(data):
     public = web.Application(client_max_size=2048, middlewares=[no_cache])
     public.add_routes([web.get("/", landing), web.get("/discord", discord), web.get("/chat", chat),
                        web.get("/media/{name}", media), web.get("/icon-192.png", icon), web.get("/healthz", health),
-                       web.get("/v1/stats", stats), web.post("/v1/check", check)])
+                       web.post("/api/visit", visit), web.get("/v1/stats", stats), web.post("/v1/check", check)])
     admin = web.Application(client_max_size=2048, middlewares=[no_cache, auth])
     admin.add_routes([web.get("/", index), web.post("/api/login", login), web.post("/api/credentials", credentials),
                       web.post("/api/logout", logout), web.post("/api/licenses", issue),
-                      web.get("/api/licenses", listing),
+                      web.get("/api/analytics", traffic.report), web.get("/api/licenses", listing),
                       web.post(r"/api/licenses/{id:[0-9]{1,18}}/revoke", revoke)])
     return public, admin
 

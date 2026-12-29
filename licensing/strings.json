@@ -1330,5 +1330,65 @@
   "checkAudio": {
     "uk": "Для звуку на телефоні вимкни трансляцію в Discord, натисни «Увімкнути голос» і перевір гучність медіа та підключені навушники. Якщо приклад чути, але команд немає, увімкни тренера й проїдь повне коло без пауз на цьому авто та трасі.",
     "en": "For phone audio, turn off Discord streaming, tap “Enable voice” and check media volume and connected headphones. If the preview works but you hear no driving cues, enable Coach and complete an uninterrupted lap in this car on this track."
+  },
+  "trafficConsent": {
+    "uk": "Дозволити статистику сайту на цьому пристрої. Рахуємо перегляди й натискання за випадковим ідентифікатором браузера, який змінюється щодня. Враховуємо налаштування Do Not Track.",
+    "en": "Allow site analytics on this device. We count views and clicks using a random browser ID that changes daily. We respect Do Not Track."
+  },
+  "trafficUpdated": {
+    "uk": "Оновлено",
+    "en": "Updated"
+  },
+  "trafficUnavailable": {
+    "uk": "Дані недоступні. Повторимо за 15 с.",
+    "en": "Data unavailable. Retrying in 15 s."
+  },
+  "trafficTitle": {
+    "uk": "Відвідуваність сайту",
+    "en": "Website traffic"
+  },
+  "trafficLive": {
+    "uk": "Онлайн · 60 с",
+    "en": "Online · 60 s"
+  },
+  "trafficVisitors": {
+    "uk": "Відвідувачі за день",
+    "en": "Visitors today"
+  },
+  "trafficViews": {
+    "uk": "Перегляди за день",
+    "en": "Views today"
+  },
+  "trafficDownloads": {
+    "uk": "Натискання EXE за день",
+    "en": "EXE clicks today"
+  },
+  "trafficNow": {
+    "uk": "Онлайн за сторінками",
+    "en": "Online by page"
+  },
+  "trafficHome": {
+    "uk": "Головна",
+    "en": "Home"
+  },
+  "trafficToday": {
+    "uk": "Сьогодні (UTC)",
+    "en": "Today (UTC)"
+  },
+  "trafficWeek": {
+    "uk": "Статистика за 7 днів",
+    "en": "Last 7 days"
+  },
+  "trafficDate": {
+    "uk": "Дата",
+    "en": "Date"
+  },
+  "trafficBrowsers": {
+    "uk": "Відвідувачі",
+    "en": "Visitors"
+  },
+  "trafficHelp": {
+    "uk": "Онлайн — браузери з видимою сторінкою за останні 60 с. Оновлення кожні 15 с. Відвідувачі — окремі браузери за добу UTC. Головна й Discord — перегляди сторінок, UA й EN — мови переглядів. EXE й Telegram — натискання посилань, без підтвердження встановлення чи вступу. Враховано лише браузери з увімкненою статистикою.",
+    "en": "Online counts browsers with a visible page in the last 60 s. Refreshes every 15 s. Visitors are distinct browsers per UTC day. Home and Discord count page views, UA and EN show view languages. EXE and Telegram count link clicks, not confirmed installs or joins. Only browsers with analytics enabled are counted."
   }
 }

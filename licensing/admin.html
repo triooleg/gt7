@@ -59,6 +59,21 @@ nav{margin-top:18px}
 #locale{display:inline-flex;align-items:center;justify-content:center;min-width:42px;min-height:36px;padding:0 8px;color:#c2ff40;background:#19212a;border:1px solid #46505a;border-radius:10px;font:700 13px Arial,sans-serif;text-decoration:none}
 #locale:hover,#locale:focus-visible{background:#c2ff40;color:#10141a}
 
+#traffic{margin-bottom:22px;padding:clamp(12px,2vw,22px);border-radius:16px;border:1px solid var(--edge);background:linear-gradient(115deg,#19252b,#141c27)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+.metrics div{display:flex;flex-direction:column;justify-content:space-between;border-radius:12px;padding:12px;background:#0d141d;color:var(--muted);font-size:14px}
+.metrics output{display:block;color:white;font-size:clamp(23px,3vw,34px);font-weight:bold;overflow-wrap:anywhere}
+.metrics div:first-child output,#traffic p output{color:var(--lime)}
+#traffic output{font-variant-numeric:tabular-nums}
+#traffic details,#traffic summary{margin-bottom:0}
+.trafficScroll{overflow:auto;margin:12px 0}
+#traffic table{width:100%;border-collapse:collapse;font-size:14px;text-align:right}
+#traffic td,#traffic th{padding:8px;border-bottom:1px solid var(--edge)}
+#traffic th{color:var(--muted)}
+#traffic tr>:first-child{text-align:left;white-space:nowrap}
+#traffic meter{margin-left:8px;vertical-align:middle;width:72px}
+#traffic meter::-webkit-meter-optimum-value{background:var(--lime)}
+@media(max-width:680px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#traffic meter{display:none}}
 </style>
 </head>
 <body>
@@ -82,6 +97,23 @@ APEX <em>RADIO</em></div>
 <div id="notice" role="alert"></div>
 <section id="desk" hidden>
 <h1>{{adminLicenses}}</h1>
+<section id="traffic" aria-labelledby="trafficTitle">
+<div class="row"><h2 id="trafficTitle">{{trafficTitle}}</h2><small id="updatedAt"></small></div>
+<div class="metrics">
+<div><span>{{trafficLive}}</span><output id="online">—</output></div>
+<div><span>{{trafficVisitors}}</span><output id="uniqueToday">—</output></div>
+<div><span>{{trafficViews}}</span><output id="viewsToday">—</output></div>
+<div><span>{{trafficDownloads}}</span><output id="downloadToday">—</output></div>
+</div>
+<p>{{trafficNow}} · {{trafficHome}} <output id="homeNow">—</output> · Discord <output id="guideNow">—</output></p>
+<p>{{trafficToday}} · UA <output id="ukViews">—</output> · EN <output id="enViews">—</output> · Telegram <output id="telegramToday">—</output></p>
+<details id="trafficDetails"><summary>{{trafficWeek}}</summary>
+<div class="trafficScroll" tabindex="0"><table>
+<thead><tr><th>{{trafficDate}}</th><th>{{trafficBrowsers}}</th><th>{{trafficHome}}</th><th>Discord</th><th>EXE</th><th>Telegram</th></tr></thead>
+<tbody id="trafficRows"></tbody></table></div>
+<p>{{trafficHelp}}</p>
+</details>
+</section>
 <details id="security">
 <summary>{{adminChangeUsernameOrPassword}}</summary>
 <form id="credentials" method="post">
@@ -122,7 +154,52 @@ function clearCode(){
   $('code').textContent='';
   $('copy').textContent='{{adminCopy}}';
 }
+let visitTimer, pollGeneration=0;
+function stopTraffic(){
+  pollGeneration++;
+  clearTimeout(visitTimer);
+  $('trafficRows').replaceChildren();
+  $('trafficDetails').open=false;
+  document.querySelectorAll('#traffic output').forEach(el=>el.textContent='—');
+  $('updatedAt').textContent='';
+}
+async function refreshTraffic(){
+  clearTimeout(visitTimer);
+  if(!token||document.hidden)return;
+  const generation=++pollGeneration;
+  try{
+    const r=await api('analytics');
+    if(generation!==pollGeneration)return;
+    const today=r.days[r.days.length-1];
+    const totals={online:r.online,homeNow:r.home,guideNow:r.discord,uniqueToday:today.visitors,
+      viewsToday:today.home+today.discord,downloadToday:today.downloads,telegramToday:today.telegram,
+      ukViews:today.uk,enViews:today.en};
+    for(const [id,value] of Object.entries(totals))$(id).textContent=value;
+    const peak=Math.max(1,...r.days.map(d=>d.home+d.discord));
+    const rows=r.days.reverse().map(d=>{
+      const tr=document.createElement('tr');
+      const date=new Date(d.day*86400000).toISOString().slice(5,10).split('-').reverse().join('.');
+      for(const val of [date,d.visitors,d.home,d.discord,d.downloads,d.telegram]){
+        const cell=tr.insertCell();cell.textContent=val;
+      }
+      const bar=document.createElement('meter');bar.max=peak;bar.value=d.home+d.discord;
+      bar.setAttribute('aria-hidden','true');tr.cells[0].append(bar);
+      return tr;
+    });
+    $('trafficRows').replaceChildren(...rows);
+    $('updatedAt').textContent='{{trafficUpdated}} '+new Date().toLocaleTimeString();
+  }catch{
+    if(generation!==pollGeneration)return;
+    document.querySelectorAll('#traffic output').forEach(el=>el.textContent='—');
+    $('trafficRows').replaceChildren();
+    $('updatedAt').textContent='{{trafficUnavailable}}';
+  }finally{
+    if(generation===pollGeneration && token && !document.hidden)visitTimer=setTimeout(refreshTraffic,15000);
+  }
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshTraffic()});
 function exit(){
+  stopTraffic();
   revision++;clearTimeout(timer);token='';page=0;
   $('locale').hidden=$('login').hidden=false;
   $('desk').hidden=$('logout').hidden=true;
@@ -131,11 +208,13 @@ function exit(){
 }
 function notice(error){$('notice').textContent=error?.message||''}
 async function api(path,data){
-  const headers={};
+  const session=token,headers={};
   if(token)headers.Authorization='Bearer '+token;
   if(data)headers['Content-Type']='application/json';
   const request=await fetch('/api/'+path,{method:data?'POST':'GET',headers,
-    body:data?JSON.stringify(data):undefined,credentials:'omit',cache:'no-store'});
+    body:data?JSON.stringify(data):undefined,credentials:'omit',cache:'no-store',
+    signal:path==='analytics'?AbortSignal.timeout(10000):undefined});
+  if(session!==token && path==='analytics')throw Error('{{adminSessionExpiredSignInAgain}}');
   if(!request.ok){
     if(request.status===401){
       exit();
@@ -202,6 +281,7 @@ submit('login',async()=>{
   $('newUsername').value=username;
   timer=setTimeout(exit,1800000);
   $('locale').hidden=$('login').hidden=true;$('desk').hidden=$('logout').hidden=false;
+  refreshTraffic();
   await list();
 });
 submit('credentials',async()=>{

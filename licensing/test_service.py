@@ -75,6 +75,65 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("apex_lang", (await client.get(path + "?lang=unknown")).cookies)
         self.assertEqual((await self.admin.get("/api/licenses", headers={"Cookie": "apex_lang=en"})).status, 401)
 
+    async def test_private_traffic(self):
+        path = "/api/analytics"
+        self.assertEqual((await self.public.get(path)).status, 404)
+        self.assertEqual((await self.admin.get(path)).status, 401)
+        await self.login()
+        async def report():
+            response = await self.admin.get(path, headers=self.headers)
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            return await response.json()
+
+        event = dict(id=secrets.token_hex(16), page="/", lang="uk", event="view")
+        before = await (await self.public.get("/v1/stats")).json()
+        for change in ({}, {"event":"pulse"}, {"event":"download"}, {"event":"telegram"},
+                       {"page":"/discord", "lang":"en"}, {"id":secrets.token_hex(16)}):
+            self.assertEqual((await self.public.post("/api/visit", json=event | change)).status, 204)
+        result = await report()
+        self.assertEqual((result["online"], result["home"], result["discord"]), (2, 1, 1))
+        self.assertEqual(len(result["days"]), 7)
+        day = result["days"][-1]
+        self.assertEqual((day["visitors"], day["home"], day["discord"], day["uk"], day["en"]), (2,2,1,2,1))
+        self.assertEqual((day["downloads"], day["telegram"]), (1,1))
+        self.assertEqual((await self.public.post("/api/visit", json=event | {"event":"leave"})).status, 204)
+        self.assertEqual((await report())["online"], 1)
+        self.assertNotIn(event["id"], str(result))
+        self.assertNotIn(event["id"].encode(), (self.data / "traffic.sqlite3").read_bytes())
+        self.assertEqual(before, await (await self.public.get("/v1/stats")).json())
+        await self.admin.post("/api/logout", json={}, headers=self.headers)
+        self.assertEqual((await self.admin.get(path, headers=self.headers)).status, 401)
+
+    async def test_visit_validation(self):
+        path = "/api/visit"
+        event = dict(id=secrets.token_hex(16), page="/", lang="uk", event="view")
+        for invalid in [{"page":"/?secret"}, {"id":None}, {"event":"bad"}, {"lang":[]}, {"extra":True}]:
+            self.assertEqual((await self.public.post(path, json=event | invalid)).status, 400)
+        self.assertEqual((await self.public.post(path, data="{}")).status, 415)
+        self.assertEqual((await self.public.post(path, json={"id":"a"*3000})).status, 413)
+        self.assertEqual((await self.public.post(path, json=event,
+                         headers={"Sec-Fetch-Site":"cross-site"})).status, 403)
+        self.assertFalse((self.data / "traffic.sqlite3").exists())
+
+    async def test_traffic_expiry(self):
+        traffic = service.SiteTraffic(self.data)
+        event = dict(id=secrets.token_hex(16), page="/", lang="uk", event="view")
+        await traffic.visit(event)
+        latest = next(iter(traffic.active.values()))[0]
+        traffic.prune(latest+60)
+        self.assertFalse(traffic.active)
+        await traffic.visit(event | {"event":"pulse"})
+        restored = service.SiteTraffic(self.data)
+        day = int(time.time() // service.DAY)
+        counts = restored.history(day)[-1]
+        self.assertEqual((counts["home"],counts["visitors"]), (1,1))
+        self.assertFalse(restored.active)
+        self.assertEqual(restored.history(day+1)[-1]["home"], 0)
+        with closing(sqlite3.connect(restored.path)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM seen").fetchone()[0], 0)
+        self.assertEqual(sum(row["visitors"] for row in restored.history(day+7)), 0)
+
     async def test_connection_walkthrough(self):
         for language, suffix in (("uk", ""), ("en", "-en")):
             html = await (await self.public.get("/?lang=" + language)).text()
