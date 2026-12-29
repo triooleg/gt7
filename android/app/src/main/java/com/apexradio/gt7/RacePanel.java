@@ -1,0 +1,89 @@
+package com.apexradio.gt7;
+
+import android.content.MutableContextWrapper;
+import android.os.*;
+import android.util.Log;
+import android.view.ViewGroup;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+/** One local coach and Web Audio graph per foreground race service, never per window.
+ * Called on the UI thread only. A remote PC panel must never enter this holder. */
+final class RacePanel {
+    private final RaceService service;
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private WebView view;
+    private MutableContextWrapper context;
+    private PanelActivity owner;
+    private boolean foreground;
+    private long lastReport;
+    private int epoch;
+
+    RacePanel(RaceService service){this.service=service;}
+
+    boolean active(){return view!=null;}
+    WebView attach(PanelActivity activity){
+        if(owner!=null&&owner!=activity)owner.releaseLocal();
+        if(view==null){
+            context=new MutableContextWrapper(activity);
+            view=new WebView(context);
+            view.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT,false);
+        }
+        context.setBaseContext(activity);
+        owner=activity;
+        service.silenceBasic();
+        return view;
+    }
+
+    void visibility(PanelActivity activity,boolean visible){
+        if(owner!=activity||view==null||foreground==visible)return;
+        foreground=visible;
+        epoch++;
+        handler.removeCallbacks(tick);
+        if(visible){
+            view.evaluateJavascript("if(typeof resumePage==='function')resumePage()",null);
+        }else{
+            view.evaluateJavascript("if(!window.mobileBackgroundEnabled?.()&&typeof suspendPage==='function')suspendPage()",null);
+            handler.post(tick);
+        }
+    }
+    // Hidden web pages may have throttled JS timers. Never enqueue a second
+    // watchdog before the renderer has replied to the previous one.
+    private final Runnable tick=new Runnable(){
+        @Override public void run(){
+            if(view==null||foreground||service.closed)return;
+            int generation=epoch;
+            view.evaluateJavascript("window.mobileBackgroundTick?.()",result->{
+                if(generation!=epoch||service.closed||view==null||foreground)return;
+                long now=SystemClock.elapsedRealtime();
+                if(now-lastReport>=10000){
+                    lastReport=now;
+                    if(result!=null&&result.matches("\"[a-z]{1,16} [a-z]{1,16} [0-9]{1,12} [0-9]{1,12} [0-9]{1,12} [01]\""))
+                        Log.i("ApexBackground",result);
+                }
+                handler.postDelayed(this,1000);
+            });
+        }
+    };
+    void detach(PanelActivity activity){
+        if(owner!=activity)return;
+        visibility(activity,false);
+        owner=null;
+        if(view.getParent() instanceof ViewGroup)((ViewGroup)view.getParent()).removeView(view);
+        view.setWebChromeClient(null);
+        view.setDownloadListener(null);
+        view.setWebViewClient(new PanelActivity.RestrictedClient(PanelActivity.LOCAL));
+        context.setBaseContext(service.getApplicationContext());
+    }
+    void close(){
+        if(owner!=null)owner.releaseLocal();
+        epoch++;
+        handler.removeCallbacks(tick);
+        if(view!=null){
+            view.stopLoading();
+            view.destroy();
+            view=null;
+            context=null;
+        }
+    }
+}

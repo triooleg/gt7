@@ -16,7 +16,9 @@ Use the same personal Discord account to own the application and to join the voi
 
 Choose one server for your PS5 and run only one instance of the bot.
 
-**Android without a PC.** Install the [Android beta APK](https://github.com/triooleg/gt7/releases/download/v2.13.0/ApexRadio.apk) on an ARM phone. Stop its local server, select **Server → Discord · PS5** and run the offline audio test. **Opus + DAVE OK** verifies the audio engine. Save your bot token and voice channel ID, start the server and choose **Remote → This phone**. Keep the remote in the foreground with the screen unlocked for streaming and MP3 recording. We confirmed that prompts sent from a Redmi Note 10 Pro running Android 13 were audible in a PS5 Discord call.
+**Android without a PC.** Install the [Android beta APK](https://github.com/triooleg/gt7/releases/download/v2.14.0/ApexRadio.apk) on an ARM phone. Stop its local server, select **Server → Discord · PS5** and run the offline audio test. **Opus + DAVE OK** verifies the audio engine. Save your bot token and voice channel ID, start the server and choose **Remote → This phone**. Enable Coach, leave **Audio with screen locked** on and connect to Discord.
+
+**Test with the screen locked.** Once Discord shows **Live**, tap **Test in 12 s · lock the screen** before driving and lock the phone. Listen for the test phrase on PS5. You can also switch apps. Keep the server running until you finish. If the connection drops, check whether battery settings restrict Apex Radio in the background. We confirmed that prompts sent from a Redmi Note 10 Pro running Android 13 were audible in a PS5 Discord call.
 
 **Linux.** Follow the [Linux setup guide](Linux.md). The [bot and runner](../../discord-bot/README.md) run separately from the receiver. The optional [local control panel](../../linux-control/README.md) manages the receiver only. If you switch to a phone-hosted bot, stop the desktop bot as well.
 

@@ -27,7 +27,7 @@ import java.util.concurrent.Executors;
 
 /** Native host of the same panel used on desktop. The page never receives a native object or the PIN. */
 public final class PanelActivity extends Activity {
-    private static final String LOCAL="http://127.0.0.1:18789";
+    static final String LOCAL="http://127.0.0.1:18789";
     private static final int MIC=41, OPEN=42, SAVE=43;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService io=Executors.newSingleThreadExecutor();
@@ -35,6 +35,7 @@ public final class PanelActivity extends Activity {
     private volatile int generation;
     private String origin;
     private WebView panel;
+    private RacePanel session;
     private TextView status;
     private PermissionRequest microphone;
     private ValueCallback<Uri[]> chooser;
@@ -71,7 +72,12 @@ public final class PanelActivity extends Activity {
         super.onCreate(saved);
         en=getSharedPreferences("radio",0).getBoolean("en",false);
         local=!getIntent().hasExtra("remote");
-        if(local)getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if(local){
+            RaceService service=RaceService.live;
+            if(service==null||service.closed){finish();return;}
+            session=service.panel();
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
         origin=local?LOCAL:serverOrigin(getIntent().getStringExtra("remote"));
         if(origin==null){
             notice(t("Введи локальну IPv4-адресу та порт сервера","Enter a local IPv4 address and port"));
@@ -87,7 +93,8 @@ public final class PanelActivity extends Activity {
         ModeBar bar=new ModeBar(this,en,true,v->finish(),action("↻",t("Оновити","Reload"),v->connect()));
         status=bar.status;
         shell.addView(bar,-1,-2);
-        panel=new WebView(this);
+        boolean reuse=local&&session.active();
+        panel=local?session.attach(this):new WebView(this);
         shell.addView(panel,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(shell);
         panel.setBackgroundColor(0xff0b0f14);
@@ -98,12 +105,16 @@ public final class PanelActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setMediaPlaybackRequiresUserGesture(!local);
         CookieManager.getInstance().setAcceptThirdPartyCookies(panel,false);
         panel.setWebViewClient(new Client());
         panel.setWebChromeClient(new Chrome());
         panel.setDownloadListener((url,agent,disposition,mime,size)->download(url));
-        connect();
+        if(reuse&&origin.concat("/").equals(panel.getUrl()))showSource();
+        else connect();
+    }
+    private void showSource(){
+        status.setText(local?t("Пульт · сервер на цьому телефоні","Remote · server on this phone"):t("Пульт · ПК / Linux · ","Remote · PC / Linux · ")+origin);
     }
     private TextView action(String text,String label,View.OnClickListener click){
         TextView v=new TextView(this);v.setTextSize(23);v.setTextColor(0xffc0fc32);
@@ -185,15 +196,23 @@ public final class PanelActivity extends Activity {
         }finally{c.disconnect();}
     }
 
-    private final class Client extends WebViewClient {
+    static class RestrictedClient extends WebViewClient {
+        private final String allowed;
+        RestrictedClient(String allowed){this.allowed=allowed;}
+        private boolean allowed(Uri url){
+            return url!=null&&allowed.equals(url.getScheme()+"://"+url.getEncodedAuthority());
+        }
         @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest r){
-            return !same(r.getUrl());
+            return !allowed(r.getUrl());
         }
         @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest r){
             Uri url=r.getUrl();
-            if(same(url)||"blob".equals(url.getScheme())||"data".equals(url.getScheme()))return null;
+            if(allowed(url)||"blob".equals(url.getScheme())||"data".equals(url.getScheme()))return null;
             return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
         }
+    }
+    private final class Client extends RestrictedClient {
+        Client(){super(PanelActivity.this.origin);}
         @Override public void onReceivedSslError(WebView view,SslErrorHandler h,SslError error){
             h.cancel();
             status.setText(t("Сертифікат не підтверджено","Certificate not trusted"));
@@ -210,7 +229,7 @@ public final class PanelActivity extends Activity {
         }
         @Override public void onPageFinished(WebView view,String url){
             if(!same(Uri.parse(url))||!url.equals(view.getUrl()))return;
-            status.setText(local?t("Пульт · сервер на цьому телефоні","Remote · server on this phone"):t("Пульт · ПК / Linux · ","Remote · PC / Linux · ")+origin);
+            showSource();
             String lang=en?"en":"uk";
             view.evaluateJavascript("(()=>{const b=document.getElementById('installation');if(b)b.style.display='none';"
                     +"const p=document.getElementById('uiLanguage');if(p&&!localStorage.getItem('uiLanguage')){"
@@ -378,26 +397,35 @@ public final class PanelActivity extends Activity {
             ValueCallback<Uri[]> cb=chooser;chooser=null;cb.onReceiveValue(uri==null?null:new Uri[]{uri});
         }else super.onActivityResult(code,result,intent);
     }
-    private void visibility(boolean visible){
-        if(panel==null||!local)return;
-        RaceService.panelVisible=visible;
-        panel.evaluateJavascript(visible?"if(typeof resumePage==='function')resumePage()":
-                "if(typeof suspendPage==='function'){suspendPage();if(typeof radio!=='undefined')radio.stop()}",null);
-    }
+    private void visibility(boolean visible){if(session!=null)session.visibility(this,visible);}
     @Override protected void onResume(){
         super.onResume();resumed=true;
         if(panel!=null){panel.onResume();visibility(true);}
     }
     @Override protected void onPause(){
         resumed=false;
-        if(panel!=null){visibility(false);panel.onPause();CookieManager.getInstance().flush();}
+        if(panel!=null){
+            if(local)visibility(false);else panel.onPause();
+            CookieManager.getInstance().flush();
+        }
         super.onPause();
+    }
+    private void detachLocal(){
+        generation++;
+        finishMic(false);
+        session.detach(this);
+        panel=null;session=null;
+    }
+    void releaseLocal(){
+        detachLocal();
+        finish();
     }
     @Override protected void onDestroy(){
         generation++;
         finishMic(false);
         if(chooser!=null)chooser.onReceiveValue(null);
         if(blobPort!=null)blobPort.close();
+        if(session!=null)detachLocal();
         if(panel!=null){
             panel.stopLoading();
             ((ViewGroup)panel.getParent()).removeView(panel);

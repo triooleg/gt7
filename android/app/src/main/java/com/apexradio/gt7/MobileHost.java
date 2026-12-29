@@ -61,11 +61,17 @@ public final class MobileHost {
     }
     public String speak(String lang,String text){return closed?"":speech.speak(lang,text);}
     public String license(String code)throws Exception{return license.panel(code,en);}
-    public synchronized String relay()throws Exception{
-        if(closed)return "{}";
-        return BotService.launch(service);
+    private BotService.Link bot;
+    public String relay()throws Exception{
+        BotService.Link link;
+        synchronized(this){
+            if(closed||bot!=null)return "{}";
+            bot=link=new BotService.Link(service);
+        }
+        // Never hold the shutdown lock while waiting for the Node handshake.
+        return BotService.launch(link);
     }
-    public synchronized void stopRelay(){service.stopService(new Intent(service,BotService.class));}
+    public synchronized void stopRelay(){if(bot!=null){bot.close();bot=null;}}
     private static JSONArray wheelData(float[] array)throws JSONException{
         JSONArray res=new JSONArray();
         for(float f:array)res.put(Float.isFinite(f)?(Object)f:JSONObject.NULL);

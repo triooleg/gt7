@@ -123,7 +123,10 @@ public final class MainActivity extends Activity {
         LinearLayout info=box(page,false);
         plan=text(info,license.summary(en),15,WHITE);
         activate=btn(info,t("Ввести код ліцензії","Enter license code"),v->activate());
-        text(page,"APEX RADIO    /    ANDROID   2.13.0   ·   BETA",12,GREY);
+        String version="";
+        try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
+        catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
+        text(page,"APEX RADIO    /    ANDROID   "+version+"   ·   BETA",12,GREY);
         new Thread(()->license.check(null)).start();
     }
     private void updateLead(){

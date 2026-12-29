@@ -10,13 +10,13 @@
 
 | Платформа | Завантажити | Як запустити |
 |---|---|---|
-| **Android 8+** · сервер і пульт на телефоні | **[APK 2.13.0 · бета](https://github.com/triooleg/gt7/releases/download/v2.13.0/ApexRadio.apk)** | [Налаштувати без ПК](android/README.md) |
+| **Android 8+** · сервер і пульт на телефоні | **[APK 2.14.0 · бета](https://github.com/triooleg/gt7/releases/download/v2.14.0/ApexRadio.apk)** | [Налаштувати без ПК](android/README.md) |
 | **Windows 10 / 11 x64** · без Docker і WSL | **[Стабільний EXE](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe)** | [Інструкція зі скриншотами](docs/uk/Windows-Native.md) |
 | **Linux** · Ubuntu 24.04 та Docker | **[ZIP із майстром встановлення](https://github.com/triooleg/gt7/archive/refs/heads/main.zip)** | [Встановлення](docs/uk/Linux.md) · [Керування сервером](linux-control/README.md) |
 
 **Одна PS5 — один активний приймач.** Підключіть обидва пристрої до однієї домашньої мережі. Для гри без ПК в APK натисніть **Сервер → Запустити сервер**, потім **Пульт → Цей телефон**. Якщо вже працює сервер Windows чи Linux, виберіть **Пульт → ПК / Linux**. Історія зберігається на вибраному сервері.
 
-**Голос на PS5.** На Redmi Note 10 Pro з Android 13 перевірили передачу підказок через Discord і почули їх на консолі. Коли сервер працює на Android, залишайте пульт відкритим для Discord і запису MP3. Якщо заблокувати екран, працюватиме лише спрощений локальний тренер. [Налаштування Discord на Android](android/README.md#пульт-і-discord).
+**Голос на PS5.** На Redmi Note 10 Pro з Android 13 перевірили передачу підказок через Discord і почули їх на консолі. На телефоні запустіть сервер, увімкніть тренера й «Звук під час блокування екрана». Коли Discord покаже «В ефірі», можна згорнути застосунок або заблокувати екран. Перед стартом перевірте голос із затримкою 12 с. [Налаштування Discord на Android](android/README.md#пульт-і-discord).
 
 **Керування Linux.** Окрема локальна панель на порту 8793 дає змогу запустити або зупинити приймач, переглянути кількість заїздів і кіл, навантаження та вільне місце. Після зупинки приймача панель залишається доступною.
 
@@ -45,7 +45,7 @@
 
 На Windows 10 перевірено встановлення в окрему папку. Windows 11 ще потребує перевірки. Для Ubuntu всередині Windows доступний [альтернативний запуск через WSL 2 або віртуальну машину](docs/uk/Windows.md).
 
-[Перевірка EXE](docs/Windows-QA.md) · [Перевірка Ubuntu](docs/uk/Local-QA.md) · [Випуск Windows і SHA-256](https://github.com/triooleg/gt7/releases/latest) · [Випуск Android і SHA-256](https://github.com/triooleg/gt7/releases/tag/v2.13.0)
+[Перевірка EXE](docs/Windows-QA.md) · [Перевірка Ubuntu](docs/uk/Local-QA.md) · [Випуск Windows і SHA-256](https://github.com/triooleg/gt7/releases/latest) · [Випуск Android і SHA-256](https://github.com/triooleg/gt7/releases/tag/v2.14.0)
 
 ## Що показує панель
 

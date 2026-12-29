@@ -396,8 +396,8 @@
     "en": "Want voice cues alongside GT7 audio? Set up a bot on your chosen Apex Radio server, join its voice channel on PS5 and adjust the game and chat balance on the console."
   },
   "phone": {
-    "uk": "На Windows і Linux звук передає комп’ютер. На Android у режимі «Цей телефон» залиш пульт відкритим, а екран увімкненим. Без Discord слухай підказки на телефоні або в навушниках.",
-    "en": "On Windows or Linux the computer streams the audio. On Android in This phone mode, keep the remote visible and the screen on. Without Discord, listen on your phone or through headphones."
+    "uk": "На Windows і Linux звук передає комп’ютер. На Android у режимі «Цей телефон» можна згорнути застосунок або заблокувати екран, якщо ввімкнено «Звук під час блокування екрана». Без Discord слухай підказки на телефоні або в навушниках.",
+    "en": "On Windows or Linux the computer streams the audio. On Android in This phone mode, leave “Audio with screen locked” on to switch apps or lock the screen. Without Discord, listen on your phone or through headphones."
   },
   "discordLink": {
     "uk": "Як підключити Discord",
@@ -1676,12 +1676,12 @@
     "en": "Tap Remote. It connects automatically while the phone server is running. Enable Coach and check that speed and pedals update. For each new car or track, complete a lap without pausing."
   },
   "androidKeep": {
-    "uk": "Залиш пульт на екрані",
-    "en": "Keep the remote on screen"
+    "uk": "Перевір голос із заблокованим екраном",
+    "en": "Test audio with the screen locked"
   },
   "androidKeepInfo": {
-    "uk": "Для Discord і запису MP3 тримай пульт відкритим. У фоні працює спрощений локальний тренер з окремими еталонами. Після заїзду відкрий «Сервер» → «Зупинити сервер».",
-    "en": "Keep the remote open for Discord and MP3 recording. In the background a simpler local coach uses its own reference laps. After your session, tap Server → Stop server."
+    "uk": "Залиш увімкненим «Звук під час блокування екрана». Коли Discord покаже «В ефірі», до початку руху натисни «Перевірити через 12 с · заблокуй екран» і заблокуй телефон. Послухай тестову фразу на PS5. Сервер і тренер працюють і тоді, коли застосунок згорнуто. Після заїзду натисни «Сервер» → «Зупинити сервер».",
+    "en": "Leave “Audio with screen locked” on. When Discord shows “Live”, tap “Test in 12 s · lock the screen” before driving and lock the phone. Listen for the test phrase on PS5. The server and coach also keep running when you switch apps. After driving, tap Server → Stop server."
   },
   "dcAndroid": {
     "uk": "Android · сервер на телефоні",
@@ -1696,24 +1696,24 @@
     "en": "After you see “Opus + DAVE OK”, paste the bot token in the first field and the voice channel ID from step 1 in the second. Tap Save. The offline test does not connect the bot to your channel."
   },
   "dcEnable": {
-    "uk": "Натисни «Запустити сервер», потім «Пульт». Приєднайся до каналу на PS5 за кроком 5. У пульті ввімкни Discord і перевір звук за кроком 6. Залиш пульт на екрані.",
-    "en": "Tap Start server, then Remote. Join the channel on PS5 in step 5. Enable Discord and check audio in step 6. Keep the remote on screen."
+    "uk": "Натисни «Запустити сервер», потім «Пульт». Увімкни тренера й залиш увімкненим «Звук під час блокування екрана». Приєднайся до каналу на PS5 за кроком 5. У пульті ввімкни Discord і перевір звук за кроком 6.",
+    "en": "Tap Start server, then Remote. Enable Coach and leave “Audio with screen locked” on. Join the channel on PS5 in step 5. Enable Discord and check audio in step 6."
   },
   "dcRemote": {
     "uk": "Якщо вибрано «ПК / Linux», налаштовуй бота на комп’ютері. На телефоні токен вводити не потрібно.",
     "en": "If you selected PC / Linux, set up the bot on the computer. You do not need to enter its token on the phone."
   },
   "dcLocked": {
-    "uk": "На Android голос зникає після блокування екрана",
-    "en": "Android audio stops when the screen locks"
+    "uk": "Що робити, якщо голос зникає після блокування екрана?",
+    "en": "What if audio stops when I lock my phone?"
   },
   "dcKeepOpen": {
-    "uk": "Коли сервер працює на телефоні, блокування екрана, згортання застосунку або перехід на вкладку «Сервер» зупиняє передачу. Повернись у «Пульт», знову ввімкни Discord і залиш пульт відкритим. Для передачі без активного екрана телефона запусти сервер на Windows або Linux.",
-    "en": "When the server runs on the phone, locking the screen, minimising the app or switching to Server stops streaming. Return to Remote, re-enable Discord and keep the remote visible. For streaming with the phone screen off, run the server on Windows or Linux."
+    "uk": "Перевір, чи працює сервер на телефоні, чи ввімкнено «Звук під час блокування екрана» та чи показує Discord «В ефірі». Якщо Android обмежує фонову роботу Apex Radio, перевір налаштування батареї. Під час заїзду застосунок можна згорнути. Зупини сервер після фінішу.",
+    "en": "Check that the phone server is running, “Audio with screen locked” is on and Discord shows “Live”. Check your battery settings for background restrictions on Apex Radio. You can switch apps during a race. Stop the server after you finish."
   },
   "dcTestAndroid": {
-    "uk": "На Android вибери «Перевірити голос до старту».",
-    "en": "On Android, choose “Test voice before driving”."
+    "uk": "На Android вибери «Перевірити голос до старту». Щоб перевірити фоновий звук, до початку руху натисни «Перевірити через 12 с · заблокуй екран» і заблокуй телефон.",
+    "en": "On Android, choose “Test voice before driving”. For a background test, tap “Test in 12 s · lock the screen” while stationary and lock your phone."
   },
   "dcVoiceLive": {
     "uk": "Перевір, чи бот з’явився в каналі. Пульт має показати, що звук передається в Discord.",

@@ -1,5 +1,9 @@
 # Карта проекта Homecat 80
 
+## 2.14.0 · Фоновая работа Android
+
+RaceService удерживает локальную сессию RacePanel.java между окнами и привязку процесса BotService через MobileHost. В android/discord/mobile-panel.js находятся восстановление канала, фоновая диагностика и отложенная проверка звука. Проверки выполняются командой node --test android/discord/background.test.cjs android/discord/test.cjs. Счётчики ApexBackground показывают стадию подключения, состояние Web Audio, полученные кадры, отправленные блоки PCM, блоки со звуком и признак активного тренера. Они не измеряют задержку воспроизведения на консоли.
+
 ## 2.13.0 · Навигация Android и доступ к панели Linux
 
 В Android общий компонент ModeBar.java встроен в MainActivity и PanelActivity вне области прокрутки. В linux-control/control.py метод Access.change_password меняет пароль через POST /api/password. Тесты смены и отзыва сессий находятся в linux-control/test_control.py.

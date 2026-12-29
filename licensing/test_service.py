@@ -52,7 +52,10 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             page = await (await self.public.get("/?lang=" + lang)).text()
             for anchor in ("android", "platforms"):
                 self.assertIn(f'id="{anchor}"', page)
-            self.assertIn("/releases/download/v2.13.0/ApexRadio.apk", page)
+            self.assertEqual(page.count("/releases/download/v2.14.0/ApexRadio.apk"), 2)
+            self.assertIn("APK · 2.14.0 BETA", page)
+            lock_setting = "Звук під час блокування екрана" if lang == "uk" else "Audio with screen locked"
+            self.assertIn(lock_setting, page)
             for platform in ("android", "windows", "linux"):
                 url = f"/media/platform-{platform}.webp"
                 self.assertIn(url, page)
@@ -62,6 +65,8 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await response.read())[8:12], b"WEBP")
             guide = await (await self.public.get("/discord?lang=" + lang)).text()
             self.assertIn('id="android"', guide)
+            self.assertIn(lock_setting, guide)
+            self.assertIn("Перевірити через 12 с" if lang == "uk" else "Test in 12 s", guide)
         self.assertEqual((await self.public.get("/media/platform-unknown.webp")).status, 404)
 
     async def test_english_pages_and_saved_preference(self):

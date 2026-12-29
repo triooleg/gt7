@@ -1,6 +1,6 @@
-# Apex Radio для Android · 2.13.0 beta
+# Apex Radio для Android · 2.14.0 beta
 
-[Завантажити APK](https://github.com/triooleg/gt7/releases/download/v2.13.0/ApexRadio.apk) · [English](#english) · [По-русски](#запуск-на-телефоне) · [Сайт](https://ap-radio.yoleotard.com/)
+[Завантажити APK](https://github.com/triooleg/gt7/releases/download/v2.14.0/ApexRadio.apk) · [English](#english) · [По-русски](#запуск-на-телефоне) · [Сайт](https://ap-radio.yoleotard.com/)
 
 Телефон сам приймає телеметрію GT7 з PS5, зберігає еталони, розраховує підказки й відтворює їх через свій аудіовихід. Потрібен Android 8 або новіший. На Redmi Note 10 Pro з Android 13 перевірили передачу через Discord і почули підказки на PS5. [Як створити бота та приєднатися до каналу на PS5](https://ap-radio.yoleotard.com/discord).
 
@@ -17,29 +17,34 @@
 
 ## Пульт і Discord
 
-Угорі завжди видно «Сервер» і «Пульт». Активну вкладку позначено галочкою та кольором. Натисни «Пульт» і вибери «Цей телефон» або «ПК / Linux». Повернення на вкладку «Сервер» не вимикає приймач, але припиняє передавання голосу з пульта в Discord. Власний сервер підключається автоматично. У меню є налаштування звуку, тренера та заїзду, стратегії, історія кіл і запис радіо. Залиш пульт на екрані. Під час блокування працює спрощений фоновий тренер зі своїми еталонами. Пульт веде окрему історію.
+Угорі завжди видно «Сервер» і «Пульт». Активну вкладку позначено галочкою та кольором. Натисни «Пульт» і вибери «Цей телефон» або «ПК / Linux». Власний сервер підключається автоматично. У меню є налаштування звуку, тренера та заїзду, стратегії, історія кіл і запис радіо. Пульт веде окрему історію.
 
 **З ПК** залиш сервер на Windows або Linux увімкненим, зупини локальний сервер телефона. Натисни «Пульт ПК / Linux», введи адресу з вікна сервера і код прив’язки. Використовуй довірену домашню мережу. Для HTTPS потрібен довірений сертифікат. Дані й бот залишаться на ПК.
 
 **Discord на телефоні** потребує ARM, сучасного Android System WebView та власного бота. Не запускай дві копії одного бота. Зупини локальний сервер, відкрий «Discord · PS5», перевір аудіомодуль офлайн. Введи токен бота й ID голосового каналу, збережи. Приєднайся до каналу на PS5 з облікового запису власника бота. Запусти сервер, відкрий пульт, у налаштуваннях звуку підключи Discord та перевір голос до старту. Токен зберігається зашифрованим. Не надсилай його в чат.
 
-У разі втрати Discord звук повертається на телефон. Блокування екрана або згортання пульта зупиняє трансляцію. Запис MP3 вимкнено за замовчуванням. Увімкни його перед заїздом, після фінішу відкрий історію. Запис містить голос помічника без звуку гри. Складні фрази потребують офлайн-синтезу Android. Тембр може відрізнятися від коротких команд.
+**Голос із заблокованим екраном.** У режимі «Цей телефон» увімкни тренера й перевір, що в налаштуваннях звуку ввімкнено «Звук під час блокування екрана». Ця опція активна за замовчуванням. Коли Discord покаже «В ефірі», до початку руху натисни «Перевірити через 12 с · заблокуй екран» і заблокуй телефон. На PS5 має прозвучати тестова фраза. Можна й просто згорнути застосунок. Залиш сервер увімкненим до кінця заїзду.
+
+У разі втрати Discord звук повертається на телефон. Запис MP3 вимкнено за замовчуванням. Увімкни його перед заїздом, після фінішу відкрий історію. Запис містить голос помічника без звуку гри. Складні фрази потребують офлайн-синтезу Android. Тембр може відрізнятися від коротких команд.
 
 ## English
 
-[Download Android beta](https://github.com/triooleg/gt7/releases/download/v2.13.0/ApexRadio.apk). Install on Android 8+, stop the other receiver and use the same network as your PS5. Choose EN at the top for English controls and select the voice language separately. Leave IP blank for automatic discovery, or enter the local PS5 IPv4 address. Start the server, allow notifications, test sound before driving, cross the start line and complete a full uninterrupted lap. Increase cue lead if your headphones introduce latency. Stop from the app or notification after driving.
+[Download Android beta](https://github.com/triooleg/gt7/releases/download/v2.14.0/ApexRadio.apk). Install on Android 8+, stop the other receiver and use the same network as your PS5. Choose EN at the top for English controls and select the voice language separately. Leave IP blank for automatic discovery, or enter the local PS5 IPv4 address. Start the server, allow notifications, test sound before driving, cross the start line and complete a full uninterrupted lap. Increase cue lead if your headphones introduce latency. Stop from the app or notification after driving.
 
-Use the pinned Server and Remote tabs. The green check marks the current view. Choose Remote → This phone for local coaching or leave the desktop server running and use **PC / Linux remote** with its URL and pairing code. For local Discord on ARM, stop other copies of the bot, run the offline test under **Discord · PS5** with the server stopped, save your bot token and voice channel ID, join the channel as the owner on PS5, then start the server and enable Discord in the panel. Keep the panel visible for Discord and MP3 recording. In the background only the simpler local coach remains. Dynamic speech uses Android offline voices. History is local to the selected server. The 30-day trial and manual licence are separate from Windows.
+Use the pinned Server and Remote tabs. The green check marks the current view. Choose Remote → This phone for local coaching or leave the desktop server running and use **PC / Linux remote** with its URL and pairing code. For local Discord on ARM, stop other copies of the bot, run the offline test under **Discord · PS5** with the server stopped, save your bot token and voice channel ID, join the channel as the owner on PS5, then start the server and enable Discord in the panel. Dynamic speech uses Android offline voices. History is local to the selected server. The 30-day trial and manual licence are separate from Windows.
+
+**With the screen locked.** Enable Coach and leave **Audio with screen locked** on (the default). When Discord shows **Live**, tap **Test in 12 s · lock the screen** before driving and lock the phone. Listen for the test phrase on PS5. You can also switch apps while driving. Keep the phone server running. If the phone drops the connection, check the background battery restrictions for Apex Radio.
 
 We tested a live Discord call from a Redmi Note 10 Pro running Android 13 and confirmed that the prompts were audible on PS5. [Create a bot and connect your console](../docs/en/Discord.md).
 
 ## Запуск на телефоне
 
-1. Установите [APK 2.13.0](https://github.com/triooleg/gt7/releases/download/v2.13.0/ApexRadio.apk) на Android 8 или новее. Обновляйте поверх официальной версии для сохранения данных. Подключите телефон и PS5 к одной домашней сети.
+1. Установите [APK 2.14.0](https://github.com/triooleg/gt7/releases/download/v2.14.0/ApexRadio.apk) на Android 8 или новее. Обновляйте поверх официальной версии для сохранения данных. Подключите телефон и PS5 к одной домашней сети.
 2. Если сервер будет работать на телефоне, остановите другие приёмники для этой консоли. Включите PS5, запустите GT7, оставьте IP пустым и нажмите **Сервер → Запустити сервер**. Если поиск не удался, остановите сервер и укажите локальный IP консоли.
 3. Откройте **Пульт → Цей телефон**. Выберите язык, проверьте голос и включите тренера. Проедьте чистый круг. Для динамических фраз установите офлайн-голос Android. Первые 30 дней код активации не нужен.
 4. Если сервер уже работает на другом устройстве, оставьте сервер телефона выключенным. Выберите **Пульт → ПК / Linux**, введите адрес пульта и код привязки с ПК или минисервера. Данные и бот останутся на этом устройстве.
-5. Для [Discord на PS5](../docs/Discord-Setup.ru.md) нужен ARM-телефон. Перед настройкой остановите локальный сервер, откройте **Discord · PS5** и проверьте аудиомодуль. После настройки бота запустите сервер. Для Discord и записи MP3 оставьте пульт открытым и экран разблокированным. При сворачивании приложения остаётся упрощённый локальный тренер.
+5. Для [Discord на PS5](../docs/Discord-Setup.ru.md) нужен ARM-телефон. Перед настройкой остановите локальный сервер, откройте **Discord · PS5** и проверьте аудиомодуль. После настройки бота запустите сервер. Войдите в голосовой канал на PS5, включите Discord в пульте.
+6. В настройках звука проверьте, что включён **Звук при блокировке экрана**. По умолчанию он включён. Дождитесь статуса **В эфире**, до начала движения нажмите **Проверить через 12 с · заблокируй экран** и заблокируйте телефон. На PS5 должна прозвучать тестовая фраза. Можно также свернуть приложение. До конца заезда оставьте сервер включённым. Если связь пропадает, проверьте ограничения фоновой работы Apex Radio в настройках батареи.
 
 Проверили передачу команд с Redmi Note 10 Pro на Android 13. В голосовом канале Discord на PS5 подсказки слышны.
 

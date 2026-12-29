@@ -870,6 +870,7 @@ function connect(){
   if(m.type!=='event'){
    // Hidden tabs may throttle timers. Keep the clock fresh on live packets.
    if(document.hidden&&performance.now()-lastPing>=2000)ping();
+   if(window.apexAndroid)window.mobileReceived=m.stats?.received||0;
    frame(m);return
   }
   m.receivedAt=performance.now();
@@ -936,7 +937,7 @@ function suspendPage(){
 function resumePage(){
  sleeping=false;if(!$('live').hidden)returnToRace();
 }
-document.addEventListener('freeze',suspendPage);
+document.addEventListener('freeze',()=>{if(!window.mobileBackgroundEnabled?.())suspendPage()});
 document.addEventListener('resume',resumePage);
 window.addEventListener('pagehide',()=>{suspendPage();radio.stop()});
 window.addEventListener('pageshow',e=>{if(e.persisted)resumePage()});

@@ -18,6 +18,7 @@
  <p id="mobileStatus" role="status"></p>
  <button type="button" id="mobileConnect"></button>
  <button type="button" id="mobileTest" hidden></button>
+ <button type="button" id="mobileLockTest" hidden></button>
  <label for="mobileLead"><span id="mobileLeadTitle"></span><output id="mobileMs" for="mobileLead"></output></label>
  <input type="range" min="0" max="450" step="10" id="mobileLead" style="width:100%;accent-color:var(--lime)">
  <div class="discordSteps">
@@ -40,6 +41,8 @@
  auto.checked=get('auto')!=='off';
  let adjust=RadioRoad.sync(+lead.value);
  let socket=null,stage='off',attempt=0,deadline=0,tap=null,source=null,muted=false,enabledAt=0;
+ let sent=0,voiced=0,testAt=0,retryAt=0,failures=0,requested=false;
+ const lockTest=q('mobileLockTest');
  const prepared=new WeakMap();
  window.mobileDelay=0;
  const tr=(uk,en,ru)=>document.documentElement.lang==='en'?en:document.documentElement.lang==='ru'?ru:uk;
@@ -62,18 +65,19 @@
    audio:tr('Аудіо недоступне','Audio unavailable','Звук недоступен')
   };
   badge.textContent=' · '+labels[stage];
-  button.textContent=socket||stage==='connecting'?tr('На телефон','Use phone','На телефон'):tr('Увімкнути Discord','Enable Discord','Включить Discord');
-  button.style.background=socket||stage==='connecting'?'':'var(--lime)';
-  button.style.color=socket||stage==='connecting'?'':'#10150a';
+  button.textContent=requested?tr('На телефон','Use phone','На телефон'):tr('Увімкнути Discord','Enable Discord','Включить Discord');
+  button.style.background=requested?'':'var(--lime)';
+  button.style.color=requested?'':'#10150a';
   const active=stage==='live';
   test.hidden=!active;
+  lockTest.hidden=!active||!backgroundVoice.checked;
+  lockTest.textContent=testAt?tr('Скасувати перевірку','Cancel test','Отменить проверку'):
+   tr('Перевірити через 12 с · заблокуй екран','Test in 12 s · lock the screen','Проверить через 12 с · заблокируй экран');
   test.textContent=tr('Перевірити голос до старту','Test voice before driving','Проверить голос до старта');
   const setup=tr('На головному екрані відкрий «Discord · PS5» і налаштуй бота. На PS5 увійди у вибраний голосовий канал.',
    'Set up your bot under Discord · PS5 on the main screen. Join the selected voice channel on PS5.',
    'Настрой бота в разделе «Discord · PS5» главного экрана. На PS5 подключись к выбранному голосовому каналу.');
-  q('mobileStatus').textContent=active?tr('Голос передається в Discord. Залиш пульт відкритим і екран увімкненим.',
-   'Audio is routed to Discord. Keep this panel open and the screen on.',
-   'Звук направлен в Discord. Оставь пульт открытым и экран включённым.'):
+  q('mobileStatus').textContent=active?tr('Голос передається в Discord.','Audio is routed to Discord.','Звук передаётся в Discord.'):
    stage==='audio'?tr('Перевір дозвіл на звук і онови Android System WebView.','Check audio access and update Android System WebView.','Проверь доступ к звуку и обнови Android System WebView.'):
    stage==='waiting'?tr('Увійди в голосовий канал на PS5. Поки що звук на телефоні.',
     'Join the voice channel on PS5. Audio is still on your phone.',
@@ -82,12 +86,12 @@
   earlier.textContent=tr('Раніше +30 мс','Earlier +30 ms','Раньше +30 мс');
   later.textContent=tr('Пізніше −30 мс','Later −30 ms','Позже −30 мс');
   q('mobileAutoLabel').textContent=tr('Автокорекція затримки','Auto-adjust delay','Автокоррекция задержки');
-  q('mobileHelp').textContent=tr('Вимкнення екрана перериває Discord. Якщо зв’язок зникає, підказки повертаються на телефон.',
-   'Screen lock stops Discord. If the connection drops, cues return to your phone.',
-   'Блокировка экрана прерывает Discord. При потере связи подсказки возвращаются на телефон.');
-  q('mobileRecording').textContent=tr('Запис голосів під час заїзду з відкритим пультом. MP3 можна завантажити або видалити в історії кіл.',
-   'Records the voice mix during a run with this panel open. Download or delete the MP3 in lap history.',
-   'Запись голосов во время заезда с открытым пультом. MP3 можно скачать или удалить в истории кругов.');
+  q('mobileHelp').textContent=backgroundVoice.checked?tr('Можна згорнути застосунок або заблокувати екран. Не зупиняй сервер.',
+   'You can switch apps or lock the screen. Keep the server running.',
+   'Можно свернуть приложение или заблокировать экран. Не останавливай сервер.'):
+   tr('Увімкни фоновий звук перед блокуванням.','Enable background audio before locking.','Перед блокировкой включи фоновый звук.');
+  q('mobileRecording').textContent=tr('Завантаж або видали MP3 в історії кіл.',
+   'Download or delete the MP3 in lap history.','Скачать или удалить MP3 можно в истории кругов.');
   if(q('roleRoute'))q('roleRoute').hidden=active;
   timing(null);
  }
@@ -107,6 +111,10 @@
  }
  function stop(reason='off'){
   attempt++;
+  testAt=retryAt=0;
+  if(reason==='error'&&requested&&enabled&&failures<5){
+   retryAt=performance.now()+Math.min(30000,2000*2**failures++);
+  }else requested=false;
   const old=socket;socket=null;
   clearTimeout(deadline);
   if(old?.readyState===1)try{old.send('{"flush":true}')}catch{}
@@ -129,7 +137,7 @@
    source.connect(tap);
    tap.connect(ctx.destination);
    source.disconnect(ctx.destination);
-   muted=true;enabledAt=ctx.currentTime;
+   failures=0;muted=true;enabledAt=ctx.currentTime;
    adjust=RadioRoad.sync(+lead.value);
   }else if(message.status!=='live')local();
   const previous=stage;stage=message.status;
@@ -148,6 +156,7 @@
   return prepared.get(context);
  }
  async function start(){
+  retryAt=0;requested=true;
   const current=++attempt;
   stage='connecting';render();
   try{
@@ -170,20 +179,43 @@
    tap.port.onmessage=({data})=>{
     if(socket!==ws||ws.readyState!==1||!muted||stage!=='live'||ws.bufferedAmount>0)return;
     if(!data.pcm||data.pcm.byteLength!==1920||data.time<enabledAt||context.currentTime-data.time>.08)return;
-    try{ws.send(data.pcm)}catch{stop('error')}
+    try{ws.send(data.pcm);sent++;if(data.pcm.some(x=>Math.abs(x)>32))voiced++}catch{stop('error')}
    };
   }catch{if(current===attempt)stop('audio')}
  }
- button.onclick=()=>socket||stage==='connecting'?stop():start();
- test.onclick=()=>{
-  if(!muted||state==='running'&&radioFrame?.speed>5||priority||trainer?.quiet)return;
-  if(!enabled)setVoice(true,false);
-  check();
+ button.onclick=()=>{failures=0;if(requested)stop();else start()};
+ const canTest=()=>muted&&enabled&&!(state==='running'&&radioFrame?.speed>5)&&!priority&&!trainer?.quiet;
+ test.onclick=()=>{if(canTest())check()};
+ lockTest.onclick=()=>{
+  testAt=!testAt&&canTest()?performance.now()+12000:0;
+  render();
  };
- const suspend=()=>{if(socket||stage==='connecting')stop()};
+ const suspend=()=>{if(requested||socket)stop()};
+ window.mobileBackgroundEnabled=()=>enabled&&backgroundVoice.checked;
+ function maintain(){
+  const now=performance.now();
+  if(retryAt&&now>=retryAt){
+   if(enabled&&!audioHidden()&&!radio.paused)start();
+   else if(!enabled)stop();
+  }
+  if(testAt&&now>=testAt){
+   const fresh=now-testAt<2000;
+   testAt=0;render();
+   if(fresh&&canTest()&&!audioHidden())check();
+  }
+ }
+ setInterval(maintain,500);
+ window.mobileBackgroundTick=()=>{
+  if(window.mobileBackgroundEnabled()&&!sleeping){
+   checkSocket();
+   if(ctx?.state==='suspended'&&!radio.paused)recover();
+   maintain();
+  }
+  return [stage,ctx?.state||'none',window.mobileReceived||0,sent,voiced,trainer?1:0].join(' ');
+ };
+ backgroundVoice.addEventListener('change',()=>{testAt=0;render()});
  window.addEventListener('pagehide',suspend);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
- document.addEventListener('freeze',suspend);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&!window.mobileBackgroundEnabled())suspend()});
  window.mobileStopDiscord=suspend;
  window.mobileFlush=()=>{
   if(muted&&socket?.readyState===1)try{socket.send('{"flush":true}')}catch{}

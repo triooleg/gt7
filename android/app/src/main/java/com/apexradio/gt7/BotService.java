@@ -59,7 +59,12 @@ public final class BotService extends Service {
         ScrollView scroll=new ScrollView(a);scroll.addView(layout);
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Discord · PS5").setView(scroll)
             .setPositiveButton(en?"Save":"Зберегти",null)
-            .setNeutralButton(en?"Forget":"Видалити",(d,w)->{prefs.edit().clear().apply();a.stopService(new Intent(a,BotService.class));})
+            .setNeutralButton(en?"Forget":"Видалити",(d,w)->{
+                prefs.edit().clear().apply();
+                RaceService race=RaceService.live;
+                if(race!=null&&race.mobile!=null)race.mobile.stopRelay();
+                a.stopService(new Intent(a,BotService.class));
+            })
             .setNegativeButton(android.R.string.cancel,null).create();
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.show();
@@ -75,21 +80,67 @@ public final class BotService extends Service {
             }catch(Exception failure){help.setText(en?"Could not save token":"Не вдалося зберегти токен");}
         });
     }
-    static String launch(Context c)throws Exception{
+    // The foreground receiver owns the separate voice process via this binding.
+    // An ordinary started service can be stopped when Android backgrounds the UI.
+    static final class Link implements ServiceConnection {
+        private final RaceService service;
+        private boolean bound;
+        private Bundle configuration;
+        private final CountDownLatch signal=new CountDownLatch(1);
+        private volatile boolean ready;
+        Link(RaceService service){this.service=service;}
+        public synchronized void onServiceConnected(ComponentName name,IBinder binder){
+            if(!bound||configuration==null)return;
+            Message message=Message.obtain(null,1);
+            message.setData(configuration);
+            configuration=null;
+            try{new Messenger(binder).send(message);}
+            catch(RemoteException failure){signal.countDown();}
+        }
+        public void onServiceDisconnected(ComponentName name){signal.countDown();}
+        public void onBindingDied(ComponentName name){signal.countDown();}
+        synchronized boolean bind(Bundle config){
+            if(service.closed||signal.getCount()==0)return false;
+            configuration=config;
+            bound=service.bindService(new Intent(service,BotService.class),this,Context.BIND_AUTO_CREATE);
+            return bound;
+        }
+        synchronized void close(){
+            configuration=null;
+            signal.countDown();
+            if(bound){bound=false;service.unbindService(this);}
+        }
+    }
+    static String launch(Link link)throws Exception{
+        Context c=link.service;
         if(!supported(c)||!c.getSharedPreferences(CONFIG,0).contains("sealed"))return "{}";
         byte[] bytes=new byte[32];new SecureRandom().nextBytes(bytes);
         String secret=android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP);
         int port;
         try(ServerSocket probe=new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))){port=probe.getLocalPort();}
-        CountDownLatch signal=new CountDownLatch(1);
-        ResultReceiver ready=new ResultReceiver(new Handler(Looper.getMainLooper())){
-            protected void onReceiveResult(int result,Bundle data){if(result==1)signal.countDown();}
-        };
-        c.startService(new Intent(c,BotService.class).putExtra("port",port).putExtra("secret",secret).putExtra("ready",ready));
-        if(!signal.await(25,TimeUnit.SECONDS)){c.stopService(new Intent(c,BotService.class));return "{}";}
+        // A framework Messenger is parcelable without the app class loader.
+        Messenger ready=new Messenger(new Handler(Looper.getMainLooper(),ack->{
+            link.ready=ack.what==1;link.signal.countDown();return true;
+        }));
+        // Binding intents are identified without extras. Deliver the per-run
+        // loopback credentials directly to the private service after binding.
+        Bundle config=new Bundle();
+        config.putInt("port",port);
+        config.putString("secret",secret);
+        config.putParcelable("ready",ready);
+        if(!link.bind(config)||!link.signal.await(25,TimeUnit.SECONDS)||!link.ready)return "{}";
         return new JSONObject().put("port",port).put("secret",secret).toString();
     }
-    public IBinder onBind(Intent intent){return null;}
+    public IBinder onBind(Intent intent){
+        return new Messenger(new Handler(Looper.getMainLooper(),message->{
+            if(!started&&message.what==1){
+                started=true;
+                Intent request=new Intent().putExtras(message.getData());
+                new Thread(()->run(request),"discord-runtime").start();
+            }
+            return true;
+        })).getBinder();
+    }
     public int onStartCommand(Intent intent,int flags,int id){
         if(started||intent==null)return START_NOT_STICKY;
         started=true;
@@ -124,9 +175,9 @@ public final class BotService extends Service {
                 }
             }
             if(test==null){
-                ResultReceiver ready=intent.getParcelableExtra("ready");
+                Messenger ready=intent.getParcelableExtra("ready");
                 if(proc.getInputStream().read()!=1)throw new IOException();
-                ready.send(1,null);
+                ready.send(Message.obtain(null,1));
             }else if(!proc.waitFor(20,TimeUnit.SECONDS))throw new IOException();
             int result=proc.waitFor();
             ok=result==0;if(test!=null)android.util.Log.i("ApexProbe","result "+result);

@@ -10,7 +10,9 @@ import java.util.concurrent.*;
 
 public final class RaceService extends Service implements Telemetry.Listener {
     static volatile RaceService live;
-    static volatile boolean panelVisible;
+    private final RacePanel panel=new RacePanel(this);
+    RacePanel panel(){return panel;}
+    void silenceBasic(){if(voice!=null)voice.silence();cue="";}
     volatile MobileHost mobile;
     static String newPin(){
         RaceService s=live;
@@ -64,7 +66,7 @@ public final class RaceService extends Service implements Telemetry.Listener {
         coach=new Coach(getFilesDir(),(key,value)->{
             long stamp=SystemClock.elapsedRealtime();
             ui.post(()->{
-                if(closed||panelVisible||frame==null||!frame.driving||frame.paused||SystemClock.elapsedRealtime()-stamp>180)return;
+                if(closed||panel.active()||frame==null||!frame.driving||frame.paused||SystemClock.elapsedRealtime()-stamp>180)return;
                 cue=key;cueTime=stamp;
                 voice.cue(key,value);
             });
@@ -115,6 +117,7 @@ public final class RaceService extends Service implements Telemetry.Listener {
     void test(){if(!driving)voice.cue("test",0);}
     public void onDestroy(){
         closed=true;if(live==this)live=null;
+        panel.close();
         if(receiver!=null)receiver.close();
         if(mobile!=null)mobile.close();
         jobs.shutdownNow();ui.removeCallbacksAndMessages(null);
