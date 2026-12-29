@@ -13,7 +13,7 @@ import time
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
 ORIGIN = 'https://ap-radio.yoleotard.com'
-LEGACY_TRIAL = 15 * 86400
+TRIAL = 30 * 86400
 INTERVAL = 3 * 3600
 UNAVAILABLE = 'Сервер лицензий недоступен. Проверьте подключение и повторите попытку.'
 ERRORS = {'expired': 'Срок лицензии истёк.', 'revoked': 'Лицензия отозвана.',
@@ -21,12 +21,20 @@ ERRORS = {'expired': 'Срок лицензии истёк.', 'revoked': 'Лиц
 
 
 def trial_end(started):
-    """One calendar month in UTC, clamped to the last day of the next month."""
+    return started + TRIAL
+
+
+def legacy_trial(started, expires):
+    """Recognize only the original 15-day or calendar-month trial."""
+    if expires == started + 15 * 86400:
+        return True
+    if expires == trial_end(started):
+        return False
     start = datetime.fromtimestamp(started, timezone.utc)
     year = start.year + (start.month == 12)
     month = start.month % 12 + 1
     day = min(start.day, calendar.monthrange(year, month)[1])
-    return int(start.replace(year=year, month=month, day=day).timestamp())
+    return expires == int(start.replace(year=year, month=month, day=day).timestamp())
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -79,8 +87,8 @@ class Entitlement:
                     started = 0
                 db.execute('INSERT INTO entitlement(id,device,started,expires,seen) VALUES(1,?,?,?,?)',
                            (secrets.token_hex(32), started, trial_end(started) if started else 0, now))
-            elif (row['trial'] and row['expires'] == row['started'] + LEGACY_TRIAL
-                  and 0 < row['started'] <= now + 60
+            elif (row['trial'] and 0 < row['started'] <= now + 60
+                  and legacy_trial(row['started'], row['expires'])
                   and (not stamp.exists() or self.read_start(stamp) == row['started'])):
                 # Only a legacy trial can enter here. Never change a paid expiry.
                 db.execute('UPDATE entitlement SET expires=? WHERE id=1', (trial_end(row['started']),))
@@ -106,7 +114,7 @@ class Entitlement:
         failed = row['failures']
         if now >= row['expires']:
             status = 'expired'
-            message = ERRORS['expired'] if row['code'] else 'Пробный месяц закончился. Введите код лицензии.'
+            message = ERRORS['expired'] if row['code'] else 'Пробный период закончился. Введите код лицензии.'
         elif failed >= 3:
             status = 'unconfirmed'
             message = 'Три проверки не пройдены. Проверьте лицензию. ' + ERRORS.get(row['reason'], UNAVAILABLE)
@@ -115,7 +123,7 @@ class Entitlement:
         elif row['code']:
             status, message = 'active', 'Лицензия подтверждена.'
         else:
-            status, message = 'trial', 'Пробный период — 1 месяц.'
+            status, message = 'trial', 'Пробный период — 30 дней.'
         return dict(status=status, allowed=status in ('trial', 'active', 'warning'),
                     expires_at=row['expires'], failures=failed, message=message, success=True)
 
@@ -175,10 +183,10 @@ if __name__ == '__main__':
         ERRORS['revoked']: 'Ліцензію відкликано.',
         ERRORS['invalid']: 'Неправильний код ліцензії.',
         ERRORS['bound']: 'Код уже прив’язано до іншої інсталяції.',
-        'Пробный месяц закончился. Введите код лицензии.': 'Пробний місяць закінчився. Введіть код ліцензії.',
+        'Пробный период закончился. Введите код лицензии.': 'Пробний період закінчився. Введіть код ліцензії.',
         'Три проверки не пройдены. Проверьте лицензию. ': 'Три невдалі перевірки. Перевірте ліцензію. ',
         'Лицензия подтверждена.': 'Ліцензію підтверджено.',
-        'Пробный период — 1 месяц.': 'Пробний період — 1 місяць.',
+        'Пробный период — 30 дней.': 'Пробний період — 30 днів.',
         'Проверьте доступ к папке лицензии.': 'Перевірте доступ до папки ліцензії.',
     }
     for source, translation in messages.items():

@@ -42,7 +42,7 @@ class Checks(unittest.TestCase):
         self.assertFalse(self.client().status()['allowed'])
         self.assertFalse(self.calls)
 
-    def test_calendar_month(self):
+    def test_calendar_trial_migration(self):
         def stamp(y, m, d):
             return int(datetime(y, m, d, 23, 59, 47, tzinfo=timezone.utc).timestamp())
         for y, m, d, ny, nm, nd in (
@@ -50,7 +50,22 @@ class Checks(unittest.TestCase):
             (2028, 1, 31, 2028, 2, 29), (2028, 2, 29, 2028, 3, 29),
             (2027, 3, 31, 2027, 4, 30), (2027, 2, 1, 2027, 3, 1)
         ):
-            self.assertEqual(lic.trial_end(stamp(y, m, d)), stamp(ny, nm, nd))
+            with self.subTest(start=(y, m, d)), TemporaryDirectory() as tmp:
+                start, old_end = stamp(y, m, d), stamp(ny, nm, nd)
+                self.home = Path(tmp)
+                self.now = start
+                expected = start + 30 * 86400
+                client = self.client()
+                self.assertEqual(client.status()['expires_at'], expected)
+                self.assertIn('30 дней', client.status()['message'])
+                with client.connection() as db:
+                    db.execute('UPDATE entitlement SET expires=?', (old_end,))
+                self.now = expected - 1
+                self.assertTrue(self.client().status()['allowed'])
+                self.now = expected
+                self.assertEqual(self.client().status()['status'], 'expired')
+                self.assertEqual(self.client().status()['expires_at'], expected)
+                self.assertFalse(self.calls)
 
     def test_migrate_trial_preserves_start_and_device(self):
         client = self.client()
@@ -68,12 +83,15 @@ class Checks(unittest.TestCase):
         self.assertEqual(self.client().status()['status'], 'expired')
         self.assertFalse(self.calls)
 
-    def test_paid_fifteen_day_expiry_unchanged(self):
-        client = self.client()
-        expiry = self.now + 15 * 86400
-        client.request = lambda *_: dict(valid=True, reason='ok', expires_at=expiry)
-        self.assertEqual(client.status(self.code)['status'], 'active')
-        self.assertEqual(self.client().status()['expires_at'], expiry)
+    def test_paid_expiry_unchanged(self):
+        self.now = int(datetime(2027, 1, 1, tzinfo=timezone.utc).timestamp())
+        for days in (15, 31):
+            with self.subTest(days=days):
+                client = self.client()
+                expiry = self.now + days * 86400
+                client.request = lambda *_: dict(valid=True, reason='ok', expires_at=expiry)
+                self.assertEqual(client.status(self.code)['status'], 'active')
+                self.assertEqual(self.client().status()['expires_at'], expiry)
 
     def test_invalid_marker_does_not_renew_trial(self):
         stamp = self.home / 'license-start'

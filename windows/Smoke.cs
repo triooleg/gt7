@@ -92,6 +92,10 @@ class Smoke {
                 var flags=BindingFlags.Instance|BindingFlags.NonPublic;
                 CheckLabels();
                 CheckBindings();
+                var remaining=(DateTime)Get("nextUpdateCheck")-DateTime.UtcNow;
+                if(remaining.TotalMinutes<174||remaining.TotalMinutes>180)throw new Exception("Update interval");
+                var badge=(Label)Get("updateBadge");
+                var upgrade=(Button)Get("upgrade");
                 var refresh=app.GetMethod("UpdateState",flags);
                 var pending=app.GetField("pending",flags);
                 tray.Visible=false;
@@ -100,20 +104,26 @@ class Smoke {
                 const string title="Оновити до v99.0.0";
                 if(tray.Icon!=Get("update")||!tray.Text.Contains("99.0.0")||
                     ((ToolStripMenuItem)Get("menuUpdate")).Text!=title||
-                    ((Button)Get("upgrade")).Text!=title)throw new Exception("Update badge");
+                    upgrade.AccessibleName!=title||badge.Text!="v99.0.0"||
+                    badge.BackColor.R<180||badge.BackColor.G>60||!upgrade.Bounds.Contains(badge.Bounds)||
+                    TextRenderer.MeasureText(badge.Text,badge.Font).Width>badge.Width)throw new Exception("Update badge");
                 refresh.Invoke(window,new object[]{"Завантаження…"});
                 CheckLabels();
-                if(!((Button)Get("upgrade")).Text.Contains(title)||
+                if(!upgrade.AccessibleName.Contains(title)||badge.Text!="v99.0.0"||
                    !((ToolStripMenuItem)Get("menuUpdate")).Text.Contains(title))throw new Exception("Lost update number");
                 pending.SetValue(window,"");
                 refresh.Invoke(window,new object[]{null});
-                if(tray.Icon!=Get("normal")||((Button)Get("upgrade")).Text!="Оновити")throw new Exception("Stale update badge");
+                if(badge.Visible||badge.Text!=""||upgrade.Padding.Right!=0||tray.Icon!=Get("normal")||((Button)Get("upgrade")).Text!="Оновити")throw new Exception("Stale update badge");
                 if(!((Button)Get("licenseButton")).Enabled||!((ToolStripMenuItem)Get("menuLicense")).Enabled||
                    !File.Exists(Path.Combine(args[1],"license-start")))throw new Exception("License profile");
                 power.PerformClick();
                 CheckLink(false);
                 if(Get("host")!=null||!File.Exists(flag)||((Button)Get("panel")).Enabled||
                    button.Text!="Запустити сервер"||button.Text!=power.Text)throw new Exception("Stop");
+                app.GetField("nextUpdateCheck",flags).SetValue(window,DateTime.UtcNow.AddSeconds(-1));
+                app.GetMethod("Pulse",flags).Invoke(window,null);
+                if((DateTime)Get("nextUpdateCheck")<DateTime.UtcNow.AddMinutes(179))
+                    throw new Exception("Missed scheduled update after sleep");
                 app.GetField("seconds",flags).SetValue(window,14);
                 app.GetMethod("Pulse",flags).Invoke(window,null);
                 if((bool)Get("changing")||Get("host")!=null)throw new Exception("Unexpected restart");

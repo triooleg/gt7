@@ -51,7 +51,7 @@ class Icons {
                         g.DrawImage(logo, 0, 0, n, n);
                         if (update) {
                             g.FillEllipse(Brushes.Black, n*.53f, 0, n*.47f, n*.47f);
-                            g.FillEllipse(Brushes.DarkOrange, n*.58f, n*.05f, n*.37f, n*.37f);
+                            g.FillEllipse(Brushes.Red, n*.58f, n*.05f, n*.37f, n*.37f);
                         }
                     }
                     frame.Save(data, ImageFormat.Png);

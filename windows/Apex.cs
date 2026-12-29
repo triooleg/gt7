@@ -49,7 +49,8 @@ class Apex : Form {
     int paired;
     Entitlement license;
     bool licensing;
-    DateTime licenseCheck;
+    DateTime licenseCheck, nextUpdateCheck;
+    Label updateBadge;
     int storageErrors;
     PictureBox qr;
     ComboBox ip;
@@ -120,6 +121,12 @@ class Apex : Form {
         unpairButton=Btn("Відв’язати всі пульти",319,441,172,Unpair);
         Btn("Discord",25,503,132,()=>Discord(false));
         upgrade=Btn("Оновити",168,503,323,UpdateClick);
+        updateBadge=new Label{Visible=false,TextAlign=ContentAlignment.MiddleCenter,
+            BackColor=Color.FromArgb(193,29,51),ForeColor=Color.White,
+            Font=new Font(Font,FontStyle.Bold),Cursor=Cursors.Hand};
+        updateBadge.Click+=(s,e)=>upgrade.PerformClick();
+        Controls.Add(updateBadge);
+        updateBadge.BringToFront();
         var menu=new ContextMenuStrip();
         menu.Items.Add("Відкрити Apex Radio",null,(s,e)=>Reveal());
         menuPower=new ToolStripMenuItem("Зупинити сервер",null,(s,e)=>ToggleServer());
@@ -229,7 +236,7 @@ class Apex : Form {
             var summary=new Label{Bounds=new Rectangle(20,18,425,33),Text=LicenseSummary(),
                 ForeColor=licenseText.ForeColor,Font=new Font("Segoe UI",12,FontStyle.Bold)};
             var note=new Label{Bounds=new Rectangle(20,55,425,68),ForeColor=Color.Silver,
-                Text="Пробний період — 1 місяць. Перевірка коду на ap-radio.yoleotard.com кожні 3 години. Три невдалі перевірки поспіль призупиняють роботу сервера."};
+                Text="Пробний період — 30 днів. Перевірка коду на ap-radio.yoleotard.com кожні 3 години. Три невдалі перевірки поспіль призупиняють роботу сервера."};
             var caption=new Label{Bounds=new Rectangle(20,125,425,24),ForeColor=Color.White,Text="Код ліцензії"};
             var field=new TextBox{Bounds=new Rectangle(20,150,425,28),MaxLength=160,UseSystemPasswordChar=true};
             var feedback=new Label{Bounds=new Rectangle(20,184,425,44),ForeColor=Color.Orange,
@@ -359,7 +366,7 @@ class Apex : Form {
     void Pulse(){
         if(close.WaitOne(0)){Quit(true);return;}if(show.WaitOne(0))Reveal();
         seconds++;
-        if(seconds%21600==0)Check(false);
+        if(DateTime.UtcNow>=nextUpdateCheck)Check(false);
         if(!licensing&&DateTime.UtcNow>=licenseCheck)PollLicense();
         if(unpairId!=""&&DateTime.UtcNow>=unpairDeadline){
             CancelUnpair();
@@ -564,9 +571,17 @@ class Apex : Form {
         upgrade.Enabled=menuUpdate.Enabled=progress==null;
         string title=pending==""?"Оновити":"Оновити до v"+pending;
         string caption=progress==null?title:pending==""?progress:title+" • "+progress;
-        if(upgrade.Text!=caption)upgrade.Text=caption;
+        bool available=pending!="";
+        updateBadge.Text=available?"v"+pending:"";
+        int gap=upgrade.Height/6;
+        int width=TextRenderer.MeasureText(updateBadge.Text,updateBadge.Font).Width+2*gap;
+        updateBadge.SetBounds(upgrade.Right-width-gap,upgrade.Top+gap,width,upgrade.Height-2*gap);
+        updateBadge.Visible=available;
+        upgrade.Padding=new Padding(0,0,available?width+gap:0,0);
+        upgrade.Text=progress??"Оновити";
+        upgrade.AccessibleName=caption;
         menuUpdate.Text=caption;
-        upgrade.BackColor=pending==""?Color.FromArgb(41,49,58):Color.DarkGreen;
+        menuUpdate.ForeColor=available?updateBadge.BackColor:SystemColors.MenuText;
         tray.Icon=pending==""?normal:update;
         tray.Text=progress!=null?"Apex Radio • "+progress:
             pending==""?"Apex Radio "+current:"Apex Radio • доступне оновлення "+pending;
@@ -579,13 +594,14 @@ class Apex : Form {
     async void Check(bool manual){
         if(checking||installing||quitting)return;
         checking=true;
+        nextUpdateCheck=DateTime.UtcNow.AddHours(3);
         // Automatic checks only announce a release. A click owns the entire
         // transaction, including a lookup when no release was cached.
         installing=manual;
         bool downloaded=false;
         try{
             if(!manual||pending==""){
-                UpdateState("Перевірка на GitHub…");
+                if(manual)UpdateState("Перевірка на GitHub…");
                 var release=await Helper("check");
                 if(quitting)return;
                 bool notify=pending!=release.version;
@@ -619,7 +635,7 @@ class Apex : Form {
             if(downloaded)Warn("Не вдалося запустити оновлення. Спробуй ще раз.");
             else if(pending=="")Warn("Не вдалося перевірити версію на GitHub. Спробуй пізніше.");
             else{
-                pending="";
+                nextUpdateCheck=DateTime.UtcNow.AddMinutes(5);
                 Warn("Не вдалося завантажити або перевірити оновлення. Спробуй пізніше.");
             }
         }finally{checking=false;installing=false;UpdateState();}

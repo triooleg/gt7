@@ -1,6 +1,6 @@
 # Apex Radio · Голосовой тренер GT7
 
-**Первый месяц — без кода.** Для продолжения работы откройте «Лицензия» в окне сервера или на пульте. [Активация и проверка лицензий](licensing/README.md).
+**Первые 30 дней — без кода.** Для продолжения работы откройте «Лицензия» в окне сервера или на пульте. [Активация и проверка лицензий](licensing/README.md).
 
 [Скачать Apex Radio для Windows x64](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe) · [Установка Windows в картинках](docs/windows/README.ru.md) · [Проверки и ограничения](docs/Windows-QA.md)
 

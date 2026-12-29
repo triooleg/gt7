@@ -54,10 +54,10 @@ async function run(engine){
     assert.equal(await p.evaluate(()=>window.installCount),1);
     await p.click('#licenseCard summary');
     await p.waitForSelector('#licenseCode');
-    assert.match(await p.textContent('#licenseStatus'),/1 (месяц|місяць)/);
+    assert.match(await p.textContent('#licenseStatus'),/30 (дней|днів)/);
     assert.equal(await p.evaluate(()=>$('licenseCard').scrollWidth<=$('licenseCard').clientWidth),true);
     await p.evaluate(()=>{const l=$('uiLanguage');l.value='uk';l.dispatchEvent(new Event('change',{bubbles:true}))});
-    assert.match(await p.textContent('#licenseStatus'),/Пробний період · 1 місяць/);
+    assert.match(await p.textContent('#licenseStatus'),/Пробний період · 30 днів/);
     license={...license,status:'warning',failures:2};
     await p.evaluate(()=>refreshLicense());
     assert.match(await p.textContent('#licenseStatus'),/2\/3/);
