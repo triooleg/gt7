@@ -5,15 +5,18 @@ src=d.parent
 out=src.parent/'runtime'/'hostpack'
 out.mkdir(parents=True,exist_ok=True)
 strings=json.loads((src/'strings.json').read_text('utf8'))
-pages={}
-for key,fn in [('/','public'),('/discord','discord')]:
-    for lang in ('uk','en'):
-        page=re.sub(r'\{\{(\w+)\}\}',lambda m:strings[m[1]][lang],(src/(fn+'.html')).read_text('utf8'))
-        assert '__NONCE__' in page and '{{' not in page
-        pages[key+lang]=base64.b64encode(gzip.compress(page.encode(),mtime=0)).decode()
-php=(d/'index.tpl').read_text('utf-8-sig').replace('__PAGES__','['+','.join(repr(k)+'=>'+repr(v) for k,v in pages.items())+']')
-(out/'index.php').write_text(php,'utf8')
-subprocess.run(['php','-l',str(out/'index.php')],check=True)
+for admin in (False,True):
+    file='admin.php' if admin else 'index.php'
+    templates=[('/','admin')] if admin else [('/','public'),('/discord','discord')]
+    pages={}
+    for key,fn in templates:
+        for lang in ('uk','en'):
+            page=re.sub(r'\{\{(\w+)\}\}',lambda m:strings[m[1]][lang],(src/(fn+'.html')).read_text('utf8'))
+            assert '__NONCE__' in page and '{{' not in page
+            pages[key+lang]=base64.b64encode(gzip.compress(page.encode(),mtime=0)).decode()
+    php=(d/'index.tpl').read_text('utf-8-sig').replace('__ADMIN__', 'true' if admin else 'false').replace('__PAGES__','['+','.join(repr(k)+'=>'+repr(v) for k,v in pages.items())+']')
+    (out/file).write_text(php,'utf8')
+    subprocess.run(['php','-l',str(out/file)],check=True)
 files=ast.literal_eval(re.search(r'if name not in (\{[^}]+\})', (src/'service.py').read_text('utf8'))[1])
 assert 'traffic.js' in files
 archive=out/'apex-public.zip'
@@ -27,3 +30,11 @@ with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
 with zipfile.ZipFile(archive) as z:
     assert z.testzip() is None
     print(archive,archive.stat().st_size,len(z.namelist()))
+
+with zipfile.ZipFile(out/'apex-admin.zip','w',zipfile.ZIP_DEFLATED) as z:
+    z.write(out/'admin.php','index.php')
+    z.write(d/'admin.htaccess','.htaccess')
+with zipfile.ZipFile(out/'apex-private.zip','w',zipfile.ZIP_DEFLATED) as z:
+    for name in ('api.php','Auth.php','Traffic.php','Licenses.php'):
+        subprocess.run(['php','-l',str(d/name)],check=True)
+        z.write(d/name,name)

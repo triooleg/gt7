@@ -1,4 +1,6 @@
 <?php
+const ADMIN = __ADMIN__;
+umask(0077);
 ini_set('display_errors','0');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -12,6 +14,7 @@ function language() {
     foreach ([$_GET['lang'] ?? null, $_COOKIE['apex_lang'] ?? null] as $choice) {
         if (in_array($choice,['uk','en'],true)) return $choice;
     }
+    if (ADMIN) return 'uk';
     $best=0;
     $lang='en';
     foreach (explode(',',strtolower($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '')) as $item) {
@@ -27,6 +30,15 @@ function language() {
 $path=explode('?',$_SERVER['REQUEST_URI'],2)[0];
 $method=$_SERVER['REQUEST_METHOD'];
 $routes=['/'=>'GET','/discord'=>'GET','/chat'=>'GET','/healthz'=>'GET','/v1/stats'=>'GET','/v1/check'=>'POST','/v1/windows'=>'POST','/api/visit'=>'POST'];
+if (ADMIN) {
+    $routes=['/'=>'GET','/api/login'=>'POST','/api/logout'=>'POST','/api/credentials'=>'POST',
+        '/api/licenses'=>($method==='POST'?'POST':'GET'),'/api/windows'=>'GET',
+        '/api/windows/grant'=>'POST','/api/analytics'=>'GET'];
+    if (preg_match('~^/api/licenses/([0-9]{1,18})/revoke$~D',$path,$match)) {
+        $routes[$path]='POST';
+        $revokeId=(int)$match[1];
+    }
+}
 if (!isset($routes[$path])) fail_request(404);
 if (($method==='HEAD'?'GET':$method)!==$routes[$path]) fail_request(405);
 if ($path==='/' || $path==='/discord') {
@@ -35,7 +47,7 @@ if ($path==='/' || $path==='/discord') {
     $html=gzdecode(base64_decode($pages[$path.$lang]));
     if (($_GET['lang'] ?? null)===$lang) {
         setcookie('apex_lang',$lang,['expires'=>time()+31536000,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
-    } elseif ($lang==='en') {
+    } elseif (!ADMIN && $lang==='en') {
         $html=str_replace(['href="/discord?lang=en','href="/?lang=en'],['href="/discord','href="/'],$html);
     }
     $nonce=strtr(base64_encode(random_bytes(24)),'+/','-_');
@@ -47,33 +59,4 @@ if ($path==='/' || $path==='/discord') {
     echo str_replace('__NONCE__',$nonce,$html);
     exit;
 }
-if ($path==='/api/visit' && ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin')!=='same-origin') fail_request(403);
-$options=[
-    CURLOPT_RETURNTRANSFER=>true, CURLOPT_FOLLOWLOCATION=>false,
-    CURLOPT_SSL_VERIFYHOST=>2, CURLOPT_SSL_VERIFYPEER=>true,
-    CURLOPT_CONNECTTIMEOUT=>3, CURLOPT_TIMEOUT=>6,
-    CURLOPT_HTTPHEADER=>['Content-Type: application/json','Accept-Language: '.language(),'Expect:']
-];
-if ($method==='POST') {
-    if (strtolower(trim(explode(';',$_SERVER['CONTENT_TYPE'] ?? '')[0]))!=='application/json') fail_request(415);
-    $body=file_get_contents('php://input',false,null,0,2048);
-    if ($body===false || strlen($body)>=2048) fail_request(413);
-    $options[CURLOPT_POST]=true;
-    $options[CURLOPT_POSTFIELDS]=$body;
-}
-$ch=curl_init('https://admin-ap-radio.yoleotard.com/relay'.$path);
-curl_setopt_array($ch,$options);
-$result=curl_exec($ch);
-$status=curl_getinfo($ch,CURLINFO_HTTP_CODE);
-if ($result===false) fail_request(502);
-if ($path==='/chat' && $status===302) {
-    $target=curl_getinfo($ch,CURLINFO_REDIRECT_URL);
-    if (!preg_match('!^https://t\.me/(?:\+[A-Za-z0-9_-]{12,64}|[A-Za-z][A-Za-z0-9_]{4,31})$!D',$target)) fail_request(502);
-    header('Location: '.$target,true,302);
-    exit;
-}
-if ($status>=400 && $status<=599) fail_request($status);
-if ($status===204) fail_request(204);
-if ($status!==200 || $path==='/chat' || !is_object(json_decode($result))) fail_request(502);
-header('Content-Type: application/json; charset=utf-8');
-echo $result;
+require dirname(__DIR__, 2).'/apex-private/api.php';
