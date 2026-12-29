@@ -42,6 +42,32 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def windows_installation():
+    """Random per-profile ID, independent of the license and the PS5."""
+    if sys.platform != 'win32' or os.environ.get('SOURCE') != 'live':
+        return None
+    try:
+        base = Path(os.environ['LOCALAPPDATA'])
+        root = Path(__file__).resolve().parent
+        home = base / 'ApexRadio'
+        if (root != base / 'Programs' / 'ApexRadio'
+                or Path(os.environ['APEX_LICENSE_HOME']) != home
+                or (root / '.apex-install').read_text('utf-8-sig') != 'ApexRadio.Desktop.2'
+                or not (home / 'license-start').is_file()):
+            return None
+        path = home / 'installation-id'
+        if not path.exists():
+            try:
+                with path.open('x', encoding='ascii') as output:
+                    output.write(secrets.token_hex(16))
+            except FileExistsError:
+                pass
+        value = path.read_text('ascii').strip()
+        return value if re.fullmatch('[a-f0-9]{32}', value) else None
+    except (OSError, KeyError, ValueError):
+        return None
+
+
 def verify(code, device):
     # Never follow a redirect with a license or send a code to a default proxy site.
     client = build_opener(NoRedirect())
@@ -49,7 +75,11 @@ def verify(code, device):
         health = json.loads(response.read(1024))
         if health.get('service') != 'apex-radio-licensing' or health.get('ok') is not True:
             raise ValueError('Wrong upstream')
-    body = json.dumps(dict(code=code, device=device)).encode()
+    payload = dict(code=code, device=device)
+    installation = windows_installation()
+    if installation:
+        payload['installation_id'] = installation
+    body = json.dumps(payload).encode()
     req = Request(ORIGIN + '/v1/check', data=body, headers={'Content-Type': 'application/json'})
     with client.open(req, timeout=5) as response:
         return json.loads(response.read(4096))

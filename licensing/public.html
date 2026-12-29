@@ -139,6 +139,14 @@ body{overflow-x:clip}
 <article><h3>{{engineer}}</h3><p>{{engineerInfo}}</p><button data-voice="engineer">{{engineerSay}}</button></article>
 <article><h3>{{spotter}}</h3><p>{{spotterInfo}}</p><button data-voice="spotter">{{spotterSay}}</button></article>
 </div><audio id="sample" preload="none"></audio><small id="audioError" role="status"></small></div>
+<section class="block" id="review">
+<div class="eyebrow">{{reviewTag}}</div><h2>{{reviewTitle}}</h2>
+<p>{{reviewIntro}}</p>
+<ol><li><h3>{{reviewStart}}</h3>{{reviewSetup}}</li>
+<li><h3>{{reviewBrake}}</h3>{{reviewStop}}</li>
+<li><h3>{{reviewListen}}</h3>{{reviewAdvice}}</li></ol>
+<details><summary>{{reviewDelay}}</summary><p>{{reviewControl}}</p></details>
+</section>
 <div id="discord" class="block"><div>
 <div class="dc-mark"><svg viewBox="0 0 40 32" width="38" height="32" aria-hidden="true" fill="currentColor"><path d="M8 5Q12 2 16 2L17 5H23L24 2Q30 3 33 5Q39 14 39 25L30 30L27 26L31 23Q20 28 9 23L13 26L10 30L1 25Q1 14 8 5Z"/><g fill="#0b0e13"><ellipse cx="14" cy="16" rx="3.3" ry="4"/><ellipse cx="26" cy="16" rx="3.3" ry="4"/></g></svg>Discord &nbsp; × &nbsp; PS5</div>
 <h2>{{channel}}</h2><p>{{howDiscord}}</p><p>{{phone}}</p><p><small>{{ps4}}</small></p>
@@ -165,7 +173,7 @@ body{overflow-x:clip}
 <figure><a href="/media/windows{{imageSuffix}}.png"><img loading="lazy" width="522" height="597" src="/media/windows{{imageSuffix}}.png" alt="{{windowAlt}}"></a><figcaption>{{sampleOnly}}</figcaption></figure></li>
 <li><h3>{{enable}}</h3>{{select}} <a href="/discord{{query}}">{{discord}}</a> {{join}}
 <figure class="audioShot"><a href="/media/pair{{imageSuffix}}.png"><img loading="lazy" width="585" height="1266" src="/media/pair{{imageSuffix}}.png" alt="{{audioAlt}}"></a><figcaption>{{coachHint}}</figcaption></figure></li>
-<li><h3>{{clean}}</h3>{{drive}}</li></ol></div>
+<li><h3>{{clean}}</h3>{{drive}} <a href="#review">{{reviewTitle}} ↗</a></li></ol></div>
 <section id="phone" class="block">
 <div class="eyebrow">{{publicRemotePlatforms}}</div>
 <h2>{{publicAddYourRemoteToYour}}</h2>

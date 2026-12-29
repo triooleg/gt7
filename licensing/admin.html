@@ -74,6 +74,7 @@ nav{margin-top:18px}
 #traffic meter{margin-left:8px;vertical-align:middle;width:72px}
 #traffic meter::-webkit-meter-optimum-value{background:var(--lime)}
 @media(max-width:680px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#traffic meter{display:none}}
+.serverLine{border:0;border-top:1px solid var(--edge);margin:20px 0}
 </style>
 </head>
 <body>
@@ -113,6 +114,16 @@ APEX <em>RADIO</em></div>
 <tbody id="trafficRows"></tbody></table></div>
 <p>{{trafficHelp}}</p>
 </details>
+<hr class="serverLine">
+<h2>{{winTitle}}</h2>
+<div class="metrics">
+<div><span>{{winOnline}}</span><output id="winOnline">—</output></div>
+<div><span>{{winTotal}}</span><output id="winTotal">—</output></div>
+<div><span>{{winTrial}}</span><output id="winTrial">—</output></div>
+<div><span>{{winLicensed}}</span><output id="winLicensed">—</output></div>
+</div>
+<p>{{winToday}} <output id="winToday">—</output> · {{winActivated}} <output id="winActivated">—</output></p>
+<details id="winHelp"><summary>{{winHow}}</summary><p>{{winHelp}}</p></details>
 </section>
 <details id="security">
 <summary>{{adminChangeUsernameOrPassword}}</summary>
@@ -159,7 +170,7 @@ function stopTraffic(){
   pollGeneration++;
   clearTimeout(visitTimer);
   $('trafficRows').replaceChildren();
-  $('trafficDetails').open=false;
+  $('trafficDetails').open=$('winHelp').open=false;
   document.querySelectorAll('#traffic output').forEach(el=>el.textContent='—');
   $('updatedAt').textContent='';
 }
@@ -171,7 +182,8 @@ async function refreshTraffic(){
     const r=await api('analytics');
     if(generation!==pollGeneration)return;
     const today=r.days[r.days.length-1];
-    const totals={online:r.online,homeNow:r.home,guideNow:r.discord,uniqueToday:today.visitors,
+    const totals={winOnline:r.windows.online,winTotal:r.windows.installs,winTrial:r.windows.trial,
+      winLicensed:r.windows.licensed,winToday:r.windows.today,winActivated:r.windows.activated,online:r.online,homeNow:r.home,guideNow:r.discord,uniqueToday:today.visitors,
       viewsToday:today.home+today.discord,downloadToday:today.downloads,telegramToday:today.telegram,
       ukViews:today.uk,enViews:today.en};
     for(const [id,value] of Object.entries(totals))$(id).textContent=value;

@@ -1390,5 +1390,85 @@
   "trafficHelp": {
     "uk": "Онлайн — браузери з видимою сторінкою за останні 60 с. Оновлення кожні 15 с. Відвідувачі — окремі браузери за добу UTC. Головна й Discord — перегляди сторінок, UA й EN — мови переглядів. EXE й Telegram — натискання посилань, без підтвердження встановлення чи вступу. Враховано лише браузери з увімкненою статистикою.",
     "en": "Online counts browsers with a visible page in the last 60 s. Refreshes every 15 s. Visitors are distinct browsers per UTC day. Home and Discord count page views, UA and EN show view languages. EXE and Telegram count link clicks, not confirmed installs or joins. Only browsers with analytics enabled are counted."
+  },
+  "winTitle": {
+    "uk": "Сервери Windows",
+    "en": "Windows servers"
+  },
+  "winOnline": {
+    "uk": "Онлайн · 3 хв",
+    "en": "Online · 3 min"
+  },
+  "winTotal": {
+    "uk": "Усього встановлень",
+    "en": "Total installations"
+  },
+  "winTrial": {
+    "uk": "Пробний період",
+    "en": "In trial"
+  },
+  "winLicensed": {
+    "uk": "Чинна ліцензія",
+    "en": "Active license"
+  },
+  "winToday": {
+    "uk": "Нові сьогодні (UTC)",
+    "en": "New today (UTC)"
+  },
+  "winActivated": {
+    "uk": "Активували ліцензію за весь час",
+    "en": "Ever activated"
+  },
+  "winHow": {
+    "uk": "Як рахуємо сервери",
+    "en": "How we count servers"
+  },
+  "winHelp": {
+    "uk": "Від версії 2.7.0 рахуємо перший запуск програми у профілі Windows після встановлення чи оновлення. Повторний запуск у тому самому профілі не додає встановлень. Онлайн — сервер передавав статус «працює» протягом останніх 3 хвилин. Пробний період — за останньою відомою датою завершення. Активацію підтверджує сервер ліцензій під час перевірки. Старі версії, деморежим і Linux не враховуємо. Програма не повідомляє про видалення.",
+    "en": "From 2.7.0 we count the first app launch per Windows profile after setup or upgrade. Relaunches do not add installations. Online means the server reported running in the last 3 minutes. Trials use the last reported expiry. Activations require a successful license check. Older versions, demo mode and Linux are excluded. Uninstalls are not reported."
+  },
+  "reviewTag": {
+    "uk": "ТРЕНУВАННЯ · GT7",
+    "en": "PRACTICE · GT7"
+  },
+  "reviewTitle": {
+    "uk": "Розбір заїзду на зупинці",
+    "en": "Listen to a lap review while stopped"
+  },
+  "reviewIntro": {
+    "uk": "На тренуванні розбери повороти, поки ще пам’ятаєш останнє коло. Вибери одну підказку й одразу перевір її на трасі.",
+    "en": "In practice, review corners while the lap is fresh in your mind. Pick one tip to try on your next lap."
+  },
+  "reviewStart": {
+    "uk": "Підготуй коло",
+    "en": "Record a clean lap"
+  },
+  "reviewSetup": {
+    "uk": "Увімкни голос і тренера на телефоні. Проїдь чисте коло на обраному авто. Залиш пульт відкритим.",
+    "en": "Enable voice and Coach on your phone. Drive a clean lap in your chosen car. Keep the remote open."
+  },
+  "reviewBrake": {
+    "uk": "Зупинись і утримуй гальмо",
+    "en": "Stop and hold the brake"
+  },
+  "reviewStop": {
+    "uk": "Під час тренування до фінішу зупинись поза боксами, де не заважатимеш іншим. Відпусти газ і тримай гальмо 10 секунд. Не став гру на паузу.",
+    "en": "During practice, before the finish, stop outside the pits where you won’t obstruct anyone. Release the throttle and hold the brake for 10 seconds. Do not pause the game."
+  },
+  "reviewListen": {
+    "uk": "Послухай порівняння з еталоном",
+    "en": "Hear how you compare to your reference"
+  },
+  "reviewAdvice": {
+    "uk": "Для зіставних поворотів тренер назве виграний або втрачений час і швидкість входу. Якщо даних замало, почуєш, скільки ще чистих кіл потрібно. Щойно рушиш, розбір припиниться й повернуться підказки.",
+    "en": "For comparable corners, the coach reports time gained or lost and entry speed. If more data is needed, you’ll hear how many clean laps to drive. Moving off ends the review and restores driving cues."
+  },
+  "reviewDelay": {
+    "uk": "Як змінити час утримання гальма?",
+    "en": "How do I change the hold time?"
+  },
+  "reviewControl": {
+    "uk": "У пульті відкрий «Тренер» → «Розбір на зупинці» → «Утримання гальма». Типово це 10 с. Обери інтервал від 5 до 60 с або вимкни розбір.",
+    "en": "On the remote, go to Coach → Review when stopped → Hold brake. The default is 10 s. Choose an interval from 5 to 60 s or turn the review off."
   }
 }

@@ -17,6 +17,7 @@ from aiohttp import web
 
 DAY = 86400
 SESSION_SECONDS = 1800
+INSTALL = re.compile(r"[a-f0-9]{32}")
 DEVICE = re.compile(r"[a-f0-9]{64}")
 CODE = re.compile(r"AR[A-Z2-7]{30}")
 
@@ -58,6 +59,10 @@ class Licenses:
             # Additive migration. Keep only counters, plus one last-seen time
             # per successful license per UTC day for the rolling unique counts.
             db.executescript("""
+                CREATE TABLE IF NOT EXISTS windows_installs(
+                    profile BLOB PRIMARY KEY, first_seen INTEGER NOT NULL, seen INTEGER NOT NULL,
+                    version TEXT, running INTEGER NOT NULL DEFAULT 0, state TEXT, trial_end INTEGER,
+                    license_id INTEGER UNIQUE, activated INTEGER);
                 CREATE TABLE IF NOT EXISTS stats_since(
                     id INTEGER PRIMARY KEY CHECK(id=1), started INTEGER NOT NULL);
                 CREATE TABLE IF NOT EXISTS check_seconds(
@@ -156,7 +161,41 @@ class Licenses:
         return dict(ok=True, started=started, now=now, devices24=seen24, devices7=seen7,
                     checks24=checks, confirmed24=confirmed, active=active, days=days)
 
-    def check(self, code, device):
+    def windows_ping(self, data):
+        if set(data) != {"id", "version", "state", "running", "expires_at"}:
+            raise web.HTTPBadRequest()
+        key, version, state, running, expires = (data[k] for k in ("id","version","state","running","expires_at"))
+        now = int(time.time())
+        if (not isinstance(key, str) or not INSTALL.fullmatch(key)
+                or not isinstance(version, str) or not re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}", version)
+                or state not in ("trial","licensed","expired","unknown")
+                or type(running) is not bool
+                or (expires is not None and (type(expires) is not int or not 0 <= expires <= 253402300799))):
+            raise web.HTTPBadRequest()
+        trial = min(expires, now + 30 * DAY) if state == "trial" and expires else None
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("""INSERT INTO windows_installs(profile,first_seen,seen,version,running,state,trial_end)
+                          VALUES(?,?,?,?,?,?,?)
+                          ON CONFLICT(profile) DO UPDATE SET
+                          seen=excluded.seen,version=excluded.version,running=excluded.running,
+                          state=excluded.state,trial_end=excluded.trial_end""",
+                       (digest(key), now, now, version, running, state, trial))
+
+    def windows_report(self):
+        now = int(time.time())
+        with closing(sqlite3.connect(self.path)) as db:
+            db.row_factory = sqlite3.Row
+            return dict(db.execute("""SELECT COUNT(*) AS installs,
+                COUNT(*) FILTER (WHERE w.running=1 AND w.seen>?) AS online,
+                COUNT(*) FILTER (WHERE w.state='trial' AND w.trial_end>? AND
+                    (l.id IS NULL OR l.revoked IS NOT NULL OR l.expires_at<=?)) AS trial,
+                COUNT(*) FILTER (WHERE l.revoked IS NULL AND l.expires_at>?) AS licensed,
+                COUNT(w.activated) AS activated,
+                COUNT(*) FILTER (WHERE w.first_seen>=?) AS today
+                FROM windows_installs w LEFT JOIN licenses l ON l.id=w.license_id""",
+                (now-180, now, now, now, now//DAY*DAY)).fetchone())
+
+    def check(self, code, device, installation_id=None):
         code = normalize(code)
         with closing(sqlite3.connect(self.path)) as db, db:
             # A second first-time request cannot bind a second machine.
@@ -186,6 +225,14 @@ class Licenses:
                 return result("bound")
             if now >= expires:
                 return result("expired", expires)
+            if isinstance(installation_id, str) and INSTALL.fullmatch(installation_id):
+                profile = digest(installation_id)
+                db.execute("UPDATE windows_installs SET license_id=NULL WHERE license_id=? AND profile<>?",
+                           (license_id, profile))
+                db.execute("""INSERT INTO windows_installs(profile,first_seen,seen,license_id,activated)
+                              VALUES(?,?,?,?,?) ON CONFLICT(profile) DO UPDATE SET
+                              license_id=excluded.license_id, activated=COALESCE(activated,excluded.activated)""",
+                           (profile, now, 0, license_id, now))
             return result("ok", expires, license_id)
 
 
@@ -350,7 +397,7 @@ class SiteTraffic:
             self.prune(time.monotonic())
             online = len(self.active)
             home = sum(page == "/" for _, page in self.active.values())
-            return web.json_response(dict(online=online, home=home, discord=online-home, days=days))
+            return dict(online=online, home=home, discord=online-home, days=days)
 
 
 def applications(data):
@@ -360,6 +407,18 @@ def applications(data):
     sessions = {}
     login_limit = Limit(8)
     checks = Limit(600)
+    reports = Limit(1800)
+
+    async def windows(request):
+        reports.take(request)
+        await asyncio.to_thread(db.windows_ping, await body(request))
+        return web.Response(status=204)
+
+    async def analytics(request):
+        result = await traffic.report(request)
+        result["windows"] = await asyncio.to_thread(db.windows_report)
+        return web.json_response(result)
+
     visits = Limit(3000)
     traffic = SiteTraffic(data)
 
@@ -406,7 +465,7 @@ def applications(data):
         nonlocal generation
         checks.take(request)
         value = await body(request)
-        response = await asyncio.to_thread(db.check, value.get("code"), value.get("device"))
+        response = await asyncio.to_thread(db.check, value.get("code"), value.get("device"), value.get("installation_id"))
         generation += 1
         return web.json_response(response)
 
@@ -536,11 +595,11 @@ def applications(data):
     public = web.Application(client_max_size=2048, middlewares=[no_cache])
     public.add_routes([web.get("/", landing), web.get("/discord", discord), web.get("/chat", chat),
                        web.get("/media/{name}", media), web.get("/icon-192.png", icon), web.get("/healthz", health),
-                       web.post("/api/visit", visit), web.get("/v1/stats", stats), web.post("/v1/check", check)])
+                       web.post("/v1/windows", windows), web.post("/api/visit", visit), web.get("/v1/stats", stats), web.post("/v1/check", check)])
     admin = web.Application(client_max_size=2048, middlewares=[no_cache, auth])
     admin.add_routes([web.get("/", index), web.post("/api/login", login), web.post("/api/credentials", credentials),
                       web.post("/api/logout", logout), web.post("/api/licenses", issue),
-                      web.get("/api/analytics", traffic.report), web.get("/api/licenses", listing),
+                      web.get("/api/analytics", analytics), web.get("/api/licenses", listing),
                       web.post(r"/api/licenses/{id:[0-9]{1,18}}/revoke", revoke)])
     return public, admin
 

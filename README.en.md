@@ -12,6 +12,8 @@ Apex Radio uses live GT7 telemetry from your PS5 to give you spoken feedback wit
 | Race engineer | Lap times, pace, fuel range and pit strategy when enough data is available |
 | Spotter | Confirmed position changes. Standard telemetry cannot reliably identify a car alongside you. |
 
+The Windows tray app sends a random profile ID, version, running status, license state and expiry to the license service once a minute and on status changes. No race data is included.
+
 ## Your first laps
 
 1. Install the server, turn on your PS5 and start GT7. Use the QR code in the server window to open the remote.

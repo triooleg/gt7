@@ -1,11 +1,67 @@
 import hashlib
 import io
+import json
+import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from windows import desktop, updates
+import apex_license
+
+
+class ReportingTests(unittest.TestCase):
+    def test_installation_scope_and_stability(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            home = base / 'ApexRadio'
+            home.mkdir()
+            (home / 'license-start').write_text("1")
+            app = base / 'Programs' / 'ApexRadio'
+            app.mkdir(parents=True)
+            settings = dict(LOCALAPPDATA=str(base), APEX_LICENSE_HOME=str(home), SOURCE='live')
+            with patch.dict(os.environ, settings), patch.object(sys, 'platform', 'win32'), \
+                    patch.object(apex_license, '__file__', str(app / 'apex_license.py')):
+                self.assertIsNone(apex_license.windows_installation())
+                (app / '.apex-install').write_text('ApexRadio.Desktop.2')
+                with patch.dict(os.environ, SOURCE='demo'):
+                    self.assertIsNone(apex_license.windows_installation())
+                with patch.object(apex_license, '__file__', str(base / 'fixture' / 'apex_license.py')):
+                    self.assertIsNone(apex_license.windows_installation())
+                self.assertFalse((home / 'installation-id').exists())
+                installation = apex_license.windows_installation()
+                self.assertRegex(installation, '^[a-f0-9]{32}$')
+                self.assertEqual(installation, apex_license.windows_installation())
+                (home / 'installation-id').write_text('invalid')
+                self.assertIsNone(apex_license.windows_installation())
+
+    def test_heartbeat_payload(self):
+        with patch('urllib.request.build_opener') as opener, \
+                patch.object(apex_license, 'windows_installation', return_value=None) as installation:
+            desktop.report('trial', '123', '0')
+            opener.assert_not_called()
+            installation.return_value = 'a'*32
+            for status, expected in [('trial','trial'), ('active','licensed'), ('warning','unknown'),
+                                     ('expired','expired'), ('unconfirmed','unknown')]:
+                live = status == 'active'
+                desktop.main(['report', status, '123' if live else '-', str(int(live))])
+                request = opener.return_value.open.call_args.args[0]
+                self.assertEqual(request.full_url, apex_license.ORIGIN + '/v1/windows')
+                self.assertEqual(json.loads(request.data), dict(id='a'*32, state=expected,
+                    version=(desktop.ROOT / 'VERSION').read_text().strip(),
+                    expires_at=123 if live else None, running=live))
+
+    def test_link_only_on_real_license_verification(self):
+        with patch.object(apex_license, 'build_opener') as client, \
+                patch.object(apex_license, 'windows_installation', return_value='b'*32):
+            client.return_value.open.side_effect = [
+                io.BytesIO(b'{"ok":true,"service":"apex-radio-licensing"}'), io.BytesIO(b'{}')]
+            apex_license.verify('test-code', 'test-device')
+            request = client.return_value.open.call_args.args[0]
+            self.assertEqual(json.loads(request.data), dict(code='test-code', device='test-device',
+                                                          installation_id='b'*32))
 
 
 class DesktopTests(unittest.TestCase):

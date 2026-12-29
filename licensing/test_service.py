@@ -75,6 +75,39 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("apex_lang", (await client.get(path + "?lang=unknown")).cookies)
         self.assertEqual((await self.admin.get("/api/licenses", headers={"Cookie": "apex_lang=en"})).status, 401)
 
+    async def test_windows_profiles(self):
+        await self.login()
+        async def report():
+            result = await self.admin.get("/api/analytics", headers=self.headers)
+            return (await result.json())["windows"]
+        now = int(time.time())
+        item = dict(id=secrets.token_hex(16), version="2.7.0", state="trial",
+                    running=True, expires_at=now+600)
+        async def ping(**changes):
+            return (await self.public.post("/v1/windows", json=item | changes)).status
+        self.assertEqual(await ping(running=1), 400)
+        self.assertEqual(await ping(id=None), 400)
+        self.assertEqual(await ping(device="invalid"), 400)
+        self.assertEqual(await ping(), 204)
+        self.assertEqual(await ping(), 204)
+        self.assertEqual(await report(), dict(online=1, installs=1, today=1, trial=1, activated=0, licensed=0))
+        with patch("licensing.service.time.time", return_value=now+610):
+            self.assertEqual((await report())["online"], 0)
+            self.assertEqual((await report())["trial"], 0)
+        await ping(state="licensed", running=False)
+        self.assertEqual((await report())["online"], 0)
+        self.assertEqual((await report())["licensed"], 0)
+        result = await self.create()
+        data = dict(device=self.device, code=result["code"], installation_id=item["id"])
+        for _ in range(2):
+            self.assertTrue((await (await self.public.post("/v1/check", json=data)).json())["valid"])
+        self.assertEqual((await report())["licensed"], 1)
+        self.assertEqual((await report())["activated"], 1)
+        self.assertEqual((await report())["installs"], 1)
+        await self.admin.post("/api/licenses/1/revoke", json={}, headers=self.headers)
+        self.assertEqual((await report())["licensed"], 0)
+        self.assertEqual((await report())["activated"], 1)
+
     async def test_private_traffic(self):
         path = "/api/analytics"
         self.assertEqual((await self.public.get(path)).status, 404)

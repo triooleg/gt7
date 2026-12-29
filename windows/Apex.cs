@@ -109,6 +109,13 @@ class Apex : Form {
     ToolStripMenuItem menuUpdate;
     System.Windows.Forms.Timer tick=new System.Windows.Forms.Timer{Interval=1000};
     int seconds;
+    bool reporting;
+    string lastReport="";
+    DateTime nextReport;
+    readonly bool reportInstalled=String.Equals(Application.ExecutablePath,
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                     "Programs","ApexRadio","ApexRadio.exe"),StringComparison.OrdinalIgnoreCase)
+        && !Environment.GetCommandLineArgs().Contains("/demo");
     DateTime retry=DateTime.MinValue;
     Color lime=Color.FromArgb(192,252,50);
     static EventWaitHandle close,show;
@@ -422,11 +429,24 @@ class Apex : Form {
             }finally{preparing=null;}
         }
     }
+    async void ReportInstallation(){
+        if(!reportInstalled||reporting||license==null||demo||quitting||installing)return;
+        bool running=Licensed&&host!=null&&url!=""&&!host.HasExited;
+        var snapshot=license.status+" "+(license.expires_at.HasValue?
+            license.expires_at.Value.ToString(System.Globalization.CultureInfo.InvariantCulture):"-")+
+            (running?" 1":" 0");
+        if(snapshot==lastReport&&DateTime.UtcNow<nextReport)return;
+        reporting=true;lastReport=snapshot;nextReport=DateTime.UtcNow.AddMinutes(1);
+        try{await Helper("report "+snapshot);}
+        catch{/* Statistics never gate startup, licensing, or live audio. */}
+        finally{reporting=false;}
+    }
     void Pulse(){
         if(close.WaitOne(0)){Quit(true);return;}if(show.WaitOne(0))Reveal();
         seconds++;
         if(DateTime.UtcNow>=nextUpdateCheck)Check(false);
         if(!licensing&&DateTime.UtcNow>=licenseCheck)PollLicense();
+        ReportInstallation();
         if(unpairId!=""&&DateTime.UtcNow>=unpairDeadline){
             CancelUnpair();
             Warn(T("Сервер не підтвердив відв’язування. Перевір кількість пультів і повтори спробу.","The server did not confirm unpairing. Check the number of remotes and try again."));

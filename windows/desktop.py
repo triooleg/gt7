@@ -19,8 +19,28 @@ def choose(found, previous):
     return found[0] if len(found) == 1 else None
 
 
+def report(status, expiry, running):
+    from apex_license import NoRedirect, ORIGIN, windows_installation
+    from urllib.request import Request, build_opener
+
+    installation = windows_installation()
+    if not installation:
+        return
+    state = {'trial': 'trial', 'active': 'licensed', 'expired': 'expired'}.get(status, 'unknown')
+    payload = dict(id=installation, version=(ROOT / 'VERSION').read_text().strip(),
+                   state=state, running=running == '1',
+                   expires_at=int(expiry) if expiry.isdigit() else None)
+    request = Request(ORIGIN + '/v1/windows', data=json.dumps(payload).encode(),
+                      headers={'Content-Type': 'application/json'})
+    with build_opener(NoRedirect()).open(request, timeout=5):
+        pass
+
+
 def main(args):
     cmd, *values = args
+    if cmd == "report":
+        report(*values)
+        return {}
     data = Path(os.environ["DATA"])
     data.mkdir(parents=True, exist_ok=True)
     profile = data / "windows-console.json"
