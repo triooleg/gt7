@@ -293,6 +293,15 @@ def applications(data):
     if not logo.is_file():
         logo = Path(__file__).resolve().parents[1] / "web" / "icon-192.png"
 
+    async def chat(request):
+        try:
+            target = (data / "telegram-chat").read_text("ascii").strip()
+        except (OSError, UnicodeError):
+            target = ""
+        if not re.fullmatch(r"https://t\.me/(?:\+[A-Za-z0-9_-]{12,64}|[A-Za-z][A-Za-z0-9_]{4,31})", target):
+            raise web.HTTPServiceUnavailable(text="Чат тимчасово недоступний. Спробуйте пізніше.")
+        raise web.HTTPFound(location=target)
+
     async def health(request):
         return web.json_response({"ok": True, "service": "apex-radio-licensing"})
 
@@ -419,7 +428,7 @@ def applications(data):
         return web.json_response({"ok": True})
 
     public = web.Application(client_max_size=2048, middlewares=[no_cache])
-    public.add_routes([web.get("/", landing), web.get("/discord", discord),
+    public.add_routes([web.get("/", landing), web.get("/discord", discord), web.get("/chat", chat),
                        web.get("/media/{name}", media), web.get("/icon-192.png", icon), web.get("/healthz", health),
                        web.get("/v1/stats", stats), web.post("/v1/check", check)])
     admin = web.Application(client_max_size=2048, middlewares=[no_cache, auth])

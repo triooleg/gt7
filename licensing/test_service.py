@@ -46,6 +46,20 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 200)
         return await response.json()
 
+    async def test_chat_link(self):
+        url = self.data / "telegram-chat"
+        for value in (None, "https://t.me.example.org/chat", "https://t.me/name?x=1"):
+            if value:
+                url.write_text(value, encoding="ascii")
+            self.assertEqual((await self.public.get("/chat", allow_redirects=False)).status, 503)
+        for value in ("https://t.me/ExampleChat", "https://t.me/+" + secrets.token_urlsafe(16)):
+            url.write_text(value, encoding="ascii")
+            result = await self.public.get("/chat", allow_redirects=False)
+            self.assertEqual(result.status, 302)
+            self.assertEqual(result.headers["Location"], value)
+            self.assertEqual(result.headers["Cache-Control"], "no-store")
+        self.assertEqual((await (await self.public.get("/")).text()).count('href="/chat"'), 2)
+
     async def test_isolation(self):
         health = await self.public.get("/healthz")
         self.assertEqual(await health.json(), {"ok": True, "service": "apex-radio-licensing"})
@@ -56,7 +70,7 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         for page in (public_page, await self.public.get("/?lang=ru")):
             html = await page.text()
             self.assertEqual(page.headers["Content-Language"], "uk")
-            self.assertIn("Перейти до каналу", html)
+            self.assertIn("Новини каналу", html)
             self.assertNotIn("Смотри на трассу", html)
             self.assertIn('href="/discord', html)
             self.assertEqual(html.count('href="https://t.me/ApexRadioGT7"'), 2)
