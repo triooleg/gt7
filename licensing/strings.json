@@ -71,6 +71,14 @@
     "uk": "Тренер",
     "en": "Coach"
   },
+  "progressTitle": {
+    "uk": "З кожним колом тренер краще знає твій темп",
+    "en": "Your coach learns your pace lap by lap"
+  },
+  "progressInfo": {
+    "uk": "Увімкни «Прогрес» у налаштуваннях тренера. З кожним чистим колом тренер порівнює, як ти проходиш повороти на цьому авто й трасі, та уточнює, коли гальмувати й додавати газ. Навіть трохи швидший вихід із повороту перед довгою прямою може помітно покращити час кола.",
+    "en": "Turn on “Progress” in the coach settings. With each clean lap, the coach compares how you take corners in this car on this track and refines when to call for braking and throttle. Even a small gain in exit speed before a long straight can make a noticeable difference to your lap time."
+  },
   "coachInfo": {
     "uk": "Допомагає пройти поворот. Запам’ятовує орієнтири для кожного авто на кожній трасі, враховує твою реакцію та затримку звуку.",
     "en": "Learn each corner with braking and acceleration cues tailored to the car and track. The coach factors in audio delay and your reaction time."

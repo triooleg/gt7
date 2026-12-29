@@ -47,6 +47,14 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 200)
         return await response.json()
 
+    async def test_coach_progress_note(self):
+        for lang, setting in (("uk", "«Прогрес»"), ("en", "“Progress”")):
+            html = await (await self.public.get("/?lang=" + lang)).text()
+            team = html.split('id="team"', 1)[1].split('id="review"', 1)[0]
+            note = team.split('id="coach-progress"', 1)[1].split("</aside>", 1)[0]
+            self.assertIn(setting, note)
+            self.assertNotIn("{{", note)
+
     async def test_platforms(self):
         for lang in ("uk", "en"):
             page = await (await self.public.get("/?lang=" + lang)).text()

@@ -172,7 +172,10 @@ body{overflow-x:clip}
 .choice h3 span{font:700 12px/1.4 Arial;letter-spacing:.35px;padding:4px 8px;border-radius:6px;background:#27362a;color:#c2ff40}
 .choice .download{margin-top:auto;text-align:center;padding:13px 9px;min-height:48px;font-size:16px}
 .choice .next{margin-top:15px;display:block;text-align:center;font-size:15px}
-#platforms .notice,#android aside{border-left:3px solid #c2ff40;padding:16px 20px;background:#161f29;border-radius:0 14px 14px 0;max-width:none;font-size:16px}
+#coach-progress{margin-top:20px}
+#coach-progress h3{color:#c2ff40;font-size:20px;margin-bottom:6px}
+#coach-progress p{margin:0;max-width:85ch}
+#coach-progress,#platforms .notice,#android aside{border-left:3px solid #c2ff40;padding:16px 20px;background:#161f29;border-radius:0 14px 14px 0;max-width:none;font-size:16px}
 #android{display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(28px,6vw,80px)}
 #android aside p{margin:0 0 12px}
 #android aside a{display:block;margin-top:10px}
@@ -242,7 +245,11 @@ body{overflow-x:clip}
 <article><h3>{{coach}}</h3><p>{{coachInfo}}</p><button data-voice="coach">{{coachSay}}</button></article>
 <article><h3>{{engineer}}</h3><p>{{engineerInfo}}</p><button data-voice="engineer">{{engineerSay}}</button></article>
 <article><h3>{{spotter}}</h3><p>{{spotterInfo}}</p><button data-voice="spotter">{{spotterSay}}</button></article>
-</div><audio id="sample" preload="none"></audio><small id="audioError" role="status"></small></div>
+</div><audio id="sample" preload="none"></audio><small id="audioError" role="status"></small>
+<aside id="coach-progress" aria-labelledby="progress-title">
+<h3 id="progress-title">{{progressTitle}}</h3>
+<p>{{progressInfo}}</p>
+</aside></div>
 <section class="block" id="review">
 <svg class="signal" viewBox="0 0 300 120" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="4" aria-hidden="true">
 <path d="M4 60H37M45 54V66M53 48V72M61 40V80M69 50V70M77 56V64M85 44V76M93 26V94M101 10V110M109 34V86M117 48V72M125 43V77M133 53V67M141 56V64M149 48V72M157 36V84M165 28V92M173 42V78M181 50V70M189 56V64M197 53V67M205 42V78M213 48V72M221 54V66M229 57V63M237 60H296"/>
