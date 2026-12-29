@@ -4,6 +4,8 @@
 
 [Android · пульт, сервер і Discord (бета)](android/README.md)
 
+[Керування сервером Linux у домашній мережі](linux-control/README.md)
+
 **[Завантажити для Windows x64](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe)** · [Інструкція зі скриншотами](docs/uk/Windows-Native.md) · [Linux](docs/uk/Linux.md) · [English](README.en.md) · [По-русски](README.ru.md)
 
 **Apex Radio** отримує телеметрію Gran Turismo 7 з PS5. Тренер підказує, коли гальмувати й додавати газ. Інженер стежить за темпом і пальним. Споттер повідомляє про підтверджені зміни позиції. Мову інтерфейсу та голосів можна перемикати між українською, англійською і російською.

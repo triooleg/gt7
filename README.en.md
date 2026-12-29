@@ -2,6 +2,8 @@
 
 [Android · remote, server and Discord (beta)](android/README.md#english)
 
+[Local Linux server control](linux-control/README.md)
+
 [Українська](README.md) · [Русский](README.ru.md) · [English website](https://ap-radio.yoleotard.com/?lang=en)
 
 **[Download for Windows x64](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe)** · [Windows setup](docs/windows/README.en.md) · [Linux setup](docs/en/Linux.md) · [Discord on PS5](docs/en/Discord.md)

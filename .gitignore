@@ -54,3 +54,5 @@ admin-password
 *.apk
 *.idsig
 /java_pid*.hprof
+/.control-password
+/.control.env

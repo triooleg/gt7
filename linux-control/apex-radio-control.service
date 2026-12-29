@@ -1,0 +1,19 @@
+[Unit]
+Description=Apex Radio control panel
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=%h/homecat80
+EnvironmentFile=%h/homecat80/.control.env
+ExecStart=/usr/bin/python3 -I -B %h/homecat80/linux-control/control.py
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+UMask=0077
+TasksMax=128
+MemoryMax=192M
+
+[Install]
+WantedBy=default.target

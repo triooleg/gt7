@@ -1,5 +1,9 @@
 # Карта проекта Homecat 80
 
+## 2.12.0 · Локальная панель Linux
+
+[linux-control](linux-control/README.md) работает отдельной пользовательской службой systemd. control.py обслуживает вход, проверку адреса, сессии, состояние Docker и статистику SQLite. В web лежит панель UA/EN. Проверки выполняются командой python -B linux-control/test_control.py. Приложение Android и установщик Windows выпускаются отдельно.
+
 ## 2.11.0 · Android beta
 
 [Сборка и запуск](android/README.md). Android объединяет фоновый приёмник с общим веб-пультом. В android/app/src/main/java/com/apexradio/gt7 находятся PanelActivity (WebView, сессия, файлы), MobileHost (передача кадров), SpeechBridge (Android TTS) и BotService (отдельный процесс Discord). В android/app/src/main/python находятся mobile_engine.py (сервер и запись), mobile_boot.py (распаковка и запуск) и mobile_voice.py (реплики). В android/discord находятся мобильный аудиовыход, отдельная точка запуска Node Mobile (launcher.c) и автономные проверки. Сборка использует android/build.py, stage.py и Gradle. Проверки описаны в android/README.md.
