@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
- const text=(ru,uk)=>document.documentElement.lang==='uk'?uk:ru;
- const seconds=ms=>(ms/1000).toFixed(3).replace('.',',')+' с';
+ const text=(ru,uk)=>document.documentElement.lang==='uk'?uk:document.documentElement.lang==='en'?HomecatLocale.translate(ru):ru;
+ const seconds=ms=>document.documentElement.lang==='en'?(ms/1000).toFixed(3)+' s':(ms/1000).toFixed(3).replace('.',',')+' с';
  const api='/api/v1/exercise';
  const panels=new Set();
  function node(parent,tag,value){
@@ -51,7 +51,7 @@
     text('Задание ','Завдання ')+(plan.index+1)+' / '+plan.goals.length;
    node(box,'h3',heading).setAttribute('role','status');
    if(!session){
-    const car=plan.carName||'Авто №'+plan.car;
+    const car=plan.carName||text('Авто №','Авто №')+plan.car;
     const track=/^[a-f0-9]{32}$/.test(plan.trackId)?text('Сохранённая трасса','Збережена траса'):plan.trackId;
     node(box,'p',car+' · '+track);
    }
@@ -64,7 +64,7 @@
       heavy:text('Ливень','Злива'),stick:text('Геймпад','Геймпад'),wheel:text('Руль','Кермо'),gyro:text('Гироскоп','Гіроскоп')};
      node(box,'p',[mode,names[plan.input],names[plan.surface],...(plan.tyres||[])].filter(x=>x&&x!=='unknown').join(' · '));
     }
-    node(box,'strong','Поворот '+goal.n+' · '+text('потеря ≤ ','втрата ≤ ')+seconds(goal.target_ms));
+    node(box,'strong',text('Поворот ','Поворот ')+goal.n+' · '+text('потеря ≤ ','втрата ≤ ')+seconds(goal.target_ms));
     const attempts=goal.attempts||[];
     node(box,'p',text('Чистые проезды','Чисті проїзди')+' · '+attempts.length+' / 3');
     const marks=node(box,'div');marks.className='plan-marks';
@@ -76,7 +76,7 @@
     button(view,paused?text('Продолжить тренировку','Продовжити тренування'):text('Поставить на паузу','Призупинити'),
      paused?'resume':'pause');
    }else{
-    for(const g of plan.goals)node(box,'p','✓ Поворот '+g.n+' · '+
+    for(const g of plan.goals)node(box,'p',text('✓ Поворот ','✓ Поворот ')+g.n+' · '+
      (Number.isFinite(g.best_ms)?seconds(g.best_ms):text('цель достигнута','цілі досягнуто')));
    }
    if(goals&&(done||plan.sid!==session.id)){
@@ -149,7 +149,7 @@
  function language(){
   title.textContent=text('Разбор на остановке','Розбір на зупинці');
   caption.textContent=text('Удержание тормоза','Утримання гальма');
-  for(const option of delay.options)option.textContent=option.value==='0'?text('Выкл.','Вимк.'):option.value+' с';
+  for(const option of delay.options)option.textContent=option.value==='0'?text('Выкл.','Вимк.'):option.value+text(' с',' с');
   help.textContent=text('Остановись вне боксов и держи тормоз без паузы в игре. При движении тренер вернётся к подсказкам.',
    'Зупинися поза боксами й тримай гальмо без паузи у грі. Коли рушиш, тренер повернеться до підказок.');
  }

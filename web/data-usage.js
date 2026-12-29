@@ -2,14 +2,14 @@
 const HomecatDataUsage=(()=>{
  const resource='/api/v1/data-usage';
  const counts={voice:'voiceCount',captures:'captureCount',telemetry:'telemetryLaps'};
- const phrases=['УДАЛИТЬ ВСЁ','ВИДАЛИТИ ВСЕ'];
+ const phrases=['УДАЛИТЬ ВСЁ','ВИДАЛИТИ ВСЕ','DELETE ALL'];
  const legacy=/^(uiLanguage|engineerVoice|coachVoice|spotterVoice|engineerRole|spotterRole|(?:engineer|coach|spotter)(?:Level|Radio)|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+)$/;
  const valid=n=>Number.isSafeInteger(n)&&n>=0;
- function size(n,uk){
+ function size(n,uk,en=false){
   if(!valid(n))return '—';
   let i=0;
   while(n>=1024&&i<4){i++;n/=1024}
-  return n.toLocaleString(uk?'uk-UA':'ru-RU',{maximumFractionDigits:i?2:0})+' '+(uk?
+  return n.toLocaleString(en?'en-GB':uk?'uk-UA':'ru-RU',{maximumFractionDigits:i?2:0})+' '+(en?['B','KiB','MiB','GiB','TiB']:uk?
     ['Б','КіБ','МіБ','ГіБ','ТіБ']:['Б','КиБ','МиБ','ГиБ','ТиБ'])[i];
  }
  function journal(recent){
@@ -61,9 +61,10 @@ const HomecatDataUsage=(()=>{
   status.setAttribute('role','status');
   root.replaceChildren(summary,status,body);
   const uk=()=>document.documentElement.lang==='uk';
-  const t=(ru,ua)=>uk()?ua:ru;
-  const bytes=n=>size(n,uk());
-  const count=n=>valid(n)?n.toLocaleString(uk()?'uk-UA':'ru-RU'):'—';
+  const en=()=>document.documentElement.lang==='en';
+  const t=(ru,ua)=>document.documentElement.lang==='uk'?ua:document.documentElement.lang==='en'?HomecatLocale.translate(ru):ru;
+  const bytes=n=>size(n,uk(),en());
+  const count=n=>valid(n)?n.toLocaleString(en()?'en-GB':uk()?'uk-UA':'ru-RU'):'—';
   let stats,usage,pending=false,message='',serverReset=false,deviceReset=false,remaining=0;
   const blocked=()=>busy()||stats?.busy!==false;
   function render(){
@@ -168,7 +169,7 @@ const HomecatDataUsage=(()=>{
     reset.hidden=true;
     const box=node('div',danger,'');
     box.className='usageConfirm';
-    const phrase=t(...phrases);
+    const phrase=en()?phrases[2]:t(...phrases);
     const label=node('label',box,t('Отменить удаление нельзя. Введите вручную','Скасувати видалення неможливо. Введіть вручну'));
     label.htmlFor='usagePhrase';
     node('strong',label,phrase);

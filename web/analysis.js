@@ -324,7 +324,7 @@ window.Analysis=(()=>{
     const q=k=>root.querySelector('#analysis'+k);
     const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
     let page=1,items=[],selection={},loadId=0,compareId=0,query;
-    const date=v=>v.started&&!isNaN(Date.parse(v.started))?new Date(v.started).toLocaleString(document.documentElement?.lang==='uk'?'uk-UA':'ru-RU'):esc(v.day);
+    const date=v=>v.started&&!isNaN(Date.parse(v.started))?new Date(v.started).toLocaleString(document.documentElement?.lang==='en'?'en-GB':document.documentElement?.lang==='uk'?'uk-UA':'ru-RU'):esc(v.day);
     const name=v=>v.external?'Внешний · '+time(v.ms)+' · '+esc(v.external.checksum.slice(0,6)):date(v)+' · круг '+esc(v.lap)+' · '+time(v.ms);
     let libraryItems=new Map(),pending=null,previous=null,revision=0,trend=null,comparison=null;
     const own=a=>get('analysis/'+encodeURIComponent(a.lid)+'.json');

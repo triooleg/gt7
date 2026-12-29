@@ -94,20 +94,24 @@ function Add-Field($kind,$x,$y,$w,$h,$text) {
     $f.Controls.Add($c)
     return $c
 }
-$null=Add-Field Label 18 15 435 48 'Для власного бота Discord. Не використовуйте токен сервера, який уже працює.'
-$null=Add-Field Label 18 69 430 22 'ID голосового каналу'
+function Get-LabelText($uk, $en) {
+    if ($env:APEX_UI_LANGUAGE -eq 'en') { return $en }
+    return $uk
+}
+$null=Add-Field Label 18 15 435 48 (Get-LabelText 'Для власного бота Discord. Не використовуйте токен сервера, який уже працює.' 'Use your own Discord bot. Do not reuse the token of a server that is already running.')
+$null=Add-Field Label 18 69 430 22 (Get-LabelText 'ID голосового каналу' 'Voice channel ID')
 $channel=Add-Field TextBox 18 92 427 26 ''
-$null=Add-Field Label 18 132 420 22 'Токен бота (захист Windows для цього користувача)'
+$null=Add-Field Label 18 132 420 22 (Get-LabelText 'Токен бота (захист Windows для цього користувача)' 'Bot token (protected by Windows for this user)')
 $token=Add-Field TextBox 18 155 427 26 ''
 $token.UseSystemPasswordChar=$true
-$ok=Add-Field Button 192 215 120 35 'Зберегти'
-$cancel=Add-Field Button 325 215 120 35 'Скасувати'
+$ok=Add-Field Button 192 215 120 35 (Get-LabelText 'Зберегти' 'Save')
+$cancel=Add-Field Button 325 215 120 35 (Get-LabelText 'Скасувати' 'Cancel')
 $cancel.DialogResult='Cancel'
 $f.CancelButton=$cancel
 $f.AcceptButton=$ok
 $ok.Add_Click({
  if($channel.Text.Trim() -notmatch '^[0-9]{15,22}$' -or $token.Text.Trim() -notmatch '^[a-zA-Z0-9_.-]{30,256}$'){
-  $null=[Windows.Forms.MessageBox]::Show('Перевірте ID каналу та токен бота.')
+  $null=[Windows.Forms.MessageBox]::Show((Get-LabelText 'Перевірте ID каналу та токен бота.' 'Check the channel ID and bot token.'))
  }else{$f.DialogResult='OK'}
 })
 if($f.ShowDialog() -eq 'OK'){

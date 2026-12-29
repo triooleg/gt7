@@ -7,8 +7,8 @@ const PilotWake=(()=>{
   const reset=()=>{until=0};
   const armed=now=>until>now;
   function listen(text,partial,now){
-   const s=text.toLowerCase().replace(/[^а-яёіїєґ0-9]+/gu,' ').trim();
-   const word=/^(?:инженер|інженер[ае]?)(?: |$)/u.exec(s);
+   const s=text.toLowerCase().replace(/[^a-zа-яёіїєґ0-9]+/gu,' ').trim();
+   const word=/^(?:инженер|інженер[ае]?|engineer)(?: |$)/u.exec(s);
    if(!word&&!armed(now))return null;
    if(word&&!armed(now))until=now+8000;
    const question=s.slice(word?.[0].length||0);

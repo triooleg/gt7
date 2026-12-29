@@ -33,7 +33,7 @@ def routes(race, reset=None):
                     if busy():
                         raise web.HTTPConflict()
                     if msg["category"] == "all":
-                        if msg.get("phrase") not in ("УДАЛИТЬ ВСЁ", "ВИДАЛИТИ ВСЕ"):
+                        if msg.get("phrase") not in ("УДАЛИТЬ ВСЁ", "ВИДАЛИТИ ВСЕ", "DELETE ALL"):
                             raise web.HTTPBadRequest()
                         if not reset:
                             raise web.HTTPConflict()

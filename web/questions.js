@@ -17,9 +17,28 @@ const PilotQuestions=(()=>{
   fuel:/топлив|бензин|пальн|палив|бак[еу]?|остаток|залишок/,
   clarify:/сколько осталось|скільки лишил|скільки залиш/
  };
+ const english={
+  why:/\bwhy\b.*\b(?:plan|strategy|option)\b/,
+  to:/\b(?:fill|fuel|refuel|top up)\b.*\bto\b|\btarget (?:level|tank)\b/,
+  pit:/\b(?:pit|pits|pitstop|stop|stopping)\b|\bwhen\b.*\brefuel\b/,
+  add:/\b(?:add|refuel|top up|fill)\b/,
+  loss:/\b(?:lose|losing|lost|mistake|weakest|loss)\b/,
+  heat:/\b(?:heat|hot|temperature|temperatures|temps?|overheating)\b/,
+  target:/\b(?:save|saving|economy|target|per lap|consumption)\b/,
+  delta:/\b(?:delta|gap|difference|behind|ahead|gain)\b/,
+  position:/\b(?:position|place|rank|standing|running order)\b/,
+  best:/\b(?:best|record|fastest)\b/,last:/\b(?:last|previous)\b/,
+  range:/\b(?:range|enough|laps left|how many laps|laps remaining|go on)\b/,
+  fuel:/\b(?:fuel|petrol|gas|tank)\b/,
+  clarify:/\bhow much (?:is )?(?:left|remaining)\b/
+ };
  function parse(s){
-  const q=s.toLowerCase().replace(/[^а-яёіїєґ0-9]+/gu,' ').trim();
+  const q=s.toLowerCase().replace(/[^a-zа-яёіїєґ0-9]+/gu,' ').trim();
   if(!q||/измен|змін|включ|выключ|вимк|увімк|поменя|поставь|зміни/.test(q))return null;
+  if(/[a-z]/.test(q)&&!/[а-яёіїєґ]/.test(q)){
+   if(/\b(?:change|switch|enable|disable|turn on|turn off|set|reset|delete)\b/.test(q))return null;
+   return Object.keys(english).find(k=>english[k].test(q))||null;
+  }
   return Object.keys(patterns).find(k=>patterns[k].test(q))||null;
  }
  const ok=Number.isFinite;
@@ -55,7 +74,7 @@ const PilotQuestions=(()=>{
    let k=parse(text);
    if(sid===id&&until>t){
     until=0;
-    if(/круг|кіл|кола/i.test(text))return 'range';
+    if(/круг|кіл|кола|laps?/i.test(text))return 'range';
     if(k==='clarify')return null;
    }
    sid=id;until=k==='clarify'?t+8000:0;
@@ -112,7 +131,8 @@ function createPilotQuestions(){
   listening:['Слушаю…','Слухаю…'],offline:['Нет свежих данных.','Немає свіжих даних.']
  };
  let snapshot=null,at=0,revision=0,pending=null,parse=PilotQuestions.dialogue();
- const show=k=>$('answer').textContent=messages[k][uk()];
+ const phrase=values=>HomecatLocale.choose(...values);
+ const show=k=>$('answer').textContent=phrase(messages[k]);
  const rec=pilotRecognizer(text=>ask(parse(text,snapshot?.f.sid,performance.now())),show);
  const lamp=document.createElement('span');
  lamp.setAttribute('aria-live','polite');
@@ -132,7 +152,7 @@ function createPilotQuestions(){
   const on=!['off','error','voice'].includes(key);
   $('keyword').checked=on;lamp.hidden=!on;
   $('askNetwork').disabled=on;$('askMic').disabled=on;
-  const text=labelsMic[key][uk()];
+  const text=phrase(labelsMic[key]);
   if(lamp.textContent!==text)lamp.textContent=$('micStatus').textContent=text;
  }
  const wakeWord=PilotWake.create(text=>{
@@ -145,7 +165,7 @@ function createPilotQuestions(){
   if(!$('keyword').checked)return wakeWord.stop();
   if(!enabled||!active())return statusMic('voice');
   $('askNetwork').checked=false;
-  wakeWord.start(uk()?'uk':'ru');
+  wakeWord.start(document.documentElement.lang);
  };
  window.addEventListener('pagehide',()=>wakeWord.stop());
  const active=()=>$('queries').checked&&!document.hidden;
@@ -154,16 +174,17 @@ function createPilotQuestions(){
   $('answer').textContent='';
  }
  function present(){
-  const index=uk();
-  root.querySelectorAll('[data-ru]').forEach(el=>el.textContent=index?el.dataset.uk:el.dataset.ru);
-  root.querySelectorAll('[data-question]').forEach(el=>el.textContent=labels[el.dataset.question][index]);
+  $('question').setAttribute('aria-label',HomecatLocale.choose('Вопрос','Запитання'));
+  if(!$('keyword').checked)$('micStatus').textContent=phrase(labelsMic.off);
+  root.querySelectorAll('[data-ru]').forEach(el=>el.textContent=HomecatLocale.choose(el.dataset.ru,el.dataset.uk));
+  root.querySelectorAll('[data-question]').forEach(el=>el.textContent=phrase(labels[el.dataset.question]));
  }
  function ask(k){
   rec.stop();
   if(!active()||!snapshot||performance.now()-at>180)return show('offline');
   const id=++revision,{f}=snapshot,plan=snapshot.strategy?.revision;
   const [key,n]=PilotQuestions.answer(k,snapshot);
-  const text=PilotAnswers[key][uk()].replace('{n}',String(n).replace('.',','));
+  const text=phrase(PilotAnswers[key]).replace('{n}',document.documentElement.lang==='en'?String(n):String(n).replace('.',','));
   $('answer').textContent=text;
   if(!enabled)return;
   const signature=JSON.stringify([key,n]);
@@ -200,14 +221,14 @@ function createPilotQuestions(){
   if(!active()||!snapshot)return show('offline');
   if(current||priority)return show('busy');
   pending=null;revision++;show('listening');
-  rec.start(uk()?'uk-UA':'ru-RU',$('askNetwork').checked);
+  rec.start(document.documentElement.lang==='en'?'en-US':uk()?'uk-UA':'ru-RU',$('askNetwork').checked);
  };
  $('queries').onchange=()=>{$('askBody').hidden=!active();reset()};
  $('askNetwork').onchange=()=>rec.stop();
  root.ontoggle=()=>{if(!root.open)rec.stop()};
  $('raceSettings').addEventListener('close',()=>rec.stop());
  document.addEventListener('visibilitychange',()=>{if(document.hidden)reset()});
- new MutationObserver(()=>{wakeWord.stop();present()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ new MutationObserver(()=>{wakeWord.stop();rec.stop();$('answer').textContent='';present()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  present();
  return {frame,reset,stop:()=>{wakeWord.mute();if(rec.active()){rec.stop();show('busy')}}};
 }

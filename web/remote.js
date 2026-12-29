@@ -49,9 +49,9 @@ window.ApexControls=(()=>{
    const copy=el.cloneNode(true);
    copy.querySelectorAll('select,output,svg').forEach(n=>n.remove());
    const text=copy.textContent.trim().replace(/\s+/g,' ');
-   const aliases={discordControl:'ps5 дискорд discord',volume:'громкость гучність',rate:'темп скорость речи швидкість мовлення',
-    coachProgress:'скорость стабильность швидкість стабільність',uiLanguage:'язык мова language',
-    serviceVoice:'топливо бензин шины пальне шини',strategyEnabled:'план пит питстоп піт пітстоп'};
+   const aliases={discordControl:'ps5 дискорд discord',volume:'громкость гучність volume',rate:'темп скорость речи швидкість мовлення speech speed',
+    coachProgress:'скорость стабильность швидкість стабільність speed consistency',uiLanguage:'язык мова language',
+    serviceVoice:'топливо бензин шины пальне шини fuel tyres tires',strategyEnabled:'план пит питстоп піт пітстоп pit pitstop strategy'};
    const key=el.querySelector('input,select')?.id||el.parentElement.id;
    if(!(text+' '+(aliases[key]||'')).toLowerCase().includes(term)||seen.has(text)||el.matches('#config>summary'))continue;
    seen.add(text);

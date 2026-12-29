@@ -1,317 +1,1282 @@
 {
   "title": {
-    "uk": "Apex Radio — голосовий тренер для Gran Turismo 7 на PS5"
+    "uk": "Apex Radio — голосовий тренер для Gran Turismo 7 на PS5",
+    "en": "Apex Radio — Voice coach for Gran Turismo 7 on PS5"
   },
   "team": {
-    "uk": "Команда"
+    "uk": "Команда",
+    "en": "Team"
   },
   "install": {
-    "uk": "Встановлення"
+    "uk": "Встановлення",
+    "en": "Setup"
   },
   "questions": {
-    "uk": "Запитання"
+    "uk": "Запитання",
+    "en": "FAQ"
   },
   "stats": {
-    "uk": "Статистика"
+    "uk": "Статистика",
+    "en": "Stats"
   },
   "start": {
-    "uk": "Почати ↗"
+    "uk": "Почати ↗",
+    "en": "Start ↗"
   },
   "focus": {
-    "uk": "Стеж за трасою."
+    "uk": "Стеж за трасою.",
+    "en": "Eyes on track."
   },
   "listen": {
-    "uk": "Слухай тренера."
+    "uk": "Слухай тренера.",
+    "en": "Ears on the radio."
   },
   "intro": {
-    "uk": "Apex Radio підказує, де гальмувати й коли додавати газ у Gran Turismo 7. Порівнюй проходження поворотів зі своїм найкращим колом прямо під час заїзду."
+    "uk": "Apex Radio підказує, де гальмувати й коли додавати газ у Gran Turismo 7. Порівнюй проходження поворотів зі своїм найкращим колом прямо під час заїзду.",
+    "en": "Hear when to brake and when to get back on the throttle in Gran Turismo 7. Compare each corner with your best lap while you drive."
   },
   "download": {
-    "uk": "Завантажити для Windows"
+    "uk": "Завантажити для Windows",
+    "en": "Download for Windows"
   },
   "play": {
-    "uk": "▷ &nbsp;Послухати"
+    "uk": "▷ &nbsp;Послухати",
+    "en": "▷ &nbsp;Listen"
   },
   "trial": {
-    "uk": "30 днів безкоштовно &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp;"
+    "uk": "30 днів безкоштовно &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp;",
+    "en": "Free for 30 days &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp;"
   },
   "sample": {
-    "uk": "ТРЕНЕР &nbsp; / &nbsp; ПРИКЛАД"
+    "uk": "ТРЕНЕР &nbsp; / &nbsp; ПРИКЛАД",
+    "en": "COACH &nbsp; / &nbsp; SAMPLE"
   },
   "example": {
-    "uk": "Правий, дев’яносто"
+    "uk": "Правий, дев’яносто",
+    "en": "Right, ninety"
   },
   "voiceLabel": {
-    "uk": "01 &nbsp; / &nbsp; ГОЛОСОВІ ПІДКАЗКИ"
+    "uk": "01 &nbsp; / &nbsp; ГОЛОСОВІ ПІДКАЗКИ",
+    "en": "01 &nbsp; / &nbsp; RADIO CALLS"
   },
   "roles": {
-    "uk": "Три голоси в одній команді"
+    "uk": "Три голоси в одній команді",
+    "en": "Meet your race team"
   },
   "voiceInfo": {
-    "uk": "Вмикай кожну роль окремо й вибирай голос. Натисни на приклад, щоб послухати підказку."
+    "uk": "Вмикай кожну роль окремо й вибирай голос. Натисни на приклад, щоб послухати підказку.",
+    "en": "Switch roles on or off and choose a voice for each one. Tap a call below to hear it."
   },
   "coach": {
-    "uk": "Тренер"
+    "uk": "Тренер",
+    "en": "Coach"
   },
   "coachInfo": {
-    "uk": "Допомагає пройти поворот. Запам’ятовує орієнтири для кожного авто на кожній трасі, враховує твою реакцію та затримку звуку."
+    "uk": "Допомагає пройти поворот. Запам’ятовує орієнтири для кожного авто на кожній трасі, враховує твою реакцію та затримку звуку.",
+    "en": "Learn each corner with braking and acceleration cues tailored to the car and track. The coach factors in audio delay and your reaction time."
   },
   "coachSay": {
-    "uk": "Правий, дев’яносто. Гальмуй!"
+    "uk": "Правий, дев’яносто. Гальмуй!",
+    "en": "Right, ninety. Brake!"
   },
   "engineer": {
-    "uk": "Інженер"
+    "uk": "Інженер",
+    "en": "Race engineer"
   },
   "engineerInfo": {
-    "uk": "Стежить за темпом, повідомляє час кола й оцінює, на скільки кіл вистачить пального. Допомагає вибрати момент для піт-стопу."
+    "uk": "Стежить за темпом, повідомляє час кола й оцінює, на скільки кіл вистачить пального. Допомагає вибрати момент для піт-стопу.",
+    "en": "Track your pace and lap times, hear how many laps you have left on fuel and plan your next pit stop."
   },
   "engineerSay": {
-    "uk": "Пального вистачить на чотири кола."
+    "uk": "Пального вистачить на чотири кола.",
+    "en": "Fuel for four more laps."
   },
   "spotter": {
-    "uk": "Спотер"
+    "uk": "Спотер",
+    "en": "Spotter"
   },
   "spotterInfo": {
-    "uk": "Повідомляє, скільки позицій ти відіграв або втратив, коли гра передає ці дані. Можеш зосередитися на боротьбі за місце."
+    "uk": "Повідомляє, скільки позицій ти відіграв або втратив, коли гра передає ці дані. Можеш зосередитися на боротьбі за місце.",
+    "en": "Hear how many positions you gained or lost when GT7 reports a change. Keep your eyes on the cars ahead."
   },
   "spotterSay": {
-    "uk": "Виграв позицію. Тепер третій."
+    "uk": "Виграв позицію. Тепер третій.",
+    "en": "Gained one place. Now third."
   },
   "startLabel": {
-    "uk": "02 &nbsp; / &nbsp; ШВИДКИЙ СТАРТ"
+    "uk": "02 &nbsp; / &nbsp; ШВИДКИЙ СТАРТ",
+    "en": "02 &nbsp; / &nbsp; QUICK START"
   },
   "setup": {
-    "uk": "Від встановлення"
+    "uk": "Від встановлення",
+    "en": "From setup"
   },
   "firstLap": {
-    "uk": "до першого кола"
+    "uk": "до першого кола",
+    "en": "to your first lap"
   },
   "needs": {
-    "uk": "Потрібні PS5 з Gran Turismo 7 і комп’ютер в одній домашній мережі. Телефон можна використовувати як пульт."
+    "uk": "Потрібні PS5 з Gran Turismo 7 і комп’ютер в одній домашній мережі. Телефон можна використовувати як пульт.",
+    "en": "Connect your PS5 running Gran Turismo 7 and your computer to the same home network. Use your phone as the remote."
   },
   "guide": {
-    "uk": "Інструкція зі знімками екрана ↗"
+    "uk": "Інструкція зі знімками екрана ↗",
+    "en": "Illustrated setup guide ↗"
   },
   "installServer": {
-    "uk": "Встанови сервер"
+    "uk": "Встанови сервер",
+    "en": "Install the server"
   },
   "getInstaller": {
-    "uk": "Завантаж ApexRadioSetup.exe"
+    "uk": "Завантаж ApexRadioSetup.exe",
+    "en": "Download ApexRadioSetup.exe"
   },
   "requirements": {
-    "uk": "і запусти його на ПК. Docker і WSL не потрібні. Під час першого запуску автоматично завантажаться голоси, близько 255 МіБ."
+    "uk": "і запусти його на ПК. Docker і WSL не потрібні. Під час першого запуску автоматично завантажаться голоси, близько 330 МіБ.",
+    "en": "and run it on your PC. No Docker or WSL required. The first launch downloads about 330 MiB of voice models."
   },
   "console": {
-    "uk": "Підключи консоль"
+    "uk": "Підключи консоль",
+    "en": "Connect your console"
   },
   "search": {
-    "uk": "Увімкни PS5 і запусти GT7. Дочекайся, поки сервер знайде консоль. Відкрий пульт на ПК або відскануй QR-код телефоном і введи одноразовий код."
+    "uk": "Увімкни PS5 і запусти GT7. Дочекайся, поки сервер знайде консоль. Відкрий пульт на ПК або відскануй QR-код телефоном і введи одноразовий код.",
+    "en": "Turn on your PS5 and launch GT7. Wait for Apex Radio to find the console. Open the remote on your PC or scan the QR code with your phone and enter the one-time code."
   },
   "enable": {
-    "uk": "Увімкни голос"
+    "uk": "Увімкни голос",
+    "en": "Turn on voice guidance"
   },
   "select": {
-    "uk": "Вибери ролі в розділі «Звук» і перевір гучність. Щоб чути підказки на PS5,"
+    "uk": "Вибери ролі в розділі «Звук» і перевір гучність. Щоб чути підказки на PS5,",
+    "en": "Choose your roles under Audio and check the volume. To hear the calls on PS5,"
   },
   "discord": {
-    "uk": "підключи бота Discord"
+    "uk": "підключи бота Discord",
+    "en": "connect a Discord bot"
   },
   "join": {
-    "uk": "і приєднайся до голосового каналу на консолі."
+    "uk": "і приєднайся до голосового каналу на консолі.",
+    "en": "and join the voice channel on your console."
   },
   "clean": {
-    "uk": "Проїдь чисте коло"
+    "uk": "Проїдь чисте коло",
+    "en": "Drive a clean lap"
   },
   "drive": {
-    "uk": "Увімкни тренера й перевір, чи змінюються на пульті швидкість і показники педалей. На новому авто або трасі проїдь повне коло без пауз, щоб тренер його вивчив. Після заїзду відкрий історію й подивись, у яких поворотах втрачаєш час."
+    "uk": "Увімкни тренера й перевір, чи змінюються на пульті швидкість і показники педалей. На новому авто або трасі проїдь повне коло без пауз, щоб тренер його вивчив. Після заїзду відкрий історію й подивись, у яких поворотах втрачаєш час.",
+    "en": "Enable the coach and check that speed and pedal inputs update on the remote. For each new car and track combination, drive a full lap without pausing so the coach can learn it. After the session, check your lap history to see which corners cost you time."
   },
   "faqLabel": {
-    "uk": "03 &nbsp; / &nbsp; ЗАПИТАННЯ"
+    "uk": "03 &nbsp; / &nbsp; ЗАПИТАННЯ",
+    "en": "03 &nbsp; / &nbsp; FAQ"
   },
   "before": {
-    "uk": "Перед стартом"
+    "uk": "Перед стартом",
+    "en": "Before you start"
   },
   "modes": {
-    "uk": "Як вибрати режим тренування?"
+    "uk": "Як вибрати режим тренування?",
+    "en": "Which training mode should I choose?"
   },
   "modeInfo": {
-    "uk": "Для стабільного темпу вимкни «Прогрес» на вкладці «Тренер». Підказки спиратимуться на твоє найкраще коло. Щоб тренувати швидкість, увімкни «Прогрес». Тренер коригуватиме орієнтири за результатами проходження ділянок. Керування авто залишається за тобою."
+    "uk": "Для стабільного темпу вимкни «Прогрес» на вкладці «Тренер». Підказки спиратимуться на твоє найкраще коло. Щоб тренувати швидкість, увімкни «Прогрес». Тренер коригуватиме орієнтири за результатами проходження ділянок. Керування авто залишається за тобою.",
+    "en": "For consistency, turn off Progress in the Coach tab. Your best lap sets the reference points. For speed, turn on Progress. The coach will adjust its cues based on your performance in each section. You stay in control of the car."
   },
   "demo": {
-    "uk": "Як спробувати без консолі?"
+    "uk": "Як спробувати без консолі?",
+    "en": "How can I try it without a console?"
   },
   "demoInfo": {
-    "uk": "Відкрий пульт на комп’ютері й натисни «Демо». Так можна ознайомитися з панеллю на тестових даних. Для навчання на власних колах потрібна телеметрія PS5."
+    "uk": "Відкрий пульт на комп’ютері й натисни «Демо». Так можна ознайомитися з панеллю на тестових даних. Для навчання на власних колах потрібна телеметрія PS5.",
+    "en": "Open the remote on your computer and select Demo to explore the dashboard with sample data. Coaching based on your own laps requires PS5 telemetry."
   },
   "missing": {
-    "uk": "Що робити, якщо сервер не знайшов PS5?"
+    "uk": "Що робити, якщо сервер не знайшов PS5?",
+    "en": "What if the server cannot find my PS5?"
   },
   "troubleshooting": {
-    "uk": "Переконайся, що консоль увімкнена й обидва пристрої підключені до однієї локальної мережі без гостьової ізоляції. Перевір дозвіл для Apex Radio в брандмауері приватної мережі. Запусти заїзд у GT7 і повтори пошук."
+    "uk": "Переконайся, що консоль увімкнена й обидва пристрої підключені до однієї локальної мережі без гостьової ізоляції. Перевір дозвіл для Apex Radio в брандмауері приватної мережі. Запусти заїзд у GT7 і повтори пошук.",
+    "en": "Make sure your PS5 is on and both devices are on the same local network without guest isolation. Check that your firewall allows Apex Radio on private networks. Start a session in GT7 and search again."
   },
   "activation": {
-    "uk": "Як активувати ліцензію після 30 днів пробного періоду?"
+    "uk": "Як активувати ліцензію після 30 днів пробного періоду?",
+    "en": "How do I activate a license after the 30-day trial?"
   },
   "activate": {
-    "uk": "Перші 30 днів код не потрібен. Потім отримай код в адміністратора проєкту та введи його у вікні «Ліцензія» на ПК або через «Заїзд → Ліцензія» на пульті. Строк дії починається з активації. Один код прив’язується до однієї інсталяції."
+    "uk": "Перші 30 днів код не потрібен. Потім отримай код в адміністратора проєкту та введи його у вікні «Ліцензія» на ПК або через «Заїзд → Ліцензія» на пульті. Строк дії починається з активації. Один код прив’язується до однієї інсталяції.",
+    "en": "No code is needed for the first 30 days. After that, get a code from the project administrator and enter it under License on your PC or Session → Licence on the remote. Each code is tied to one installation. Its term starts at activation."
   },
   "expiry": {
-    "uk": "Сервер перевіряє ліцензію кожні три години. Після трьох невдалих перевірок приймання телеметрії та голосові підказки призупиняються. Перевір інтернет і повтори активацію. Історія та налаштування збережуться."
+    "uk": "Сервер перевіряє ліцензію кожні три години. Після трьох невдалих перевірок приймання телеметрії та голосові підказки призупиняються. Перевір інтернет і повтори активацію. Історія та налаштування збережуться.",
+    "en": "The server checks the license every three hours. After three failed checks in a row, telemetry and voice guidance pause. Check your internet connection and try activating again. Your settings and history are preserved."
   },
   "privacy": {
-    "uk": "Які дані передаються на сайт?"
+    "uk": "Які дані передаються на сайт?",
+    "en": "What data does the site receive?"
   },
   "data": {
-    "uk": "Для активації передаються код і випадковий ідентифікатор інсталяції. Телеметрія та історія кіл залишаються на твоєму сервері. Якщо ввімкнено Discord, звук передається у вибраний голосовий канал."
+    "uk": "Для активації передаються код і випадковий ідентифікатор інсталяції. Телеметрія та історія кіл залишаються на твоєму сервері. Якщо ввімкнено Discord, звук передається у вибраний голосовий канал.",
+    "en": "Activation sends your code and a random installation ID. Telemetry and lap history stay on your server. If you enable Discord, audio goes to the voice channel you choose."
   },
   "statsLabel": {
-    "uk": "04 &nbsp; / &nbsp; СТАТИСТИКА"
+    "uk": "04 &nbsp; / &nbsp; СТАТИСТИКА",
+    "en": "04 &nbsp; / &nbsp; STATS"
   },
   "connections": {
-    "uk": "Підключення"
+    "uk": "Підключення",
+    "en": "Connections"
   },
   "loading": {
-    "uk": "Перевіряємо зв’язок"
+    "uk": "Перевіряємо зв’язок",
+    "en": "Checking connection"
   },
   "activity": {
-    "uk": "Активність серверів Apex Radio за даними перевірки ліцензій."
+    "uk": "Активність серверів Apex Radio за даними перевірки ліцензій.",
+    "en": "Apex Radio server activity based on license checks."
   },
   "day": {
-    "uk": "За 24 години"
+    "uk": "За 24 години",
+    "en": "Last 24 hours"
   },
   "unique": {
-    "uk": "Унікальні ліцензії"
+    "uk": "Унікальні ліцензії",
+    "en": "Unique licenses"
   },
   "week": {
-    "uk": "За 7 днів"
+    "uk": "За 7 днів",
+    "en": "Last 7 days"
   },
   "checksDay": {
-    "uk": "Перевірок за добу"
+    "uk": "Перевірок за добу",
+    "en": "Checks in 24 hours"
   },
   "success": {
-    "uk": "Підтверджено —"
+    "uk": "Підтверджено —",
+    "en": "Confirmed —"
   },
   "active": {
-    "uk": "Активні ліцензії"
+    "uk": "Активні ліцензії",
+    "en": "Active licenses"
   },
   "now": {
-    "uk": "На цю мить"
+    "uk": "На цю мить",
+    "en": "Right now"
   },
   "chart": {
-    "uk": "Активність за тиждень"
+    "uk": "Активність за тиждень",
+    "en": "Weekly activity"
   },
   "licenses": {
-    "uk": "Ліцензії"
+    "uk": "Ліцензії",
+    "en": "Licenses"
   },
   "checks": {
-    "uk": "Перевірки"
+    "uk": "Перевірки",
+    "en": "Checks"
   },
   "successful": {
-    "uk": "Успішні"
+    "uk": "Успішні",
+    "en": "Successful"
   },
   "loadingChart": {
-    "uk": "Завантаження статистики…"
+    "uk": "Завантаження статистики…",
+    "en": "Loading statistics…"
   },
   "explanation": {
-    "uk": "Кожну ліцензію враховуємо один раз за вибраний період, якщо сервер підтвердив її хоча б раз. Перевірки відбуваються кожні три години. Пробні інсталяції працюють локально й до статистики не входять."
+    "uk": "Кожну ліцензію враховуємо один раз за вибраний період, якщо сервер підтвердив її хоча б раз. Перевірки відбуваються кожні три години. Пробні інсталяції працюють локально й до статистики не входять.",
+    "en": "Each license counts once per period if the server confirmed it at least once. Checks run every three hours. Trial installations run locally and are excluded."
   },
   "help": {
-    "uk": "Встановлення й активація"
+    "uk": "Встановлення й активація",
+    "en": "Setup and activation"
   },
   "frequency": {
-    "uk": "Оновлення щохвилини"
+    "uk": "Оновлення щохвилини",
+    "en": "Updates every minute"
   },
   "meta": {
-    "uk": "Голосові підказки для GT7 за телеметрією PS5. Тренер, інженер і спотер українською. Windows і Linux, 30 днів безкоштовно."
+    "uk": "Голосові підказки для GT7 за телеметрією PS5. Тренер, інженер і спотер українською та англійською. Windows і Linux, 30 днів безкоштовно.",
+    "en": "Live GT7 voice guidance using PS5 telemetry. Hear your coach, race engineer and spotter in English. Free for 30 days on Windows and Linux."
   },
   "alt": {
-    "uk": "Пульт Apex Radio з тестовою телеметрією GT7"
+    "uk": "Пульт Apex Radio з тестовою телеметрією GT7",
+    "en": "Apex Radio remote displaying sample GT7 telemetry"
   },
   "metric": {
-    "uk": "Показник"
+    "uk": "Показник",
+    "en": "Metric"
   },
   "failed": {
-    "uk": "Не вдалося відтворити приклад. Перевір звук і з’єднання."
+    "uk": "Не вдалося відтворити приклад. Перевір звук і з’єднання.",
+    "en": "Could not play the sample. Check your sound and connection."
   },
   "empty": {
-    "uk": "немає даних"
+    "uk": "немає даних",
+    "en": "no data"
   },
   "pending": {
-    "uk": "Збір статистики ще не розпочався"
+    "uk": "Збір статистики ще не розпочався",
+    "en": "Tracking has not started yet"
   },
   "none": {
-    "uk": "Перевірок поки немає"
+    "uk": "Перевірок поки немає",
+    "en": "No checks yet"
   },
   "total": {
-    "uk": "Ліцензій "
+    "uk": "Ліцензій ",
+    "en": "Licenses "
   },
   "checked": {
-    "uk": "Перевірок "
+    "uk": "Перевірок ",
+    "en": "Checks "
   },
   "confirmed": {
-    "uk": "Підтверджено "
+    "uk": "Підтверджено ",
+    "en": "Confirmed "
   },
   "of": {
-    "uk": "' з '"
+    "uk": "' з '",
+    "en": "' of '"
   },
   "since": {
-    "uk": "Дні за UTC · Збір даних з"
+    "uk": "Дні за UTC · Збір даних з",
+    "en": "Days in UTC · Tracking since"
   },
   "updated": {
-    "uk": "Оновлено о"
+    "uk": "Оновлено о",
+    "en": "Updated at"
   },
   "ready": {
-    "uk": "Сервер ліцензій доступний"
+    "uk": "Сервер ліцензій доступний",
+    "en": "License server online"
   },
   "stale": {
-    "uk": "Немає свіжих даних"
+    "uk": "Немає свіжих даних",
+    "en": "No recent data"
   },
   "offline": {
-    "uk": "Статистика недоступна. Повторимо за хвилину."
+    "uk": "Статистика недоступна. Повторимо за хвилину.",
+    "en": "Statistics unavailable. Retrying in a minute."
   },
   "windows": {
-    "uk": "docs/uk/Windows-Native.md"
+    "uk": "docs/uk/Windows-Native.md",
+    "en": "docs/windows/README.en.md"
   },
   "linux": {
-    "uk": "docs/uk/Linux.md"
+    "uk": "docs/uk/Linux.md",
+    "en": "docs/en/Linux.md"
   },
   "readme": {
-    "uk": "README.md"
+    "uk": "README.md",
+    "en": "README.en.md"
   },
   "lang": {
-    "uk": "uk"
+    "uk": "uk",
+    "en": "en"
   },
   "suffix": {
-    "uk": "-uk"
+    "uk": "-uk",
+    "en": "-en"
   },
   "assistant": {
-    "uk": "ГОЛОСОВИЙ ПОМІЧНИК ДЛЯ GT7 НА PS5"
+    "uk": "ГОЛОСОВИЙ ПОМІЧНИК ДЛЯ GT7 НА PS5",
+    "en": "GT7 VOICE ASSISTANT FOR PS5"
   },
   "profiles": {
-    "uk": "Окремі орієнтири для кожного авто на кожній трасі. Наприклад, для цих двох заїздів."
+    "uk": "Окремі орієнтири для кожного авто на кожній трасі. Наприклад, для цих двох заїздів.",
+    "en": "Separate reference points for every car and track, even when you switch between sessions like these."
   },
   "channel": {
-    "uk": "Чуй гру й тренера одночасно"
+    "uk": "Чуй гру й тренера одночасно",
+    "en": "Hear the game and the coach together"
   },
   "howDiscord": {
-    "uk": "Сервер отримує телеметрію з PS5 і передає підказки в голосовий канал Discord. Створи бота, підключи його до Apex Radio й приєднайся до каналу з консолі."
+    "uk": "Сервер отримує телеметрію з PS5 і передає підказки в голосовий канал Discord. Створи бота, підключи його до Apex Radio й приєднайся до каналу з консолі.",
+    "en": "The server receives telemetry from your PS5 and sends voice calls to Discord. Create a bot, connect it to Apex Radio and join the voice channel from your console."
   },
   "phone": {
-    "uk": "Телефон залишається пультом. Змінюй голоси й режим тренування, а баланс гри та чату налаштовуй на PS5. Без Discord слухай підказки в браузері."
+    "uk": "Телефон залишається пультом. Змінюй голоси й режим тренування, а баланс гри та чату налаштовуй на PS5. Без Discord слухай підказки в браузері.",
+    "en": "Use your phone to switch voices and training modes. Set the game and chat balance on your PS5. You can also listen in your browser without Discord."
   },
   "discordLink": {
-    "uk": "Як підключити Discord"
+    "uk": "Як підключити Discord",
+    "en": "Set up Discord"
   },
   "telegramTitle": {
-    "uk": "Apex Radio у Telegram"
+    "uk": "Apex Radio у Telegram",
+    "en": "Apex Radio on Telegram"
   },
   "telegramText": {
-    "uk": "У каналі публікуємо оновлення та поради. У чаті можна поставити запитання, поділитися налаштуваннями й залишити відгук після заїзду."
+    "uk": "У каналі публікуємо оновлення та поради. У чаті можна поставити запитання, поділитися налаштуваннями й залишити відгук після заїзду.",
+    "en": "Follow updates and driving tips in our Ukrainian channel. Join the chat to ask questions, share your setup and leave feedback after a session."
   },
   "telegramAction": {
-    "uk": "Новини каналу"
+    "uk": "Новини каналу",
+    "en": "Channel updates"
   },
   "ps4": {
-    "uk": "На PS5 голосовий чат Discord працює на самій консолі. На PS4 можна показувати ігровий статус у Discord, але приєднатися до голосового чату з консолі не можна."
+    "uk": "На PS5 голосовий чат Discord працює на самій консолі. На PS4 можна показувати ігровий статус у Discord, але приєднатися до голосового чату з консолі не можна.",
+    "en": "You can join Discord voice chat directly on PS5. PS4 supports sharing your game status on Discord but cannot join Discord voice chat from the console."
+  },
+  "switchLang": {
+    "uk": "en",
+    "en": "uk"
+  },
+  "switchLabel": {
+    "uk": "English",
+    "en": "Українська"
+  },
+  "switchText": {
+    "uk": "EN",
+    "en": "УКР"
+  },
+  "query": {
+    "uk": "",
+    "en": "?lang=en"
+  },
+  "release": {
+    "uk": "Останній випуск",
+    "en": "Latest release"
+  },
+  "discordGuide": {
+    "uk": "",
+    "en": "<a href=\"https://github.com/triooleg/gt7/blob/main/docs/en/Discord.md\">Discord guide on GitHub</a>"
+  },
+  "credits": {
+    "uk": "Англійські голоси",
+    "en": "English voices"
+  },
+  "publicRemote": {
+    "uk": "Пульт",
+    "en": "Remote"
+  },
+  "publicCommunityChat": {
+    "uk": "Чат спільноти",
+    "en": "Community chat"
+  },
+  "publicSetUpYourPhone": {
+    "uk": "Пульт на телефоні ↘",
+    "en": "Set up your phone ↘"
+  },
+  "publicAddYourRemoteToYour": {
+    "uk": "Як додати пульт на телефон",
+    "en": "Add your remote to your home screen"
+  },
+  "publicSaveTheLocalAddressOf": {
+    "uk": "Збережи на головному екрані локальну адресу свого сервера. Ця сторінка з інструкціями та пульт мають різні адреси.",
+    "en": "Save the local address of your Apex Radio server. This guide and the remote use different addresses."
+  },
+  "publicOpenTheLocalRemote": {
+    "uk": "Відкрий локальний пульт",
+    "en": "Open the local remote"
+  },
+  "publicStartTheServerAndConnect": {
+    "uk": "Увімкни сервер, підключи телефон до домашнього Wi-Fi. Відскануй QR-код у вікні Apex Radio або відкрий адресу зі свого ПК в Chrome чи Safari. На Windows можна скопіювати адресу навіть після прив’язки. У деморежимі пульт доступний лише на ПК.",
+    "en": "Start the server and connect your phone to your home Wi-Fi. Scan the QR code in Apex Radio or open the address shown on your PC in Chrome or Safari. Windows lets you copy the address even after pairing. Demo mode only works on your PC."
+  },
+  "publicPairYourPhone": {
+    "uk": "Прив’яжи телефон",
+    "en": "Pair your phone"
+  },
+  "publicEnterTheOneTimeCode": {
+    "uk": "Введи одноразовий код із вікна сервера. Він діє 15 хвилин. Якщо пульт уже відкривається, повторне введення не потрібне. Залиш сервер увімкненим. Для стабільної адреси закріпи IP комп’ютера на роутері.",
+    "en": "Enter the one-time code shown in the server window. It expires in 15 minutes. If the remote already opens, you can skip this step. Keep the server running. To keep the address stable, reserve an IP address for your computer on your router."
+  },
+  "publicAddTheIcon": {
+    "uk": "Додай іконку",
+    "en": "Add the icon"
+  },
+  "publicInTheRaceTabTap": {
+    "uk": "Відкрий у пульті «Заїзд» і натисни «Додати пульт на головний екран» або «Встановити Apex Radio». Коли браузер дозволяє встановлення, пульт автоматично показує відповідну кнопку. Підтвердь дію на телефоні.",
+    "en": "In the Session tab, tap “Add remote to Home screen” or “Install Apex Radio”. The install button appears automatically when your browser supports it. Confirm on your phone."
+  },
+  "publicAndroidWithoutACertificateChrome": {
+    "uk": "Android без сертифіката · ярлик у Chrome",
+    "en": "Android without a certificate · Chrome shortcut"
+  },
+  "publicOpenTheRemoteInA": {
+    "uk": "Відкрий адресу пульта в повній вкладці Chrome, натисни ⋮ → «Додати на головний екран» → «Створити ярлик» → «Додати». Ярлик відкриває пульт у браузері. HTTP працює без шифрування, тому користуйся ним лише у власній довіреній мережі. Не відкривай порти пульта в інтернет.",
+    "en": "Open the remote in a full Chrome tab and tap ⋮ → Add to Home screen → Create shortcut → Add. This opens the remote in your browser. HTTP is unencrypted, so use it only on your trusted home network. Keep remote ports closed to the internet."
+  },
+  "publicAndroidStandaloneAppOverHttps": {
+    "uk": "Android · окремий застосунок через HTTPS",
+    "en": "Android · Standalone app over HTTPS"
+  },
+  "publicIfYourLocalRemoteAlready": {
+    "uk": "Якщо твій локальний пульт уже відкривається через довірений HTTPS, переходь одразу до останнього кроку. Для звичайного локального IP Windows-сервер 2.4 готує власний сертифікат під час запуску з консоллю.",
+    "en": "If your local remote already opens over trusted HTTPS, skip to the last step. For a local IP address, the Windows server creates a certificate when it starts with your console."
+  },
+  "publicOnYourPcOpenFile": {
+    "uk": "На ПК відкрий у Провіднику",
+    "en": "On your PC, open File Explorer and go to"
+  },
+  "publicOnLinuxAfterConfiguringTls": {
+    "uk": ". На Linux файл лежить у",
+    "en": ". On Linux, after configuring TLS, look in"
+  },
+  "publicInsideTheProjectDirectoryTransfer": {
+    "uk": "каталогу проєкту після налаштування TLS. Передавай через USB лише власний публічний",
+    "en": "inside the project directory. Transfer only your own public certificate via USB, named"
+  },
+  "publicNeverCopyServerKey": {
+    "uk": ". Ніколи не копіюй server.key.",
+    "en": ". Never copy server.key."
+  },
+  "publicCompareTheSha256Fingerprint": {
+    "uk": "Звір відбиток SHA-256 сертифіката з файлом на сервері. На Windows його показує команда PowerShell",
+    "en": "Compare the SHA-256 fingerprint with the certificate file on the server. On Windows, run this in PowerShell"
+  },
+  "publicNeverInstallCertificatesFromOther": {
+    "uk": ". Не встановлюй чужі сертифікати. Довіра до центру сертифікації змінюється для пристрою.",
+    "en": ". Never install certificates from other people. Trusting a certificate authority affects the whole device."
+  },
+  "publicInAndroidSettingsFindInstall": {
+    "uk": "У налаштуваннях Android знайди «Установити сертифікат» → «Сертифікат ЦС» і вибери свій файл. Якщо цей пункт недоступний або не хочеш змінювати довіру, залиш ярлик.",
+    "en": "In Android settings, find Install a certificate → CA certificate and select your file. If this option is unavailable or you prefer to leave trust settings unchanged, use a shortcut."
+  },
+  "publicOpenTheHttpsLinkSuggested": {
+    "uk": "Відкрий HTTPS-посилання з підказки пульта. Типово це та сама IP-адреса з портом 8788 замість 8787. Якщо браузер попереджає про сертифікат, зупинись і перевір IP, дату й відбиток. Для HTTPS може знадобитися новий код прив’язки.",
+    "en": "Open the HTTPS link suggested by the remote. By default it uses the same IP address with port 8788 instead of 8787. If a certificate warning appears, stop and check the IP address, date and fingerprint. HTTPS may require a new pairing code."
+  },
+  "publicInChromeTapInstallApex": {
+    "uk": "У Chrome натисни «Встановити Apex Radio» або ⋮ → «Додати на головний екран» → «Установити». Після зміни адреси сервера або поновлення сертифіката перевір підключення знову.",
+    "en": "In Chrome, tap Install Apex Radio or ⋮ → Add to Home screen → Install. Check the connection again if the server address changes or the certificate is renewed."
+  },
+  "publicIphoneSafari": {
+    "uk": "iPhone · через Safari",
+    "en": "iPhone · Safari"
+  },
+  "publicOpenTheRemoteInSafari": {
+    "uk": "Відкрий пульт у Safari. Натисни «Поділитися» → «На Початковий екран». Якщо доступно, увімкни «Відкривати як вебпрограму» та натисни «Додати». При першому запуску з іконки може знадобитися новий код. Не обходь попередження про сертифікат.",
+    "en": "Open the remote in Safari. Tap Share → Add to Home Screen. Turn on Open as Web App if available and tap Add. You may need a new code when opening the icon for the first time. Never bypass a certificate warning."
+  },
+  "publicHowToReplaceOrUnpair": {
+    "uk": "Як замінити або відв’язати телефон у Windows",
+    "en": "How to replace or unpair a phone on Windows"
+  },
+  "publicAfterTheSessionSelectUnpair": {
+    "uk": "Після завершення заїзду натисни у вікні сервера «Відв’язати всі пульти» та підтвердь. Усі браузери й телефони втратять доступ, включно зі старим телефоном. Історія та профіль Discord залишаться. Відкрий посилання на новому телефоні й введи свіжий код. Щоб додати ще один телефон без відключення інших, просто отримай новий код.",
+    "en": "After the session, select Unpair all remotes in the server window and confirm. All browsers and phones will lose access, including your old phone. Your history and Discord profile stay intact. Open the link on your new phone and enter a fresh code. To add another phone without removing existing devices, simply request a new code."
+  },
+  "publicChatAndFeedback": {
+    "uk": "Чат і відгуки",
+    "en": "Chat and feedback"
+  },
+  "discordHowToSetUpA": {
+    "uk": "Як створити бота Discord і чути Apex Radio на PS5",
+    "en": "How to set up a Discord bot and hear Apex Radio on PS5"
+  },
+  "discordHome": {
+    "uk": "← На головну",
+    "en": "← Home"
+  },
+  "discordHearYourCoach": {
+    "uk": "Як почути тренера",
+    "en": "Hear your coach"
+  },
+  "discordInPs5VoiceChat": {
+    "uk": "у голосовому чаті PS5",
+    "en": "in PS5 voice chat"
+  },
+  "discordCreateADiscordBotFor": {
+    "uk": "Створи власного бота Discord і запроси його в голосовий канал. Під час заїзду Apex Radio передаватиме туди підказки, а телефон залишиться пультом. Якщо бот уже працює, почни з",
+    "en": "Create a Discord bot for your voice channel. Apex Radio will send driving cues there during each session while your phone works as a remote. If your bot already works, skip to"
+  },
+  "discordConnectingYourConsole": {
+    "uk": "підключення консолі",
+    "en": "connecting your console"
+  },
+  "discordRaceEngineer": {
+    "uk": "Гоночний інженер",
+    "en": "Race engineer"
+  },
+  "discordSections": {
+    "uk": "Розділи",
+    "en": "Sections"
+  },
+  "discord01Channel": {
+    "uk": "01 Канал",
+    "en": "01 Channel"
+  },
+  "discord02Bot": {
+    "uk": "02 Бот",
+    "en": "02 Bot"
+  },
+  "discord03Permissions": {
+    "uk": "03 Дозволи",
+    "en": "03 Permissions"
+  },
+  "discord06Sound": {
+    "uk": "06 Звук",
+    "en": "06 Sound"
+  },
+  "discordHelp": {
+    "uk": "Допомога",
+    "en": "Help"
+  },
+  "discordBeforeYouStart": {
+    "uk": "Перш ніж почати",
+    "en": "Before you start"
+  },
+  "discordUseOnePersonalDiscordAccount": {
+    "uk": "Використовуй один особистий акаунт Discord для створення бота й підключення до PS5. Підказки чують усі в каналі, тому зручно створити власний сервер. На PS4 можна показувати статус гри, але голосовий чат Discord на самій консолі підтримує лише PS5.",
+    "en": "Use one personal Discord account to create the bot and connect to PS5. Everyone in the channel can hear the calls, so consider using your own server. PS4 supports sharing game status, but only PS5 lets you join Discord voice chat from the console."
+  },
+  "discordPlaystationCompatibility": {
+    "uk": "Сумісність із PlayStation",
+    "en": "PlayStation compatibility"
+  },
+  "discordCreateAVoiceChannel": {
+    "uk": "Створи голосовий канал",
+    "en": "Create a voice channel"
+  },
+  "discordOpen": {
+    "uk": "Відкрий",
+    "en": "Open"
+  },
+  "discordSelectYourServerOrClick": {
+    "uk": ". Вибери свій сервер або натисни",
+    "en": ". Select your server or click"
+  },
+  "discordGiveItANameSuch": {
+    "uk": ". Назви його, наприклад, Apex Radio.",
+    "en": ". Give it a name such as Apex Radio."
+  },
+  "discordNextToVoiceChannelsClick": {
+    "uk": "Біля голосових каналів натисни",
+    "en": "Next to Voice Channels, click"
+  },
+  "discordSelect": {
+    "uk": ". Вибери",
+    "en": ". Select"
+  },
+  "discordTypeRaceEngineerAndConfirm": {
+    "uk": ", введи «Гоночний інженер» і підтвердь. Потрібен звичайний голосовий канал, без обмеження на одного учасника.",
+    "en": ", type “Race engineer” and confirm. Use a regular voice channel with room for at least two participants."
+  },
+  "discordInUserSettingsGoTo": {
+    "uk": "У налаштуваннях користувача відкрий",
+    "en": "In User Settings, go to"
+  },
+  "discordAndTurnOnDeveloperMode": {
+    "uk": "і ввімкни режим розробника.",
+    "en": "and turn on Developer Mode."
+  },
+  "discordRightClickTheChannelName": {
+    "uk": "Натисни правою кнопкою на назву каналу або затисни її на телефоні. Вибери",
+    "en": "Right-click the channel name, or press and hold it on your phone. Choose"
+  },
+  "discordSaveTheNumberForStep": {
+    "uk": ". Збережи число для кроку 4. Це ідентифікатор каналу, окремий від ID сервера й застосунку.",
+    "en": ". Save the number for step 4. This is the channel ID, which is different from the server and application IDs."
+  },
+  "discordHowToSelectAVoice": {
+    "uk": "Схема вибору голосового каналу та копіювання його ID",
+    "en": "How to select a voice channel and copy its ID"
+  },
+  "discordVoiceChannels": {
+    "uk": "ГОЛОСОВІ КАНАЛИ",
+    "en": "VOICE CHANNELS"
+  },
+  "discordCopyTheIdOfThe": {
+    "uk": "Схема · Скопіюй ID каналу зі значком динаміка.",
+    "en": "Copy the ID of the channel with the speaker icon."
+  },
+  "discordCreateAnApplicationAndBot": {
+    "uk": "Створи застосунок і бота",
+    "en": "Create an application and bot"
+  },
+  "discordOpenTheDiscordDeveloperPortal": {
+    "uk": "Відкрити Discord Developer Portal ↗",
+    "en": "Open the Discord Developer Portal ↗"
+  },
+  "discordSignInWithYourAccount": {
+    "uk": "Увійди під своїм акаунтом. Натисни",
+    "en": "Sign in with your account. Click"
+  },
+  "discordEnterANameSuchAs": {
+    "uk": ", задай ім’я, наприклад Apex Engineer, ознайомся з умовами й натисни",
+    "en": ", enter a name such as Apex Engineer, review the terms and click"
+  },
+  "discordKeepPersonalOwnershipOfThe": {
+    "uk": "Залиш себе власником застосунку. Якщо передати його команді розробників, Apex Radio не зможе визначити пілота. У лівому меню відкрий",
+    "en": "Keep personal ownership of the application. If you transfer it to a developer team, Apex Radio will not be able to identify the driver. In the sidebar, open"
+  },
+  "discordAndCheckTheBotName": {
+    "uk": "і перевір ім’я бота.",
+    "en": "and check the bot name."
+  },
+  "discordKeepThePortalOpenYou": {
+    "uk": "Залиш портал відкритим. Токен скопіюєш на кроці 4, коли буде готова форма для його введення.",
+    "en": "Keep the portal open. You will copy the token in step 4 once you have the setup form ready."
+  },
+  "discordAddTheBotToYour": {
+    "uk": "Додай бота на сервер",
+    "en": "Add the bot to your server"
+  },
+  "discordUnder": {
+    "uk": "У розділі",
+    "en": "Under"
+  },
+  "discordEnable": {
+    "uk": "увімкни",
+    "en": "enable"
+  },
+  "discordFor": {
+    "uk": ". Для",
+    "en": ". For"
+  },
+  "discordChoose": {
+    "uk": "вибери",
+    "en": "choose"
+  },
+  "discordIn": {
+    "uk": "У",
+    "en": "In"
+  },
+  "discordSelectTheTwoScopesAnd": {
+    "uk": "вибери обидві області доступу й три дозволи, показані на схемі. Збережи зміни кнопкою",
+    "en": "select the two scopes and three permissions shown in the diagram. Click"
+  },
+  "discordYouDoNotNeedAdministrator": {
+    "uk": ". Права адміністратора та привілейовані Gateway Intents не потрібні.",
+    "en": ". You do not need administrator privileges or privileged Gateway Intents."
+  },
+  "discordCopyThe": {
+    "uk": "Скопіюй",
+    "en": "Copy the"
+  },
+  "discordOpenItInABrowser": {
+    "uk": ", відкрий його в браузері та вибери",
+    "en": ", open it in a browser and select"
+  },
+  "discordChooseTheServerFromStep": {
+    "uk": ". Вкажи сервер із кроку 1 і натисни",
+    "en": ". Choose the server from step 1 and click"
+  },
+  "discordCheckTheMemberListYour": {
+    "uk": "Перевір список учасників сервера. Бот уже має бути в ньому, але до запуску Apex Radio може залишатися поза мережею. Для закритого каналу перевір дозволи бота окремо в налаштуваннях каналу.",
+    "en": "Check the member list. Your bot should appear there but may stay offline until you start Apex Radio. For a private channel, check the bot permissions in the channel settings as well."
+  },
+  "discordGuildInstallWithBotAnd": {
+    "uk": "Guild Install, області bot та applications.commands, дозволи View Channels, Connect і Speak",
+    "en": "Guild Install with bot and applications.commands scopes and View Channels, Connect and Speak permissions"
+  },
+  "discordTheBotNeedsPermissionTo": {
+    "uk": "Схема · Бот має бачити канал, приєднуватися та говорити.",
+    "en": "The bot needs permission to see the channel, connect and speak."
+  },
+  "discordConnectYourBotToApex": {
+    "uk": "З’єднай бота з Apex Radio",
+    "en": "Connect your bot to Apex Radio"
+  },
+  "discordFinishYourSessionAndExit": {
+    "uk": "Заверши заїзд і вийди з деморежиму. Використовуй лише один сервер Apex Radio та один запущений екземпляр бота.",
+    "en": "Finish your session and exit demo mode. Run only one Apex Radio server and one instance of the bot."
+  },
+  "discordProtectTheTokenLikeA": {
+    "uk": "Бережи токен як пароль.",
+    "en": "Protect the token like a password."
+  },
+  "discordInThePortalConfirmAnd": {
+    "uk": "у порталі, підтвердь дію і скопіюй токен. Якщо вже маєш чинний токен, використай його без скидання. Скидання вимикає старий токен. Не надсилай його в чат і не вводь на цьому сайті. Встав токен тільки на своєму сервері.",
+    "en": "in the portal, confirm and copy the token. If you have a working token, use it without resetting. Resetting disables the old token. Never share it in a chat or enter it on this site. Paste it only on your own server."
+  },
+  "discordWindows10And11": {
+    "uk": "Windows 10 та 11",
+    "en": "Windows 10 and 11"
+  },
+  "discordInstall": {
+    "uk": "Встанови",
+    "en": "Install"
+  },
+  "discordYouNeedEdgeOrChrome": {
+    "uk": ". На ПК потрібен Edge або Chrome. Відкрий вікно сервера з трея та натисни",
+    "en": ". You need Edge or Chrome on your PC. Open Apex Radio from the system tray and click"
+  },
+  "discordEnterTheNumericVoiceChannel": {
+    "uk": "У перше поле встав числовий ID голосового каналу з кроку 1, у друге — токен бота без лапок і без префікса",
+    "en": "Enter the numeric voice channel ID from step 1 in the first field. Paste your bot token in the second field without quotes or the prefix"
+  },
+  "discordNeitherTheClientSecretNor": {
+    "uk": ". Тут не підходять Client Secret або Public Key.",
+    "en": ". Neither the Client Secret nor the Public Key will work."
+  },
+  "discordClick": {
+    "uk": "Натисни",
+    "en": "Click"
+  },
+  "discordSave": {
+    "uk": "Зберегти",
+    "en": "Save"
+  },
+  "discordAndWaitForTheRestart": {
+    "uk": "й дочекайся перезапуску. Відкрий пульт на ПК або відскануй QR-код телефоном і введи одноразовий код з вікна сервера.",
+    "en": "and wait for the restart. Open the remote on your PC or scan the QR code with your phone and enter the one-time code from the server window."
+  },
+  "discordWindowsDialogWithFieldsFor": {
+    "uk": "Форма Windows із полями ID голосового каналу й токена бота",
+    "en": "Windows dialog with fields for the voice channel ID and bot token"
+  },
+  "discordApexRadioOnWindowsKeep": {
+    "uk": "Вікно Apex Radio на комп’ютері. Залиш токен прихованим.",
+    "en": "Apex Radio on Windows. Keep the token hidden."
+  },
+  "discordLinuxServerWithDockerCompose": {
+    "uk": "Мінісервер Linux із Docker Compose",
+    "en": "Linux server with Docker Compose"
+  },
+  "discordIfTheBotIsAlready": {
+    "uk": "Якщо бот уже працює, переходь до кроку 5. Для першого запуску потрібні",
+    "en": "If the bot is already running, skip to step 5. For the initial setup, you need an"
+  },
+  "discordInstalledServer": {
+    "uk": "встановлений сервер",
+    "en": "installed server"
+  },
+  "discordLocalHttpsVoiceModelsAnd": {
+    "uk": ", локальний HTTPS, моделі голосів і підготовлені команди. Зроби резервну копію. Виконай команди в Bash із каталогу встановлення від імені власника даних.",
+    "en": ", local HTTPS, voice models and prepared calls. Back up your data. Run these Bash commands from the installation directory as the user who owns the data."
+  },
+  "discordContinueOnlyWithAValid": {
+    "uk": "Продовжуй лише з чинним токеном. Введи ID голосового каналу й дочекайся стану healthy.",
+    "en": "Continue only with a valid token. Enter your voice channel ID and wait for the service to report healthy."
+  },
+  "discordInTheSameShellPrepare": {
+    "uk": "У тій самій оболонці підготуй аудіо, перевір контейнери та запусти бота.",
+    "en": "In the same shell, prepare the audio, check the containers and start the bot."
+  },
+  "discordCheckThatBothBotAnd": {
+    "uk": "Переконайся, що працюють обидва сервіси — bot і runner. Локальна перевірка не передає звук на консоль.",
+    "en": "Check that both bot and runner are running. The local check does not send audio to the console."
+  },
+  "discordJoinVoiceChatOnYour": {
+    "uk": "Приєднайся до чату на консолі",
+    "en": "Join voice chat on your console"
+  },
+  "discordInDiscordOpen": {
+    "uk": "У Discord відкрий",
+    "en": "In Discord, open"
+  },
+  "discordUserSettingsConnectionsPlaystationNetwork": {
+    "uk": "Налаштування користувача → Підключення → PlayStation Network",
+    "en": "User Settings → Connections → PlayStation Network"
+  },
+  "discordSignInToTheSame": {
+    "uk": ". Увійди в той самий обліковий запис PSN, що й на PS5, і підтвердь прив’язку. Онови системне програмне забезпечення консолі, якщо вкладки Discord немає.",
+    "en": ". Sign in to the same PSN account you use on PS5 and confirm the link. If the Discord tab is missing, update your console software."
+  },
+  "discordPressPsSelectGameBase": {
+    "uk": "Натисни PS, вибери Game Base, далі Discord, сервер, канал і Join",
+    "en": "Press PS, select Game Base, then Discord, your server, the channel and Join"
+  },
+  "discordServer": {
+    "uk": "Сервер",
+    "en": "Server"
+  },
+  "discordVoiceChannel": {
+    "uk": "Голосовий канал",
+    "en": "Voice channel"
+  },
+  "discordDiscordTabInGameBase": {
+    "uk": "Вкладка Discord у Game Base",
+    "en": "Discord tab in Game Base"
+  },
+  "discord1PressPsGameBase": {
+    "uk": "1. Натисни PS → Game Base. На вкладці Discord вибери свій сервер.",
+    "en": "1. Press PS → Game Base. Choose your server on the Discord tab."
+  },
+  "discordChannelListOnPs5": {
+    "uk": "Список каналів на PS5",
+    "en": "Channel list on PS5"
+  },
+  "discord2OpenRaceEngineerOr": {
+    "uk": "2. Відкрий «Гоночний інженер» або канал із кроку 1.",
+    "en": "2. Open “Race engineer” or the channel you created in step 1."
+  },
+  "discordJoinButtonOnTheChannel": {
+    "uk": "Кнопка Join у картці каналу",
+    "en": "Join button on the channel card"
+  },
+  "discord3SelectJoinAndStay": {
+    "uk": "3. Натисни Join і залишайся в чаті під час заїзду.",
+    "en": "3. Select Join and stay in voice chat during the race."
+  },
+  "discordImagesFromDiscordSupport": {
+    "uk": "Знімки екрана з довідки Discord",
+    "en": "Images from Discord Support"
+  },
+  "discordSelectAnImageToEnlarge": {
+    "uk": "· Натисни на фото, щоб збільшити.",
+    "en": "· Select an image to enlarge it."
+  },
+  "discordYouCanAlsoUseYour": {
+    "uk": "Альтернативний спосіб через телефон.",
+    "en": "You can also use your phone."
+  },
+  "discordJoinTheVoiceChannelIn": {
+    "uk": "Приєднайся до голосового каналу в Discord, розгорни панель виклику, вибери",
+    "en": "Join the voice channel in Discord, expand the call panel, select"
+  },
+  "discordAndChooseYourPs5": {
+    "uk": "і свою PS5.",
+    "en": "and choose your PS5."
+  },
+  "discord06SoundCheck": {
+    "uk": "06 / ПЕРЕВІРКА",
+    "en": "06 / SOUND CHECK"
+  },
+  "discordTestYourAudioBeforeThe": {
+    "uk": "Перевір голос до старту",
+    "en": "Test your audio before the race"
+  },
+  "discordOnTheApexRadioRemote": {
+    "uk": "У пульті Apex Radio відкрий",
+    "en": "On the Apex Radio remote, open"
+  },
+  "discordSoundDiscordPs5": {
+    "uk": "Звук → Discord · PS5",
+    "en": "Audio → Discord · PS5"
+  },
+  "discordChooseYourVoicesAndEnable": {
+    "uk": ". Вибери голоси й увімкни тренера, якщо потрібні команди гальмування та газу.",
+    "en": ". Choose your voices and enable the coach for braking and throttle calls."
+  },
+  "discordEnableDiscord": {
+    "uk": "Увімкнути Discord",
+    "en": "Enable Discord"
+  },
+  "discordOr": {
+    "uk": "або",
+    "en": "or"
+  },
+  "discordApplySettings": {
+    "uk": "Застосувати налаштування",
+    "en": "Apply settings"
+  },
+  "discordCheckThatTheBotJoined": {
+    "uk": ". Перевір, чи бот з’явився в тому самому каналі та чи є статус",
+    "en": ". Check that the bot joined your channel and the status reads"
+  },
+  "discordLive": {
+    "uk": "В ефірі",
+    "en": "On air"
+  },
+  "discordWithGt7InTheMenu": {
+    "uk": "Поки GT7 у меню, натисни",
+    "en": "With GT7 in the menu, click"
+  },
+  "discordTestVoiceInDiscord": {
+    "uk": "Перевірити голос у Discord",
+    "en": "Test voice in Discord"
+  },
+  "discordYouShouldHearAComplete": {
+    "uk": ". Має прозвучати ціла фраза. У картці голосового чату PS5 відрегулюй баланс гри та голосу.",
+    "en": ". You should hear a complete phrase. Adjust the game and chat balance on your PS5 voice chat card."
+  },
+  "discordLeaveTheServerRunningAnd": {
+    "uk": "Залиш сервер увімкненим і почни заїзд. На новій машині чи трасі спершу проїдь повне коло без пауз.",
+    "en": "Leave the server running and start a session. For each new car or track, drive a full lap without pausing first."
+  },
+  "discordSeeingDiscordInTheWindows": {
+    "uk": "Сам напис Discord у вікні Windows не підтверджує передачу звуку. Перед стартом обов’язково прослухай тестову фразу.",
+    "en": "Seeing Discord in the Windows app does not guarantee that sound is coming through. Always listen to the test phrase before starting."
+  },
+  "discordApexRadioRemoteWithDiscord": {
+    "uk": "Пульт до підключення з розділом Discord · PS5 на вкладці Звук",
+    "en": "Apex Radio remote with Discord · PS5 under Audio before connecting"
+  },
+  "discordBeforeConnectingExpandTheFirst": {
+    "uk": "До підключення · Розгорни перший рядок на вкладці «Звук».",
+    "en": "Before connecting, expand the first row on the Audio tab."
+  },
+  "discordTroubleshootAudio": {
+    "uk": "Якщо немає звуку",
+    "en": "Troubleshoot audio"
+  },
+  "discordTheBotIsOnThe": {
+    "uk": "Бот є на сервері, але не заходить у канал",
+    "en": "The bot is on the server but will not join the channel"
+  },
+  "discordCheckTheChannelIdPermissions": {
+    "uk": "Перевір ID каналу, дозволи та вільні місця. Приєднайся саме з акаунта власника застосунку. Коли власник виходить, передача припиняється. Вимкни деморежим, переконайся, що немає другого запущеного бота з тим самим токеном.",
+    "en": "Check the channel ID, permissions and available spaces. Join from the account that owns the application. Audio stops when the owner leaves. Exit demo mode and make sure a second bot is not running with the same token."
+  },
+  "discordTheRemoteShowsNoConnection": {
+    "uk": "У пульті немає зв’язку",
+    "en": "The remote shows no connection"
+  },
+  "discordCheckYourInternetConnectionConfirm": {
+    "uk": "Перевір інтернет, чи запущений сервер і чи збережений правильний токен. Після скидання токена старий перестає діяти. На Windows перевір наявність Chrome або Edge, на Linux — стан bot і runner.",
+    "en": "Check your internet connection, confirm the server is running and verify the saved token. Resetting a token invalidates the previous one. On Windows, check for Chrome or Edge. On Linux, check bot and runner."
+  },
+  "discordTheBotJoinedButI": {
+    "uk": "Бот у каналі, а підказок не чути",
+    "en": "The bot joined but I cannot hear the calls"
+  },
+  "discordCheckTheBotVolumeAudio": {
+    "uk": "Перевір гучність бота, вихід звуку та баланс чату на PS5. Повтори голосову пробу. Якщо пробу чутно, перевір вибрані ролі, стан тренера й надходження телеметрії.",
+    "en": "Check the bot volume, audio output and chat balance on PS5. Play the test phrase again. If you hear it, check the enabled roles, coach status and incoming telemetry."
+  },
+  "discordWhereCanIReportA": {
+    "uk": "Де повідомити про проблему?",
+    "en": "Where can I report a problem?"
+  },
+  "discordIncludeYourApexRadioVersion": {
+    "uk": "вкажи версію Apex Radio, систему й етап, де виникла помилка. Приховай токен, QR-код, код ліцензії та дані мережі на знімках.",
+    "en": "include your Apex Radio version, operating system and the step that failed. Hide tokens, QR codes, license codes and network details in screenshots."
+  },
+  "discordCreateABot": {
+    "uk": "Створення бота",
+    "en": "Create a bot"
+  },
+  "discordChannelId": {
+    "uk": "ID каналу",
+    "en": "Channel ID"
+  },
+  "discordPlaystationSupport": {
+    "uk": "Довідка PlayStation",
+    "en": "PlayStation Support"
+  },
+  "discordTokenAlreadyExistsCheckYour": {
+    "uk": "Токен уже існує. Перевір профіль.",
+    "en": "Token already exists. Check your profile."
+  },
+  "discordDiscordToken": {
+    "uk": "Токен Discord:",
+    "en": "Discord token:"
+  },
+  "discordCheckTheToken": {
+    "uk": "Перевір токен",
+    "en": "Check the token"
+  },
+  "discordChannelIdMore": {
+    "uk": "ID каналу:",
+    "en": "Channel ID:"
+  },
+  "adminLicensesApexRadio": {
+    "uk": "Ліцензії · Apex Radio",
+    "en": "Licenses · Apex Radio"
+  },
+  "adminSignOut": {
+    "uk": "Вийти",
+    "en": "Sign out"
+  },
+  "adminLicenseManagement": {
+    "uk": "Керування ліцензіями",
+    "en": "License management"
+  },
+  "adminUsername": {
+    "uk": "Логін",
+    "en": "Username"
+  },
+  "adminAdministratorPassword": {
+    "uk": "Пароль адміністратора",
+    "en": "Administrator password"
+  },
+  "adminSignIn": {
+    "uk": "Увійти",
+    "en": "Sign in"
+  },
+  "adminLicenses": {
+    "uk": "Ліцензії",
+    "en": "Licenses"
+  },
+  "adminChangeUsernameOrPassword": {
+    "uk": "Змінити логін або пароль",
+    "en": "Change username or password"
+  },
+  "adminUse3To48Characters": {
+    "uk": "Від 3 до 48 символів. Латинські літери, цифри, крапка, дефіс і знак підкреслення.",
+    "en": "Use 3 to 48 characters. Latin letters, digits, periods, hyphens and underscores are allowed."
+  },
+  "adminCurrentPassword": {
+    "uk": "Поточний пароль",
+    "en": "Current password"
+  },
+  "adminNewPassword": {
+    "uk": "Новий пароль",
+    "en": "New password"
+  },
+  "adminUse12To256Characters": {
+    "uk": "Від 12 до 256 символів. Щоб змінити лише логін, залиште обидва поля нового пароля порожніми.",
+    "en": "Use 12 to 256 characters. To change only your username, leave both new password fields blank."
+  },
+  "adminConfirmNewPassword": {
+    "uk": "Повторіть новий пароль",
+    "en": "Confirm new password"
+  },
+  "adminSavingWillSignYouOut": {
+    "uk": "Після збереження всі сеанси адміністратора завершаться. Заздалегідь скопіюйте щойно виданий код ліцензії.",
+    "en": "Saving will sign you out of all administrator sessions. Copy any newly issued license code first."
+  },
+  "adminSaveAndSignOut": {
+    "uk": "Зберегти й вийти",
+    "en": "Save and sign out"
+  },
+  "adminIssuedTo": {
+    "uk": "Для кого",
+    "en": "Issued to"
+  },
+  "adminNameOrOrderNumber": {
+    "uk": "Ім’я або номер замовлення",
+    "en": "Name or order number"
+  },
+  "adminDurationInDays": {
+    "uk": "Термін у днях",
+    "en": "Duration in days"
+  },
+  "adminCreateLicense": {
+    "uk": "Створити ліцензію",
+    "en": "Create license"
+  },
+  "adminTheTermStartsAtFirst": {
+    "uk": "Термін дії починається з першої активації. Код прив’язується до однієї інсталяції.",
+    "en": "The term starts at first activation. Each code is tied to one installation."
+  },
+  "adminLicenseCreated": {
+    "uk": "Ліцензію створено",
+    "en": "License created"
+  },
+  "adminCopy": {
+    "uk": "Скопіювати",
+    "en": "Copy"
+  },
+  "adminSaveTheCodeNowAfter": {
+    "uk": "Збережіть код зараз. Після виходу або наступної видачі в списку залишаться лише останні п’ять символів.",
+    "en": "Save the code now. After you sign out or issue another code, only the last five characters will be visible."
+  },
+  "adminIssuedLicenses": {
+    "uk": "Видані ліцензії",
+    "en": "Issued licenses"
+  },
+  "adminRefresh": {
+    "uk": "Оновити",
+    "en": "Refresh"
+  },
+  "adminBack": {
+    "uk": "Назад",
+    "en": "Back"
+  },
+  "adminNext": {
+    "uk": "Далі",
+    "en": "Next"
+  },
+  "adminCheckYourUsernameAndPassword": {
+    "uk": "Перевірте логін і пароль.",
+    "en": "Check your username and password."
+  },
+  "adminSessionExpiredSignInAgain": {
+    "uk": "Сеанс завершено. Увійдіть знову.",
+    "en": "Session expired. Sign in again."
+  },
+  "adminTooManyRequestsWaitOne": {
+    "uk": "Забагато запитів. Зачекайте хвилину.",
+    "en": "Too many requests. Wait one minute."
+  },
+  "adminCheckYourCurrentPassword": {
+    "uk": "Перевірте поточний пароль.",
+    "en": "Check your current password."
+  },
+  "adminCheckTheUsernameFormatAnd": {
+    "uk": "Перевірте формат логіна та довжину пароля.",
+    "en": "Check the username format and password length."
+  },
+  "adminCheckTheLicenseDurationAnd": {
+    "uk": "Перевірте термін дії та підпис ліцензії.",
+    "en": "Check the license duration and label."
+  },
+  "adminRequestFailedCheckYourConnection": {
+    "uk": "Запит не виконано. Перевірте з’єднання із сервером.",
+    "en": "Request failed. Check your connection to the server."
+  },
+  "adminActive": {
+    "uk": "Активна",
+    "en": "Active"
+  },
+  "adminNotActivated": {
+    "uk": "Не активована",
+    "en": "Not activated"
+  },
+  "adminExpired": {
+    "uk": "Термін минув",
+    "en": "Expired"
+  },
+  "adminRevoked": {
+    "uk": "Відкликана",
+    "en": "Revoked"
+  },
+  "adminLicense": {
+    "uk": "Ліцензія №",
+    "en": "License #"
+  },
+  "adminDays": {
+    "uk": "дн.",
+    "en": "days"
+  },
+  "adminIssued": {
+    "uk": "Видана",
+    "en": "Issued"
+  },
+  "adminExpires": {
+    "uk": "До",
+    "en": "Expires"
+  },
+  "adminRevoke": {
+    "uk": "Відкликати",
+    "en": "Revoke"
+  },
+  "adminRevokeLicense": {
+    "uk": "Відкликати ліцензію №",
+    "en": "Revoke license #"
+  },
+  "adminThisCannotBeUndone": {
+    "uk": ")? Відновити її неможливо.",
+    "en": ")? This cannot be undone."
+  },
+  "adminNoLicensesHaveBeenIssued": {
+    "uk": "Виданих ліцензій ще немає.",
+    "en": "No licenses have been issued yet."
+  },
+  "adminPage": {
+    "uk": "Сторінка",
+    "en": "Page"
+  },
+  "adminTheNewPasswordsDoNot": {
+    "uk": "Нові паролі не збігаються.",
+    "en": "The new passwords do not match."
+  },
+  "adminEnterANewUsernameOr": {
+    "uk": "Введіть новий логін або пароль.",
+    "en": "Enter a new username or password."
+  },
+  "adminSignInDetailsChangedSign": {
+    "uk": "Дані доступу змінено. Увійдіть знову.",
+    "en": "Sign-in details changed. Sign in again."
+  },
+  "adminCopied": {
+    "uk": "Скопійовано",
+    "en": "Copied"
+  },
+  "adminCodeSelected": {
+    "uk": "Код виділено",
+    "en": "Code selected"
+  },
+  "adminCopyTheSelectedCodeManually": {
+    "uk": "Скопіюйте виділений код вручну.",
+    "en": "Copy the selected code manually."
+  },
+  "adminDay": {
+    "uk": "дн.",
+    "en": "day"
+  },
+  "publicRemotePlatforms": {
+    "uk": "ПУЛЬТ &nbsp; / &nbsp; ANDROID ТА iPHONE",
+    "en": "REMOTE &nbsp; / &nbsp; ANDROID AND iPHONE"
+  },
+  "imageSuffix": {
+    "uk": "",
+    "en": "-en"
   }
 }

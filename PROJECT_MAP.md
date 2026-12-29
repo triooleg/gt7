@@ -2,13 +2,19 @@
 
 Голосовой помощник для Gran Turismo 7. PS5 передаёт состояние машины, минисервер записывает заезд и готовит голос, момент воспроизведения подсказок определяет активный клиент на телефоне или минисервере. Управление остаётся у пилота.
 
+## 2.6.0 · Английский язык
+
+- README.en.md, docs/windows/README.en.md, docs/en/Linux.md и docs/en/Discord.md связаны с английским сайтом. Иллюстрации Windows лежат в docs/en/windows.
+- web/en.js и web/locale.js отвечают за интерфейс пульта. windows/UiLanguage.cs сохраняет независимый выбор языка сервера.
+- english.py переводит фразы гонки перед синтезом. speech.py использует общую модель LibriTTS-R для Alex, Sam и Jordan. Проверки — test_english.py и test-en-panel.cjs.
+
 ## Руководства по установке Windows
 
 [Русская инструкция](docs/windows/README.ru.md) и [украинская инструкция](docs/uk/Windows-Native.md) используют общие снимки окон в `docs/windows/`. На иллюстрациях применяются только тестовые адреса и код.
 
 ## 2.3.0 · Выдача и проверка лицензий
 
-[licensing/](licensing/README.md) — изолированный контейнер выдачи, два HTTP-приложения на разных портах, отдельная SQLite. Маршрут /chat читает адрес группы Telegram из /data/telegram-chat при каждом переходе. Страницы public.html и discord.html работают на украинском языке. Главная страница использует строки strings.json, примеры речи, иллюстрацию и снимок пульта из media/, статистику /v1/stats. apex_license.py отсчитывает 30 суток пробного периода по UTC и при обновлении пересчитывает срок старых пробных установок. Файл хранит состояние установки для server.py и оболочки Windows. Дата установки записывается в windows/Setup.cs. В windows/host.py локальный запрос unpair-request отзывает сессии пультов через server.py без сброса Discord. web/install.js предлагает установку из раздела заезда. Проверки — test_unpair.py и windows/Smoke.cs. Пульт обращается к локальному API после сопряжения. Проверки — test_license_client.py, licensing/test_service.py, test-license.cjs --browser, windows/Smoke.cs.
+[licensing/](licensing/README.md) — изолированный контейнер выдачи, два HTTP-приложения на разных портах, отдельная SQLite. Маршрут /chat читает адрес группы Telegram из /data/telegram-chat при каждом переходе. Страницы public.html, discord.html и admin.html работают на украинском и английском языках. Параметр lang=en открывает английскую версию. Главная страница использует строки strings.json, примеры речи, иллюстрацию и снимок пульта из media/, статистику /v1/stats. apex_license.py отсчитывает 30 суток пробного периода по UTC и при обновлении пересчитывает срок старых пробных установок. Файл хранит состояние установки для server.py и оболочки Windows. Дата установки записывается в windows/Setup.cs. В windows/host.py локальный запрос unpair-request отзывает сессии пультов через server.py без сброса Discord. web/install.js предлагает установку из раздела заезда. Проверки — test_unpair.py и windows/Smoke.cs. Пульт обращается к локальному API после сопряжения. Проверки — test_license_client.py, licensing/test_service.py, test-license.cjs --browser, windows/Smoke.cs.
 
 ## 2.2.0 · Запуск и остановка Windows
 

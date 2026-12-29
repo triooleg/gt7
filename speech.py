@@ -13,6 +13,8 @@ VOICES.update(denis_uk="Денис", irina_uk="Ірина", dmitri_uk="Дмит�
               mykyta="Микита", lada="Лада", tetiana="Тетяна")
 SPEAKERS = {"mykyta": 1, "lada": 0, "tetiana": 2}
 UK_NAMES = set(SPEAKERS) | set(UK_PAIRS.values())
+EN_SPEAKERS = {"alex": 0, "sam": 1, "jordan": 2}
+VOICES.update({name: name.title() for name in EN_SPEAKERS})
 _synthesis = Lock()
 _active = {}
 
@@ -38,6 +40,8 @@ def _release_buffers():
 
 
 def model(name):
+    if name in EN_SPEAKERS:
+        return "en_US-libritts_r-medium"
     if name in SPEAKERS:
         return "uk_UA-ukrainian_tts-medium"
     return f"ru_RU-{name.removesuffix('_uk')}-medium"
@@ -268,7 +272,11 @@ class Speech:
 
         uk = self.name in UK_NAMES
         options = {}
-        if uk:
+        if self.name in EN_SPEAKERS:
+            from english import translate
+            text = translate(text)
+            options.update(noise_scale=.5, noise_w_scale=.45)
+        elif uk:
             from uk_speech import prepare
             text = prepare(text, num2words)
             # Keep pedal clips compact. Give complete thoughts a short breath.
@@ -285,7 +293,7 @@ class Speech:
                         text,
                         out,
                         syn_config=SynthesisConfig(
-                            speaker_id=SPEAKERS.get(self.name),
+                            speaker_id=SPEAKERS.get(self.name, EN_SPEAKERS.get(self.name)),
                             length_scale=getattr(self, "scale", 0.93), **options
                         ),
                     )

@@ -27,6 +27,30 @@ class Smoke {
         if(online&&TextRenderer.MeasureText("http://192.168.100.200:8787/",link.Font).Width>link.Width)
             throw new Exception("Panel address clipped");
     }
+    static void CheckLanguages(string profile){
+        var language=(ComboBox)Get("language");
+        var tray=(NotifyIcon)Get("tray");
+        var before=Get("host");
+        var code=((Label)Get("pin")).Text;
+        var path=Path.Combine(profile,"ui-language");
+        language.SelectedIndex=1;
+        if(File.ReadAllText(path)!="en"||((Button)Get("power")).Text!="Stop demo"||
+           ((Button)Get("upgrade")).Text!="Update"||((ToolStripMenuItem)Get("menuUpdate")).Text!="Update to v99.0.0"||
+           ((Button)Get("licenseButton")).Text!="License"||!((Label)Get("status")).Text.Contains("simulated"))
+            throw new Exception("English labels or language storage");
+        foreach(Control c in window.Controls)
+            if(System.Text.RegularExpressions.Regex.IsMatch(c.Text,"[\\u0400-\\u04ff]"))
+                throw new Exception("Untranslated server control");
+        foreach(ToolStripItem item in tray.ContextMenuStrip.Items)
+            if(System.Text.RegularExpressions.Regex.IsMatch(item.Text,"[\\u0400-\\u04ff]"))
+                throw new Exception("Untranslated tray item");
+        CheckLabels();
+        language.SelectedIndex=0;
+        if(File.ReadAllText(path)!="uk"||((Button)Get("power")).Text!="Зупинити демо"||
+           before!=Get("host")||((Label)Get("pin")).Text!=code)
+            throw new Exception("Language switch changed the server session");
+        Console.WriteLine("Live English/Ukrainian switch, tray, server session and saved language OK");
+    }
     // Exercise transitions on the disposable demo host without touching the
     // clipboard, inviting any real device, or changing its authorisations.
     static void CheckBindings(){
@@ -101,6 +125,7 @@ class Smoke {
                 tray.Visible=false;
                 pending.SetValue(window,"99.0.0");
                 refresh.Invoke(window,new object[]{null});
+                CheckLanguages(args[1]);
                 const string title="Оновити до v99.0.0";
                 if(tray.Icon!=Get("update")||!tray.Text.Contains("99.0.0")||
                     ((ToolStripMenuItem)Get("menuUpdate")).Text!=title||

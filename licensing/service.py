@@ -284,11 +284,17 @@ def applications(data):
     stats_lock = asyncio.Lock()
     cached_stats = None
     generation = 0
-    document = Path(__file__).with_name("admin.html").read_text("utf-8")
-    public_document = Path(__file__).with_name("public.html").read_text("utf-8")
     strings = json.loads(Path(__file__).with_name("strings.json").read_text("utf-8"))
-    page_document = re.sub(r"\{\{(\w+)\}\}", lambda m: strings[m[1]]["uk"], public_document)
-    discord_document = Path(__file__).with_name("discord.html").read_text("utf-8")
+    pages = {}
+    for name in ("public", "discord", "admin"):
+        template = Path(__file__).with_name(name + ".html").read_text("utf-8")
+        for lang in ("uk", "en"):
+            pages[name, lang] = re.sub(r"\{\{(\w+)\}\}", lambda m: strings[m[1]][lang], template)
+
+    def language(request):
+        value = request.query.get("lang", request.cookies.get("apex_lang"))
+        return "en" if value == "en" else "uk"
+
     logo = Path(__file__).with_name("icon-192.png")
     if not logo.is_file():
         logo = Path(__file__).resolve().parents[1] / "web" / "icon-192.png"
@@ -299,7 +305,9 @@ def applications(data):
         except (OSError, UnicodeError):
             target = ""
         if not re.fullmatch(r"https://t\.me/(?:\+[A-Za-z0-9_-]{12,64}|[A-Za-z][A-Za-z0-9_]{4,31})", target):
-            raise web.HTTPServiceUnavailable(text="Чат тимчасово недоступний. Спробуйте пізніше.")
+            raise web.HTTPServiceUnavailable(text="Chat temporarily unavailable. Please try again later."
+                                             if language(request) == "en" else
+                                             "Чат тимчасово недоступний. Спробуйте пізніше.")
         raise web.HTTPFound(location=target)
 
     async def health(request):
@@ -324,27 +332,36 @@ def applications(data):
                 cached_stats = version, await asyncio.to_thread(db.stats)
             return web.json_response(cached_stats[1])
 
-    def html(template, images=False):
+    def html(request, name):
+        lang = language(request)
+        template = pages[name, lang]
         nonce = secrets.token_urlsafe(24)
         policy = (f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; "
                   "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-        if images:
+        if name != "admin":
             policy += "; img-src 'self'; media-src 'self'"
-        if template is discord_document:
+        if name == "discord":
             policy = policy.replace("img-src 'self'", "img-src 'self' https://support.discord.com")
-        return web.Response(text=template.replace("__NONCE__", nonce), content_type="text/html",
-                            headers={"Content-Security-Policy": policy, "Content-Language": "uk"})
+        response = web.Response(text=template.replace("__NONCE__", nonce), content_type="text/html",
+                                headers={"Content-Security-Policy": policy, "Content-Language": lang})
+        if request.query.get("lang") in ("uk", "en"):
+            # Host-only display preference, independent of in-memory admin authentication.
+            response.set_cookie("apex_lang", lang, max_age=31536000, httponly=True,
+                                samesite="Lax", secure=True)
+        return response
 
     async def landing(request):
-        return html(page_document, images=True)
+        return html(request, "public")
 
     async def discord(request):
-        return html(discord_document, images=True)
+        return html(request, "discord")
 
     async def media(request):
         name = request.match_info["name"]
         if name not in {"seaside.jpg", "discord-ps5.jpg", "remote.png", "discord.png", "pair.png",
-                        "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav"}:
+                        "remote-en.png", "discord-en.png", "pair-en.png",
+                        "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav",
+                        "coach-en.wav", "engineer-en.wav", "spotter-en.wav"}:
             raise web.HTTPNotFound()
         return web.FileResponse(Path(__file__).with_name("media") / name)
 
@@ -352,7 +369,7 @@ def applications(data):
         return web.FileResponse(logo, headers={"Content-Type": "image/png"})
 
     async def index(request):
-        return html(document)
+        return html(request, "admin")
 
     @web.middleware
     async def auth(request, handler):

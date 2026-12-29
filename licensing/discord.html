@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="uk"><head>
+<html lang="{{lang}}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><link rel="icon" href="/icon-192.png">
-<title>Як створити бота Discord і чути Apex Radio на PS5</title>
+<title>{{discordHowToSetUpA}}</title>
 <style nonce="__NONCE__">
 *{box-sizing:border-box}html{scroll-padding-top:94px;color-scheme:dark}body{margin:0;background:#0b0f15;color:#eaf0f7;font:17px/1.56 Arial,sans-serif}
 main,header>div,footer{width:min(1100px,92%);margin:auto}
@@ -35,47 +35,50 @@ code{overflow-wrap:anywhere;color:#d6e2ff}footer{padding:18px 0 45px}footer a{di
 .cockpit,.hero:before{inset:auto 0 0;height:68vw;object-position:right center}
 .hero:before{background:linear-gradient(#0b0f15,transparent 20%,transparent 77%,#0b0f15);box-shadow:none}
 .channel{bottom:2%;right:2%;font-size:14px;padding:7px 10px}nav{margin-top:16px}}
+#locale{display:inline-flex;align-items:center;justify-content:center;min-width:42px;min-height:36px;padding:0 8px;color:#c2ff40;background:#19212a;border:1px solid #46505a;border-radius:10px;font:700 13px Arial,sans-serif;text-decoration:none}
+#locale:hover,#locale:focus-visible{background:#c2ff40;color:#10141a}
+@media(max-width:490px){header>div,.brand{gap:6px}header a{font-size:12px}.brand{font-size:15px}.brand img{width:27px;height:27px}}
 </style></head><body>
-<header><div><a class="brand" href="/"><img width="40" height="40" src="/icon-192.png" alt="">APEX <em>RADIO</em></a><a href="/">← На головну</a></div></header>
+<header><div><a class="brand" href="/{{query}}"><img width="40" height="40" src="/icon-192.png" alt="">APEX <em>RADIO</em></a><a href="/{{query}}">{{discordHome}}</a><a id="locale" hreflang="{{switchLang}}" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchLabel}}" title="{{switchLabel}}">{{switchText}}</a></div></header>
 <main><div class="intro"><div class="hero">
 <img class="cockpit" width="1672" height="941" fetchpriority="high" src="/media/discord-ps5.jpg" alt="">
 <small>APEX RADIO &nbsp; / &nbsp; DISCORD &nbsp; / &nbsp; PS5</small>
-<h1>Як почути тренера<br><em>у голосовому чаті PS5</em></h1>
-<p>Створи власного бота Discord і запроси його в голосовий канал. Під час заїзду Apex Radio передаватиме туди підказки, а телефон залишиться пультом. Якщо бот уже працює, почни з <a href="#ps5">підключення консолі</a>.</p>
-<div class="channel" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>Гоночний інженер<span>Discord</span></div></div>
-<nav aria-label="Розділи"><a href="#voice">01 Канал</a><a href="#bot">02 Бот</a><a href="#install">03 Дозволи</a><a href="#server">04 Apex Radio</a><a href="#ps5">05 PS5</a><a href="#test">06 Звук</a><a href="#help">Допомога</a></nav></div>
-<aside><b>Перш ніж почати</b><br>Використовуй один особистий акаунт Discord для створення бота й підключення до PS5. Підказки чують усі в каналі, тому зручно створити власний сервер. На PS4 можна показувати статус гри, але голосовий чат Discord на самій консолі підтримує лише PS5. <a href="https://support.discord.com/hc/en-us/articles/4419534960919-Discord-and-PlayStation-Network-Connection-FAQ">Сумісність із PlayStation</a></aside>
-<section id="voice" class="pair"><div><div class="step">01 / DISCORD</div><h2>Створи голосовий канал</h2>
-<ol><li>Відкрий <a href="https://discord.com/app">Discord</a>. Вибери свій сервер або натисни <b>+ → Create My Own</b>. Назви його, наприклад, Apex Radio.</li>
-<li>Біля голосових каналів натисни <b>+</b>. Вибери <b>Voice</b>, введи «Гоночний інженер» і підтвердь. Потрібен звичайний голосовий канал, без обмеження на одного учасника.</li>
-<li>У налаштуваннях користувача відкрий <b>Advanced → Developer Mode</b> і ввімкни режим розробника.</li>
-<li>Натисни правою кнопкою на назву каналу або затисни її на телефоні. Вибери <b>Copy Channel ID</b>. Збережи число для кроку 4. Це ідентифікатор каналу, окремий від ID сервера й застосунку.</li></ol></div>
-<figure><svg viewBox="0 0 420 238" role="img" aria-label="Схема вибору голосового каналу та копіювання його ID">
-<rect width="420" height="238" rx="18" fill="#1b2230"/><g font-family="Arial" font-size="18" fill="#f5f6fa"><text x="22" y="36" font-weight="bold">Apex Radio</text><text x="22" y="77" fill="#b1bbd0" font-size="14">ГОЛОСОВІ КАНАЛИ</text><text x="378" y="80" font-size="26">+</text><rect x="16" y="94" width="388" height="46" rx="9" fill="#373e55"/><path d="M32 112h7l8-7v23l-8-7h-7Z" fill="#fff"/><path d="M52 110q7 7 0 14" stroke="white" fill="none"/><text x="67" y="123">Гоночний інженер</text><path d="M260 143v24l8-7 9 10 5-5-10-10 10-4Z"/><rect x="156" y="175" width="248" height="45" rx="8" fill="#4752c4"/><text x="176" y="204">Copy Channel ID</text></g></svg><figcaption>Схема · Скопіюй ID каналу зі значком динаміка.</figcaption></figure></section>
-<section id="bot"><div class="step">02 / DEVELOPER PORTAL</div><h2>Створи застосунок і бота</h2>
-<a class="cta" href="https://discord.com/developers/applications" target="_blank" rel="noopener">Відкрити Discord Developer Portal ↗</a>
-<ol><li>Увійди під своїм акаунтом. Натисни <b>New Application</b>, задай ім’я, наприклад Apex Engineer, ознайомся з умовами й натисни <b>Create</b>.</li>
-<li>Залиш себе власником застосунку. Якщо передати його команді розробників, Apex Radio не зможе визначити пілота. У лівому меню відкрий <b>Bot</b> і перевір ім’я бота.</li>
-<li>Залиш портал відкритим. Токен скопіюєш на кроці 4, коли буде готова форма для його введення.</li></ol></section>
-<section id="install" class="pair"><div><div class="step">03 / INSTALLATION</div><h2>Додай бота на сервер</h2>
-<ol><li>У розділі <b>Installation</b> увімкни <b>Guild Install</b>. Для <b>Install Link</b> вибери <b>Discord Provided Link</b>.</li>
-<li>У <b>Default Install Settings → Guild Install</b> вибери обидві області доступу й три дозволи, показані на схемі. Збережи зміни кнопкою <b>Save Changes</b>. Права адміністратора та привілейовані Gateway Intents не потрібні.</li>
-<li>Скопіюй <b>Install Link</b>, відкрий його в браузері та вибери <b>Add to Server</b>. Вкажи сервер із кроку 1 і натисни <b>Authorize</b>.</li>
-<li>Перевір список учасників сервера. Бот уже має бути в ньому, але до запуску Apex Radio може залишатися поза мережею. Для закритого каналу перевір дозволи бота окремо в налаштуваннях каналу.</li></ol></div>
-<figure><svg viewBox="0 0 430 320" role="img" aria-label="Guild Install, області bot та applications.commands, дозволи View Channels, Connect і Speak"><rect width="430" height="320" rx="18" fill="#1d2434"/>
+<h1>{{discordHearYourCoach}}<br><em>{{discordInPs5VoiceChat}}</em></h1>
+<p>{{discordCreateADiscordBotFor}} <a href="#ps5">{{discordConnectingYourConsole}}</a>.</p>
+<div class="channel" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>{{discordRaceEngineer}}<span>Discord</span></div></div>
+<nav aria-label="{{discordSections}}"><a href="#voice">{{discord01Channel}}</a><a href="#bot">{{discord02Bot}}</a><a href="#install">{{discord03Permissions}}</a><a href="#server">04 Apex Radio</a><a href="#ps5">05 PS5</a><a href="#test">{{discord06Sound}}</a><a href="#help">{{discordHelp}}</a></nav></div>
+<aside><b>{{discordBeforeYouStart}}</b><br>{{discordUseOnePersonalDiscordAccount}} <a href="https://support.discord.com/hc/en-us/articles/4419534960919-Discord-and-PlayStation-Network-Connection-FAQ">{{discordPlaystationCompatibility}}</a></aside>
+<section id="voice" class="pair"><div><div class="step">01 / DISCORD</div><h2>{{discordCreateAVoiceChannel}}</h2>
+<ol><li>{{discordOpen}} <a href="https://discord.com/app">Discord</a>{{discordSelectYourServerOrClick}} <b>+ → Create My Own</b>{{discordGiveItANameSuch}}</li>
+<li>{{discordNextToVoiceChannelsClick}} <b>+</b>{{discordSelect}} <b>Voice</b>{{discordTypeRaceEngineerAndConfirm}}</li>
+<li>{{discordInUserSettingsGoTo}} <b>Advanced → Developer Mode</b> {{discordAndTurnOnDeveloperMode}}</li>
+<li>{{discordRightClickTheChannelName}} <b>Copy Channel ID</b>{{discordSaveTheNumberForStep}}</li></ol></div>
+<figure><svg viewBox="0 0 420 238" role="img" aria-label="{{discordHowToSelectAVoice}}">
+<rect width="420" height="238" rx="18" fill="#1b2230"/><g font-family="Arial" font-size="18" fill="#f5f6fa"><text x="22" y="36" font-weight="bold">Apex Radio</text><text x="22" y="77" fill="#b1bbd0" font-size="14">{{discordVoiceChannels}}</text><text x="378" y="80" font-size="26">+</text><rect x="16" y="94" width="388" height="46" rx="9" fill="#373e55"/><path d="M32 112h7l8-7v23l-8-7h-7Z" fill="#fff"/><path d="M52 110q7 7 0 14" stroke="white" fill="none"/><text x="67" y="123">{{discordRaceEngineer}}</text><path d="M260 143v24l8-7 9 10 5-5-10-10 10-4Z"/><rect x="156" y="175" width="248" height="45" rx="8" fill="#4752c4"/><text x="176" y="204">Copy Channel ID</text></g></svg><figcaption>{{discordCopyTheIdOfThe}}</figcaption></figure></section>
+<section id="bot"><div class="step">02 / DEVELOPER PORTAL</div><h2>{{discordCreateAnApplicationAndBot}}</h2>
+<a class="cta" href="https://discord.com/developers/applications" target="_blank" rel="noopener">{{discordOpenTheDiscordDeveloperPortal}}</a>
+<ol><li>{{discordSignInWithYourAccount}} <b>New Application</b>{{discordEnterANameSuchAs}} <b>Create</b>.</li>
+<li>{{discordKeepPersonalOwnershipOfThe}} <b>Bot</b> {{discordAndCheckTheBotName}}</li>
+<li>{{discordKeepThePortalOpenYou}}</li></ol></section>
+<section id="install" class="pair"><div><div class="step">03 / INSTALLATION</div><h2>{{discordAddTheBotToYour}}</h2>
+<ol><li>{{discordUnder}} <b>Installation</b> {{discordEnable}} <b>Guild Install</b>{{discordFor}} <b>Install Link</b> {{discordChoose}} <b>Discord Provided Link</b>.</li>
+<li>{{discordIn}} <b>Default Install Settings → Guild Install</b> {{discordSelectTheTwoScopesAnd}} <b>Save Changes</b>{{discordYouDoNotNeedAdministrator}}</li>
+<li>{{discordCopyThe}} <b>Install Link</b>{{discordOpenItInABrowser}} <b>Add to Server</b>{{discordChooseTheServerFromStep}} <b>Authorize</b>.</li>
+<li>{{discordCheckTheMemberListYour}}</li></ol></div>
+<figure><svg viewBox="0 0 430 320" role="img" aria-label="{{discordGuildInstallWithBotAnd}}"><rect width="430" height="320" rx="18" fill="#1d2434"/>
 <g fill="#fff" font-family="Arial" font-size="18"><text x="23" y="39" font-weight="bold">Installation</text><text x="23" y="79" fill="#bbc9e2">Guild Install · Scopes</text><rect x="20" y="91" width="390" height="43" rx="9" fill="#343f63"/><text x="32" y="119">bot</text><text x="105" y="119">applications.commands</text><text x="23" y="170" fill="#bbc9e2">Permissions</text>
 <g fill="#c2ff40"><text x="23" y="207">✓</text><text x="23" y="245">✓</text><text x="23" y="283">✓</text></g>
-<text x="56" y="207">View Channels</text><text x="56" y="245">Connect</text><text x="56" y="283">Speak</text></g></svg><figcaption>Схема · Бот має бачити канал, приєднуватися та говорити.</figcaption></figure></section>
-<section id="server"><div class="step">04 / APEX RADIO</div><h2>З’єднай бота з Apex Radio</h2>
-<p>Заверши заїзд і вийди з деморежиму. Використовуй лише один сервер Apex Radio та один запущений екземпляр бота.</p>
-<aside><b>Бережи токен як пароль.</b> Відкрий <b>Bot → Reset Token</b> у порталі, підтвердь дію і скопіюй токен. Якщо вже маєш чинний токен, використай його без скидання. Скидання вимикає старий токен. Не надсилай його в чат і не вводь на цьому сайті. Встав токен тільки на своєму сервері.</aside>
-<div class="pair"><div><h3>Windows 10 та 11</h3>
-<ol><li>Встанови <a href="/#start">Apex Radio</a>. На ПК потрібен Edge або Chrome. Відкрий вікно сервера з трея та натисни <b>Discord</b>.</li>
-<li>У перше поле встав числовий ID голосового каналу з кроку 1, у друге — токен бота без лапок і без префікса <code>Bot</code>. Тут не підходять Client Secret або Public Key.</li>
-<li>Натисни <b>Зберегти</b> й дочекайся перезапуску. Відкрий пульт на ПК або відскануй QR-код телефоном і введи одноразовий код з вікна сервера.</li></ol></div>
-<figure><img src="/media/discord.png" width="481" alt="Форма Windows із полями ID голосового каналу й токена бота"><figcaption>Вікно Apex Radio на комп’ютері. Залиш токен прихованим.</figcaption></figure></div>
-<details><summary>Мінісервер Linux із Docker Compose</summary>
-<p>Якщо бот уже працює, переходь до кроку 5. Для першого запуску потрібні <a href="https://github.com/triooleg/gt7/blob/main/docs/uk/Linux.md">встановлений сервер</a>, локальний HTTPS, моделі голосів і підготовлені команди. Зроби резервну копію. Виконай команди в Bash із каталогу встановлення від імені власника даних.</p>
+<text x="56" y="207">View Channels</text><text x="56" y="245">Connect</text><text x="56" y="283">Speak</text></g></svg><figcaption>{{discordTheBotNeedsPermissionTo}}</figcaption></figure></section>
+<section id="server"><div class="step">04 / APEX RADIO</div><h2>{{discordConnectYourBotToApex}}</h2>
+<p>{{discordFinishYourSessionAndExit}}</p>
+<aside><b>{{discordProtectTheTokenLikeA}}</b> {{discordOpen}} <b>Bot → Reset Token</b> {{discordInThePortalConfirmAnd}}</aside>
+<div class="pair"><div><h3>{{discordWindows10And11}}</h3>
+<ol><li>{{discordInstall}} <a href="/{{query}}#start">Apex Radio</a>{{discordYouNeedEdgeOrChrome}} <b>Discord</b>.</li>
+<li>{{discordEnterTheNumericVoiceChannel}} <code>Bot</code>{{discordNeitherTheClientSecretNor}}</li>
+<li>{{discordClick}} <b>{{discordSave}}</b> {{discordAndWaitForTheRestart}}</li></ol></div>
+<figure><img src="/media/discord{{imageSuffix}}.png" width="481" alt="{{discordWindowsDialogWithFieldsFor}}"><figcaption>{{discordApexRadioOnWindowsKeep}}</figcaption></figure></div>
+<details><summary>{{discordLinuxServerWithDockerCompose}}</summary>
+<p>{{discordIfTheBotIsAlready}} <a href="https://github.com/triooleg/gt7/blob/main/{{linux}}">{{discordInstalledServer}}</a>{{discordLocalHttpsVoiceModelsAnd}}</p>
 <pre>docker compose ps engineer
 export LOCAL_UID=$(id -u) LOCAL_GID=$(id -g)
 umask 077
@@ -84,19 +87,19 @@ python3 - &lt;&lt;'PY'
 import getpass, pathlib, re
 p = pathlib.Path("discord-bot/secrets/token")
 if p.exists():
-    raise SystemExit("Токен уже існує. Перевір профіль.")
-token = getpass.getpass("Токен Discord: ").strip()
+    raise SystemExit("{{discordTokenAlreadyExistsCheckYour}}")
+token = getpass.getpass("{{discordDiscordToken}} ").strip()
 if not re.fullmatch(r"[a-zA-Z0-9_.-]{30,256}", token):
-    raise SystemExit("Перевір токен")
+    raise SystemExit("{{discordCheckTheToken}}")
 with p.open("x", encoding="ascii") as f:
     f.write(token)
 PY</pre>
-<p>Продовжуй лише з чинним токеном. Введи ID голосового каналу й дочекайся стану healthy.</p>
-<pre>read -rp "ID каналу: " VOICE_CHANNEL_ID
+<p>{{discordContinueOnlyWithAValid}}</p>
+<pre>read -rp "{{discordChannelIdMore}} " VOICE_CHANNEL_ID
 python3 discord-bot/setup.py "$VOICE_CHANNEL_ID" &amp;&amp;
 docker compose restart engineer
 docker compose ps engineer</pre>
-<p>У тій самій оболонці підготуй аудіо, перевір контейнери та запусти бота.</p>
+<p>{{discordInTheSameShellPrepare}}</p>
 <pre>(
   set -e
   docker run --rm -i --network none --user "$LOCAL_UID:$LOCAL_GID" \
@@ -110,32 +113,35 @@ docker compose ps engineer</pre>
   docker compose run --rm --no-deps runner node runner.cjs --probe
   docker compose up -d
   docker compose ps
-)</pre><p>Переконайся, що працюють обидва сервіси — bot і runner. Локальна перевірка не передає звук на консоль.</p></details></section>
-<section id="ps5"><div class="step">05 / PLAYSTATION 5</div><h2>Приєднайся до чату на консолі</h2>
-<p>У Discord відкрий <b>Налаштування користувача → Підключення → PlayStation Network</b>. Увійди в той самий обліковий запис PSN, що й на PS5, і підтвердь прив’язку. Онови системне програмне забезпечення консолі, якщо вкладки Discord немає.</p>
-<div class="diagram"><svg viewBox="0 0 520 128" role="img" aria-label="Натисни PS, вибери Game Base, далі Discord, сервер, канал і Join"><g font-family="Arial" font-size="18" text-anchor="middle" fill="white">
+)</pre><p>{{discordCheckThatBothBotAnd}}</p></details></section>
+<section id="ps5"><div class="step">05 / PLAYSTATION 5</div><h2>{{discordJoinVoiceChatOnYour}}</h2>
+<p>{{discordInDiscordOpen}} <b>{{discordUserSettingsConnectionsPlaystationNetwork}}</b>{{discordSignInToTheSame}}</p>
+<div class="diagram"><svg viewBox="0 0 520 128" role="img" aria-label="{{discordPressPsSelectGameBase}}"><g font-family="Arial" font-size="18" text-anchor="middle" fill="white">
 <circle cx="43" cy="32" r="27" fill="#34415a"/><text x="43" y="38">PS</text><text x="92" y="39">→</text>
 <rect x="117" y="7" width="180" height="50" rx="15" fill="#34415a"/><text x="207" y="39">Game Base</text><text x="324" y="39">→</text>
 <rect x="351" y="7" width="155" height="50" rx="15" fill="#4752c4"/><text x="428" y="39">Discord</text>
-<text x="43" y="105">Сервер</text><text x="92" y="105">→</text><text x="207" y="105">Голосовий канал</text><text x="324" y="105">→</text>
+<text x="43" y="105">{{discordServer}}</text><text x="92" y="105">→</text><text x="207" y="105">{{discordVoiceChannel}}</text><text x="324" y="105">→</text>
 <rect x="351" y="73" width="155" height="50" rx="15" fill="#c2ff40"/><text x="428" y="105" fill="#132012" font-weight="bold">Join</text></g></svg></div>
 <div class="gallery">
-<figure><a href="https://support.discord.com/hc/article_attachments/24611705209879" target="_blank" rel="noopener"><img referrerpolicy="no-referrer" src="https://support.discord.com/hc/article_attachments/24611705209879" alt="Вкладка Discord у Game Base"></a><figcaption>1. Натисни PS → Game Base. На вкладці Discord вибери свій сервер.</figcaption></figure>
-<figure><a href="https://support.discord.com/hc/article_attachments/24112279309463" target="_blank" rel="noopener"><img referrerpolicy="no-referrer" src="https://support.discord.com/hc/article_attachments/24112279309463" alt="Список каналів на PS5"></a><figcaption>2. Відкрий «Гоночний інженер» або канал із кроку 1.</figcaption></figure>
-<figure><a href="https://support.discord.com/hc/article_attachments/24112279311767" target="_blank" rel="noopener"><img referrerpolicy="no-referrer" src="https://support.discord.com/hc/article_attachments/24112279311767" alt="Кнопка Join у картці каналу"></a><figcaption>3. Натисни Join і залишайся в чаті під час заїзду.</figcaption></figure>
-</div><p><a href="https://support.discord.com/hc/en-us/articles/4419534960919-Discord-and-PlayStation-Network-Connection-FAQ">Знімки екрана з довідки Discord</a> · Натисни на фото, щоб збільшити.</p>
-<p><b>Альтернативний спосіб через телефон.</b> Приєднайся до голосового каналу в Discord, розгорни панель виклику, вибери <b>Join on PlayStation</b> і свою PS5.</p></section>
-<section id="test" class="pair"><div><div class="step">06 / ПЕРЕВІРКА</div><h2>Перевір голос до старту</h2><ol>
-<li>У пульті Apex Radio відкрий <b>Звук → Discord · PS5</b>. Вибери голоси й увімкни тренера, якщо потрібні команди гальмування та газу.</li>
-<li>Натисни <b>Увімкнути Discord</b> або <b>Застосувати налаштування</b>. Перевір, чи бот з’явився в тому самому каналі та чи є статус <b>В ефірі</b>.</li>
-<li>Поки GT7 у меню, натисни <b>Перевірити голос у Discord</b>. Має прозвучати ціла фраза. У картці голосового чату PS5 відрегулюй баланс гри та голосу.</li>
-<li>Залиш сервер увімкненим і почни заїзд. На новій машині чи трасі спершу проїдь повне коло без пауз.</li></ol>
-<aside>Сам напис Discord у вікні Windows не підтверджує передачу звуку. Перед стартом обов’язково прослухай тестову фразу.</aside></div>
-<figure><img class="phone" src="/media/pair.png" width="245" alt="Пульт до підключення з розділом Discord · PS5 на вкладці Звук"><figcaption>До підключення · Розгорни перший рядок на вкладці «Звук».</figcaption></figure></section>
-<section id="help"><h2>Якщо немає звуку</h2>
-<details><summary>Бот є на сервері, але не заходить у канал</summary><p>Перевір ID каналу, дозволи та вільні місця. Приєднайся саме з акаунта власника застосунку. Коли власник виходить, передача припиняється. Вимкни деморежим, переконайся, що немає другого запущеного бота з тим самим токеном.</p></details>
-<details><summary>У пульті немає зв’язку</summary><p>Перевір інтернет, чи запущений сервер і чи збережений правильний токен. Після скидання токена старий перестає діяти. На Windows перевір наявність Chrome або Edge, на Linux — стан bot і runner.</p></details>
-<details><summary>Бот у каналі, а підказок не чути</summary><p>Перевір гучність бота, вихід звуку та баланс чату на PS5. Повтори голосову пробу. Якщо пробу чутно, перевір вибрані ролі, стан тренера й надходження телеметрії.</p></details>
-<details><summary>Де повідомити про проблему?</summary><p>У <a href="https://github.com/triooleg/gt7/issues">GitHub Issues</a> вкажи версію Apex Radio, систему й етап, де виникла помилка. Приховай токен, QR-код, код ліцензії та дані мережі на знімках.</p></details></section>
-</main><footer><a href="/">Apex Radio</a><a href="https://docs.discord.com/developers/quick-start/getting-started">Створення бота</a><a href="https://support.discord.com/hc/en-us/articles/206346498-Where-can-I-find-my-User-Server-Message-ID">ID каналу</a><a href="https://www.playstation.com/en-us/support/games/discord-voice-chat/">Довідка PlayStation</a><a href="https://t.me/ApexRadioGT7">Telegram</a></footer>
-</body></html>
+<figure><a href="https://support.discord.com/hc/article_attachments/24611705209879" target="_blank" rel="noopener"><img referrerpolicy="no-referrer" src="https://support.discord.com/hc/article_attachments/24611705209879" alt="{{discordDiscordTabInGameBase}}"></a><figcaption>{{discord1PressPsGameBase}}</figcaption></figure>
+<figure><a href="https://support.discord.com/hc/article_attachments/24112279309463" target="_blank" rel="noopener"><img referrerpolicy="no-referrer" src="https://support.discord.com/hc/article_attachments/24112279309463" alt="{{discordChannelListOnPs5}}"></a><figcaption>{{discord2OpenRaceEngineerOr}}</figcaption></figure>
+<figure><a href="https://support.discord.com/hc/article_attachments/24112279311767" target="_blank" rel="noopener"><img referrerpolicy="no-referrer" src="https://support.discord.com/hc/article_attachments/24112279311767" alt="{{discordJoinButtonOnTheChannel}}"></a><figcaption>{{discord3SelectJoinAndStay}}</figcaption></figure>
+</div><p><a href="https://support.discord.com/hc/en-us/articles/4419534960919-Discord-and-PlayStation-Network-Connection-FAQ">{{discordImagesFromDiscordSupport}}</a> {{discordSelectAnImageToEnlarge}}</p>
+<p><b>{{discordYouCanAlsoUseYour}}</b> {{discordJoinTheVoiceChannelIn}} <b>Join on PlayStation</b> {{discordAndChooseYourPs5}}</p></section>
+<section id="test" class="pair"><div><div class="step">{{discord06SoundCheck}}</div><h2>{{discordTestYourAudioBeforeThe}}</h2><ol>
+<li>{{discordOnTheApexRadioRemote}} <b>{{discordSoundDiscordPs5}}</b>{{discordChooseYourVoicesAndEnable}}</li>
+<li>{{discordClick}} <b>{{discordEnableDiscord}}</b> {{discordOr}} <b>{{discordApplySettings}}</b>{{discordCheckThatTheBotJoined}} <b>{{discordLive}}</b>.</li>
+<li>{{discordWithGt7InTheMenu}} <b>{{discordTestVoiceInDiscord}}</b>{{discordYouShouldHearAComplete}}</li>
+<li>{{discordLeaveTheServerRunningAnd}}</li></ol>
+<aside>{{discordSeeingDiscordInTheWindows}}</aside></div>
+<figure><img class="phone" src="/media/pair{{imageSuffix}}.png" width="245" alt="{{discordApexRadioRemoteWithDiscord}}"><figcaption>{{discordBeforeConnectingExpandTheFirst}}</figcaption></figure></section>
+<section id="help"><h2>{{discordTroubleshootAudio}}</h2>
+<details><summary>{{discordTheBotIsOnThe}}</summary><p>{{discordCheckTheChannelIdPermissions}}</p></details>
+<details><summary>{{discordTheRemoteShowsNoConnection}}</summary><p>{{discordCheckYourInternetConnectionConfirm}}</p></details>
+<details><summary>{{discordTheBotJoinedButI}}</summary><p>{{discordCheckTheBotVolumeAudio}}</p></details>
+<details><summary>{{discordWhereCanIReportA}}</summary><p>{{discordIn}} <a href="https://github.com/triooleg/gt7/issues">GitHub Issues</a> {{discordIncludeYourApexRadioVersion}}</p></details></section>
+</main><footer><a href="/{{query}}">Apex Radio</a><a href="https://docs.discord.com/developers/quick-start/getting-started">{{discordCreateABot}}</a><a href="https://support.discord.com/hc/en-us/articles/206346498-Where-can-I-find-my-User-Server-Message-ID">{{discordChannelId}}</a><a href="https://www.playstation.com/en-us/support/games/discord-voice-chat/">{{discordPlaystationSupport}}</a><a href="https://t.me/ApexRadioGT7">Telegram</a>{{discordGuide}}</footer>
+<script nonce="__NONCE__">
+function keepSection(){document.getElementById('locale').hash=location.hash}
+keepSection();window.addEventListener('hashchange',keepSection);
+</script></body></html>

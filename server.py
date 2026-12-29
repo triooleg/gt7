@@ -27,7 +27,7 @@ from pitstop import PitStop
 from stint import Stint
 from engineer import Engineer, plural, spoken_time
 from storage import Store
-from speech import Speech, TEST, VOICES, UK_PAIRS, UK_NAMES, installed
+from speech import Speech, TEST, VOICES, EN_SPEAKERS, UK_PAIRS, UK_NAMES, installed
 
 root = Path(__file__).parent
 env = os.environ
@@ -1230,6 +1230,7 @@ def make_app(race=None):
                 p95_ms=timings[int(0.95 * len(timings))] if timings else None,
                 voice="test" in race.audio,
                 voices={k: VOICES[k] for k in race.voices},
+                enVoices=[k for k in race.voices if k in EN_SPEAKERS],
                 ukVoices=[k for k in race.voices if k in UK_NAMES],
                 ukrainian={k: v for k, v in UK_PAIRS.items() if v in race.voices},
                 profile=race.profile,
@@ -1536,8 +1537,8 @@ def make_app(race=None):
     async def audio(r):
         key = r.match_info["key"]
         name = r.query.get("voice", "denis")
-        if key in ("wake-lib", "wake-ru", "wake-uk"):
-            asset = {"wake-lib": "vosk.js", "wake-ru": "ru.tar.gz", "wake-uk": "uk.tar.gz"}[key]
+        if key in ("wake-lib", "wake-ru", "wake-uk", "wake-en"):
+            asset = {"wake-lib": "vosk.js", "wake-ru": "ru.tar.gz", "wake-uk": "uk.tar.gz", "wake-en": "en.tar.gz"}[key]
             path = data / "wake" / asset
             if not path.is_file():
                 raise web.HTTPNotFound()
@@ -1554,6 +1555,9 @@ def make_app(race=None):
             if not valid():
                 raise web.HTTPConflict()
             items = await race.hold.read(race, token, name in UK_NAMES)
+            if items and name in EN_SPEAKERS:
+                from english import translate
+                items = [translate(item) for item in items]
             if not valid() or not items:
                 raise web.HTTPConflict()
             headers = {"Cache-Control": "no-store"}
@@ -1696,7 +1700,7 @@ def make_app(race=None):
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|plan|race-recorder|recordings|mp3-worker|lame|pcm-worklet|presets|panel|remote|discord|radio|data-usage|questions|answers|wake|wake-input|road|approach|locale|uk|vision|analysis|cockpit|strategy-view|driver-profile|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|plan|recordings|remote|bootstrap|data-usage|discord)\.css|LAME-NOTICE\.txt|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|plan|race-recorder|recordings|mp3-worker|lame|pcm-worklet|presets|panel|remote|discord|radio|data-usage|questions|answers|wake|wake-input|road|approach|locale|uk|en|vision|analysis|cockpit|strategy-view|driver-profile|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|plan|recordings|remote|bootstrap|data-usage|discord)\.css|LAME-NOTICE\.txt|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/discord", discord.control),
             web.post("/api/v1/discord", discord.control),
             web.get("/api/v1/compare", compare),

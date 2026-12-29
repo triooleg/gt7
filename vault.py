@@ -19,7 +19,7 @@ MANIFEST = "manifest.json"
 CHECKSUM = "manifest.sha256"
 NAME = re.compile(r"gt7-\d{8}T\d{12}Z")
 CUE = re.compile(r"cue-[A-Za-z0-9]+\.wav")
-VOICE = re.compile(r"denis|irina|dmitri|denis_uk|irina_uk|dmitri_uk|mykyta|lada|tetiana")
+VOICE = re.compile(r"denis|irina|dmitri|denis_uk|irina_uk|dmitri_uk|mykyta|lada|tetiana|alex|sam|jordan")
 MIB = 1024 * 1024
 
 

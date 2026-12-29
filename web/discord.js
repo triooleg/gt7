@@ -35,7 +35,7 @@
  }
  if(typeof module!=='undefined'){module.exports={collect};return}
  const q=id=>document.getElementById(id);
- const text=(ru,uk)=>document.documentElement.lang==='uk'?uk:ru;
+ const text=(ru,uk)=>document.documentElement.lang==='uk'?uk:document.documentElement.lang==='en'?HomecatLocale.translate(ru):ru;
  const roleKeys=['coachVoice','spotterVoice','engineerRole','spotterRole','coachRole'];
  const read=id=>{try{return localStorage.getItem(id)}catch{return null}};
  const roleValue=id=>id.endsWith('Role')?(q(id).checked?'on':'off'):q(id).value||'inherit';
@@ -102,9 +102,19 @@
   const value=dirty+hint+extra;
   if(q('mixHelp').textContent!==value)q('mixHelp').textContent=value;
  }
+ // Voice IDs stay stable when only the display language changes.
+ const voiceName=name=>document.documentElement.lang==='en'?HomecatLocale.translate(name):name;
+ const originalNames=new WeakMap();
  for(const id of ['engineerRole','spotterRole'])setRole(id,read(id)||'on');
  const localRoles={};
  function translateRoles(){
+  for(const id of ['engineerVoice','coachVoice','spotterVoice']){
+   for(const option of q(id).options){
+    if(!option.value)continue;
+    if(!originalNames.has(option))originalNames.set(option,option.dataset.voiceName||option.textContent);
+    option.textContent=voiceName(originalNames.get(option));
+   }
+  }
   q('roleTitle').textContent=text('Голоса команды','Голоси команди');
   q('coachName').textContent=text('Тренер','Тренер');
   q('engineerName').textContent=text('Инженер','Інженер');
@@ -129,13 +139,14 @@
  }
  translateRoles();
  new MutationObserver(translateRoles).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
- window.homecatRoleNames=(all,uk=[])=>{
+ window.homecatRoleNames=(all,uk=[],en=[])=>{
   for(const id of ['coachVoice','spotterVoice']){
    const value=read(id)||'inherit';
-   const options=Object.entries(all).map(([key,name])=>new Option(name+' · '+(uk.includes(key)?'UK':'RU'),key));
+   const options=Object.entries(all).map(([key,name])=>new Option(name+' · '+(en.includes(key)?'EN':uk.includes(key)?'UK':'RU'),key));
    q(id).replaceChildren(q(id).options[0],...options);
    setRole(id,all[value]?value:'inherit');
   }
+  translateRoles();
   if(window.discordRemote?.active())showRoles();
  };
  if(window.homecatRelay)return;
@@ -200,10 +211,10 @@
     'Discord вимкнено. Для звуку на телефоні натисни «Увімкнути голос».')
  });
  let state=null,editing=false,busy=false,loadingState=false,failed=false,notice='',serial=0;
- let pendingVoice='',names={},ukVoices=[];
+ let pendingVoice='',names={},ukVoices=[],enVoices=[];
  let tuning={},debounce=0,sendingCoach;
  const switching=()=>!!(state?.enabled&&state.settings?.engineerVoice&&state.voice&&state.voice!==state.settings.engineerVoice);
- const labelFor=id=>id&&[names[id]||id,ukVoices.includes(id)?'UK':'RU'].join(' · ');
+ const labelFor=id=>id&&[voiceName(names[id]||id),enVoices.includes(id)?'EN':ukVoices.includes(id)?'UK':'RU'].join(' · ');
  const active=()=>!!state?.enabled;
  const coach=()=>active()&&state.settings?.coach==='1';
  function roleRoute(){
@@ -264,7 +275,7 @@
   earlier.textContent=text('Раньше +30 мс','Раніше +30 мс');
   later.textContent=text('Позже −30 мс','Пізніше −30 мс');
   const applied=on&&key==='live'&&Number.isInteger(state.actualDelay);
-  const actual=applied?text('Применено ','Застосовано ')+state.actualDelay+' мс':
+  const actual=applied?text('Применено ','Застосовано ')+state.actualDelay+text(' мс',' мс'):
     on?text('Жду подтверждения от минисервера','Чекаю підтвердження від мінісервера'):'';
   if(effective.textContent!==actual)effective.textContent=actual;
   effective.hidden=!on;
@@ -285,7 +296,7 @@
   later.disabled=delay.disabled||+delay.value<=0;
   apply.disabled=busy||!state;
   testButton.disabled=busy||failed||switching()||!state?.online||key!=='live';
-  q('discordMs').value=delay.value+' мс';
+  q('discordMs').value=delay.value+text(' мс',' мс');
   if(note.textContent!==(w[notice]||''))note.textContent=w[notice]||'';
   note.dataset.error=['refused','moving'].includes(notice)?'yes':'no';
  }
@@ -314,7 +325,7 @@
   q('radioBeep').disabled=!q('radioEffect').checked;
   for(const key of ['Brake','Gas']){
    const v=q('trim'+key).value;
-   q('ms'+key).textContent=(+v>0?'+':'')+v+' мс';
+   q('ms'+key).textContent=(+v>0?'+':'')+v+text(' мс',' мс');
   }
   showLevels();
  }
@@ -427,7 +438,7 @@
   if(busy||!state){pendingVoice=voice;return}
   if(active()&&state.settings?.engineerVoice!==voice)return request({engineerVoice:voice},'applied');
  }
- function voiceNames(all,uk){names=all;ukVoices=uk;render()}
+ function voiceNames(all,uk,en=[]){names=all;ukVoices=uk;enVoices=en;render()}
  window.discordRemote={active,coach,open,test,toggleCoach,selectVoice,voiceNames};
  apply.onclick=()=>{
   const settings=edited(formSettings());

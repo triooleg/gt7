@@ -11,7 +11,11 @@ self.addEventListener('fetch',event=>{
     let language;
     try{language=sessionStorage.getItem('hc80.cockpit.v1.language')}catch{}
     try{if(!language)language=localStorage.getItem('uiLanguage')}catch{}
-    try{if(language==='uk'){
+    try{if(language==='en'){
+      document.documentElement.lang='en';
+      document.querySelector('p').textContent='Server disconnected. Connect to your home Wi-Fi network.';
+      document.querySelector('a').textContent='Reconnect';
+    }else if(language==='uk'){
       document.documentElement.lang='uk';
       document.querySelector('p').textContent='Немає зв’язку з мінісервером. Підключіться до домашньої мережі Wi-Fi.';
       document.querySelector('a').textContent='Підключитися ще раз';

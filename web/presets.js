@@ -19,7 +19,7 @@ const RacePresets=(()=>{
  }
  function mount(context,store){
   const q=id=>document.getElementById(id),storage='hc80.pairs.v1';
-  const text=(ru,uk)=>document.documentElement.lang==='uk'?uk:ru;
+  const text=(ru,uk)=>document.documentElement.lang==='uk'?uk:document.documentElement.lang==='en'?HomecatLocale.translate(ru):ru;
   const say=(...args)=>q('presetStatus').textContent=text(...args);
   let shownPair=null;
   function read(){

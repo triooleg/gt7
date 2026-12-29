@@ -8,7 +8,8 @@ const {joinVoiceChannel,entersState,VoiceConnectionStatus,createAudioPlayer,
   createAudioResource,StreamType,AudioPlayerStatus}=require('@discordjs/voice');
 
 const voices={denis:'Денис RU',irina:'Ирина RU',dmitri:'Дмитрий RU',denis_uk:'Денис UK',
-  irina_uk:'Ірина UK',dmitri_uk:'Дмитро UK',mykyta:'Микита UK',lada:'Лада UK',tetiana:'Тетяна UK'};
+  irina_uk:'Ірина UK',dmitri_uk:'Дмитро UK',mykyta:'Микита UK',lada:'Лада UK',tetiana:'Тетяна UK',
+  alex:'Alex EN',sam:'Sam EN',jordan:'Jordan EN'};
 const command=new SlashCommandBuilder().setName('radio').setDescription('Homecat 80 · проверка звука инженера')
   .setContexts(InteractionContextType.Guild)
   .addStringOption(o=>o.setName('voice').setDescription('Голос инженера')

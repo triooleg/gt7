@@ -60,29 +60,38 @@ window.homecatRoleChange=(id,value)=>{
  else clearRole(id.startsWith('spotter')?'spotter':'engineer');
  syncRoles();
 };
-function configureVoices(names,pairs={},ukVoices=Object.values(pairs)){
+function configureVoices(names,pairs={},ukVoices=Object.values(pairs),enVoices=[]){
  voiceCatalog=names;
  const saved=prefs.getItem('engineerVoice');
  const language=$('speechLanguage');
  const pair=Object.entries(pairs).filter(([ru,uk])=>names[ru]&&names[uk]);
- const available=uk=>Object.entries(names).filter(([id])=>ukVoices.includes(id)===uk);
- window.discordRemote?.voiceNames(names,ukVoices);
- function populate(uk,selected){
-  selector.replaceChildren(...available(uk).map(([key,name])=>new Option(name,key)));
+ const lang=id=>enVoices.includes(id)?'en':ukVoices.includes(id)?'uk':'ru';
+ const available=code=>Object.entries(names).filter(([id])=>lang(id)===code);
+ const recent={};
+ window.discordRemote?.voiceNames(names,ukVoices,enVoices);
+ function populate(code,selected){
+  selector.replaceChildren(...available(code).map(([key,name])=>new Option(name,key)));
+  for(const option of selector.options){
+   option.dataset.voiceName=names[option.value];
+   if(document.documentElement.lang==='en')option.textContent=HomecatLocale.translate(names[option.value]);
+  }
   if([...selector.options].some(o=>o.value===selected))selector.value=selected;
  }
- language.parentElement.hidden=!ukVoices.length;
- language.value=ukVoices.includes(saved)?'uk':'ru';
- populate(language.value==='uk',saved);
- window.homecatRoleNames?.(names,ukVoices);
+ for(const option of language.options)option.hidden=option.disabled=!available(option.value).length;
+ language.parentElement.hidden=[...language.options].filter(o=>!o.disabled).length<2;
+ language.value=Object.hasOwn(names,saved)?lang(saved):lang(Object.keys(names)[0]);
+ populate(language.value,saved);
+ window.homecatRoleNames?.(names,ukVoices,enVoices);
  window.homecatShowEngineerVoice=id=>{
   if(!Object.hasOwn(names,id))return;
-  language.value=ukVoices.includes(id)?'uk':'ru';populate(language.value==='uk',id);
+  language.value=lang(id);populate(language.value,id);
  };
  language.onchange=()=>{
-  const uk=language.value==='uk';
+  const code=language.value;
+  if(!available(code).length)return;
+  recent[lang(selector.value)]=selector.value;
   const current=pair.find(p=>p.includes(selector.value));
-  populate(uk,current?.[uk?1:0]);selector.onchange();
+  populate(code,code==='en'?recent.en:current?.[code==='uk'?1:0]||recent[code]);selector.onchange();
  };
  $('directTest').href=api+'audio/test'+voiceQuery();
  txt('speaker','ИНЖЕНЕР　/　'+voiceLabel());
@@ -107,7 +116,7 @@ for(const key of ['volume','rate','important']){
 }
 function showLevels(){
  txt('volumeLabel',Math.round(100*$('volume').value)+'%');
- txt('rateLabel',Number($('rate').value).toFixed(2).replace('.',',')+'×');
+ txt('rateLabel',Number($('rate').value).toFixed(2).replace('.',document.documentElement.lang==='en'?'.':',')+'×');
 }
 showLevels();
 const phases={queued:'В очереди',start:'Запуск',end:'Завершено',skip:'Пропуск',cancel:'Прервано',error:'Ошибка',resume:'Возобновление',ready:'Готово',off:'Выключено'};
@@ -960,9 +969,9 @@ function renderLicense(){
  };
  const warn=status==='warning';
  $('licenseCard').classList.toggle('licenseWarning',!allowed||warn);
- $('licenseStatus').textContent=(labels[status]||labels.unconfirmed)+(warn?' ('+failures+'/3)':'');
- const expiry=expires_at?new Date(expires_at*1000).toLocaleString(uk?'uk-UA':'ru-RU',{dateStyle:'medium',timeStyle:'short'}):'';
- $('licenseTerm').textContent=expiry?(uk?'Кінець дії · ':'Окончание · ')+expiry:'';
+ $('licenseStatus').textContent=HomecatLocale.translate(labels[status]||labels.unconfirmed)+(warn?' ('+failures+'/3)':'');
+ const expiry=expires_at?new Date(expires_at*1000).toLocaleString(document.documentElement.lang==='en'?'en-GB':uk?'uk-UA':'ru-RU',{dateStyle:'medium',timeStyle:'short'}):'';
+ $('licenseTerm').textContent=expiry?HomecatLocale.choose('Окончание · ','Кінець дії · ')+expiry:'';
 }
 function applyLicense(info){
  if(!info||typeof info.allowed!=='boolean'||window.homecatRelay)return;
@@ -1003,7 +1012,7 @@ setInterval(()=>{if(!document.hidden)refreshLicense()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshLicense()});
 document.addEventListener('change',e=>{
  if(e.target.matches('[data-ui-language]')){
-  renderLicense();$('licenseResult').textContent='';
+  renderLicense();showLevels();$('licenseResult').textContent='';
  }
 });
 $('licenseForm').onsubmit=async e=>{
@@ -1013,7 +1022,7 @@ $('licenseForm').onsubmit=async e=>{
  if(!code||licensePending)return;
  ++licenseCheck;licensePending=button.disabled=field.disabled=true;
  field.value='';
- const label=(ru,uk)=>document.documentElement.lang==='uk'?uk:ru;
+ const label=(ru,uk)=>HomecatLocale.choose(ru,uk);
  result.textContent=label('Проверяем код…','Перевіряємо код…');
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
  try{
@@ -1048,7 +1057,7 @@ async function start(){
   startDelay=1000;
   if(status.source!=='demo')applyLicense(status.license);
   if(licenseState?.allowed===false)return;
-  configureVoices(status.voices||{denis:'Денис'},status.ukrainian,status.ukVoices);loadGuide();$('pair').hidden=true;$('live').hidden=false;connect();
+  configureVoices(status.voices||{denis:'Денис'},status.ukrainian,status.ukVoices,status.enVoices);loadGuide();$('pair').hidden=true;$('live').hidden=false;connect();
   if(!launched){
    launched=true;
    const mode=new URLSearchParams(location.search).get('race');
@@ -1083,11 +1092,11 @@ $('close').onclick=()=>$('historyDialog').close();
 function driverSummary(r){
  const card=document.createElement('section');
  card.className='teamCard';card.translate=false;
- const t=(ru,uk)=>document.documentElement.lang==='uk'?uk:ru;
+ const t=(ru,uk)=>HomecatLocale.choose(ru,uk);
  function line(value,tag='p'){
   const el=document.createElement(tag);el.textContent=value;card.append(el);
  }
- const sec=ms=>(Math.abs(ms)/1000).toFixed(3).replace('.',',')+' с';
+ const sec=ms=>document.documentElement.lang==='en'?(Math.abs(ms)/1000).toFixed(3)+' s':(Math.abs(ms)/1000).toFixed(3).replace('.',',')+' с';
  line(t('Разбор заезда','Розбір заїзду')+' · '+t('чистых кругов','чистих кіл')+' '+r.count,'h3');
  if(!r.count){
   line(t('Для сравнения нужен полный чистый круг.','Для порівняння потрібне повне чисте коло.'));
@@ -2063,7 +2072,7 @@ $('importPrefs').onchange=async e=>{
     let profile;
     try{profile=JSON.parse(prefs.getItem(profileKey))}catch{}
     if(!profile||typeof profile!=='object'||Array.isArray(profile))profile={};
-    if(['uk','ru'].includes(items.uiLanguage))profile.language=items.uiLanguage;
+    if(['uk','ru','en'].includes(items.uiLanguage))profile.language=items.uiLanguage;
     if(items.volume?.trim()&&+items.volume>=0&&+items.volume<=1)profile.volume=+items.volume;
     if(['true','false'].includes(items.important))profile.important=items.important==='true';
     entries.push([profileKey,JSON.stringify(profile)]);

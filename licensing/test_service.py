@@ -1,6 +1,7 @@
 """Offline tests for the two independent Apex Radio listeners."""
 import asyncio
 from contextlib import closing
+import re
 from pathlib import Path
 import secrets
 import sqlite3
@@ -45,6 +46,57 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         response = await self.public.post("/v1/check", json={"code": code, "device": device or self.device})
         self.assertEqual(response.status, 200)
         return await response.json()
+
+    async def test_english_pages_and_saved_preference(self):
+        for client, path, heading in (
+                (self.public, "/", "Eyes on track."),
+                (self.public, "/discord", "Hear your coach"),
+                (self.admin, "/", "License management")):
+            page = await client.get(path + "?lang=en")
+            self.assertEqual(page.status, 200)
+            self.assertEqual(page.headers["Content-Language"], "en")
+            self.assertEqual(page.headers["Cache-Control"], "no-store")
+            self.assertEqual(page.cookies["apex_lang"].value, "en")
+            self.assertTrue(page.cookies["apex_lang"]["httponly"])
+            self.assertTrue(page.cookies["apex_lang"]["secure"])
+            html = await page.text()
+            self.assertIn('<html lang="en">', html)
+            self.assertIn(heading, html)
+            self.assertIn('href="?lang=uk"', html)
+            self.assertNotIn("{{", html)
+            self.assertNotIn("__NONCE__", html)
+            self.assertNotRegex(re.sub(r'<a id="locale".*?</a>', "", html), r"[\u0400-\u04ff]")
+            saved = await client.get(path, headers={"Cookie": "apex_lang=en"})
+            self.assertEqual(saved.headers["Content-Language"], "en")
+            self.assertNotEqual(saved.headers["Content-Security-Policy"], page.headers["Content-Security-Policy"])
+            reset = await client.get(path + "?lang=uk", headers={"Cookie": "apex_lang=en"})
+            self.assertEqual(reset.headers["Content-Language"], "uk")
+            self.assertEqual(reset.cookies["apex_lang"].value, "uk")
+            self.assertNotIn("apex_lang", (await client.get(path + "?lang=unknown")).cookies)
+        self.assertEqual((await self.admin.get("/api/licenses", headers={"Cookie": "apex_lang=en"})).status, 401)
+
+    async def test_english_links_and_samples(self):
+        landing = await (await self.public.get("/?lang=en")).text()
+        guide = await (await self.public.get("/discord?lang=en")).text()
+        self.assertIn('href="/discord?lang=en"', landing)
+        self.assertIn('href="/?lang=en#start"', guide)
+        self.assertIn("Free for 30 days", landing)
+        self.assertIn("'-en.wav'", landing)
+        expected = {"README.en.md", "docs/en/Discord.md", "docs/windows/README.en.md", "docs/en/Linux.md"}
+        self.assertEqual(set(re.findall(r'github.com/triooleg/gt7/blob/main/([^"]+)', landing + guide)), expected)
+        for path in ("/releases/latest", "/releases/latest/download/ApexRadioSetup.exe"):
+            self.assertIn('href="https://github.com/triooleg/gt7' + path + '"', landing)
+        for name in ("remote-en.png", "discord-en.png", "pair-en.png"):
+            self.assertIn('src="/media/' + name + '"', landing + guide)
+            image = await self.public.get("/media/" + name)
+            self.assertEqual(image.status, 200)
+            self.assertEqual((await image.read())[:8], b"\x89PNG\r\n\x1a\n")
+        for role in ("coach", "engineer", "spotter"):
+            clip = await self.public.get("/media/" + role + "-en.wav")
+            self.assertEqual(clip.status, 200)
+            audio = await clip.read()
+            self.assertEqual(audio[:4], b"RIFF")
+            self.assertGreater(len(audio), 20000)
 
     async def test_chat_link(self):
         url = self.data / "telegram-chat"
@@ -114,10 +166,16 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.admin.get("/api/licenses", headers=self.headers)).status, 401)
 
     async def test_password_and_limits(self):
-        for i in range(9):
-            response = await self.admin.post("/api/login", json={"username": "admin", "password": "incorrect"},
-                                             headers={**self.origin, "X-Forwarded-For": f"10.0.0.{i}"})
-            self.assertEqual(response.status, 401 if i < 8 else 429)
+        # A real minute boundary can fall in the middle of the password checks.
+        # Freeze only the service clock, leaving the event loop clock alone.
+        with patch.object(service, "time", wraps=time) as clock:
+            clock.monotonic.return_value = 125
+            for i in range(9):
+                response = await self.admin.post("/api/login", json={"username": "admin", "password": "incorrect"},
+                                                 headers={**self.origin, "X-Forwarded-For": f"10.0.0.{i}"})
+                self.assertEqual(response.status, 401 if i < 8 else 429)
+            clock.monotonic.return_value += 60
+            await self.login()
         fresh = self.data / "fresh"
         fresh.mkdir()
         (fresh / "admin-password").write_text("too-short", encoding="ascii")

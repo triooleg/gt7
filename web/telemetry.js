@@ -74,7 +74,7 @@ function createTelemetry($,txt,api){
      if(!result.files.length)notice('Нет завершённых записей');
      for(const file of result.files){
        const row=document.createElement('div'),name=document.createElement('small');
-       name.textContent=new Date(file.created*1000).toLocaleString(document.documentElement?.lang==='uk'?'uk-UA':'ru-RU')+' · '+file.mode+' · '+size(file.bytes);
+       name.textContent=new Date(file.created*1000).toLocaleString(document.documentElement?.lang==='en'?'en-GB':document.documentElement?.lang==='uk'?'uk-UA':'ru-RU')+' · '+file.mode+' · '+size(file.bytes);
        const actions=document.createElement('div');actions.className='teleRow';
        const remove=button('Удалить',()=>{
          actions.replaceChildren(button('Да, удалить',()=>{close();request('delete',{id:file.id})}),button('Отмена',()=>request()));

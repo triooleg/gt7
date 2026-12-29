@@ -10,8 +10,7 @@
  const racePage=document.getElementById('racePage');
  if(racePage)racePage.append(panel);
  function refresh(){
-  const uk=document.documentElement.lang==='uk';
-  const label=(ua,ru)=>uk?ua:ru;
+  const label=(ua,ru)=>document.documentElement.lang==='uk'?ua:document.documentElement.lang==='en'?HomecatLocale.translate(ru):ru;
   panel.hidden=installed||standalone.matches||navigator.standalone===true;
   button.textContent=promptEvent?label('Встановити Apex Radio','Установить Apex Radio'):
    label('Додати пульт на головний екран','Добавить пульт на главный экран');
@@ -26,7 +25,7 @@
    a.style.cssText='display:block;padding:10px 4px;color:inherit;text-decoration:underline';
    a.target='_blank';a.rel='noreferrer noopener';help.append(a);
   }
-  link('https://ap-radio.yoleotard.com/#phone',label('Інструкція для телефона','Инструкция для телефона'));
+  link(document.documentElement.lang==='en'?'https://ap-radio.yoleotard.com/?lang=en#phone':'https://ap-radio.yoleotard.com/#phone',label('Інструкція для телефона','Инструкция для телефона'));
   if(secureURL)link(secureURL,label('Лише після перевірки сертифіката → ','Только после проверки сертификата → ')+secureURL);
  }
  button.onclick=async()=>{

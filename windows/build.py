@@ -94,7 +94,7 @@ def binaries(work, version):
     src = work / "Icons.cs"
     src.write_text(ICON_SOURCE, encoding="utf-8")
     compile_exe(work / "Icons.exe", src)
-    compile_args = (info, "/win32icon:" + str(work / "app.ico"))
+    compile_args = (info, WIN / "UiLanguage.cs", "/win32icon:" + str(work / "app.ico"))
     subprocess.run([work / "Icons.exe", ROOT / "web/icon-512.png", work / "app.ico",
                     work / "available.ico"], check=True)
     compile_exe(work / "ApexRadio.exe", WIN / "Apex.cs", *compile_args)

@@ -4,7 +4,7 @@ const Cockpit=(()=>{
  const cards=['time','speed','tyres'];
  const labels={time:'Время и дельта',speed:'Скорость и педали',tyres:'Шины и топливо'};
  const intervals=[0,35,60,120];
- const lang=x=>x==='uk'?'uk':'ru';
+ const lang=x=>['uk','en'].includes(x)?x:'ru';
  const safe=x=>Object.hasOwn(names,x)?x:'training';
  function preset(name,data,language){
   const d=data||{};
@@ -12,7 +12,7 @@ const Cockpit=(()=>{
    [...d.order]:name==='training'?[...cards]:['tyres','speed','time'];
   const hidden=cards.filter(c=>Array.isArray(d.hidden)&&d.hidden.includes(c));
   return {order,hidden:hidden.length<3?hidden:[],
-    language:['ru','uk'].includes(d.language)?d.language:lang(language),
+    language:['ru','uk','en'].includes(d.language)?d.language:lang(language),
     serviceVoice:typeof d.serviceVoice==="boolean"?d.serviceVoice:!(hidden.length<3&&hidden.includes("tyres")),
     frequency:intervals.includes(d.frequency)?d.frequency:name==='engineer'?0:name==='endurance'?60:35,
     detail:['minimal','normal','detail'].includes(d.detail)?d.detail:'normal',

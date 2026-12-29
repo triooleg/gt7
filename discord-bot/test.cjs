@@ -13,7 +13,7 @@ assert(!allowed(i,'owner'));
 i.member.voice.channel=null;
 assert(!allowed(i,'owner'));
 assert.throws(()=>clip('../token'),/voice/);
-assert.equal(command.toJSON().options[0].choices.length,9);
+assert.equal(command.toJSON().options[0].choices.length,12);
 assert.match(generateDependencyReport(),/davey: [0-9]/);
 console.log('Access, voice list, DAVE OK');
 async function audio(){

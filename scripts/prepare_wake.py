@@ -8,6 +8,7 @@ import tarfile
 import zipfile
 
 MODELS = {
+    "en": ("vosk-model-small-en-us-0.15", "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"),
     "ru": ("vosk-model-small-ru-0.22", "961d5ff98a17f4aa6de69864d0aa71fa5bac682301d2b5d17a3f24c5c99a46d4"),
     "uk": ("vosk-model-small-uk-v3-nano", "d6b50be0a2d20f891720f3a83c98290bb2d396fd666142dbf716e8ad302f8233"),
 }
@@ -28,6 +29,8 @@ def prepare(source, data):
         library = checked(source / "node_modules/vosk-browser/dist/vosk.js", ENGINE)
         shutil.copyfile(library, out / "vosk.js")
         for lang, (name, digest) in MODELS.items():
+            if lang == "en" and not (source / (name + ".zip")).exists():
+                continue  # Existing two-language offline installations.
             archive = checked(source / (name + ".zip"), digest)
             with zipfile.ZipFile(archive) as z, tarfile.open(out / (lang + ".tar.gz"), "w:gz", compresslevel=3) as tar:
                 # Explicit parent directories are required by the WASM filesystem.

@@ -1,21 +1,23 @@
 'use strict';
 // Translate the presentation only. Guide keys, telemetry and speech stay independent.
 window.HomecatLocale=(()=>{
- const entries=new Map(), originals=new WeakMap(), attrs=['aria-label','title','placeholder','data-state','aria-valuetext'];
+ const ukrainian=new Map(),english=new Map(), originals=new WeakMap(), attrs=['aria-label','title','placeholder','data-state','aria-valuetext'];
  const norm=s=>s.replace(/\s+/g,' ').trim().toLowerCase();
- let uk=false, pattern, roots, observer;
- function add(lines){
+ let language='ru',entries=ukrainian,pattern,roots,observer;
+ const patterns=new Map();
+ function add(lines,table=ukrainian){
    for(const row of lines.split('\n')){
      if(!row.trim())continue;
      const [ru,ua]=row.split('|').map(s=>s.trim());
      if(!ru||!ua)throw Error('Invalid translation: '+row);
-     entries.set(norm(ru),ua);
+     table.set(norm(ru),ua);
    }
-   pattern=null;
+   patterns.delete(table);if(table===entries)pattern=null;
  }
  const escape=s=>s.replace(/[.*+?^{}$()|[\]\\]/g,'\\$&').replace(/ /g,'\\s+');
  function lookup(s){
    let result=entries.get(norm(s));
+   if(language==='en'&&(s.length<=2||['rpm','km/h','MiB','GiB','KiB','Hz','L/s'].includes(result)))return result;
    if(result===result.toUpperCase()&&s.toUpperCase()!==s)result=result[0]+result.slice(1).toLowerCase();
    if(s.toUpperCase()===s&&s.length>1)return result.toUpperCase();
    if(s[0]!==s[0].toUpperCase()&&result[1]!==result[1]?.toUpperCase())return result[0].toLowerCase()+result.slice(1);
@@ -23,11 +25,14 @@ window.HomecatLocale=(()=>{
    return result;
  }
  function translate(s){
-   if(!uk||!/[а-яё]/i.test(s))return s;
+   if(language==='ru'||!/[а-яёіїє]/i.test(s))return s;
+   if(language==='en')s=s.replace(/(\d),(?=\d)/g,'$1.');
    if(entries.has(norm(s)))return s.replace(/\S[\s\S]*\S|\S/u,lookup);
+   if(!pattern)pattern=patterns.get(entries);
    if(!pattern){
      const keys=[...entries.keys()].sort((a,b)=>b.length-a.length).map(escape);
      pattern=new RegExp('(?<!\\p{L})(?:'+keys.join('|')+')(?!\\p{L})','giu');
+     patterns.set(entries,pattern);
    }
    return s.replace(pattern,lookup);
  }
@@ -52,9 +57,9 @@ window.HomecatLocale=(()=>{
    const data=originals.get(node),slot=attr||'text',previous=data?.[slot];
    const source=previous?.out===current?previous.source:current;
    let out=source;
-   if(uk){
-     if(!attr&&source.trim()==='С'&&node.parentElement?.querySelector('#analysisFrom'))out='З ';
-     else if(!attr&&source.trim()==='По'&&node.parentElement?.querySelector('#analysisTo'))out='До ';
+   if(language!=='ru'){
+     if(!attr&&source.trim()==='С'&&node.parentElement?.querySelector('#analysisFrom'))out=language==='en'?'From ':'З ';
+     else if(!attr&&source.trim()==='По'&&node.parentElement?.querySelector('#analysisTo'))out=language==='en'?'To ':'До ';
      else out=caption(source,attr?node:node.parentElement);
    }
    if(out===current)return;
@@ -77,7 +82,7 @@ window.HomecatLocale=(()=>{
    for(let child=node.firstChild;child;child=child.nextSibling)visit(child);
  }
  function observe(){
-   if(uk)for(const root of roots)observer.observe(root,{childList:true,subtree:true,characterData:true,
+   if(language!=='ru')for(const root of roots)observer.observe(root,{childList:true,subtree:true,characterData:true,
      attributes:true,attributeFilter:attrs});
  }
  function update(records){
@@ -93,9 +98,11 @@ window.HomecatLocale=(()=>{
  }
  function set(value){
    observer.disconnect();
-   uk=value==='uk';
-   document.documentElement.lang=uk?'uk':'ru';
-   for(const picker of document.querySelectorAll('[data-ui-language]'))picker.value=uk?'uk':'ru';
+   language=['en','uk'].includes(value)?value:'ru';
+   entries=language==='en'?english:ukrainian;
+   pattern=patterns.get(entries);
+   document.documentElement.lang=language;
+   for(const picker of document.querySelectorAll('[data-ui-language]'))picker.value=language;
    for(const root of roots)visit(root);
    observe();
  }
@@ -114,7 +121,7 @@ window.HomecatLocale=(()=>{
  }
  function write(el,value){
    const text=String(value);
-   if(el.textContent!==text&&!(uk&&el.firstChild&&originals.get(el.firstChild)?.text?.source===text))
+   if(el.textContent!==text&&!(language!=='ru'&&el.firstChild&&originals.get(el.firstChild)?.text?.source===text))
      el.textContent=text;
  }
  function attach(root){
@@ -122,5 +129,8 @@ window.HomecatLocale=(()=>{
    visit(root);
    observe();
  }
- return {add,start,translate,write,alias,attach};
+ function choose(ru,uk){
+   return language==='uk'?uk:language==='en'?translate(ru):ru;
+ }
+ return {add,addEnglish:lines=>add(lines,english),start,translate,choose,write,alias,attach};
 })();

@@ -16,7 +16,7 @@ class VoiceFiles(unittest.TestCase):
     def test_manifest_matches_synthesizer(self):
         files = voices.manifest(voices.ROOT / "deploy" / "checksums")
         self.assertEqual(set(voices.PACKS), {speech.model(name) for name in speech.VOICES})
-        self.assertEqual(len(files), 8)
+        self.assertEqual(len(files), 10)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "checksums"
             path.write_text("0" * 64 + "  model/../../foo\n", encoding="ascii")

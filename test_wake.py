@@ -19,14 +19,14 @@ class WakeAssets(unittest.IsolatedAsyncioTestCase):
             path = Path(folder)
             (path / "sessions.json").write_text(json.dumps({"fixture": time.time()+60}))
             (path / "wake").mkdir()
-            for name in ["vosk.js", "ru.tar.gz", "uk.tar.gz"]:
+            for name in ["vosk.js", "ru.tar.gz", "uk.tar.gz", "en.tar.gz"]:
                 (path / "wake" / name).write_bytes(b"fixture")
             app = server.make_app()
             app.cleanup_ctx.clear()
             async with TestClient(TestServer(app)) as client:
                 with patch.object(server, "origin", str(client.make_url("/")).rstrip("/")):
                     auth = {"Cookie": "hc=fixture"}
-                    for key in ["wake-lib", "wake-ru", "wake-uk"]:
+                    for key in ["wake-lib", "wake-ru", "wake-uk", "wake-en"]:
                         url = "/api/v1/audio/"+key
                         self.assertEqual((await client.get(url)).status, 401)
                         for _ in range(2):

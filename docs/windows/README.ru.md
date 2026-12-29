@@ -19,7 +19,7 @@
 
 ## 1. Установите сервер
 
-Установка проверена в отдельной папке Windows 10 Pro x64. Полный запуск на Windows 11 пока не проверен. Понадобятся .NET Framework 4.8 и [Microsoft Visual C++ x64](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist). Для первой загрузки голосов нужен интернет и около 255 МиБ трафика сверх установщика.
+Установка проверена в отдельной папке Windows 10 Pro x64. Полный запуск на Windows 11 пока не проверен. Понадобятся .NET Framework 4.8 и [Microsoft Visual C++ x64](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist). Для первой загрузки голосов нужен интернет и около 330 МиБ трафика сверх установщика.
 
 1. На [странице выпуска](https://github.com/triooleg/gt7/releases/latest) раскройте **Assets** и выберите **ApexRadioSetup.exe**. Архивы **Source code** нужны разработчикам.
 2. Установщик не подписан Authenticode. Сравните SHA-256 с [контрольной суммой из выпуска](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe.sha256). Для проверки откройте PowerShell в папке загрузки и выполните команду ниже. Не отключайте защиту Windows.

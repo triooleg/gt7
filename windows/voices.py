@@ -12,6 +12,7 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "https://huggingface.co/rhasspy/piper-voices"
 PACKS = {
+    "en_US-libritts_r-medium": ("en/en_US/libritts_r/medium", "LibriTTS-R, CC BY 4.0, openslr.org/141"),
     "ru_RU-denis-medium": ("ru/ru_RU/denis/medium", "CC0"),
     "ru_RU-irina-medium": ("ru/ru_RU/irina/medium", "Unknown"),
     "ru_RU-dmitri-medium": ("ru/ru_RU/dmitri/medium", "CC0"),

@@ -35,6 +35,7 @@ while read -r checksum path; do
   file=${path#model/}
   case "$file" in
     ru_RU-*-medium.onnx*) voice=${file#ru_RU-}; folder=ru/ru_RU/${voice%-medium.*}/medium;;
+    en_US-libritts_r-medium.onnx*) folder=en/en_US/libritts_r/medium;;
     uk_UA-ukrainian_tts-medium.onnx*) folder=uk/uk_UA/ukrainian_tts/medium;;
     *) echo 'Невідома модель у deploy/checksums.'; exit 1;;
   esac
