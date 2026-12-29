@@ -1,5 +1,7 @@
 # Apex Radio · Голосовой тренер GT7
 
+[Android · автономный тренер (бета)](android/README.md)
+
 [English](README.en.md) · [Українська](README.md)
 
 С версии 2.6.0 установщик и сервер Windows поддерживают английский и украинский. Английский интерфейс пульта и голоса Alex, Sam и Jordan настраиваются независимо от языка Windows. Общая [модель Piper LibriTTS-R](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/libritts_r/medium) занимает около 75 МиБ.

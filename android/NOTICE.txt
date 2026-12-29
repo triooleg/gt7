@@ -1,0 +1,12 @@
+Apex Radio for Android · GPL v3
+Source and license: https://github.com/triooleg/gt7
+
+Offline prompts: synthetic speech generated locally using Piper with the models
+uk_UA-ukrainian_tts-medium and ru_RU-denis-medium (CC0 datasets) and
+en_US-libritts_r-medium (LibriTTS-R, OpenSLR 141, CC BY 4.0).
+The English voice is synthesized with an individual model speaker and silence is trimmed.
+https://www.openslr.org/141/
+https://creativecommons.org/licenses/by/4.0/
+https://huggingface.co/rhasspy/piper-voices
+
+Bouncy Castle license follows.

@@ -1,5 +1,9 @@
 # Карта проекта Homecat 80
 
+## 2.10.0 · Android beta
+
+[android/README.md](android/README.md) описывает сборку, тесты и ограничения APK. В android/app/src/main/java/com/apexradio/gt7 находятся MainActivity (управление), RaceService (фоновая служба), Telemetry (DDP, UDP A), Coach (локальные эталоны), Voice (короткие записи и Android TTS) и License (ручной код через действующий сервис). JVM-тесты лежат в android/tests. Установки Android не входят в статистику Windows.
+
 ## 2.9.0 · Назначение лицензий
 
 В licensing/admin.html форма отправляет срок и идентификатор версии строки в закрытый POST /api/windows/grant. licensing/service.py связывает windows_grants с выбранным профилем. windows/desktop.py получает номер назначения через /v1/windows, проверяет лицензию через штатный Entitlement и сообщает windows/Apex.cs о необходимости обновить окно. Проверки — licensing/test_service.py.

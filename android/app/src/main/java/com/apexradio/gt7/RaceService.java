@@ -1,0 +1,117 @@
+package com.apexradio.gt7;
+
+import android.app.*;
+import android.content.*;
+import android.os.*;
+import android.net.wifi.WifiManager;
+import java.net.*;
+import java.util.*;
+import java.util.concurrent.*;
+
+public final class RaceService extends Service implements Telemetry.Listener {
+    static volatile RaceService live;
+    volatile Telemetry.Frame frame;
+    volatile String status="searching", address="", coachState="learning", cue="";
+    volatile long cueTime;
+    volatile boolean closed;
+    private boolean driving;
+    private final Handler ui=new Handler(Looper.getMainLooper());
+    private final ScheduledExecutorService jobs=Executors.newScheduledThreadPool(2);
+    private Telemetry receiver;
+    private Coach coach;
+    private Voice voice;
+    private License license;
+    private PowerManager.WakeLock wake;
+    private WifiManager.MulticastLock multicast;
+    private WifiManager.WifiLock wifi;
+    private boolean en;
+    private static final String CHANNEL="gt7-live";
+    public IBinder onBind(Intent i){return null;}
+
+    private Notification notification(String text){
+        PendingIntent open=PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent stop=PendingIntent.getService(this,2,new Intent(this,RaceService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(this,CHANNEL).setContentTitle("Apex Radio  •  GT7")
+            .setSmallIcon(android.R.drawable.ic_media_play).setContentText(text).setOnlyAlertOnce(true)
+            .setOngoing(true).setContentIntent(open).addAction(android.R.drawable.ic_delete,en?"Stop":"Зупинити",stop).build();
+    }
+    public int onStartCommand(Intent intent,int flags,int id){
+        if(intent==null||"stop".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
+        if(live==this)return START_NOT_STICKY;
+        SharedPreferences prefs=getSharedPreferences("radio",0);
+        en=prefs.getBoolean("en",false);
+        NotificationManager manager=getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL,"GT7",NotificationManager.IMPORTANCE_LOW));
+        startForeground(7,notification(MainActivity.status(status,en)));
+        license=new License(this);
+        if(!license.allowed()){stopSelf();return START_NOT_STICKY;}
+        wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"ApexRadio:GT7");
+        wake.acquire();
+        WifiManager wm=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
+        if(wm!=null){
+            wifi=wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF,"ApexRadio");
+            wifi.acquire();
+            multicast=wm.createMulticastLock("ApexRadio");
+            multicast.acquire();
+        }
+        voice=new Voice(this,prefs.getString("lang","uk"));
+        coach=new Coach(getFilesDir(),(key,value)->{
+            long stamp=SystemClock.elapsedRealtime();
+            ui.post(()->{
+                if(closed||frame==null||!frame.driving||frame.paused||SystemClock.elapsedRealtime()-stamp>180)return;
+                cue=key;cueTime=stamp;
+                voice.cue(key,value);
+            });
+        });
+        coach.setLead(prefs.getInt("lead",550));
+        receiver=new Telemetry(this);
+        live=this;
+        jobs.execute(()->receiver.run(prefs.getString("ip",""),broadcast()));
+        jobs.scheduleWithFixedDelay(()->{
+            license.check(null);
+            if(!license.allowed())ui.post(this::stopSelf);
+        },0,60,TimeUnit.SECONDS);
+        return START_NOT_STICKY;
+    }
+    static String broadcast(){
+        try{
+            for(NetworkInterface ni:Collections.list(NetworkInterface.getNetworkInterfaces())){
+                if(!ni.isUp()||!ni.getName().startsWith("wlan"))continue;
+                for(InterfaceAddress a:ni.getInterfaceAddresses()){
+                    if(a.getBroadcast()!=null&&a.getAddress().isSiteLocalAddress())return a.getBroadcast().getHostAddress();
+                }
+            }
+        }catch(Exception ignored){}
+        return "255.255.255.255";
+    }
+    public void onStatus(String next,String ip){
+        if(closed)return;
+        address=ip;status=next;
+        if(!"receiving".equals(next)){
+            frame=null;coach.accept(null,SystemClock.elapsedRealtime());driving=false;
+            ui.post(()->{if(!closed){voice.silence();cue="";}});
+        }
+        ui.post(()->{if(!closed)getSystemService(NotificationManager.class).notify(7,notification(MainActivity.status(next,en)));});
+    }
+    public void onFrame(Telemetry.Frame f){
+        if(closed)return;
+        frame=f;
+        boolean moving=f.driving&&!f.paused;
+        if(!moving&&driving)ui.post(()->{if(!closed){voice.silence();cue="";}});
+        driving=moving;
+        coach.accept(f,SystemClock.elapsedRealtime());
+        coachState=coach.state();
+    }
+    String sound(){return voice.state();}
+    void test(){if(!driving)voice.cue("test",0);}
+    public void onDestroy(){
+        closed=true;if(live==this)live=null;
+        if(receiver!=null)receiver.close();
+        jobs.shutdownNow();ui.removeCallbacksAndMessages(null);
+        if(voice!=null)voice.close();
+        if(multicast!=null&&multicast.isHeld())multicast.release();
+        if(wifi!=null&&wifi.isHeld())wifi.release();
+        if(wake!=null&&wake.isHeld())wake.release();
+        stopForeground(true);super.onDestroy();
+    }
+}

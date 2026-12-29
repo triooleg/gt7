@@ -28,6 +28,7 @@ sessions.json
 pin
 cookie
 src/
+!android/app/src/
 src-saved-*/
 *.tar
 *.tar.gz
