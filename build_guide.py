@@ -2,6 +2,7 @@
 
 import argparse, json, sqlite3, wave, io
 from pathlib import Path
+from sample_codec import samples as sample_rows
 from math import dist
 from statistics import median
 from engineer import Engineer, stable
@@ -110,7 +111,7 @@ if __name__ == "__main__":
                     n,
                     [
                         json.loads(x[0])
-                        for x in db.execute(
+                        for x in sample_rows(db,
                             "select data from samples where lid=? order by id", (lid,)
                         )
                     ],

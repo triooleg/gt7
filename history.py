@@ -8,6 +8,7 @@ from collections import defaultdict
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from sample_codec import samples as sample_rows
 from math import sqrt
 from statistics import mean, median
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -248,7 +249,7 @@ def detail(db_path, lid):
         item = _item(row, UTC)
         for field in ("settings","report"):
             item[field] = json.loads(item[field]) if item[field] else None
-        item["samples"] = [json.loads(r[0]) for r in db.execute(
+        item["samples"] = [json.loads(r[0]) for r in sample_rows(db,
             "SELECT data FROM samples WHERE lid=? ORDER BY id",(lid,))]
         item["events"] = []
         frames = {f.get("seq") for f in item["samples"] if f.get("seq") is not None}

@@ -1,5 +1,6 @@
 """Personal and automatically learned guides. All geometry belongs to the local driver."""
 from pathlib import Path
+from sample_codec import samples as sample_rows
 import json
 import math
 import sqlite3
@@ -147,17 +148,17 @@ def choose(db_path, base, car, trace, rejoin=False, fastest=False, start_trace=N
                 continue
             if best and (not config or config == best["trackId"]):
                 continue
-            first = db.execute("SELECT data FROM samples WHERE lid=? ORDER BY id LIMIT 1", (lid,)).fetchone()
+            first = next(sample_rows(db, "SELECT data FROM samples WHERE lid=? ORDER BY id LIMIT 1", (lid,)), None)
             if not first:
                 continue
             if not rejoin and math.dist(json.loads(first[0])["pos"], trace[0]) > 45:
                 continue
             if rejoin and not any(math.dist(json.loads(p[0])["pos"], trace[0]) < 14
-                                  for p in db.execute(
+                                  for p in sample_rows(db,
                                       "SELECT data FROM samples WHERE lid=? AND id%10=0 ORDER BY id",
                                       (lid,))):
                 continue
-            rows = [json.loads(x[0]) for x in db.execute(
+            rows = [json.loads(x[0]) for x in sample_rows(db,
                 "SELECT data FROM samples WHERE lid=? ORDER BY id", (lid,))]
             g = make_guide(rows, ms, lid)
             if g and g["car"] == car and matches(g, trace):

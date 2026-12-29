@@ -846,7 +846,7 @@ class Race(asyncio.DatagramProtocol):
         points = self.db.rows(
             "WITH chosen AS (SELECT id FROM laps WHERE sid=? "
             "ORDER BY (reason='candidate') DESC,rowid DESC LIMIT 1) "
-            "SELECT data FROM samples WHERE lid=(SELECT id FROM chosen) "
+            "SELECT id,lid,data FROM samples WHERE lid=(SELECT id FROM chosen) "
             "AND (id-(SELECT min(id) FROM samples WHERE lid=(SELECT id FROM chosen)))%10=0 "
             "ORDER BY id LIMIT 5500", (row["id"],))
         row["trackName"] = track_names.identify([json.loads(p["data"])["pos"] for p in points])
@@ -928,7 +928,7 @@ class Race(asyncio.DatagramProtocol):
         elif path.endswith("/samples"):
             result = await asyncio.to_thread(
                 rows,
-                "SELECT data FROM samples WHERE lid=? ORDER BY id LIMIT 40000",
+                "SELECT id,lid,data FROM samples WHERE lid=? ORDER BY id LIMIT 40000",
                 (key,),
             )
             result = [json.loads(x["data"]) for x in result]
@@ -960,7 +960,7 @@ class Race(asyncio.DatagramProtocol):
         while True:
             batch = await asyncio.to_thread(
                 self.db.rows,
-                "SELECT s.id,s.data FROM samples s JOIN laps l ON s.lid=l.id WHERE l.sid=? AND s.id>? ORDER BY s.id LIMIT 500",
+                "SELECT s.id,s.lid,s.data FROM samples s JOIN laps l ON s.lid=l.id WHERE l.sid=? AND s.id>? ORDER BY s.id LIMIT 500",
                 (key, start),
             )
             if not batch:
@@ -1097,7 +1097,7 @@ def make_app(race=None):
             def points(key):
                 result = []
                 for row in race.db.rows(
-                    "SELECT data FROM samples WHERE lid=? ORDER BY id LIMIT 40000",
+                    "SELECT id,lid,data FROM samples WHERE lid=? ORDER BY id LIMIT 40000",
                     (key,),
                 ):
                     pt = json.loads(row["data"])

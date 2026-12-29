@@ -1,6 +1,7 @@
 """Versioned SUGO radio pack, measured from the owner's chosen lap."""
 
 from pathlib import Path
+from sample_codec import samples as sample_rows
 import json, sqlite3, wave, io, math, array, os
 from speech import Speech, installed, cue_name
 
@@ -174,7 +175,7 @@ if __name__ == "__main__":
         g = profile(
             [
                 json.loads(row[0])
-                for row in db.execute(
+                for row in sample_rows(db,
                     "select data from samples where lid=? order by id", (LID,)
                 )
             ]

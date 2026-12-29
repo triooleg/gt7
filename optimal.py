@@ -5,6 +5,7 @@ from contextlib import closing
 import json
 from math import dist, isfinite
 from pathlib import Path
+from sample_codec import samples as sample_rows
 import sqlite3
 
 from personal import first
@@ -42,7 +43,7 @@ def _trace(db, guide, lid, sid, lap, ms, *, details=False):
     trace = []
     grip = Grip() if details else None
     index = 0
-    rows = db.execute("SELECT seq,data FROM samples WHERE lid=? ORDER BY id", (lid,))
+    rows = sample_rows(db, "SELECT seq,data FROM samples WHERE lid=? ORDER BY id", (lid,))
     for seq, raw in rows:
         f = json.loads(raw)
         pos, speed, t = f["pos"], f["speed"], f["t"]

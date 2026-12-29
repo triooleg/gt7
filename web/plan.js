@@ -142,10 +142,10 @@
  delay.disabled=true;
  const options=[0,5,10,15,20,30,45,60];
  for(const value of options)node(delay,'option').value=String(value);
- delay.value='10';
+ delay.value='5';
  const help=node(timing,'small'),notice=node(timing,'p');
  notice.setAttribute('role','status');
- let saved=10,saving=false;
+ let saved=5,saving=false;
  function language(){
   title.textContent=text('Разбор на остановке','Розбір на зупинці');
   caption.textContent=text('Удержание тормоза','Утримання гальма');

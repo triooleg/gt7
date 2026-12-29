@@ -107,7 +107,7 @@ def measure(db, lid, guide, plan):
         rows = db.rows("SELECT ms FROM laps WHERE id=? AND reason='candidate'", (plan["reference"],))
         if not rows:
             return None
-        trace = db.rows("SELECT data FROM samples WHERE lid=? ORDER BY id", (plan["reference"],))
+        trace = db.rows("SELECT id,lid,data FROM samples WHERE lid=? ORDER BY id", (plan["reference"],))
         guide = make_guide([json.loads(f["data"]) for f in trace], rows[0]["ms"], plan["reference"])
         if not guide or guide.get("car") != plan["car"]:
             return None

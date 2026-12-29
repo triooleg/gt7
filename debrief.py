@@ -101,7 +101,7 @@ class BrakeHold:
     choices = (0, 5, 10, 15, 20, 30, 45, 60)
 
     def __init__(self, root=None):
-        self.seconds = 10
+        self.seconds = 5
         self.settings = asyncio.Lock()
         if root is not None:
             self.path = root / "brake-hold.json"

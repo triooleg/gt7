@@ -4,7 +4,9 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = 2
+from sample_codec import MAX_FRAMES, insert_frames, reader
+
+VERSION = 3
 SCHEMA = """
 PRAGMA journal_mode=WAL;
 BEGIN IMMEDIATE;
@@ -42,7 +44,7 @@ CREATE INDEX IF NOT EXISTS meta_front ON lap_meta(front);
 CREATE INDEX IF NOT EXISTS meta_rear ON lap_meta(rear);
 UPDATE laps SET reason='interrupted' WHERE reason='open';
 UPDATE sessions SET ended=CURRENT_TIMESTAMP WHERE ended IS NULL;
-PRAGMA user_version=2;
+PRAGMA user_version=3;
 COMMIT;
 """
 
@@ -137,7 +139,7 @@ class Store:
             batch = []
             marker = None
             until = time.monotonic() + 0.25
-            while len(batch) < 200:
+            while len(batch) < MAX_FRAMES:
                 try:
                     item = self.q.get(timeout=max(0, until - time.monotonic()))
                 except queue.Empty:
@@ -164,7 +166,14 @@ class Store:
                 ):
                     raise OSError("Недостаточно места для записи")
                 with db:
+                    frames = []
                     for k, data in batch:
+                        if k == "frame":
+                            if frames and frames[0]["lid"] != data["lid"]:
+                                insert_frames(db, frames)
+                                frames.clear()
+                            frames.append(data)
+                            continue
                         if k == "lap":
                             data, started = data
                             db.execute(SQL[k], data)
@@ -187,19 +196,14 @@ class Store:
                                 (sid,),
                             )
                             continue
-                        if k == "frame":
-                            data = (
-                                data["lid"],
-                                data["seq"],
-                                json.dumps(data, separators=(",", ":")),
-                            )
-                        elif k == "event":
+                        if k == "event":
                             data = (
                                 data["id"],
                                 data["sid"],
                                 json.dumps(data, ensure_ascii=False),
                             )
                         db.execute(SQL[k], data)
+                    insert_frames(db, frames)
                 self.count += sum(k == "frame" for k, _ in batch)
                 if marker is not None:
                     marker.set_result(True)
@@ -214,7 +218,14 @@ class Store:
         # sqlite3's context manager ends the transaction but retains the handle.
         with closing(sqlite3.connect(self.path)) as db, db:
             db.row_factory = sqlite3.Row
-            return [dict(r) for r in db.execute(sql, args)]
+            read = reader(db)
+            result = []
+            for row in db.execute(sql, args):
+                item = dict(row)
+                if isinstance(item.get("data"), bytes):
+                    item["data"] = read(item["data"], item.get("lid"), item.get("id"))
+                result.append(item)
+            return result
 
     def close(self):
         self.q.put(None)

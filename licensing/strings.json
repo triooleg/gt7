@@ -1504,8 +1504,8 @@
     "en": "Stop and hold the brake"
   },
   "reviewStop": {
-    "uk": "Під час тренування до фінішу зупинись поза боксами, де не заважатимеш іншим. Відпусти газ і тримай гальмо 10 секунд. Не став гру на паузу.",
-    "en": "During practice, before the finish, stop outside the pits where you won’t obstruct anyone. Release the throttle and hold the brake for 10 seconds. Do not pause the game."
+    "uk": "Під час тренування до фінішу зупинись поза боксами, де не заважатимеш іншим. Відпусти газ і тримай гальмо 5 секунд. Не став гру на паузу.",
+    "en": "During practice, before the finish, stop outside the pits where you won’t obstruct anyone. Release the throttle and hold the brake for 5 seconds. Do not pause the game."
   },
   "reviewListen": {
     "uk": "Послухай порівняння з еталоном",
@@ -1520,8 +1520,8 @@
     "en": "How do I change the hold time?"
   },
   "reviewControl": {
-    "uk": "У пульті відкрий «Тренер» → «Розбір на зупинці» → «Утримання гальма». Типово це 10 с. Обери інтервал від 5 до 60 с або вимкни розбір.",
-    "en": "On the remote, go to Coach → Review when stopped → Hold brake. The default is 10 s. Choose an interval from 5 to 60 s or turn the review off."
+    "uk": "У пульті відкрий «Тренер» → «Розбір на зупинці» → «Утримання гальма». Типово це 5 с. Обери інтервал від 5 до 60 с або вимкни розбір.",
+    "en": "On the remote, go to Coach → Review when stopped → Hold brake. The default is 5 s. Choose an interval from 5 to 60 s or turn the review off."
   },
   "installedList": {
     "uk": "Список серверів Windows",
@@ -1694,6 +1694,22 @@
   "androidInstall": {
     "uk": "Встанови застосунок",
     "en": "Install the app"
+  },
+  "fuelHelp": {
+    "uk": "Коли інженер порадить заправитися?",
+    "en": "When will the engineer recommend refuelling?"
+  },
+  "fuelExplanation": {
+    "uk": "Увімкни озвучення шин і пального. За витратою на попередніх колах інженер оцінює запас у повних колах. Якщо до фінішу з резервом не вистачить, він попередить за два кола до запланованої заправки. Для гонки на час задай залишок часу в стратегії. На сухій трасі поступове падіння темпу протягом кількох кіл може бути ознакою зносу шин.",
+    "en": "Enable tire and fuel announcements. The engineer estimates full laps of fuel from previous laps. If you cannot finish with reserve, expect a warning two laps before the planned fuel stop. For a timed race, enter the remaining time in the strategy settings. A gradual loss of pace over several dry laps can indicate tire wear."
+  },
+  "storageHelp": {
+    "uk": "Скільки місця займають заїзди?",
+    "en": "How much space do recordings take?"
+  },
+  "storageExplanation": {
+    "uk": "З версії 2.16 сервер стискає нові записи телеметрії без втрати кадрів. На двох тестових базах це заощадило близько 55% місця. Результат залежить від заїзду. Записи голосу MP3 зберігаються окремо. Перед оновленням зроби резервну копію, бо старі версії не відкривають новий формат бази.",
+    "en": "Starting in 2.16, the server compresses new telemetry without dropping frames. Two test databases used about 55% less space. Results vary by session. MP3 recordings are stored separately. Back up before updating because older versions cannot read the new database format."
   },
   "androidInstallInfo": {
     "uk": "Завантаж APK з GitHub і відкрий файл на телефоні. Якщо Android попросить дозвіл, надай його для встановлення. Щоб зберегти налаштування й кола, встановлюй оновлення поверх попередньої версії.",

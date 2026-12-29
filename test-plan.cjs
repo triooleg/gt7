@@ -36,6 +36,7 @@ async function check(engine){
   assert(styles.some(([,file])=>file==='plan.css'));
   for(const [,file] of styles)await page.addStyleTag({path:'web/'+file});
   await page.addScriptTag({path:'web/plan.js'});
+  assert.equal(await page.inputValue('#holdSeconds'),'5');
   await page.evaluate(()=>trainingPlans.live(null,10));
   assert.equal(await page.inputValue('#holdSeconds'),'10');
   await page.selectOption('#holdSeconds','20');

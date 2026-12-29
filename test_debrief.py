@@ -31,20 +31,20 @@ class StopTests(unittest.TestCase):
         for reason in (dict(gas=5), dict(speed=1), dict(pitActive=True), dict(finished=True),
                        dict(state="pause"), dict(brake=0), dict(lid="next")):
             hold = BrakeHold()
-            for i in range(100):
+            for i in range(50):
                 hold.update(frame, i/10)
             self.assertIsNone(hold.token)
-            hold.update(dict(frame, **reason), 10.0)
-            hold.update(frame, 10.1)
+            hold.update(dict(frame, **reason), 5.0)
+            hold.update(frame, 5.1)
             self.assertIsNone(hold.token)
-        for i in range(100):
+        for i in range(50):
             hold.update(frame, 16+i/10)
         self.assertIsNone(hold.token)
-        hold.update(frame, 26.0)
+        hold.update(frame, 21.0)
         self.assertEqual(hold.token, "200")
-        hold.update(dict(frame, brake=0, seq=220), 26.1)
+        hold.update(dict(frame, brake=0, seq=220), 21.1)
         self.assertEqual(hold.token, "200")
-        hold.update(dict(frame, speed=1), 26.2)
+        hold.update(dict(frame, speed=1), 21.2)
         self.assertIsNone(hold.token)
 
     def test_custom_threshold_and_disabled(self):

@@ -97,7 +97,7 @@ class TrainingTests(unittest.IsolatedAsyncioTestCase):
                     with patch.object(server, "origin", url):
                         self.assertEqual((await client.get(path+"?sid="+sid)).status, 401)
                         from debrief import BrakeHold
-                        self.assertEqual(race.hold.seconds, 10)
+                        self.assertEqual(race.hold.seconds, 5)
                         for seconds in (True, -1, 2, 60, 0, 10):
                             response = await client.post("/api/v1/hold-time", headers=headers, json={"seconds": seconds})
                             self.assertEqual(response.status, 200 if seconds in (60, 0, 10) else 400)

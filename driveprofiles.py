@@ -5,6 +5,7 @@ import json
 from math import hypot
 from statistics import median
 import sqlite3
+from sample_codec import samples as sample_rows
 
 from stint import COMPOUNDS
 
@@ -134,7 +135,7 @@ def observation(db,lid,sid,profile,age,stint):
             raise ValueError
     if any(x is not None and (type(x) is not int or not 0<=x<=10000) for x in (age,stint)):
         raise ValueError
-    frames=[json.loads(r[0]) for r in db.execute(
+    frames=[json.loads(r[0]) for r in sample_rows(db,
         "SELECT data FROM samples WHERE lid=? ORDER BY id LIMIT 72001",(lid,))]
     if not 2<=len(frames)<=72000 or any(
             f.get("pitActive") or f.get("offTrack") or f.get("gear")=="R" or

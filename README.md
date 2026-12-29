@@ -10,7 +10,7 @@
 
 | Платформа | Завантажити | Як запустити |
 |---|---|---|
-| **Android 8+** · сервер і пульт на телефоні | **[APK 2.15.0 · бета](https://github.com/triooleg/gt7/releases/download/v2.15.0/ApexRadio.apk)** | [Налаштувати без ПК](android/README.md) |
+| **Android 8+** · сервер і пульт на телефоні | **[APK 2.16.0 · бета](https://github.com/triooleg/gt7/releases/download/v2.16.0/ApexRadio.apk)** | [Налаштувати без ПК](android/README.md) |
 | **Windows 10 / 11 x64** · без Docker і WSL | **[Стабільний EXE](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe)** | [Інструкція зі скриншотами](docs/uk/Windows-Native.md) |
 | **Linux** · Ubuntu 24.04 та Docker | **[ZIP із майстром встановлення](https://github.com/triooleg/gt7/archive/refs/heads/main.zip)** | [Встановлення](docs/uk/Linux.md) · [Керування сервером](linux-control/README.md) |
 
@@ -45,7 +45,7 @@
 
 На Windows 10 перевірено встановлення в окрему папку. Windows 11 ще потребує перевірки. Для Ubuntu всередині Windows доступний [альтернативний запуск через WSL 2 або віртуальну машину](docs/uk/Windows.md).
 
-[Перевірка EXE](docs/Windows-QA.md) · [Перевірка Ubuntu](docs/uk/Local-QA.md) · [Випуск Windows і SHA-256](https://github.com/triooleg/gt7/releases/latest) · [Випуск Android і SHA-256](https://github.com/triooleg/gt7/releases/tag/v2.15.0)
+[Перевірка EXE](docs/Windows-QA.md) · [Перевірка Ubuntu](docs/uk/Local-QA.md) · [Випуск Windows і SHA-256](https://github.com/triooleg/gt7/releases/latest) · [Випуск Android і SHA-256](https://github.com/triooleg/gt7/releases/tag/v2.16.0)
 
 ## Що показує панель
 
@@ -70,3 +70,7 @@
 Python, aiohttp, SQLite і WebSocket. Сервер отримує телеметрію через UDP, браузер відтворює звук через Web Audio. База розташована у `data/homecat.sqlite`. Не публікуйте папку `data`, файли `.env`, ключі та коди доступу.
 
 [Карта коду](PROJECT_MAP.md) · [Версія](VERSION) · [Історія змін](CHANGELOG.md) · [Ліцензія GPLv3](LICENSE) · [Рекомендації щодо платних послуг](docs/uk/Licensing.md)
+
+## Зберігання заїздів
+
+Із версії 2.16.0 сервер стискає нову телеметрію без втрати кадрів і читає старі записи. Збережи резервну копію перед оновленням. Попередні версії не читають формат 3. На зупиненому сервері утиліта `python scripts/compact_races.py data/homecat.sqlite data/compact.sqlite` створює окрему перевірену копію. Для формату 2 додай `--legacy`. Стандартний час утримання гальма для розбору — 5 секунд.
