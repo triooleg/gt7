@@ -63,6 +63,8 @@ class Licenses:
                     profile BLOB PRIMARY KEY, first_seen INTEGER NOT NULL, seen INTEGER NOT NULL,
                     version TEXT, running INTEGER NOT NULL DEFAULT 0, state TEXT, trial_end INTEGER,
                     license_id INTEGER UNIQUE, activated INTEGER);
+                CREATE TABLE IF NOT EXISTS windows_grants(
+                    license_id INTEGER PRIMARY KEY, profile BLOB NOT NULL, confirmed INTEGER);
                 CREATE TABLE IF NOT EXISTS stats_since(
                     id INTEGER PRIMARY KEY CHECK(id=1), started INTEGER NOT NULL);
                 CREATE TABLE IF NOT EXISTS check_seconds(
@@ -192,6 +194,54 @@ class Licenses:
                           last_online=COALESCE(excluded.last_online,windows_installs.last_online)""",
                        (digest(key), now, now, version, running, state, trial, installed, now if running else None))
 
+            grant = db.execute("""SELECT l.id,l.expires_at,g.confirmed FROM windows_installs w
+                JOIN licenses l ON l.id=w.license_id JOIN windows_grants g
+                ON g.license_id=l.id AND g.profile=w.profile
+                WHERE w.profile=? AND l.revoked IS NULL AND l.expires_at>?""",
+                (digest(key), now)).fetchone()
+            if grant and (grant[2] != grant[1] or state != "licensed" or expires != grant[1]):
+                return {"grant": grant[0]}
+
+    @staticmethod
+    def ticket(row):
+        # A stale form or a retried POST must never add the same days twice.
+        stamp = f"{row['slot']}:{row['license_id']}:{row['expires_at']}:{row['revoked']}"
+        return str(row['slot']) + "." + hashlib.sha256(row['profile'] + stamp.encode()).hexdigest()
+
+    def grant(self, ticket, days):
+        if (type(days) is not int or not 1 <= days <= 36500 or not isinstance(ticket, str)
+                or not re.fullmatch(r"[1-9][0-9]{0,17}\.[0-9a-f]{64}", ticket)):
+            raise web.HTTPBadRequest()
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.row_factory = sqlite3.Row
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("""SELECT w.rowid AS slot,w.profile,w.license_id,l.expires_at,l.revoked
+                FROM windows_installs w LEFT JOIN licenses l ON l.id=w.license_id
+                WHERE w.rowid=?""", (int(ticket.split('.')[0]),)).fetchone()
+            if not row or not secrets.compare_digest(self.ticket(row), ticket):
+                raise web.HTTPConflict()
+            now = int(time.time())
+            profile = row["profile"]
+            if row["expires_at"] and not row["revoked"] and row["expires_at"] > now:
+                license_id = row["license_id"]
+                expiry = row["expires_at"] + days * DAY
+                if expiry > now + 36500 * DAY:
+                    raise web.HTTPBadRequest()
+                db.execute("UPDATE licenses SET expires_at=? WHERE id=?", (expiry,license_id))
+            else:
+                expiry = now + days * DAY
+                ref = hashlib.sha256(profile).hexdigest()[:10].upper()
+                # No transferable manual key for a directly assigned license.
+                license_id = db.execute("""INSERT INTO licenses
+                    (code_hash,suffix,label,days,created,activated,expires_at)
+                    VALUES(?,?,?,?,?,?,?)""", (secrets.token_bytes(32),ref[-5:],"Windows #"+ref,
+                                              days,now,now,expiry)).lastrowid
+                db.execute("UPDATE windows_installs SET license_id=? WHERE profile=?", (license_id,profile))
+            db.execute("""INSERT INTO windows_grants(license_id,profile) VALUES(?,?)
+                          ON CONFLICT(license_id) DO UPDATE SET profile=excluded.profile,confirmed=NULL""",
+                       (license_id,profile))
+            return {"expires_at":expiry}
+
     def windows_page(self, page):
         size = 20
         now = int(time.time())
@@ -200,16 +250,17 @@ class Licenses:
             db.execute("BEGIN")
             total = db.execute("SELECT count(*) FROM windows_installs").fetchone()[0]
             page = min(page, max(0, (total - 1) // size))
-            rows = db.execute("""SELECT w.profile,w.first_seen,w.installed_at,w.last_online,
+            rows = db.execute("""SELECT w.rowid AS slot,w.license_id,g.license_id AS assigned,g.confirmed,w.profile,w.first_seen,w.installed_at,w.last_online,
                     w.version,w.running,w.seen,w.state,w.trial_end,l.expires_at,l.revoked
                 FROM windows_installs w LEFT JOIN licenses l ON l.id=w.license_id
+                LEFT JOIN windows_grants g ON g.license_id=w.license_id AND g.profile=w.profile
                 ORDER BY w.first_seen DESC,w.rowid DESC LIMIT ? OFFSET ?""", (size,page*size))
             items = []
             for row in rows:
                 expiry = row["expires_at"]
                 if expiry and not row["revoked"] and expiry > now:
                     status = "licensed"
-                elif row["state"] == "trial" and row["trial_end"]:
+                elif row["state"] == "trial" and row["trial_end"] and not row["assigned"]:
                     expiry = row["trial_end"]
                     status = "trial" if expiry > now else "expired"
                 elif row["revoked"] is not None:
@@ -221,6 +272,8 @@ class Licenses:
                 days = max(0, (expiry - now + DAY - 1) // DAY) if expiry else (
                     0 if status in ("expired", "revoked") else None)
                 items.append(dict(
+                    ticket=self.ticket(row),
+                    pending=bool(status=="licensed" and row["assigned"] and row["confirmed"] != expiry),
                     ref=hashlib.sha256(row["profile"]).hexdigest()[:10].upper(),
                     installed_at=row["installed_at"], first_seen=row["first_seen"],
                     last_online=row["last_online"], version=row["version"],
@@ -235,6 +288,7 @@ class Licenses:
             return dict(db.execute("""SELECT COUNT(*) AS installs,
                 COUNT(*) FILTER (WHERE w.running=1 AND w.seen>?) AS online,
                 COUNT(*) FILTER (WHERE w.state='trial' AND w.trial_end>? AND
+                    NOT EXISTS(SELECT 1 FROM windows_grants g WHERE g.license_id=w.license_id AND g.profile=w.profile) AND
                     (l.id IS NULL OR l.revoked IS NOT NULL OR l.expires_at<=?)) AS trial,
                 COUNT(*) FILTER (WHERE l.revoked IS NULL AND l.expires_at>?) AS licensed,
                 COUNT(w.activated) AS activated,
@@ -259,21 +313,33 @@ class Licenses:
             row = db.execute("""
                 SELECT id,days,device_hash,expires_at,revoked FROM licenses WHERE code_hash=?
             """, (digest(code),)).fetchone()
+            profile = digest(installation_id) if isinstance(installation_id, str) and INSTALL.fullmatch(installation_id) else None
+            if not row and profile:
+                assigned = db.execute("""SELECT l.id,l.days,l.device_hash,l.expires_at,l.revoked
+                    FROM windows_grants g JOIN windows_installs w ON w.profile=g.profile AND w.license_id=g.license_id
+                    JOIN licenses l ON l.id=g.license_id WHERE g.profile=?""", (profile,)).fetchone()
+                if assigned:
+                    # Both ends derive the local credential. Only the numeric ID travels in the report.
+                    raw = digest(f"apex-grant:{installation_id}:{assigned[0]}")
+                    expected = "AR" + base64.b32encode(raw).decode("ascii")[:30]
+                    if secrets.compare_digest(expected, code):
+                        row = assigned
             if not row:
                 return result("invalid")
             license_id, days, bound, expires, revoked = row
             if revoked is not None:
                 return result("revoked")
             if bound is None:
-                expires = now + days * DAY
-                db.execute("UPDATE licenses SET device_hash=?,activated=?,expires_at=? WHERE id=?",
+                expires = expires or now + days * DAY
+                db.execute("UPDATE licenses SET device_hash=?,activated=COALESCE(activated,?),expires_at=? WHERE id=?",
                            (fingerprint, now, expires, license_id))
             elif not secrets.compare_digest(bound, fingerprint):
                 return result("bound")
             if now >= expires:
                 return result("expired", expires)
-            if isinstance(installation_id, str) and INSTALL.fullmatch(installation_id):
-                profile = digest(installation_id)
+            if profile:
+                db.execute("UPDATE windows_grants SET confirmed=? WHERE license_id=? AND profile=?",
+                           (expires,license_id,profile))
                 db.execute("UPDATE windows_installs SET license_id=NULL WHERE license_id=? AND profile<>?",
                            (license_id, profile))
                 db.execute("""INSERT INTO windows_installs(profile,first_seen,seen,license_id,activated)
@@ -458,7 +524,9 @@ def applications(data):
 
     async def windows(request):
         reports.take(request)
-        await asyncio.to_thread(db.windows_ping, await body(request))
+        grant = await asyncio.to_thread(db.windows_ping, await body(request))
+        if grant:
+            return web.json_response(grant)
         return web.Response(status=204)
 
     async def analytics(request):
@@ -627,6 +695,13 @@ def applications(data):
         result = await asyncio.to_thread(db.issue, data.get("days"), data.get("label", ""))
         return web.json_response(result, status=201)
 
+    async def assign(request):
+        nonlocal generation
+        value = await body(request)
+        result = await asyncio.to_thread(db.grant, value.get("ticket"), value.get("days"))
+        generation += 1
+        return web.json_response(result)
+
     async def servers(request):
         page = request.query.get("page", "0")
         if not re.fullmatch("[0-9]{1,8}", page):
@@ -652,7 +727,7 @@ def applications(data):
     admin = web.Application(client_max_size=2048, middlewares=[no_cache, auth])
     admin.add_routes([web.get("/", index), web.post("/api/login", login), web.post("/api/credentials", credentials),
                       web.post("/api/logout", logout), web.post("/api/licenses", issue),
-                      web.get("/api/windows", servers), web.get("/api/analytics", analytics), web.get("/api/licenses", listing),
+                      web.get("/api/windows", servers), web.post("/api/windows/grant", assign), web.get("/api/analytics", analytics), web.get("/api/licenses", listing),
                       web.post(r"/api/licenses/{id:[0-9]{1,18}}/revoke", revoke)])
     return public, admin
 

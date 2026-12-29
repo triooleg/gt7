@@ -1522,5 +1522,53 @@
   "winEmpty": {
     "uk": "Звітів із Windows ще немає.",
     "en": "No Windows reports yet."
+  },
+  "winActivate": {
+    "uk": "Активувати ліцензію",
+    "en": "Activate license"
+  },
+  "winExtend": {
+    "uk": "Продовжити ліцензію",
+    "en": "Extend license"
+  },
+  "winStartHint": {
+    "uk": "Термін дії почнеться одразу після підтвердження, навіть якщо сервер офлайн. Залишок пробного періоду не додається.",
+    "en": "The license starts as soon as you confirm, even if the server is offline. Remaining trial days do not carry over."
+  },
+  "winExtendHint": {
+    "uk": "Дні додадуться до поточного терміну дії, який спливає",
+    "en": "Days will be added to the current expiry date of"
+  },
+  "winExpiry": {
+    "uk": "Орієнтовно до",
+    "en": "Estimated expiry"
+  },
+  "winDelivery": {
+    "uk": "Apex Radio для Windows 2.9.0 або новішої версії отримає зміни під час наступного звіту. Вводити код не потрібно. Старішу версію слід оновити.",
+    "en": "Apex Radio for Windows 2.9.0 or later will apply the change on its next report. No code is needed. Update older versions first."
+  },
+  "winCancel": {
+    "uk": "Скасувати",
+    "en": "Cancel"
+  },
+  "winPending": {
+    "uk": "Очікуємо підтвердження з Windows",
+    "en": "Awaiting confirmation from Windows"
+  },
+  "winSaved": {
+    "uk": "Збережено. Ліцензія діє до",
+    "en": "Saved. License expires"
+  },
+  "winStale": {
+    "uk": "Дані ліцензії змінилися. Перевірте термін у списку перед наступною дією.",
+    "en": "License details changed. Check the expiry date in the list before continuing."
+  },
+  "winLimit": {
+    "uk": "Перевірте кількість днів. Загальний залишок після продовження не може перевищувати 36 500 днів.",
+    "en": "Check the number of days. Total time remaining after extension cannot exceed 36,500 days."
+  },
+  "winUncertain": {
+    "uk": "Немає відповіді. Закрийте вікно й перевірте термін у списку перед повторною спробою.",
+    "en": "No response. Close this dialog and check the expiry in the list before trying again."
   }
 }

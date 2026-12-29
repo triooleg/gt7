@@ -75,6 +75,76 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("apex_lang", (await client.get(path + "?lang=unknown")).cookies)
         self.assertEqual((await self.admin.get("/api/licenses", headers={"Cookie": "apex_lang=en"})).status, 401)
 
+    async def test_direct_windows_license(self):
+        import os
+        import apex_license
+        from windows import desktop
+
+        path = "/api/windows/grant"
+        self.assertEqual((await self.public.post(path, json={})).status, 404)
+        self.assertEqual((await self.admin.post(path, json={}, headers=self.origin)).status, 401)
+        await self.login()
+        async def assign(ticket, days, status=200):
+            reply = await self.admin.post(path, headers=self.headers, json=dict(ticket=ticket,days=days))
+            self.assertEqual(reply.status, status)
+            if status == 200:
+                return (await reply.json())["expires_at"]
+        async def server():
+            page = await self.admin.get("/api/windows", headers=self.headers)
+            return (await page.json())["items"][0]
+        profile = secrets.token_hex(16)
+        event = dict(id=profile, state="trial", running=False, version="2.9.0", expires_at=int(time.time())+100)
+        await self.public.post("/v1/windows", json=event)
+        ticket = (await server())["ticket"]
+        for bad in [True,0,-1,36501,"7"]:
+            await assign(ticket, bad, 400)
+        expiry = await assign(ticket, 7)
+        await assign(ticket, 7, 409)
+        self.assertTrue((await server())["pending"])
+        other = secrets.token_hex(16)
+        self.assertEqual((await self.public.post("/v1/windows", json=event | {"id":other})).status,204)
+        db = service.Licenses(self.data)
+        def target():
+            return next(item for item in db.windows_page(0)["items"] if item["status"]=="licensed")
+        def sync():
+            result = desktop.main(["report","trial","0","0"])
+            self.assertTrue(result["assigned"])
+            return apex_license.Entitlement(self.data).status()
+        with patch.dict(os.environ, APEX_LICENSE_HOME=str(self.data)), \
+             patch.object(apex_license,"windows_installation",return_value=profile), \
+             patch.object(apex_license,"ORIGIN",str(self.public.make_url("/")).rstrip("/")):
+            local = await asyncio.to_thread(sync)
+            self.assertEqual((local["status"],local["expires_at"]),("active",expiry))
+            self.assertFalse(target()["pending"])
+            self.assertEqual(db.windows_report()["activated"],1)
+            expiry2 = await assign(target()["ticket"],30)
+            self.assertEqual(expiry2,expiry+30*service.DAY)
+            self.assertEqual((await asyncio.to_thread(sync))["expires_at"],expiry2)
+            self.assertIsNone(db.windows_ping(event | dict(state="licensed", expires_at=expiry2)))
+            with apex_license.Entitlement(self.data).connection() as conn:
+                saved = conn.execute("SELECT code FROM entitlement").fetchone()[0]
+            credential = apex_license.seal(saved, True).decode()
+            self.assertFalse(db.check(credential,self.device,other)["valid"])
+            self.assertEqual(db.check(credential,self.device,profile)["reason"],"bound")
+            db.revoke(1)
+            self.assertIsNone(db.windows_ping(event))
+            self.assertEqual(db.check(credential,self.device,profile)["reason"],"revoked")
+            fresh = next(r for r in db.windows_page(0)["items"] if r["status"]=="revoked")
+            renewed = await assign(fresh["ticket"],2)
+            self.assertEqual((await asyncio.to_thread(sync))["expires_at"],renewed)
+            self.assertLess(renewed,expiry2)
+
+    async def test_manual_extension(self):
+        await self.login()
+        db = service.Licenses(self.data)
+        profile = secrets.token_hex(16)
+        code = (await self.create())["code"]
+        initial = db.check(code,self.device,profile)["expires_at"]
+        ticket = db.windows_page(0)["items"][0]["ticket"]
+        db.grant(ticket,10)
+        self.assertEqual(db.check(code,self.device,profile)["expires_at"],initial+10*service.DAY)
+        self.assertFalse(db.windows_page(0)["items"][0]["pending"])
+
     async def test_windows_inventory(self):
         path = "/api/windows"
         self.assertEqual((await self.public.get(path)).status, 404)

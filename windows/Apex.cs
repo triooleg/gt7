@@ -19,7 +19,7 @@ class Result {
     public Device selected;
     public string code, qr, version, file, state;
     public int clients, voices, paired;
-    public bool has_pin;
+    public bool has_pin, assigned;
     public string unpaired;
 }
 class Entitlement {
@@ -491,7 +491,10 @@ class Apex : Form {
             (running?" 1":" 0");
         if(snapshot==lastReport&&DateTime.UtcNow<nextReport)return;
         reporting=true;lastReport=snapshot;nextReport=DateTime.UtcNow.AddMinutes(1);
-        try{await Helper("report "+snapshot);}
+        try{
+            var reply=await Helper("report "+snapshot);
+            if(reply.assigned&&!quitting&&!installing)licenseCheck=DateTime.MinValue;
+        }
         catch{/* Statistics never gate startup, licensing, or live audio. */}
         finally{reporting=false;}
     }

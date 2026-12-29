@@ -87,6 +87,16 @@ nav{margin-top:18px}
 .serverCard dt{font-size:13px;color:var(--muted)}
 .serverCard dd{font-size:15px;font-weight:600;margin:3px 0 0;overflow-wrap:anywhere}
 .serverCard small{display:block;font-weight:400;font-size:13px}
+.serverCard .actions{border-top:1px solid var(--edge);padding-top:12px;margin-top:12px}
+.actions button{margin-left:auto;color:var(--lime);font-size:14px}
+#grantDialog{width:min(460px,100% - 24px);padding:0;background:var(--card);border:none;border-radius:16px;color:inherit}
+#grantDialog::backdrop{background:#05080dbd}
+#grantForm>*+*{margin-top:14px}
+#grantForm .row button{flex:auto}
+#grantForm strong,#grantMessage:not(:empty){display:block;margin-top:12px}
+#grantRef{font-family:Consolas,monospace}
+#grantResult{color:var(--lime)}
+#grantHint{border-left:3px solid var(--lime);padding-left:12px}
 #winPager{font-size:14px}
 @media(max-width:760px){.serverCard dl{grid-template-columns:repeat(2,minmax(0,1fr))}.serverCard{padding:12px}.serverCard dd{font-size:14px}#winPager{gap:5px}#winPager button{padding:7px}}
 </style>
@@ -141,6 +151,7 @@ APEX <em>RADIO</em></div>
 <summary>{{installedList}}</summary>
 <p>{{installedInfo}}</p>
 <div role="status" id="serverMessage"></div>
+<div role="status" id="grantMessage"></div>
 <div id="serverRows"></div>
 <div class="row" id="winPager" hidden><button id="winPrev">{{adminBack}}</button><span id="winPage"></span><button id="winNext">{{adminNext}}</button></div>
 </details>
@@ -177,6 +188,18 @@ APEX <em>RADIO</em></div>
 <nav hidden><button id="back">{{adminBack}}</button><small id="page"></small><button id="next">{{adminNext}}</button></nav>
 </section>
 </main>
+<dialog id="grantDialog" aria-labelledby="grantTitle" aria-describedby="grantRef grantHint grantDelivery">
+<form id="grantForm">
+<h2 id="grantTitle"></h2>
+<strong id="grantRef"></strong>
+<p id="grantHint"></p>
+<label>{{adminDurationInDays}}<input id="grantDays" type="number" inputmode="numeric" min="1" max="36500" step="1" value="30" required></label>
+<strong id="grantResult" aria-live="polite"></strong>
+<p id="grantDelivery">{{winDelivery}}</p>
+<p id="grantError" class="expired" role="alert" hidden></p>
+<div class="row"><button id="cancelGrant" type="button">{{winCancel}}</button><button id="saveGrant" type="submit"></button></div>
+</form>
+</dialog>
 <script nonce="__NONCE__">
 'use strict';
 const $=id=>document.getElementById(id);
@@ -187,6 +210,63 @@ function clearCode(){
   $('copy').textContent='{{adminCopy}}';
 }
 let winPageIndex=0, listGeneration=0;
+let selectedServer=null;
+const grantDialog=$('grantDialog'),grantDays=$('grantDays'),saveGrant=$('saveGrant');
+function grantPreview(){
+  const start=selectedServer.status==='licensed'?selectedServer.expires_at*1000:Date.now();
+  $('grantResult').textContent=grantDays.validity.valid?
+    '{{winExpiry}} '+date(start/1000+grantDays.valueAsNumber*86400):'';
+}
+grantDays.oninput=grantPreview;
+function openGrant(item){
+  if(grantDialog.open||!token)return;
+  listGeneration++;
+  selectedServer=item;
+  const extend=item.status==='licensed';
+  $('grantTitle').textContent=saveGrant.textContent=extend?'{{winExtend}}':'{{winActivate}}';
+  $('grantRef').textContent='Windows #'+item.ref+(item.version?' · v'+item.version:'');
+  $('grantHint').textContent=extend?'{{winExtendHint}} '+date(item.expires_at):'{{winStartHint}}';
+  $('grantForm').reset();
+  $('grantError').hidden=true;
+  $('grantMessage').textContent='';
+  saveGrant.disabled=$('cancelGrant').disabled=grantDays.disabled=false;
+  grantPreview();
+  grantDialog.showModal();
+  grantDays.select();
+}
+$('cancelGrant').onclick=()=>grantDialog.close();
+grantDialog.oncancel=e=>{if(saveGrant.disabled)e.preventDefault()};
+grantDialog.onclose=()=>{selectedServer=null};
+$('grantForm').onsubmit=async event=>{
+  event.preventDefault();
+  if(!selectedServer||saveGrant.disabled||!grantDays.validity.valid)return;
+  const item=selectedServer,session=token,days=grantDays.valueAsNumber;
+  saveGrant.disabled=$('cancelGrant').disabled=grantDays.disabled=true;
+  $('grantError').hidden=true;
+  try{
+    const r=await api('windows/grant',{ticket:item.ticket,days});
+    if(token!==session)return;
+    grantDialog.close();
+    $('grantMessage').className='active';
+    $('grantMessage').textContent='#'+item.ref+' · {{winSaved}} '+date(r.expires_at);
+    page=0;
+    list().catch(notice);
+    refreshTraffic();
+  }catch(e){
+    if(token!==session)return;
+    if(e.stale){
+      grantDialog.close();
+      $('grantMessage').className='expired';
+      $('grantMessage').textContent='#'+item.ref+' · '+e.message;
+      refreshTraffic();
+    }else{
+      $('grantError').textContent=e.name==='Error'?e.message:'{{winUncertain}}';
+      $('grantError').hidden=false;
+    }
+  }finally{
+    if(session===token)saveGrant.disabled=$('cancelGrant').disabled=grantDays.disabled=false;
+  }
+};
 function serverCard(item){
   const card=node('div','','serverCard'),head=node('div','','row'),fields=node('dl','');
   head.append(node('strong','#'+item.ref+(item.version?' · v'+item.version:'')),
@@ -203,10 +283,17 @@ function serverCard(item){
   add('{{winPlan}}',labels[item.status],item.expires_at?date(item.expires_at):'',
     ['revoked','expired'].includes(item.status)?'expired':'');
   add('{{winDays}}',item.days===null?'—':String(item.days),'',item.days>0?'active':'');
-  card.append(head,fields);return card;
+  const actions=node('div','','row actions');
+  if(item.pending)actions.append(node('small','{{winPending}}','unused'));
+  const action=node('button',item.status==='licensed'?'{{winExtend}}':'{{winActivate}}');
+  action.setAttribute('aria-label',action.textContent+' · #'+item.ref);
+  action.disabled=!item.ticket;
+  action.onclick=()=>openGrant(item);
+  actions.append(action);
+  card.append(head,fields,actions);return card;
 }
 async function refreshServers(){
-  if(!token||!$('installList').open||document.hidden)return;
+  if(!token||!$('installList').open||document.hidden||grantDialog.open)return;
   const stamp=++listGeneration;
   try{
     const r=await api('windows?page='+winPageIndex);
@@ -228,6 +315,8 @@ $('winPrev').onclick=()=>{winPageIndex--;refreshServers()};
 $('winNext').onclick=()=>{winPageIndex++;refreshServers()};
 let visitTimer, pollGeneration=0;
 function stopTraffic(){
+  if(grantDialog.open)grantDialog.close();
+  selectedServer=null;$('grantMessage').textContent='';
   listGeneration++;winPageIndex=0;$('installList').open=false;
   $('serverRows').replaceChildren();$('serverMessage').textContent='';$('winPager').hidden=true;
   pollGeneration++;
@@ -289,9 +378,11 @@ async function api(path,data){
   if(data)headers['Content-Type']='application/json';
   const request=await fetch('/api/'+path,{method:data?'POST':'GET',headers,
     body:data?JSON.stringify(data):undefined,credentials:'omit',cache:'no-store',
-    signal:(path==='analytics'||path.startsWith('windows?'))?AbortSignal.timeout(10000):undefined});
-  if(session!==token && (path==='analytics'||path.startsWith('windows?')))throw Error('{{adminSessionExpiredSignInAgain}}');
+    signal:(path==='analytics'||path.startsWith('windows'))?AbortSignal.timeout(10000):undefined});
+  if(session!==token && (path==='analytics'||path.startsWith('windows')))throw Error('{{adminSessionExpiredSignInAgain}}');
   if(!request.ok){
+    if(path==='windows/grant'&&request.status===409)throw Object.assign(Error('{{winStale}}'),{stale:true});
+    if(path==='windows/grant'&&request.status===400)throw Error('{{winLimit}}');
     if(request.status===401){
       exit();
       throw Error(path==='login'?'{{adminCheckYourUsernameAndPassword}}':'{{adminSessionExpiredSignInAgain}}');
@@ -329,7 +420,7 @@ async function list(){
       button.onclick=async()=>{
         if(!confirm('{{adminRevokeLicense}}'+r.id+' (…'+r.suffix+'{{adminThisCannotBeUndone}}'))return;
         button.disabled=true;notice();
-        try{await api('licenses/'+r.id+'/revoke',{});if($('code').textContent.endsWith(r.suffix))clearCode();await list()}
+        try{await api('licenses/'+r.id+'/revoke',{});if($('code').textContent.endsWith(r.suffix))clearCode();refreshTraffic();await list()}
         catch(e){notice(e)}finally{button.disabled=false}
       };
       item.append(button);

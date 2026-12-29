@@ -39,15 +39,25 @@ def report(status, expiry, running):
         pass  # An unavailable installation date must not suppress the heartbeat.
     request = Request(ORIGIN + '/v1/windows', data=json.dumps(payload).encode(),
                       headers={'Content-Type': 'application/json'})
-    with build_opener(NoRedirect()).open(request, timeout=5):
-        pass
+    with build_opener(NoRedirect()).open(request, timeout=5) as response:
+        if response.status != 200:
+            return False
+        grant = json.loads(response.read(1024)).get('grant')
+    if type(grant) is not int or grant <= 0:
+        return False
+    import base64
+    import hashlib
+    raw = hashlib.sha256(f"apex-grant:{installation}:{grant}".encode("ascii")).digest()
+    credential = "AR" + base64.b32encode(raw).decode("ascii")[:30]
+    # Use the same online verification, device binding and local storage as manual activation.
+    result = Entitlement(os.environ['APEX_LICENSE_HOME']).status(credential)
+    return result['success'] and result['status'] == 'active'
 
 
 def main(args):
     cmd, *values = args
     if cmd == "report":
-        report(*values)
-        return {}
+        return {"assigned": bool(report(*values))}
     data = Path(os.environ["DATA"])
     data.mkdir(parents=True, exist_ok=True)
     profile = data / "windows-console.json"
