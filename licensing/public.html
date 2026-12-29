@@ -245,6 +245,113 @@ header strong{white-space:nowrap}
  #coach-progress img{width:min(100%,270px);align-self:center}
  html{scroll-padding-top:70px}
 }
+
+/* Shared spacing scales from compact phones to wide screens. */
+:root{--section:clamp(58px,7.2vw,108px);--gap:clamp(20px,2.2vw,32px);--pad:clamp(22px,2.8vw,40px);--edge:#ffffff17}
+html{scroll-padding-top:106px}
+body{line-height:1.65}
+main{width:min(1200px,89%)}
+header{padding:17px 0;border-color:var(--edge)}
+#site-links{padding:0 10px}
+h1,h2,h3{line-height:1.12;text-wrap:balance}
+h1{margin:26px 0 28px}
+h2,#phone h2{margin:20px 0 24px}
+h3{margin-bottom:14px;line-height:1.25}
+.copy p,.block>p,.split p,#start .intro p{line-height:1.72;text-wrap:pretty}
+.copy p{max-width:48ch}
+.actions{gap:16px;margin:36px 0 20px}
+.actions a,.discord-link,.tg-link{padding:14px 23px;line-height:1.4}
+.paddock{padding:48px 0 60px;gap:4vw}
+.paddock div+div{padding-left:24px;border-width:1px}
+.paddock small{margin-top:8px}
+.block{padding:var(--section) 0;border-color:var(--edge)}
+#platforms .choices,.roles{gap:var(--gap);margin:clamp(32px,4vw,54px) 0 0}
+#platforms .choice,.roles article,.practice-cards article,#review,.telegram,#android figure{
+ border-radius:24px;border-color:var(--edge);box-shadow:0 16px 40px #0002}
+.roles article,.choice>div{padding:clamp(22px,2.25vw,32px)}
+.roles article p,.choice p,.practice-cards p{line-height:1.72;margin-bottom:28px;text-wrap:pretty}
+.roles button{padding:16px;line-height:1.45}
+.choice .next{margin-top:20px}
+#platforms .notice,#android aside,#start .paths{padding:22px var(--pad);border-left-width:2px;background:#121a22}
+#platforms .notice{margin:var(--gap) 0 0;font-size:16px}
+#coach-progress{margin:var(--section) 0 0;padding:0;border:0;background:none;gap:clamp(32px,5vw,76px)}
+#coach-progress img{width:clamp(250px,30%,360px);border-radius:22px}
+#coach-progress h3{font-size:clamp(26px,2.6vw,36px);margin-bottom:20px;color:#f5f8fa;letter-spacing:-.035em;line-height:1.16}
+#coach-progress p{max-width:70ch;font-size:clamp(16px,1.32vw,18px);line-height:1.75}
+.practice-cards{margin-top:clamp(36px,4vw,58px);gap:var(--gap)}
+.practice-cards article{padding:var(--pad)}
+.practice-cards p{margin-top:26px}
+.practice-cards span{margin-bottom:12px;letter-spacing:.12em}
+#review{padding:clamp(24px,4vw,60px);margin:0 0 var(--section)}
+#review ol{gap:var(--gap);margin-top:38px}
+#review details{margin-top:32px}
+#review summary{padding-top:26px}
+#review li,#android li{line-height:1.7}
+#review li h3{margin-bottom:16px}
+#discord{gap:clamp(36px,5vw,72px)}
+#discord p{max-width:48ch;line-height:1.7}
+.telegram{padding:var(--pad);gap:var(--gap);margin:0 0 var(--section)}
+.telegram p{max-width:60ch}
+.tg-actions{gap:14px}
+#android{row-gap:var(--gap)}
+#android .actions{margin:30px 0 36px}
+#android li:not(:last-child){padding-bottom:38px}
+#start .intro,#start ol{row-gap:36px}
+#start ol{margin-top:48px}
+#start figure{padding-top:26px}
+#start .resources{margin-top:24px}
+#phone li{padding-bottom:14px}
+#faq h2,#stats h2{margin-bottom:28px}
+#faq summary,#phone summary{padding:25px 0;line-height:1.4}
+details,footer,#phone{border-color:var(--edge)}
+details p{max-width:74ch;line-height:1.75}
+.grid{gap:clamp(14px,1.7vw,24px)}
+footer{padding:36px 0;gap:22px}
+@media(min-width:1061px){
+ #review li{padding:clamp(24px,2vw,32px)}
+ #review li:before{margin-bottom:24px}
+}
+@media(min-width:741px){
+ .hero{min-height:clamp(580px,49vw,780px);padding:80px 0}
+ #android,#start .intro,#start ol{column-gap:clamp(40px,5vw,80px)}
+}
+@media(max-width:1120px){
+ header{padding:12px 0}
+ html{scroll-padding-top:90px}
+ #site-links{padding:10px 0}
+}
+@media(max-width:740px){
+ main{width:calc(100% - clamp(36px,11vw,64px))}
+ html{scroll-padding-top:82px}
+ .hero{min-height:0;padding-top:52px;padding-bottom:calc(57vw + 24px)}
+ h1{margin:22px 0 24px;letter-spacing:-.05em}
+ .copy p{line-height:1.7}
+ .actions{margin:28px 0 18px;gap:12px}
+ .actions a,.tg-link,.discord-link{padding:14px 16px}
+ .race-tag{bottom:12px}
+ .paddock{gap:24px;padding:36px 0 44px}
+ .paddock div+div{padding-left:18px}
+ #platforms .choices,.roles{gap:20px}
+ #coach-progress{gap:26px}
+ #coach-progress img{width:100%;max-width:380px;align-self:center}
+ #review{padding:22px 18px}
+ #review ol{margin-top:28px;gap:18px}
+ #review li{padding:20px}
+ #review li:before{margin-bottom:14px}
+ #start .intro,#start ol{row-gap:30px}
+ #start ol{margin-top:36px}
+ #android li:not(:last-child){padding-bottom:30px}
+ #faq summary,#phone summary{padding:21px 0}
+ .grid article{padding:16px 12px}
+ footer{gap:16px}
+}
+@media(max-width:380px){
+ header{gap:5px}#nav-toggle{padding:8px}
+ #review li{padding:18px 15px}
+ #review li h3{font-size:18px}
+ .grid{gap:10px}
+}
+
 </style></head>
 <body><main>
 <header><img src="/icon-192.png" width="50" height="50" alt=""><strong>APEX <em>RADIO</em></strong>
