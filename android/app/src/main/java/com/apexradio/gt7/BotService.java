@@ -16,7 +16,10 @@ import org.json.JSONObject;
 /** Isolate Node.js, its event loop and voice libraries from the UDP receiver. */
 public final class BotService extends Service {
     private static final String CONFIG="discord.v1";
+    // MIUI can reclaim a separate bound service during screen lock. Keep
+    // the supervisor with RaceService and isolate only the Node child.
     private boolean started;
+    private boolean destroyed;
     private volatile java.lang.Process child;
     private static boolean supported(Context c){
         return new File(c.getApplicationInfo().nativeLibraryDir,"libdavey.so").isFile();
@@ -164,7 +167,10 @@ public final class BotService extends Service {
             builder.environment().put("LD_LIBRARY_PATH",libs);
             builder.directory(bot);
             java.lang.Process proc=builder.start();
-            child=proc;
+            synchronized(this){
+                if(destroyed){proc.destroyForcibly();return;}
+                child=proc;
+            }
             try(OutputStream out=proc.getOutputStream()){
                 if(test==null){
                     SharedPreferences prefs=getSharedPreferences(CONFIG,0);
@@ -182,13 +188,15 @@ public final class BotService extends Service {
             int result=proc.waitFor();
             ok=result==0;if(test!=null)android.util.Log.i("ApexProbe","result "+result);
         }catch(Exception failure){if(test!=null)android.util.Log.e("ApexProbe","Test failed");}
-        if(child!=null)child.destroyForcibly();
+        java.lang.Process current=child;
+        if(current!=null)current.destroyForcibly();
         if(test!=null)test.send(ok?1:0,null);
         stopSelf();
     }
-    @Override public void onDestroy(){
+    @Override public synchronized void onDestroy(){
+        destroyed=true;
         super.onDestroy();
         if(child!=null)child.destroyForcibly();
-        android.os.Process.killProcess(android.os.Process.myPid());
+        child=null;
     }
 }
