@@ -87,3 +87,19 @@ for n in range(1, 201):
     LINES[f"estimate{n}"] = "До финиша примерно " + laps
 for n in range(1, 1441):
     LINES[f"timeleft{n}"] = f"До конца гонки около {n} " + plural(n, "минуты.", "минут.", "минут.")
+
+# A bounded, on-demand list. No race or telemetry text is injected into TTS.
+LINES.update(runfaster="Последние три круга быстрее.",
+             runslower="Последние три круга медленнее.",
+             runsteady="Стабильный темп.",
+             runspread="Темп неровный. Поработай над стабильностью.")
+for n in range(5, 1801):
+    minutes, seconds = divmod(n, 60)
+    if minutes:
+        value = {1: "минута", 2: "две минуты", 21: "двадцать одна минута",
+                 22: "двадцать две минуты"}.get(minutes, f"{minutes} " + plural(minutes, "минута", "минуты", "минут"))
+        if seconds:
+            value += (" ноль " if seconds < 10 else " ") + str(seconds)
+    else:
+        value = f"{seconds} " + plural(seconds, "секунда", "секунды", "секунд")
+    LINES[f"runpace{n}"] = "Темп заезда — " + value + "."

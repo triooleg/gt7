@@ -3,6 +3,11 @@ import re
 
 
 _LINES = {
+    "Последние три круга быстрее": "Last three laps faster",
+    "Последние три круга медленнее": "Last three laps slower",
+    "Стабильный темп": "Consistent pace",
+    "Темп неровный": "Uneven pace",
+    "Поработай над стабильностью": "Work on consistency",
     "Последний круг": "Final lap",
     "Топлива до финиша хватит": "Enough fuel to finish",
     "По прогнозу экономить быстрее": "Saving fuel should be faster",
@@ -181,6 +186,11 @@ def units(n, noun):
 
 
 def sentence(s):
+    if m := re.fullmatch(r"Темп заезда — (.+?)(?: (?:ноль )?([0-9]+))?", s):
+        minutes = {"минута": 1, "две минуты": 2, "двадцать одна минута": 21, "двадцать две минуты": 22}
+        count = minutes.get(m[1], m[1].split()[0])
+        value = units(str(count), "minute" if "минут" in m[1] else "second")
+        return "Race pace, " + value + ((" " + units(m[2], "second")) if m[2] else "")
     if s in _LINES:
         return _LINES[s]
     if m := re.fullmatch(r"До финиша (примерно )?(\d+) круг(?:а|ов)?", s):
