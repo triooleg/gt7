@@ -258,9 +258,9 @@ async function resumeAudio(gesture=false){
  if(radio.paused&&!gesture)throw Error('blocked');
  if(!ctx||ctx.state==='closed'){
   radioFreeAt=0;lastSpeechEnd=-Infinity;
-  ctx=new (window.AudioContext||window.webkitAudioContext)(window.homecatRelay?{sampleRate:48000,latencyHint:'interactive'}:undefined);
+  ctx=new (window.AudioContext||window.webkitAudioContext)((window.homecatRelay||window.apexAndroid)?{sampleRate:48000,latencyHint:'interactive'}:undefined);
   volume=ctx.createGain();volume.gain.value=+$('volume').value;volume.connect(ctx.destination);
-  if(window.homecatRelay&&window.createRaceRecorder)recordMix=createRaceRecorder(ctx,volume);
+  if((window.homecatRelay||window.apexAndroid)&&window.createRaceRecorder)recordMix=createRaceRecorder(ctx,volume);
   roleBus=ctx.createGain();roleBus.connect(volume);
   try{voiceFilter=createRadioEffect(ctx,roleBus,radioEffect.checked)}
   catch{voiceFilter=null;radioEffect.checked=false;radioEffect.disabled=radioBeep.disabled=true}
@@ -463,6 +463,7 @@ function cancel(keepReport=false,reason='superseded'){
      raceUpdates.set(event.kind,{event,expires:current.expires});
    }
  }
+ if(current)window.mobileFlush?.();
  voiceFilter?.clear();
  if(current){
   if(current.cue)raceView.cancelVisual(current.cue);
@@ -929,6 +930,7 @@ document.onvisibilitychange=()=>{
  }else if(!document.hidden&&!$('live').hidden)returnToRace();
 };
 function suspendPage(){
+ window.mobileStopDiscord?.();
  sleeping=true;trainer?.reset();cancel(false,'hidden');ws?.close();
 }
 function resumePage(){
@@ -1509,7 +1511,7 @@ if(window.homecatRelay){
   return window.homecatDelay=compensate(ms,auto,lagMs);
  };
 }
-function relayDelay(){return window.homecatRelay?Math.max(0,Math.min(450,Number(window.homecatDelay)||0))/1000:0}
+function relayDelay(){return window.apexAndroid?(Number(window.mobileDelay)||0)/1000:window.homecatRelay?Math.max(0,Math.min(450,Number(window.homecatDelay)||0))/1000:0}
 function updateCoach(m,f,age){
  if(!trainer)return;
  if(activeLap&&m.state!=='pause'&&(!f.sid||!f.lid||f.car!==raceCar||m.source!=='live')){
@@ -1540,7 +1542,7 @@ function updateCoach(m,f,age){
  const correction=key=>autoReaction.checked?d.correction(key):0;
  const lead={autoGas:autoReaction.checked,brake:.48+$('trimBrake').value/1000+correction('brake'),gas:.55+$('trimGas').value/1000+correction('gas'),full:.55+$('trimGas').value/1000+correction('full')};
  for(const key of ['soft','release'])lead[key]=.48+$('trimBrake').value/1000+correction(key);
- if(window.homecatRelay){
+ if(window.homecatRelay||window.apexAndroid){
    lead.transport=relayDelay();
    for(const key of ['brake','soft','release','gas','full'])lead[key]+=lead.transport;
  }

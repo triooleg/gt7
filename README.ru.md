@@ -1,6 +1,6 @@
 # Apex Radio · Голосовой тренер GT7
 
-[Android · автономный тренер (бета)](android/README.md)
+[Android · пульт, сервер и Discord (бета)](android/README.md)
 
 [English](README.en.md) · [Українська](README.md)
 

@@ -1,5 +1,9 @@
 # Карта проекта Homecat 80
 
+## 2.11.0 · Android beta
+
+[Сборка и запуск](android/README.md). Android объединяет фоновый приёмник с общим веб-пультом. В android/app/src/main/java/com/apexradio/gt7 находятся PanelActivity (WebView, сессия, файлы), MobileHost (передача кадров), SpeechBridge (Android TTS) и BotService (отдельный процесс Discord). В android/app/src/main/python находятся mobile_engine.py (сервер и запись), mobile_boot.py (распаковка и запуск) и mobile_voice.py (реплики). В android/discord находятся мобильный аудиовыход, отдельная точка запуска Node Mobile (launcher.c) и автономные проверки. Сборка использует android/build.py, stage.py и Gradle. Проверки описаны в android/README.md.
+
 ## 2.10.0 · Android beta
 
 [android/README.md](android/README.md) описывает сборку, тесты и ограничения APK. В android/app/src/main/java/com/apexradio/gt7 находятся MainActivity (управление), RaceService (фоновая служба), Telemetry (DDP, UDP A), Coach (локальные эталоны), Voice (короткие записи и Android TTS) и License (ручной код через действующий сервис). JVM-тесты лежат в android/tests. Установки Android не входят в статистику Windows.

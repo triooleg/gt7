@@ -25,6 +25,9 @@ public final class Telemetry implements AutoCloseable {
 
     public static final class Frame {
         public int carId, lap, lastLapMs, bestLapMs, gear, position, totalLaps;
+        public int flags,grid,totalCars;
+        public float rpm,y;
+        public final float[] tyres=new float[4],wheels=new float[4];
         public float x, z, speedKmh, throttle, brake, fuel, capacity;
         public boolean driving, paused;
         public int seq, gap; // Unsigned sequence bits; gap=-1 when continuity is unknown.
@@ -210,6 +213,12 @@ public final class Telemetry implements AutoCloseable {
             // This field can remain the starting grid slot, not a live rank.
             f.position = grid > 0 && grid <= cars && cars <= 64 ? grid : 0;
             int flags = data.getShort(0x8e);
+            f.flags=flags;f.grid=grid;f.totalCars=cars;f.rpm=rpm;f.y=data.getFloat(8);
+            for(int i=0;i<4;i++){
+                f.tyres[i]=data.getFloat(0x60+4*i);
+                float radius=data.getFloat(0xb4+4*i);
+                f.wheels[i]=radius>=.05f&&radius<=1.5f?Math.abs(data.getFloat(0xa4+4*i))*radius*3.6f:Float.NaN;
+            }
             f.paused = (flags & 2) != 0;
             f.driving = (flags & 7) == 1 && f.lap >= 0 && (f.totalLaps == 0 || f.lap <= f.totalLaps);
             f.gear = data.get(0x90) & 15;

@@ -63,6 +63,15 @@ public final class License {
         return s.now < s.end && s.failed < 3;
     }
 
+    public String panel(String code,boolean en) throws Exception {
+        boolean success=code.isEmpty()||check(code);
+        State s=new State();
+        String state=s.now>=s.end?"expired":s.failed>=3?"unconfirmed":s.failed>0?"warning":s.paid?"active":"trial";
+        return new JSONObject().put("allowed",allowed()).put("status",state).put("expires_at",s.end)
+            .put("success",success).put("failures",s.failed).put("message",success?summary(en):
+                (en?"Check your license code":"Перевір код ліцензії")).toString();
+    }
+
     public String summary(boolean english) {
         State s = new State();
         if (s.now >= s.end) {
@@ -172,14 +181,14 @@ public final class License {
         return gen.generateKey();
     }
 
-    private static String encrypt(String code) throws Exception {
+    static String encrypt(String code) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE, key(true));
         return Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP) + ":"
                 + Base64.encodeToString(cipher.doFinal(code.getBytes(StandardCharsets.US_ASCII)), Base64.NO_WRAP);
     }
 
-    private static String decrypt(String value) throws Exception {
+    static String decrypt(String value) throws Exception {
         String[] parts = value.split(":", 2);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.DECRYPT_MODE, key(false),

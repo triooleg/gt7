@@ -1,6 +1,6 @@
 # Apex Radio · Voice coach for Gran Turismo 7
 
-[Android · standalone coach (beta)](android/README.md#english)
+[Android · remote, server and Discord (beta)](android/README.md#english)
 
 [Українська](README.md) · [Русский](README.ru.md) · [English website](https://ap-radio.yoleotard.com/?lang=en)
 

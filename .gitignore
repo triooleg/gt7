@@ -43,3 +43,14 @@ license-start
 license.sqlite3*
 admin-password
 *.dpapi
+
+# Android local builds
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+*.p12
+*.jks
+*.apk
+*.idsig
+/java_pid*.hprof

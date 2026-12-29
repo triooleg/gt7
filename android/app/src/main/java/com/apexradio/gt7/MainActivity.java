@@ -18,7 +18,7 @@ public final class MainActivity extends Activity {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private TextView state,detail,speed,lap,coach,lead,sound,plan,stats;
     private EditText ip;
-    private Button power,test,activate;
+    private Button power,test,activate,panel;
     private SeekBar slider;
     private final Button[] languages=new Button[3];
     private String language;
@@ -86,6 +86,10 @@ public final class MainActivity extends Activity {
         coach=text(dash,"",16,GREEN);
         stats=text(dash,"",14,GREY);
         power=btn(page,"",v->toggleServer());
+        panel=btn(page,t("Пульт заїзду","Race panel"),v->startActivity(new Intent(this,PanelActivity.class)));
+        LinearLayout links=box(page,true);
+        btn(links,t("Пульт ПК / Linux","PC / Linux remote"),v->remote());
+        btn(links,"Discord · PS5",v->BotService.settings(this,en));
         LinearLayout net=box(page,false);
         text(net,t("Підключення PS5","PS5 connection"),18,WHITE);
         text(net,t("Телефон і PS5 мають бути в одній мережі. Вимкни інший сервер Apex Radio перед стартом.","Use the same network as your PS5. Stop any other Apex Radio server before starting."),14,GREY);
@@ -114,7 +118,7 @@ public final class MainActivity extends Activity {
         LinearLayout info=box(page,false);
         plan=text(info,license.summary(en),15,WHITE);
         activate=btn(info,t("Ввести код ліцензії","Enter license code"),v->activate());
-        text(page,"APEX RADIO    /    ANDROID   2.10.0   ·   BETA",12,GREY);
+        text(page,"APEX RADIO    /    ANDROID   2.11.0   ·   BETA",12,GREY);
         new Thread(()->license.check(null)).start();
     }
     private void updateLead(){
@@ -126,6 +130,20 @@ public final class MainActivity extends Activity {
             boolean active=language.equals(b.getTag());
             b.setBackground(shape(active?GREEN:SOFT,12));b.setTextColor(active?BG:WHITE);
         }
+    }
+    private void remote(){
+        EditText field=new EditText(this);field.setSingleLine(true);field.setHint("http://…:8787");
+        field.setText(prefs.getString("remote",""));
+        new AlertDialog.Builder(this).setTitle(t("Адреса пульта на ПК","Remote URL on PC"))
+            .setMessage(t("Введи локальну адресу з вікна сервера без коду прив’язки. Для мікрофона потрібен HTTPS.",
+                "Enter the local URL shown by the server without the pairing code. Microphone requires HTTPS."))
+            .setView(field).setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(t("Відкрити","Open"),(d,b)->{
+                String url=field.getText().toString().trim();
+                if(url.isEmpty()||url.contains("@")||url.contains("?")||url.contains("#"))return;
+                prefs.edit().putString("remote",url).apply();
+                startActivity(new Intent(this,PanelActivity.class).putExtra("remote",url));
+            }).show();
     }
     private void activate(){
         EditText input=new EditText(this);input.setSingleLine(true);
@@ -169,6 +187,14 @@ public final class MainActivity extends Activity {
                 power.setText(running?t("Зупинити сервер","Stop server"):t("Запустити сервер","Start server"));
                 power.setBackground(shape(running?SOFT:GREEN,14));power.setTextColor(running?WHITE:BG);
                 ip.setEnabled(!running);slider.setEnabled(!running);for(Button b:languages)b.setEnabled(!running);
+            }
+            panel.setVisibility(running?View.VISIBLE:View.GONE);
+            if(running){
+                boolean ready=s.mobile!=null&&s.mobile.ready;
+                panel.setEnabled(ready);
+                set(panel,ready?t("Відкрити пульт заїзду","Open race panel"):
+                    s.mobile!=null&&s.mobile.failed?t("Помилка пульта · перезапусти сервер","Panel error · restart server"):
+                    t("Підготовка пульта…","Preparing panel…"));
             }
             power.setEnabled(running||license.allowed());power.setAlpha(power.isEnabled()?1f:.5f);
             Telemetry.Frame f=running?s.frame:null;

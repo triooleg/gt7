@@ -9,4 +9,7 @@ https://www.openslr.org/141/
 https://creativecommons.org/licenses/by/4.0/
 https://huggingface.co/rhasspy/piper-voices
 
-Bouncy Castle license follows.
+Additional synthesized phrases use ru_RU-dmitri-medium and ru_RU-irina-medium.
+See https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU
+The APK also includes node-LICENSE.txt, libcxx-LICENSE.txt, bc-LICENSE.txt
+and dependency notices in bot.zip and engine.zip.

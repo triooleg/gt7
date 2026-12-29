@@ -10,6 +10,12 @@ import java.util.concurrent.*;
 
 public final class RaceService extends Service implements Telemetry.Listener {
     static volatile RaceService live;
+    static volatile boolean panelVisible;
+    volatile MobileHost mobile;
+    static String newPin(){
+        RaceService s=live;
+        return s==null||s.mobile==null?"":s.mobile.pair();
+    }
     volatile Telemetry.Frame frame;
     volatile String status="searching", address="", coachState="learning", cue="";
     volatile long cueTime;
@@ -58,7 +64,7 @@ public final class RaceService extends Service implements Telemetry.Listener {
         coach=new Coach(getFilesDir(),(key,value)->{
             long stamp=SystemClock.elapsedRealtime();
             ui.post(()->{
-                if(closed||frame==null||!frame.driving||frame.paused||SystemClock.elapsedRealtime()-stamp>180)return;
+                if(closed||panelVisible||frame==null||!frame.driving||frame.paused||SystemClock.elapsedRealtime()-stamp>180)return;
                 cue=key;cueTime=stamp;
                 voice.cue(key,value);
             });
@@ -66,6 +72,8 @@ public final class RaceService extends Service implements Telemetry.Listener {
         coach.setLead(prefs.getInt("lead",550));
         receiver=new Telemetry(this);
         live=this;
+        mobile=new MobileHost(this,license,en);
+        mobile.start();
         jobs.execute(()->receiver.run(prefs.getString("ip",""),broadcast()));
         jobs.scheduleWithFixedDelay(()->{
             license.check(null);
@@ -96,6 +104,7 @@ public final class RaceService extends Service implements Telemetry.Listener {
     public void onFrame(Telemetry.Frame f){
         if(closed)return;
         frame=f;
+        if(mobile!=null)mobile.offer(f);
         boolean moving=f.driving&&!f.paused;
         if(!moving&&driving)ui.post(()->{if(!closed){voice.silence();cue="";}});
         driving=moving;
@@ -107,6 +116,7 @@ public final class RaceService extends Service implements Telemetry.Listener {
     public void onDestroy(){
         closed=true;if(live==this)live=null;
         if(receiver!=null)receiver.close();
+        if(mobile!=null)mobile.close();
         jobs.shutdownNow();ui.removeCallbacksAndMessages(null);
         if(voice!=null)voice.close();
         if(multicast!=null&&multicast.isHeld())multicast.release();

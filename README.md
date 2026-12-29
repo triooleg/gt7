@@ -2,7 +2,7 @@
 
 # Apex Radio · Голосовий тренер для Gran Turismo 7
 
-[Android · автономний тренер (бета)](android/README.md)
+[Android · пульт, сервер і Discord (бета)](android/README.md)
 
 **[Завантажити для Windows x64](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe)** · [Інструкція зі скриншотами](docs/uk/Windows-Native.md) · [Linux](docs/uk/Linux.md) · [English](README.en.md) · [По-русски](README.ru.md)
 

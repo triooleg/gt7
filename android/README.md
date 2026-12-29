@@ -1,6 +1,6 @@
-# Apex Radio для Android · 2.10.0 beta
+# Apex Radio для Android · 2.11.0 beta
 
-[Завантажити APK](https://github.com/triooleg/gt7/releases/download/v2.10.0/ApexRadio.apk) · [English](#english)
+[Завантажити APK](https://github.com/triooleg/gt7/releases/download/v2.11.0/ApexRadio.apk) · [English](#english)
 
 Телефон сам приймає телеметрію GT7 з PS5, зберігає еталони, розраховує підказки й відтворює їх через свій аудіовихід. Потрібен Android 8 або новіший. Тестування на емуляторі виконано на Android 11.
 
@@ -15,32 +15,41 @@
 
 Пробний період триває 30 діб від встановлення. Для активації введи окремий код ліцензії внизу екрана. Прив’язаний до Windows код не переноситься. Перед видаленням пам’ятай, що профіль та еталони зберігаються лише на телефоні.
 
-### Межі бета-версії
+## Пульт і Discord
 
-Це автономний тренер з локальним звуком. Тут немає трансляції у Discord на PS5, віддаленого вебпульта, споттера, стратегії піт-стопів, запису MP3 та синхронізації з ПК. Для цих можливостей залишайся на Windows або Linux. Автоматичне призначення з адмінки діє лише для Windows. Реальне підключення Android до консолі ще потребує перевірки.
+**На телефоні** натисни «Запустити сервер», потім «Відкрити пульт заїзду». Власний сервер підключається автоматично. У меню є налаштування звуку, тренера та заїзду, стратегії, історія кіл і запис радіо. Залиш пульт на екрані. Під час блокування працює спрощений фоновий тренер зі своїми еталонами. Пульт веде окрему історію.
+
+**З ПК** залиш сервер на Windows або Linux увімкненим, зупини локальний сервер телефона. Натисни «Пульт ПК / Linux», введи адресу з вікна сервера і код прив’язки. Використовуй довірену домашню мережу. Для HTTPS потрібен довірений сертифікат. Дані й бот залишаться на ПК.
+
+**Discord на телефоні** потребує ARM, сучасного Android System WebView та власного бота. Не запускай дві копії одного бота. Зупини локальний сервер, відкрий «Discord · PS5», перевір аудіомодуль офлайн. Введи токен бота й ID голосового каналу, збережи. Приєднайся до каналу на PS5 з облікового запису власника бота. Запусти сервер, відкрий пульт, у налаштуваннях звуку підключи Discord та перевір голос до старту. Токен зберігається зашифрованим. Не надсилай його в чат.
+
+У разі втрати Discord звук повертається на телефон. Блокування екрана або згортання пульта зупиняє трансляцію. Запис MP3 вимкнено за замовчуванням. Увімкни його перед заїздом, після фінішу відкрий історію. Запис містить голос помічника без звуку гри. Складні фрази потребують офлайн-синтезу Android. Тембр може відрізнятися від коротких команд.
 
 ## English
 
-[Download Android beta](https://github.com/triooleg/gt7/releases/download/v2.10.0/ApexRadio.apk). Install on Android 8+, stop the other receiver and use the same network as your PS5. Choose EN at the top for English controls and select the voice language separately. Leave IP blank for automatic discovery, or enter the local PS5 IPv4 address. Start the server, allow notifications, test sound before driving, cross the start line and complete a full uninterrupted lap. Increase cue lead if your headphones introduce latency. Stop from the app or notification after driving.
+[Download Android beta](https://github.com/triooleg/gt7/releases/download/v2.11.0/ApexRadio.apk). Install on Android 8+, stop the other receiver and use the same network as your PS5. Choose EN at the top for English controls and select the voice language separately. Leave IP blank for automatic discovery, or enter the local PS5 IPv4 address. Start the server, allow notifications, test sound before driving, cross the start line and complete a full uninterrupted lap. Increase cue lead if your headphones introduce latency. Stop from the app or notification after driving.
 
-Local audio only. Pedal clips are included. Lap times require offline Android speech. The app uses a separate 30-day trial and manual license. This beta does not include Discord streaming, remote web controls, spotter, strategy, recording or desktop sync. Tested with simulated UDP and recorded data, pending physical phone and PS5 validation.
+Open the race panel for local coaching or leave the desktop server running and use **PC / Linux remote** with its URL and pairing code. For local Discord on ARM, stop other copies of the bot, run the offline test under **Discord · PS5** with the server stopped, save your bot token and voice channel ID, join the channel as the owner on PS5, then start the server and enable Discord in the panel. Keep the panel visible for Discord and MP3 recording. In the background only the simpler local coach remains. Dynamic speech uses Android offline voices. History is local to the selected server. The 30-day trial and manual licence are separate from Windows.
 
 ## Сборка и проверка
 
-Сборка на Windows использует JDK 17, Android SDK Platform 35 и Build Tools 35.0.0. В runtime/android разместите распакованные каталоги jdk, platform и build соответственно. В корне runtime/android нужен bc.jar из org.bouncycastle:bcprov-jdk18on:1.80, SHA-256 проверяется при сборке. Для коротких реплик используйте Python проекта с Piper и MODEL, указывающей на локальные модели Лады, Дениса и Алекса. См. [подготовку окружения](../docs/Windows-QA.md) и [атрибуцию](NOTICE.txt).
+Windows x64, Git, Python 3.11, Node с npm. Подготовьте окружение [Windows](../docs/Windows-QA.md) в runtime/native/py и переменную MODEL со всеми моделями. В runtime/android нужны jdk (17), gradle-8.11.1, android-ndk-r27c, Android SDK с platforms/android-35 и build-tools/35.0.0. Сборка использует исходники из Git, включая рабочие правки. Зависимости бота берутся из discord-bot/package-lock.json. См. [атрибуцию](NOTICE.txt).
 
 ~~~powershell
 runtime/native/py/python.exe -B -X utf8 android/prompts.py
-python android/build.py
+runtime/native/py/python.exe -B -X utf8 android/app/src/main/python/mobile_voice.py
+python -B android/build.py
+node --test android/discord/test.cjs
+.venv/Scripts/python.exe -B -X utf8 android/tests/test_mobile_engine.py
 ~~~
 
-APK сохраняется в runtime/android/out. При первой сборке создаётся локальный ключ в домашнем каталоге пользователя в .apex-radio-signing. Храните его отдельно от репозитория и сохраните защищённую резервную копию для будущих обновлений. Сторонняя сборка с другим ключом не обновит установленный официальный APK.
+APK сохраняется в runtime/android. При первой сборке создаётся локальный ключ в домашнем каталоге пользователя в .apex-radio-signing. Храните его отдельно от репозитория и сохраните защищённую резервную копию для будущих обновлений. Сторонняя сборка с другим ключом не обновит установленный официальный APK.
 
 Для тестов с JDK 17 после сборки используйте свободный порт UDP 33740 на loopback.
 
 ~~~powershell
-$cp = 'runtime/android/out/classes;runtime/android/bc.jar;runtime/android/fixture'
-javac --release 8 -encoding UTF-8 -cp $cp -d runtime/android/fixture android/tests/TelemetryTest.java android/tests/CoachTest.java
+$cp = 'runtime/android/jvm;runtime/android/bc.jar'
+javac --release 8 -encoding UTF-8 -cp $cp -d runtime/android/jvm android/app/src/main/java/com/apexradio/gt7/Telemetry.java android/app/src/main/java/com/apexradio/gt7/Coach.java android/tests/TelemetryTest.java android/tests/CoachTest.java
 java -cp $cp com.apexradio.gt7.TelemetryTest
 java -cp $cp com.apexradio.gt7.CoachTest
 ~~~
