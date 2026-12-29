@@ -1,8 +1,12 @@
 const vm=require('vm'),assert=require('assert'),fs=require('fs');
 const el=()=>({dataset:{},style:{setProperty(){}},children:[],classList:{toggle(){}},appendChild(e){this.children.push(e);return e},set innerHTML(s){this.children=Array.from({length:4},()=>el())},setAttribute(k,v){this[k]=v},showModal(){this.open=true},close(){this.open=false},querySelector(){return el()},attachShadow(){return root}});
 let ids={},root=el();root.querySelectorAll=()=>[...src.matchAll(/id="([\w-]+)"/g)].map(m=>ids[m[1]]=Object.assign(el(),{id:m[1]}));
-const src=['race-model','race-context','race'].map(k=>fs.readFileSync('web/'+k+'.js','utf8')).join('\n');const ctx={document:{createElement:el,body:{append(){}}},performance,setTimeout,clearTimeout,setInterval(){}};vm.createContext(ctx);vm.runInContext(src,ctx);
+const src=['race-model','race-context','finish-distance','race'].map(k=>fs.readFileSync('web/'+k+'.js','utf8')).join('\n');const ctx={window:{},document:{createElement:el,body:{append(){}}},performance,setTimeout,clearTimeout,setInterval(){}};vm.createContext(ctx);vm.runInContext(src,ctx);
 const ui=ctx.createRaceUI(false);ui.host.hidden=false;let f={tyres:[82,85,79,81],speed:180,t:1,lid:'a',sid:'a'};let m={f,state:'running',age:0,source:'live'};
+ui.frame({...m,f:{...f,lap:4,total:8}});assert.equal(ids.lapsToFinish.textContent,'5');
+ui.frame({...m,f:{...f,lap:4},fraction:0,finishPlan:{seconds:480,pace:96}});assert.equal(ids.lapsToFinish.textContent,'≈5 · 8′');
+ui.frame({...m,f:{...f,lap:4},finishPlan:{seconds:480}});assert.equal(ids.lapsToFinish.textContent,'8′');
+ui.frame({...m,f:{...f,lap:4}});assert.equal(ids.lapsToFinish.textContent,'—');
 ui.frame(m);let c=ids.wheelGrid.children.slice(-4);assert.deepEqual(c.map(e=>e.children[1].textContent),['82.0 °C','85.0 °C','79.0 °C','81.0 °C']);assert(c.every(e=>e.children[5].textContent==='✓ Прогрета'));assert.equal(c[0].children[2].textContent,'—');ids.wheels.onclick();assert(ids.detail.open);
 f.wheelKmh=[175,180,185,181];ui.frame(m);assert.equal(c[2].children[3].textContent,'Δ +5 км/ч');assert.equal(c[0].children[3].textContent,'Δ -5 км/ч');ui.frame({state:'offline'});assert.equal(c[0].children[5].textContent,'— Нет данных');assert.equal(c[2].children[2].textContent,'—');ids.back.onclick();assert(!ids.detail.open);
 assert.equal(ctx.trackTitle({name:'SUGO · Prius'}),'SUGO');assert.equal(ctx.trackTitle({trackName:'Spa'}),'Spa');console.log('wheel mapping, missing channels, deltas, loss of data, modal, track name PASS');

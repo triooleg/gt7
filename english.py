@@ -3,6 +3,8 @@ import re
 
 
 _LINES = {
+    "Последний круг": "Final lap",
+    "Топлива до финиша хватит": "Enough fuel to finish",
     "По прогнозу экономить быстрее": "Saving fuel should be faster",
     "По прогнозу остановка быстрее": "Pitting should be faster",
     "Предварительно": "Early estimate",
@@ -158,7 +160,8 @@ _LINES.update({
     "План без остановок": "No stop strategy", "Выбран вариант пилота": "Driver strategy selected",
     "Преимущество по времени не подтверждено": "Time advantage not confirmed",
     "У плана минимальное расчётное время в своём сценарии": "Fastest predicted strategy for this scenario",
-    "Пока нет чистого круга": "No clean lap yet", "Топлива или кругов на баке": "Fuel level or laps remaining",
+    "Пока нет чистого круга": "No clean lap yet", "Топлива или кругов до финиша": "Fuel level or laps to the finish",
+    "Топлива или кругов на баке": "Fuel level or laps of fuel",
     "Нет подтверждённых данных": "No confirmed data", "Уточни вопрос": "Please repeat the question",
 })
 _PREFIX.update({"Поворот": "Turn", "Дальше Поворот": "Next turn", "Заданий пройдено": "Tasks completed",
@@ -180,6 +183,10 @@ def units(n, noun):
 def sentence(s):
     if s in _LINES:
         return _LINES[s]
+    if m := re.fullmatch(r"До финиша (примерно )?(\d+) круг(?:а|ов)?", s):
+        return ("About " if m[1] else "") + units(m[2], "lap") + " to go"
+    if m := re.fullmatch(r"До конца гонки около (\d+) минуты?", s):
+        return "About " + units(m[1], "minute") + " remaining"
     if re.fullmatch(r"\d+, (?:ноль ){0,2}\d+", s):
         whole, fraction = s.split(", ")
         return whole + " point " + " ".join(fraction.replace("ноль ", "0"))

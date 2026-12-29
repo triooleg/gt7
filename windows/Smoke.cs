@@ -127,6 +127,8 @@ class Smoke {
         foreach(var field in new[]{"show","close"})
             app.GetField(field,BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,
                 new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset));
+        Directory.CreateDirectory(args[1]);
+        File.WriteAllText(Path.Combine(args[1],"ui-language"),"uk");
         window=(Form)Activator.CreateInstance(app,BindingFlags.Instance|BindingFlags.NonPublic,null,new object[]{true},null);
         var timeout=DateTime.Now.AddMinutes(5);
         var timer=new Timer{Interval=500};

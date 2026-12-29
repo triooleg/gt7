@@ -166,10 +166,21 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
 #raceVoice[aria-pressed=true]{color:var(--green)}
 .names{min-width:0;line-height:1.05}.names b,#vehicle{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#vehicle{color:#b6c8da;font-size:.83em}#vehicle:empty,#restoreSound:not([hidden])+.names{display:none}
 #tools button{width:100%;margin:.5em 0}
+/* Keep distance separate from fuel range in both layouts. */
+main header>.row#lapGroup{display:grid;grid-template-columns:auto auto;gap:2px 4px;align-items:center;line-height:1.08;white-space:nowrap;justify-items:center}
+#lapGroup #place31:empty{display:none}
+#lapGroup #place31:not([hidden]):not(:empty)~small{display:none}
+#lapGroup #lap{grid-column:2;grid-row:1}
+#lapGroup #finishLine{grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:4px;color:var(--green);font-size:11px;letter-spacing:0}
+#finishLine svg{width:12px;height:12px;fill:currentColor}
+#finishLine span{color:var(--mut)}
+#finishLine[data-time=yes] span,#finishLine[data-time=no] svg{display:none}
+@media(max-width:430px){#lapGroup #finishLine{font-size:10px}}
 </style>
 <main>
 <header><div class="row logo"><img src="/icon-192.png?v=1.44.0" width="38" height="38" alt=""><div>APEX <em>RADIO</em></div></div>
-<div class="title"><button id="quickCoach" hidden aria-pressed="false" aria-label="Включить тренера">▶ Тренер</button><button id="restoreSound" hidden>Вернуть звук</button><div class="names"><b id="name"></b><div id="vehicle"></div></div></div><span class="chip" id="link"></span><div class="row"><b hidden id="place31"></b><small>Круг</small><b id="lap" style="font-size:1.3em"></b></div>
+<div class="title"><button id="quickCoach" hidden aria-pressed="false" aria-label="Включить тренера">▶ Тренер</button><button id="restoreSound" hidden>Вернуть звук</button><div class="names"><b id="name"></b><div id="vehicle"></div></div></div><span class="chip" id="link"></span><div class="row" id="lapGroup"><b hidden id="place31"></b><small>Круг</small><b id="lap" style="font-size:1.3em"></b>
+<div id="finishLine" data-time="no" title="До финиша"><svg viewBox="0 0 16 16" aria-label="До финиша"><path d="M1 1h1v14H1zM3 1h3v3H3zm6 0h3v3H9zM6 4h3v3H6zm6 0h3v3h-3zM3 7h3v3H3zm6 0h3v3H9z"/></svg><span>До финиша</span><b id="lapsToFinish">—</b></div></div>
 <button id="toggle" aria-label="Пауза"></button>
 <button id="raceVoice" hidden aria-label="Включить голос" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3Z"/><path id="waves" d="M17 9L23 15M23 9L17 15"/></svg></button>
 <button id="full" aria-label="Полный экран"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
@@ -605,6 +616,10 @@ header #quickCoach[aria-pressed=true]{background:#21381d;color:var(--green);bord
  put('name',coachOn?'Тренер · '+(title||'ищу трассу'):title||coachMessage||'Гоночный инженер');
  q('name').title=q('name').textContent;
  put('lap',f.finished?'Финиш':f.lap>0?f.lap+(f.total?' / '+f.total:''):'—');
+ const left=ok&&typeof FinishDistance!=='undefined'?FinishDistance.format(m):'—';
+ put('lapsToFinish',left);
+ const timeFlag=left.includes('′')?'yes':'no';
+ if(q('finishLine').dataset.time!==timeFlag)q('finishLine').dataset.time=timeFlag;
  put('now',fmt(f.t*1000));put('last',fmt(f.last));put('refLabel',pt?'Эталон':'Лучший');put('ref',fmt(pt?profile.times?.[0]?.[1]:f.best));
  put('km',num(f.speed)&&f.speed<999.5?Math.round(f.speed):'—');put('gear',f.gear??'—');put('rev',f.rpm??'—');
  bars.forEach((el,i)=>el.style.background=i<28*f.rpm/max?'#bdff43':'#344048');

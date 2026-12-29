@@ -198,10 +198,11 @@ function fixture(extra={},response=()=>result(plan(5))){
     const h=fixture({unit:'%',duration:2400,remaining:2100,laps:null,capacity:100});
     h.tick(0,{capacity:40,fuel:30});
     assert.equal(h.requests.at(-1).live.fuel,75);
-    h.tick(1,{}, {state:'pause'});
+    assert.equal(h.tick(1,{}, {state:'pause'}).finishPlan.seconds,2100);
     h.tick(5);
     h.tick(10);
     assert.equal(h.requests.at(-1).live.remaining,2095);
+    assert.equal(h.tick(11,{capacity:0}).finishPlan.seconds,2094);
   }
   {
     const h=fixture({},()=>({...result(),no_stop_allowed:true,achieved:true,save:.3}));

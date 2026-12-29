@@ -20,6 +20,11 @@ public final class RaceService extends Service implements Telemetry.Listener {
     }
     volatile long frames;
     volatile Telemetry.Frame frame;
+    private volatile Telemetry.Frame spokenFinish;
+    boolean nativeFinish(Telemetry.Frame f){
+        Telemetry.Frame spoken=spokenFinish;
+        return spoken!=null && spoken.lap==f.lap && spoken.carId==f.carId && spoken.totalLaps==f.totalLaps;
+    }
     volatile String status="searching", address="", coachState="learning", cue="";
     volatile long cueTime;
     volatile boolean closed;
@@ -48,7 +53,7 @@ public final class RaceService extends Service implements Telemetry.Listener {
         if(intent==null||"stop".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
         if(live==this)return START_NOT_STICKY;
         SharedPreferences prefs=getSharedPreferences("radio",0);
-        en=prefs.getBoolean("en",false);
+        en=prefs.getBoolean("en",!"ru".equals(java.util.Locale.getDefault().getLanguage()));
         NotificationManager manager=getSystemService(NotificationManager.class);
         manager.createNotificationChannel(new NotificationChannel(CHANNEL,"GT7",NotificationManager.IMPORTANCE_LOW));
         startForeground(7,notification(MainActivity.status(status,en)));
@@ -66,8 +71,16 @@ public final class RaceService extends Service implements Telemetry.Listener {
         voice=new Voice(this,prefs.getString("lang","uk"));
         coach=new Coach(getFilesDir(),(key,value)->{
             long stamp=SystemClock.elapsedRealtime();
+            Telemetry.Frame source=frame;
             ui.post(()->{
-                if(closed||panel.active()||frame==null||!frame.driving||frame.paused||SystemClock.elapsedRealtime()-stamp>180)return;
+                Telemetry.Frame current=frame;
+                if(closed||panel.active()||current==null||!current.driving||current.paused||SystemClock.elapsedRealtime()-stamp>180)return;
+                if("finish".equals(key)){
+                    if(source!=null && source.carId==current.carId && source.lap==current.lap &&
+                            Coach.remaining(current)==value && current.brake<=.02f && current.throttle>=.92f &&
+                            voice.cue(key,value))spokenFinish=current;
+                    return;
+                }
                 cue=key;cueTime=stamp;
                 voice.cue(key,value);
             });
@@ -107,6 +120,7 @@ public final class RaceService extends Service implements Telemetry.Listener {
     public void onFrame(Telemetry.Frame f){
         if(closed)return;
         frames++;frame=f;
+        if(!nativeFinish(f)||(!f.paused&&!f.driving))spokenFinish=null;
         if(mobile!=null)mobile.offer(f);
         boolean moving=f.driving&&!f.paused;
         if(!moving&&driving)ui.post(()->{if(!closed){voice.silence();cue="";}});

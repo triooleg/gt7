@@ -77,9 +77,10 @@ public final class MobileHost {
         for(float f:array)res.put(Float.isFinite(f)?(Object)f:JSONObject.NULL);
         return res;
     }
-    private static String payload(Telemetry.Frame f)throws JSONException{
+    private String payload(Telemetry.Frame f)throws JSONException{
         return new JSONObject().put("seq",Integer.toUnsignedLong(f.seq)).put("car",f.carId).put("flags",f.flags)
             .put("lap",f.lap).put("total",f.totalLaps).put("speed",f.speedKmh).put("rpm",f.rpm)
+            .put("nativeFinish",service.nativeFinish(f)?Boolean.TRUE:null)
             .put("gear",f.gear==0?"R":f.gear==15?"N":Integer.toString(f.gear))
             .put("gas",100*f.throttle).put("brake",100*f.brake).put("fuel",f.fuel).put("capacity",f.capacity)
             .put("pos",new JSONArray().put(f.x).put(f.y).put(f.z)).put("gridPosition",f.grid).put("totalCars",f.totalCars)

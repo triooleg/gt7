@@ -14,9 +14,14 @@ internal static class UiLanguage
 
     public static bool Read(string home)
     {
-        try { return File.ReadAllText(Path.Combine(home, FileName)).Trim() == "en"; }
-        catch (IOException) { return false; }
-        catch (UnauthorizedAccessException) { return false; }
+        bool fallback = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "ru";
+        try
+        {
+            string saved = File.ReadAllText(Path.Combine(home, FileName)).Trim();
+            return saved == "en" || (saved != "uk" && fallback);
+        }
+        catch (IOException) { return fallback; }
+        catch (UnauthorizedAccessException) { return fallback; }
     }
 
     public static void Save(string home, bool english)

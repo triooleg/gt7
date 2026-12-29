@@ -36,6 +36,49 @@ public class CoachTest {
             coach.accept(f,now=t);
         }
     }
+    void rectangle(Telemetry.Frame frame,int ms) {
+        frame.x=.03f*(ms<9600?ms:ms<10000?9600:ms<19600?19600-ms:0);
+        frame.z=.03f*(ms<9600?0:ms<10000?ms-9600:ms<19600?400:20000-ms);
+    }
+    void finishTest() {
+        restart();
+        Telemetry.Frame frame=new Telemetry.Frame();
+        frame.driving=true;frame.carId=77;frame.lap=1;
+        check(Coach.remaining(frame)==0);
+        frame.totalLaps=12;
+        check(Coach.remaining(frame)==12);
+        frame.lap=13;
+        check(Coach.remaining(frame)==0);
+        // A straight, then braking, then a return leg. The first measured
+        // lap creates the reference before the ten-to-go crossing.
+        for(int t=-200;t<240000;t+=20){
+            int ms=Math.floorMod(t,20000);
+            frame.lap=t<0?1:2+t/20000;
+            frame.lastLapMs=20000;
+            frame.speedKmh=108;
+            rectangle(frame,ms);
+            frame.brake=ms>=9600&&ms<10000?1:0;
+            frame.throttle=ms<9500||ms>=10300?1:0;
+            frame.driving=frame.lap<=frame.totalLaps;
+            coach.accept(frame,now=t);
+        }
+        List<String> summaries=new ArrayList<>();
+        for(String call:calls)if(call.startsWith("finish:"))summaries.add(call);
+        check(summaries.equals(Arrays.asList("finish:10@24500","finish:5@124500",
+                "finish:3@164500","finish:2@184500","finish:1@204500")));
+        check(calls.contains("brake:0@29100"));
+        restart();
+        coach.setLead(2000);
+        for(int t=-200;t<11000;t+=20){
+            int ms=Math.floorMod(t,20000);
+            frame.lap=t<0?1:2;frame.totalLaps=3;frame.driving=true;
+            rectangle(frame,ms);
+            frame.throttle=1;frame.brake=0;
+            coach.accept(frame,now=t);
+        }
+        check(calls.stream().noneMatch(c->c.startsWith("finish:")));
+        check(calls.stream().anyMatch(c->c.startsWith("brake:")));
+    }
     void tests() {
         run(3,0,-500,19980,-1);
         check(calls.equals(Arrays.asList("learn:0@0")));
@@ -68,7 +111,8 @@ public class CoachTest {
         coach.accept(null,4010);
         run(3,0,4020,11000,-1);
         check(calls.isEmpty());
-        System.out.println("Coach: pedal timing, persistence, car and track isolation, pause and dropout OK");
+        finishTest();
+        System.out.println("Coach: pedal timing, persistence, car and track isolation, pause, dropout and finish distance OK");
     }
     void replay() throws IOException {
         BufferedReader in=new BufferedReader(new InputStreamReader(System.in));

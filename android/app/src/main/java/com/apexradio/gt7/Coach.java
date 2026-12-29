@@ -19,6 +19,8 @@ public final class Coach {
     private long last, start;
     private float x, z;
     private boolean announced;
+    private boolean finishCalled;
+    private int nextFinishCheck;
     private List<Point> trace;
     private final List<Reference> candidates = new ArrayList<>();
 
@@ -119,6 +121,33 @@ public final class Coach {
             }
             return null;
         }
+
+        // Only use the basic (no panel) TTS on a verified straight. Check both
+        // speed and reference time, since the driver may be faster this lap.
+        boolean clearStraight(Telemetry.Frame f, int lead) {
+            if(f.speedKmh<80 || f.throttle<.92f || f.brake>.02f || index<10)return false;
+            Point p=points.get(index), prev=points.get(index-10);
+            float dx=p.x-prev.x,dz=p.z-prev.z,base=distance(dx,dz);
+            if(base<5)return false;
+            int horizon=lead+3900;
+            float required=horizon*f.speedKmh/3600f;
+            int from=index;
+            while(from>0 && p.ms-points.get(from).ms<1500)from--;
+            if(p.ms-points.get(from).ms<1500)return false;
+            for(int i=from;i<points.size();i++){
+                Point sample=points.get(i);
+                if(sample.brake>.02f || sample.gas<.90f)return false;
+                float sx=sample.x-p.x, sz=sample.z-p.z;
+                if(Math.abs(sx*dz-sz*dx)>base*4 || i>index && sx*dx+sz*dz<0)return false;
+                if(sample.s-position>=required && sample.ms-p.ms>=horizon)return true;
+            }
+            return false;
+        }
+    }
+
+    static int remaining(Telemetry.Frame f) {
+        if(f==null || (!f.driving&&!f.paused) || f.lap<1 || f.totalLaps<f.lap)return 0;
+        return f.totalLaps-f.lap+1;
     }
 
     private void clearLap() {
@@ -145,6 +174,8 @@ public final class Coach {
             clearLap();
             start=nowMs;
             trace=new ArrayList<>();
+            finishCalled=false;
+            nextFinishCheck=4500;
             load();
             if(!completed && candidates.isEmpty() && !announced) {
                 listener.onCue("learn",0);
@@ -160,8 +191,18 @@ public final class Coach {
         while(it.hasNext())if(!it.next().follow(x,z))it.remove();
         ready=candidates.size()==1 && candidates.get(0).position>=100;
         if(ready) {
-            String cue=candidates.get(0).cue(f,lead);
+            Reference ref=candidates.get(0);
+            String cue=ref.cue(f,lead);
             if(cue!=null)listener.onCue(cue,0);
+            else if(!finishCalled && ms>=nextFinishCheck){
+                nextFinishCheck=ms+250;
+                int left=remaining(f);
+                if((left==10 || left==5 || left==3 || left==2 || left==1)
+                        && ref.clearStraight(f,lead)){
+                    finishCalled=true;
+                    listener.onCue("finish",left);
+                }
+            }
         }
     }
 

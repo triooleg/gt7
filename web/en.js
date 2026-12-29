@@ -1356,6 +1356,7 @@ Discord · Роли переключаются сразу. Голоса меня
 Данные сервера недоступны.|Server data unavailable.
 Остаток|Remaining
 Запас кругов|Laps left
+Запас на баке|Fuel range
 Цель экономии|Fuel target
 Пит-окно|Pit window
 До уровня|Fill to
@@ -1457,7 +1458,7 @@ Discord · Роли переключаются сразу. Голоса меня
 Максимум на шинах {n} градусов.|Hottest tyre: {n} degrees.
 Больше всего потеряно в зоне {n}.|Biggest loss in zone {n}.
 Пока нет чистого круга.|No clean lap yet.
-Топлива или кругов на баке?|Fuel or laps of fuel?
+Топлива или кругов до финиша?|Fuel level or laps to the finish?
 Нет подтверждённых данных.|No confirmed data.
 Уточни вопрос.|Please clarify.
 Темп|Rate
@@ -1549,7 +1550,7 @@ Discord · Роли переключаются сразу. Голоса меня
 Выбран вариант пилота|Driver strategy selected
 Преимущество по времени не подтверждено|Time advantage not confirmed
 У плана минимальное расчётное время в своём сценарии|Fastest predicted strategy for this scenario
-Топлива или кругов на баке|Fuel level or laps remaining
+Топлива или кругов до финиша|Fuel level or laps to the finish
 Нет подтверждённых данных|No confirmed data
 Уточни вопрос|Please repeat the question
 Дальше Поворот|Next turn

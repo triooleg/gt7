@@ -41,7 +41,7 @@ const StrategyLive=(()=>{
     let cleanLap,paceState,profileSource,entryPlan;
     let revision=0,distance,serviceId,connection=0;
     let config,session,current,report,lastQuery,pending,version=0,choice;
-    let raceStart,pausedAt,elapsedPause,condition,line,lastFuel,lastTime,lastSeq;
+    let clockSession,raceStart,pausedAt,elapsedPause,condition,line,lastFuel,lastTime,lastSeq;
     let samples,services,initial,front,rear,passed,decision,critical,announced,failedAt;
     function invalidate(){
       version++;revision++;
@@ -50,7 +50,7 @@ const StrategyLive=(()=>{
     }
     function reset(){
       invalidate();connection++;
-      session=condition=line=lastFuel=lastTime=lastSeq=pausedAt=raceStart=failedAt=null;
+      clockSession=session=condition=line=lastFuel=lastTime=lastSeq=pausedAt=raceStart=failedAt=null;
       distance=serviceId=null;
       elapsedPause=0;
       samples=[];
@@ -268,14 +268,32 @@ const StrategyLive=(()=>{
       const fresh=live&&m.state==='running'&&!f.finished&&Math.max(age,m.age||0)<=180;
       current={m,age,surface,fresh};
       delete m.strategy;
+      delete m.finishPlan;
       delete m.refuelIntent;
       if(!config)return automaticFuel(m,f,fresh);
       automatic=null;
-      if(live&&session&&session!==f.sid){
+      if(live&&(session||clockSession)&&(session||clockSession)!==f.sid){
         reset();
         config=null;
         view.deactivate();
         return;
+      }
+      // Race distance remains useful even in events with fuel consumption off.
+      if(live&&(fresh||m.state==='pause')&&finite(f.mono)){
+        clockSession=f.sid;
+        if(config.laps)m.finishPlan={laps:config.laps};
+        if(config.duration){
+          const pace=estimate().pace||config.pace||(f.last>0?f.last/1000:null);
+          if(raceStart==null&&fresh&&(config.remaining!=null||f.lap===1||pace>0)){
+            raceStart=f.mono-(config.remaining==null?(f.lap-1)*pace+(f.t||0):0);
+          }
+          if(raceStart!=null){
+            if(!fresh&&pausedAt===null)pausedAt=lastTime??f.mono;
+            if(fresh&&pausedAt!=null){elapsedPause+=f.mono-pausedAt;pausedAt=null}
+            const seconds=Math.max(0,(config.remaining??config.duration)-((pausedAt??f.mono)-raceStart-elapsedPause));
+            m.finishPlan={seconds,pace,rule:config.rule};
+          }
+        }
       }
       if(!fresh){
         entryPlan=null;
@@ -296,7 +314,7 @@ const StrategyLive=(()=>{
       if(!session){
         invalidate();
         session=f.sid;
-        raceStart=f.mono-(config.remaining==null?(f.lap-1)*config.pace+(f.t||0):0);
+        if(!config.duration)raceStart=f.mono;
       }
       if(pausedAt!==null){elapsedPause+=f.mono-pausedAt;pausedAt=null}
       if(lastSeq!=null&&f.seq!=null&&((f.seq-lastSeq)>>>0)>=0x80000000){
@@ -357,7 +375,8 @@ const StrategyLive=(()=>{
         c.surface===surface&&surface==='dry'&&c.setId===m.stint.setId?c:null;
       const change=[condition,profilePace,profileRate,state.stops,state.used.join(','),state.changed,
         grip?.remaining,grip?.replace,grip?.paceLossMs].join(':');
-      const remaining=config.duration?Math.max(0,(config.remaining??config.duration)-(f.mono-raceStart-elapsedPause)):null;
+      const remaining=config.duration?m.finishPlan?.seconds??null:null;
+      if(config.duration&&raceStart!=null&&pace>0)m.finishPlan={seconds:remaining,pace,rule:config.rule};
       const liveData={...stats,...state,lap:f.lap,fraction,
         profilePace,profileRate,
         fuel:fraction===null&&!line.bad?line.fuel:fuel,capacity,front,rear,weather:surface,
@@ -440,7 +459,8 @@ const StrategyLive=(()=>{
         choice=null;
         if(config!==next){
           condition=lastFuel=line=null;
-          if(next.remaining!=null){raceStart=lastTime;elapsedPause=0}
+          raceStart=next.remaining!=null?lastTime:null;
+          elapsedPause=0;pausedAt=null;
         }
       }
       config=next;

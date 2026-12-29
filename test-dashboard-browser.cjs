@@ -110,6 +110,7 @@ async function run(engine){
        if(!inside(q(id),['km','gear'].includes(id)))issues.push(id);
       }
       if(q('km').textContent!=='182'||q('gear').textContent!=='5')issues.push('instruments');
+      if(q('lapsToFinish').textContent!=='5'||!inside(q('lapsToFinish'),true))issues.push('distance');
       const strip=q('gripStrip42'),tyres=q('wheels').closest('article').getBoundingClientRect();
       const bounds=strip.getBoundingClientRect(),uk=document.documentElement.lang==='uk';
       if(!inside(strip,true)||bounds.left<tyres.left||bounds.right>tyres.right||

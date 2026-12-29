@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict'),Q=require('./web/questions.js');
 const samples={
  fuel:['остаток топлива','залишок пального'],range:['на сколько кругов хватит','на скільки кіл вистачить'],
+ finish:['сколько осталось кругов','скільки кіл залишилось'],
  target:['цель экономии','ціль економії'],pit:['пит окно','піт вікно'],add:['долить ещё','долити ще'],
  to:['заправить до','заправити до'],why:['почему план б','чому план б'],position:['моя позиция','моя позиція'],
  last:['предыдущий круг','попереднє коло'],best:['лучший круг','найкраще коло'],delta:['дельта','різниця з еталоном'],
@@ -39,8 +40,16 @@ const independent=[
 for(const [k,ru,uk] of independent)for(const phrase of [ru,uk])assert.equal(Q.parse(phrase),k,phrase);
 const ask=Q.dialogue();
 ask('сколько осталось','a',0);
-assert.equal(ask('кругов','a',7999),'range');
+assert.equal(ask('кругов','a',7999),'finish');
 ask('сколько осталось','a',9000);
 assert.equal(ask('кругов','a',17001),null);
 ask('сколько осталось','a',18000);
 assert.equal(ask('кругов','b',18001),null);
+for(const q of ['сколько кругов осталось','Скільки залишилось кіл?','скільки ще кіл','сколько до финиша','How many laps to go?','Laps remaining'])assert.equal(Q.parse(q),'finish',q);
+for(const q of ['Сколько кругов осталось на баке?','Скільки кіл пального?','How many laps of fuel left?','How many laps can I drive?','Enough fuel to finish?'])assert.equal(Q.parse(q),'range',q);
+global.FinishDistance={read:m=>m.remaining};
+assert.deepEqual(Q.answer('finish',{remaining:{left:5}}),['finish',5]);
+assert.deepEqual(Q.answer('finish',{remaining:{timed:true,minutes:8,left:5}}),['estimate',5]);
+assert.deepEqual(Q.answer('finish',{remaining:{timed:true,minutes:8,left:null}}),['timeleft',8]);
+assert.deepEqual(Q.answer('finish',{fuelMetrics:{range:{value:6}}}),['missing']);
+delete global.FinishDistance;

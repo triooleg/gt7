@@ -6,11 +6,13 @@
 
 Почуйте «Гальмуй», «Газ» і «Повний газ» у навушниках або разом зі звуком гри на PS5. Тренер вивчає ваші кола для кожної пари автомобіля та траси. Інженер стежить за темпом і пальним, споттер повідомляє про підтверджені зміни позиції.
 
+**До фінішу** включає поточне коло. Для гонки на час задай тривалість у стратегії. Позначка ≈ означає прогноз за темпом. Інженер повідомляє про 10, 5, 3, 2 та останнє коло, коли на прямій є час для фрази. Запас пального розраховується окремо.
+
 ## Виберіть, де працюватиме сервер
 
 | Платформа | Завантажити | Як запустити |
 |---|---|---|
-| **Android 8+** · сервер і пульт на телефоні | **[APK 2.16.0 · бета](https://github.com/triooleg/gt7/releases/download/v2.16.0/ApexRadio.apk)** | [Налаштувати без ПК](android/README.md) |
+| **Android 8+** · сервер і пульт на телефоні | **[APK 2.18.0 · бета](https://github.com/triooleg/gt7/releases/download/v2.18.0/ApexRadio.apk)** | [Налаштувати без ПК](android/README.md) |
 | **Windows 10 / 11 x64** · без Docker і WSL | **[Стабільний EXE](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe)** | [Інструкція зі скриншотами](docs/uk/Windows-Native.md) |
 | **Linux** · Ubuntu 24.04 та Docker | **[ZIP із майстром встановлення](https://github.com/triooleg/gt7/archive/refs/heads/main.zip)** | [Встановлення](docs/uk/Linux.md) · [Керування сервером](linux-control/README.md) |
 
@@ -45,7 +47,7 @@
 
 На Windows 10 перевірено встановлення в окрему папку. Windows 11 ще потребує перевірки. Для Ubuntu всередині Windows доступний [альтернативний запуск через WSL 2 або віртуальну машину](docs/uk/Windows.md).
 
-[Перевірка EXE](docs/Windows-QA.md) · [Перевірка Ubuntu](docs/uk/Local-QA.md) · [Випуск Windows і SHA-256](https://github.com/triooleg/gt7/releases/latest) · [Випуск Android і SHA-256](https://github.com/triooleg/gt7/releases/tag/v2.16.0)
+[Перевірка EXE](docs/Windows-QA.md) · [Перевірка Ubuntu](docs/uk/Local-QA.md) · [Випуск Windows і SHA-256](https://github.com/triooleg/gt7/releases/latest) · [Випуск Android і SHA-256](https://github.com/triooleg/gt7/releases/tag/v2.18.0)
 
 ## Що показує панель
 

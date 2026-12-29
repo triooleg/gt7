@@ -1,5 +1,10 @@
 # Карта проекта Homecat 80
 
+## 2.18.0 · Дистанция до финиша
+
+- web/finish-distance.js объединяет лимит кругов из GT7, ручную дистанцию и часы web/strategy-live.js. Пульт и вопросы используют одну оценку. web/app.js проверяет свободное время и приоритет команд. На Android без панели резервный вариант в Coach.java работает по точной дистанции.
+- Проверки запускаются через Node.js — test-finish-distance.cjs, test-finish-radio.cjs, test-strategy-live.cjs, test-questions.cjs и test-dashboard-browser.cjs.
+
 ## 2.16.0 · Формат записи и остановка
 
 - storage.Store пишет блоки sample_codec в существующей очереди SQLite. samples.id, seq и lid сохраняются. Данные первого кадра содержат блок ARZ1, остальные кадры ссылаются на него через ARP1. Блок не пересекает границы круга или транзакции. Чтение проходит через Store.rows или sample_codec.samples.

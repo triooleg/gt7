@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const {setupPortrait}=require('./test-portrait.cjs');
 const {parse,dialogue}=require('./web/questions.js');
 const {gate}=require('./web/wake.js');
-for(const [q,key] of Object.entries({'How much fuel do I have':'fuel','How many laps left':'range','What is my position':'position',
+for(const [q,key] of Object.entries({'How much fuel do I have':'fuel','How many laps left':'finish','How many laps of fuel left':'range','What is my position':'position',
  'Last lap':'last','Best lap time':'best','Tyre temperature':'heat','Where am I losing time':'loss','What is my delta':'delta',
  'When should I pit':'pit','How much should I add':'add','Fill to what level':'to','Why this plan':'why','Fuel target':'target'}))
  assert.equal(parse(q),key,q);
@@ -12,7 +12,7 @@ assert.equal(parse('change fuel target'),null);
 const listen=gate(),ask=dialogue();
 assert.equal(listen.listen('engineer',false,0),null);
 assert.equal(ask(listen.listen('how much is left',false,40),'s',40),'clarify');
-assert.equal(ask('laps','s',80),'range');
+assert.equal(ask('laps','s',80),'finish');
 async function run(engine){
  const browser=await engine.launch();
  try{

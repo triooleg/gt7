@@ -49,8 +49,8 @@ const el = id => document.getElementById(id);
 const panel = document.querySelector('article');
 const modal = document.querySelector('dialog[aria-labelledby="confirm-heading"]');
 const passwordDialog = el('passwordDialog');
-let locale='uk';
-try { if (localStorage.getItem('apexLinuxLang')==='en') locale='en'; } catch {}
+let locale=document.documentElement.lang;
+try { const saved=localStorage.getItem('apexLinuxLang'); if (['uk','en'].includes(saved)) locale=saved; } catch {}
 const t = key => (Object.prototype.hasOwnProperty.call(words,key)?words[key]:words.failed)[locale==='en'?1:0];
 const set = (key,value) => { el(key).textContent=value; };
 const num = n => n.toLocaleString(locale,{maximumFractionDigits:1});

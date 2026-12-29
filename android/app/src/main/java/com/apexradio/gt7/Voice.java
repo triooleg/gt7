@@ -139,6 +139,15 @@ public final class Voice implements AutoCloseable {
             case "brake": return tr("Гальмуй", "Brake", "Тормози");
             case "gas": return tr("Газ", "Gas", "Газ");
             case "full": return tr("Повний газ", "Full throttle", "Полный газ");
+            case "finish":
+                switch(value){
+                    case 1:return tr("Останнє коло","Final lap","Последний круг");
+                    case 2:return tr("До фінішу два кола","Two laps to go","До финиша два круга");
+                    case 3:return tr("До фінішу три кола","Three laps to go","До финиша три круга");
+                    case 5:return tr("До фінішу п’ять кіл","Five laps to go","До финиша пять кругов");
+                    case 10:return tr("До фінішу десять кіл","Ten laps to go","До финиша десять кругов");
+                    default:return "";
+                }
             case "learn": return tr("Вивчаю трасу", "Learning the track", "Изучаю трассу");
             case "test": return tr("Тренер на зв’язку", "Coach online", "Тренер на связи");
             case "best":
@@ -164,13 +173,13 @@ public final class Voice implements AutoCloseable {
         }
     }
 
-    public void cue(String key, int value) {
-        if (closed || key == null) return;
+    public boolean cue(String key, int value) {
+        if (closed || key == null) return false;
         boolean pedal = "brake".equals(key) || "gas".equals(key) || "full".equals(key);
         long now = SystemClock.elapsedRealtime();
-        if (!pedal && (now < pedalUntil || speaking != null)) return;
+        if (!pedal && (now < pedalUntil || speaking != null)) return false;
         String phrase = text(key,value);
-        if (phrase.isEmpty()) return;
+        if (phrase.isEmpty()) return false;
         if (pedal) {
             silence();
             pedalUntil = now + 1100;
@@ -179,7 +188,7 @@ public final class Voice implements AutoCloseable {
             Integer sample = samples.get(key);
             if (sample != null && pool != null) {
                 stream = pool.play(sample,1f,1f,1,0,1f);
-                if (stream != 0) return;
+                if (stream != 0) return true;
             }
         }
         if ("ready".equals(status)) {
@@ -187,12 +196,13 @@ public final class Voice implements AutoCloseable {
             spokenKey = key;
             try {
                 if (tts.speak(phrase,pedal ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD,new Bundle(),speaking)
-                        == TextToSpeech.SUCCESS) return;
+                        == TextToSpeech.SUCCESS) return true;
             } catch (RuntimeException ignored) { }
             status = "tones";
             speaking = null;
         }
         beep(key);
+        return false;
     }
 
     public String state() {

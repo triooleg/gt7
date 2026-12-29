@@ -108,11 +108,13 @@ class MobileTests(unittest.IsolatedAsyncioTestCase):
         async with self.c.ws_connect(self.api+"live") as ws:
             self.assertEqual((await ws.receive_json())["state"],"waiting")
             for i in (1,2,2,1,4):
-                self.assertTrue(host.feed(frame(i)))
+                self.assertTrue(host.feed(frame(i, total=6, nativeFinish=True)))
             host.feed(frame(5,speed=-10))
             msg=await ws.receive_json()
             self.assertEqual(msg["state"],"running")
             self.assertEqual(msg["f"]["seq"],4)
+            self.assertIs(msg["f"]["nativeFinish"], True)
+            self.assertEqual(msg["f"]["total"] - msg["f"]["lap"] + 1, 5)
             self.assertEqual(msg["f"]["wheelKmh"],[None]*4)
             self.assertEqual(msg["f"]["gridPosition"],4)
             for k in ("invalid","duplicates","late","missing"):

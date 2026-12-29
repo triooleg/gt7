@@ -68,7 +68,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
         prefs=getSharedPreferences("radio",0);license=new License(this);
-        en=prefs.getBoolean("en",false);language=prefs.getString("lang","uk");
+        en=prefs.getBoolean("en",!"ru".equals(java.util.Locale.getDefault().getLanguage()));language=prefs.getString("lang","uk");
         ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(BG);
         LinearLayout shell=box(null,false);shell.setBackgroundColor(BG);
         shell.setOnApplyWindowInsetsListener((v,i)->{
@@ -244,8 +244,11 @@ public final class MainActivity extends Activity {
             stats.setVisibility(f==null?View.GONE:View.VISIBLE);
             if(f!=null){
                 String fuel=f.capacity>0?"  ·  "+t("Пальне ","Fuel ")+Math.round(100*f.fuel/f.capacity)+"%":"";
+                int left=Coach.remaining(f);
+                String finish=left==1?t("\nОстаннє коло","\nFinal lap"):
+                    left>1?t("\nКіл до фінішу: ","\nLaps to go: ")+left:"";
                 set(stats,t("Газ ","Throttle ")+Math.round(f.throttle*100)+"%  ·  "+t("Гальмо ","Brake ")+Math.round(f.brake*100)+"%"+fuel
-                    +"\n"+t("Останнє ","Last ")+time(f.lastLapMs)+"  ·  "+t("Найкраще ","Best ")+time(f.bestLapMs));
+                    +"\n"+t("Останнє ","Last ")+time(f.lastLapMs)+"  ·  "+t("Найкраще ","Best ")+time(f.bestLapMs)+finish);
             }
             String tip=t("Очікування заїзду","Waiting for a run");
             if(f!=null&&f.paused)tip=t("Пауза","Paused");

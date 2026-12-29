@@ -78,3 +78,12 @@ LINES.update(ecopre="Предварительно. Есть первый зам�
 
 LINES.update(paceeco="По прогнозу экономить быстрее.",
              pacepit="По прогнозу остановка быстрее.")
+
+# Render individual fragments on demand. Never bake every time/lap pair.
+LINES.update(finishsave="Экономь топливо.", finishok="Топлива до финиша хватит.")
+for n in range(1, 201):
+    laps = f"{n} " + plural(n, "круг.", "круга.", "кругов.")
+    LINES[f"finish{n}"] = "Последний круг." if n == 1 else "До финиша " + laps
+    LINES[f"estimate{n}"] = "До финиша примерно " + laps
+for n in range(1, 1441):
+    LINES[f"timeleft{n}"] = f"До конца гонки около {n} " + plural(n, "минуты.", "минут.", "минут.")

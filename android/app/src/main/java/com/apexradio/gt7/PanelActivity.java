@@ -70,7 +70,7 @@ public final class PanelActivity extends Activity {
 
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
-        en=getSharedPreferences("radio",0).getBoolean("en",false);
+        en=getSharedPreferences("radio",0).getBoolean("en",!"ru".equals(java.util.Locale.getDefault().getLanguage()));
         local=!getIntent().hasExtra("remote");
         if(local){
             RaceService service=RaceService.live;

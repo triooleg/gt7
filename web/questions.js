@@ -8,8 +8,9 @@ const PilotQuestions=(()=>{
   loss:/потер|втрат|проигр|програ|теря|втрача|слаб\S* (зон|повор)/,
   heat:/температур|нагрів|нагрел|градус|нагрі|перегр/,
   target:/эконом|економ|цел[ьи]|ціл[ьи]|ліміт|лимит|норм[ау] расход/,
-  range:/хватит|вистач|запас|круг\S* (остал|проед)|кіл (залиш|прої)|ск[оі]льк\S* (круг|кіл)|на ск[оі]льк/,
   pit:/(?:^| )п[иі]т|бокс|остановк|зупин|когда заправ|коли заправ/,
+  range:/хватит|вистач|запас|круг\S* проед|кіл прої|на ск[оі]льк|(?:круг\S*|кіл|кола) .*?(?:топлив|бензин|пальн|палив|бак)|(?:топлив|бензин|пальн|палив|бак).* (?:круг\S*|кіл|кола)/,
+  finish:/^(?!.*(?:топлив|бензин|пальн|палив|бак)).*до ф[иі]н[иі]ш|(?:круг\S*|кіл|кола) (?:еще |ще )?(?:остал|залиш|лишил)|ск[оі]льк\S* .*(?:круг|кіл|кола)/,
   position:/позиц|мест[ое]|місц|каким иду|яким їду|я котор|який я/,
   best:/лучш|найкращ|рекорд/,
   last:/прошл|предыдущ|последн|попередн|останн|мину[лв]/,
@@ -19,7 +20,7 @@ const PilotQuestions=(()=>{
  };
  const english={
   why:/\bwhy\b.*\b(?:plan|strategy|option)\b/,
-  to:/\b(?:fill|fuel|refuel|top up)\b.*\bto\b|\btarget (?:level|tank)\b/,
+  to:/\b(?:fill|fuel|refuel|top up)\b.*\bto\b(?! (?:go|finish|the finish))|\btarget (?:level|tank)\b/,
   pit:/\b(?:pit|pits|pitstop|stop|stopping)\b|\bwhen\b.*\brefuel\b/,
   add:/\b(?:add|refuel|top up|fill)\b/,
   loss:/\b(?:lose|losing|lost|mistake|weakest|loss)\b/,
@@ -28,7 +29,8 @@ const PilotQuestions=(()=>{
   delta:/\b(?:delta|gap|difference|behind|ahead|gain)\b/,
   position:/\b(?:position|place|rank|standing|running order)\b/,
   best:/\b(?:best|record|fastest)\b/,last:/\b(?:last|previous)\b/,
-  range:/\b(?:range|enough|laps left|how many laps|laps remaining|go on)\b/,
+  range:/\b(?:range|enough|go on|laps?\b.*\b(?:fuel|petrol|gas|tank)|(?:fuel|petrol|gas|tank)\b.*\blaps?|how many laps can (?:i|we) (?:do|drive|go))\b/,
+  finish:/\b(?:laps? (?:left|remaining|to go|until|to (?:the )?finish)|how many (?:more )?laps|how (?:long|far) (?:until|to) (?:the )?finish)\b/,
   fuel:/\b(?:fuel|petrol|gas|tank)\b/,
   clarify:/\bhow much (?:is )?(?:left|remaining)\b/
  };
@@ -50,6 +52,12 @@ const PilotQuestions=(()=>{
   const clean=['clean'];
   switch(k){
    case 'clarify':return [k];
+   case 'finish':{
+    const d=typeof FinishDistance==='undefined'?null:FinishDistance.read(m);
+    if(!d)return ['missing'];
+    if(Number.isInteger(d.left)&&d.left>0)return [d.timed?'estimate':'finish',d.left];
+    return d.timed&&d.minutes>0?['timeleft',d.minutes]:['missing'];
+   }
    case 'fuel':return withUnit(k,metrics?.level?.value,metrics?.level?.unit);
    case 'range':{
     const r=p?plan?.range:metrics?.range?.value;
@@ -74,7 +82,7 @@ const PilotQuestions=(()=>{
    let k=parse(text);
    if(sid===id&&until>t){
     until=0;
-    if(/круг|кіл|кола|laps?/i.test(text))return 'range';
+    if(/^(?:круг(?:ов|а|и)?|кіл|кола|laps?)[.?! ]*$/i.test(text.trim()))return 'finish';
     if(k==='clarify')return null;
    }
    sid=id;until=k==='clarify'?t+8000:0;
@@ -117,7 +125,7 @@ function pilotRecognizer(accept,end){
 
 function createPilotQuestions(){
  const root=$('askPanel'),labels={
-  fuel:['Остаток','Залишок'],range:['Запас кругов','Запас кіл'],target:['Цель экономии','Ціль економії'],
+  finish:['До финиша','До фінішу'],fuel:['Остаток','Залишок'],range:['Запас на баке','Запас на баку'],target:['Цель экономии','Ціль економії'],
   pit:['Пит-окно','Вікно піт-стопу'],add:['Долить','Долити'],to:['До уровня','До рівня'],
   why:['Почему этот план','Чому цей план'],position:['Позиция','Позиція'],last:['Прошлый круг','Минуле коло'],
   best:['Лучший круг','Найкраще коло'],delta:['Дельта','Дельта'],heat:['Температура шин','Температура шин'],
@@ -185,7 +193,16 @@ function createPilotQuestions(){
   const id=++revision,{f}=snapshot,plan=snapshot.strategy?.revision;
   const [key,n]=PilotQuestions.answer(k,snapshot);
   const reach=k==='fuel'&&key!=='missing'?PilotQuestions.answer('range',snapshot)[1]:undefined;
-  const text=phrase(PilotAnswers[key]).replace('{n}',document.documentElement.lang==='en'?String(n):String(n).replace('.',','));
+  const distance=['finish','estimate','timeleft'].includes(key);
+  const prefix=distance?phrase(labels.finish)+': '+(key==='estimate'?'≈':''):'';
+  const unit=()=>{
+   if(key==='timeleft')return phrase(['мин','хв']);
+   if(document.documentElement.lang==='en')return n===1?'lap':'laps';
+   const last=n%100>=11&&n%100<=14?0:n%10;
+   return last===1?phrase(['круг','коло']):last>=2&&last<=4?phrase(['круга','кола']):phrase(['кругов','кіл']);
+  };
+  const text=distance?prefix+n+' '+unit():
+    phrase(PilotAnswers[key]).replace('{n}',document.documentElement.lang==='en'?String(n):String(n).replace('.',','));
   $('answer').textContent=text+(reach==null?'':' '+phrase(PilotAnswers.range).replace('{n}',String(reach)));
   if(!enabled)return;
   const signature=JSON.stringify([key,n]);
@@ -195,8 +212,9 @@ function createPilotQuestions(){
   const deadline=pending?.until??performance.now()+12000;
   pending={k,valid,until:deadline,id,f,plan,retry:performance.now()+1000};
   const url=api+'audio/answer'+voiceQuery()+'&'+new URLSearchParams({sid:f.sid,code:key,n:n??0,...(reach==null?{}:{reach})});
-  enqueueAdvice('ask'+id,'question',text,f,valid,deadline-performance.now(),null,
-    {load:()=>audioBuffer(url,6000),started:()=>{if(pending?.id===id)pending=null}});
+  if(distance&&n>(key==='timeleft'?1440:200)){pending=null;return}
+  enqueueAdvice(distance?key+n:'ask'+id,'question',text,f,valid,deadline-performance.now(),null,
+    {load:distance?undefined:()=>audioBuffer(url,6000),started:()=>{if(pending?.id===id)pending=null}});
  }
  function frame(m,age){
   if(!active()||m.source!=='live'||m.state!=='running'||!m.f?.sid||m.f.finished){

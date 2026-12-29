@@ -7,6 +7,7 @@ import ipaddress
 import json
 import math
 import os
+import locale
 from pathlib import Path
 import re
 import secrets
@@ -315,6 +316,8 @@ class Handler(BaseHTTPRequestHandler):
             file = HERE/"web"/STATIC[self.path]
             try:
                 body = file.read_bytes()
+                if file.name == "index.html" and (locale.getlocale()[0] or "").split("_")[0] != "ru":
+                    body = body.replace(b'<html lang="uk">', b'<html lang="en">')
             except OSError:
                 return self.error(404)
             return self.reply(200, body, mime=TYPES[file.suffix])
