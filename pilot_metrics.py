@@ -126,3 +126,106 @@ def _traction(fs):
                 accel_ms=round(median(delays)) if delays else None,
                 exit_kmh=round(median(exits), 1) if exits else None,
                 trace=trace, car=fs[0].get("car"))
+
+
+def _splits(trace):
+    """Keep combinations intact by splitting only during sustained acceleration."""
+    marks = [0]
+    length = trace[-1][1]
+    spacing = max(250, length/12)
+    for i in range(4, len(trace)-5):
+        s = trace[i][1]
+        if s-trace[marks[-1]][1] < spacing or length-s < spacing*.65:
+            continue
+        if all(p[7] >= 90 and p[6] <= 3 for p in trace[i-4:i+5]):
+            marks.append(i)
+    return marks+[len(trace)-1]
+
+
+def _match(ref, lap, marks):
+    """Interpolate local XYZ crossings; never match the far side of a hairpin."""
+    trace = lap["trace"]
+    scale = trace[-1][1]/ref[-1][1]
+    if not .985 <= scale <= 1.025:
+        return None
+    cursor = 0
+    aligned = []
+    for i in sorted(set(marks) | set(range(0, len(ref), 12))):
+        p = ref[i]
+        target = p[1]*scale
+        while cursor < len(trace)-2 and trace[cursor+1][1] < target-40:
+            cursor += 1
+        j = cursor
+        nearest = None
+        while j+1 < len(trace) and trace[j][1] <= target+40:
+            a, b = trace[j], trace[j+1]
+            j += 1
+            dx, dy, dz = (b[k]-a[k] for k in (2,3,4))
+            norm = dx*dx+dy*dy+dz*dz
+            if not norm:
+                continue
+            u = ((p[2]-a[2])*dx+(p[3]-a[3])*dy+(p[4]-a[4])*dz)/norm
+            u = max(0., min(1., u))
+            err = dist(p[2:5], (a[2]+u*dx,a[3]+u*dy,a[4]+u*dz))
+            if nearest is None or err < nearest[0]:
+                nearest = (err, a[0]+u*(b[0]-a[0]), a[5]+u*(b[5]-a[5]), a[1]+u*(b[1]-a[1]))
+        if nearest is None or nearest[0] > 14:
+            return None
+        if i not in marks:
+            continue
+        err, frame, speed, s = nearest
+        if i in (0,len(ref)-1):
+            frame, s, _, _, _, speed, _, _ = trace[0 if not i else -1]
+        elif err > 8:
+            return None
+        if aligned and (frame <= aligned[-1][0] or s <= aligned[-1][2]):
+            return None
+        aligned.append((frame,speed,s))
+    return aligned
+
+
+def potential(laps):
+    """Observed compatible segments only. Caller groups car, course and conditions."""
+    rows = [r for r in laps if r.get("trace") and type(r.get("ms")) is int and
+            r["ms"] > 0 and abs((r["trace"][-1][0]+1)/60-r["ms"]/1000) <= .6]
+    if not rows:
+        return None
+    latest = rows[-1]
+    rows = [r for r in rows if r.get("car") == latest.get("car")]
+    best = min(rows, key=lambda r:r["ms"])
+    ref = best["trace"]
+    if ref[-1][1] < 100:
+        return None
+    marks = _splits(ref)
+    aligned = []
+    for r in rows:
+        match = ([(ref[i][0],ref[i][5],ref[i][1]) for i in marks]
+                 if r is best else _match(ref,r,marks))
+        if match is None:
+            if r is latest:
+                return None
+            continue
+        times = [round(frame*r["ms"]/r["trace"][-1][0]) for frame, _, _ in match]
+        aligned.append((r, match, times))
+    if len(aligned) < 2:
+        return None
+    segments = []
+    for n, (left,right) in enumerate(zip(marks,marks[1:]),1):
+        span = ref[right][1]-ref[left][1]
+        eligible = []
+        for r, match, times in aligned:
+            elapsed = times[n]-times[n-1]
+            if r is best:
+                baseline = elapsed
+            if r is latest:
+                current = elapsed
+                exit_speed = match[n][1]
+            if (r is best or (match[n][2]-match[n-1][2] >= .985*span and
+                    abs(match[n-1][1]-ref[left][5]) <= 6 and
+                    match[n][1] >= ref[right][5]-4)):
+                eligible.append(elapsed)
+        points = [[round(p[2],1),round(p[4],1)] for p in ref[left:right:max(1,(right-left)//40)]+[ref[right]]]
+        segments.append(dict(n=n,points=points,best_ms=min(eligible),loss_ms=current-baseline,
+                             exit_kmh=round(exit_speed,1),ref_exit_kmh=round(ref[right][5],1)))
+    ms = sum(x["best_ms"] for x in segments)
+    return dict(best_ms=best["ms"],potential_ms=ms,gain_ms=best["ms"]-ms,segments=segments)

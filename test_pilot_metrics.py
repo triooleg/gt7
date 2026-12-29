@@ -43,3 +43,28 @@ class Metrics(unittest.TestCase):
         for i, f in enumerate(a):
             f.update(pos=[i*.5,0,0], wheelKmh=[108,108,122,122])
         self.assertGreater(pm._traction(a)["slip_ms"], 3000)
+
+    def test_potential(self):
+        a = dict(pm.analyze(loop()),ms=20000,lid="a")
+        b = dict(a,ms=20100,lid="b")
+        self.assertIsNone(pm.potential([a]))
+        self.assertIsNone(pm.potential([a,dict(b,car=4)]))
+        trace = [list(p) for p in a["trace"]]
+        for p in trace:
+            p[0] -= min(p[0],1200-p[0])*.02
+        b["trace"] = trace
+        result = pm.potential([a,b])
+        self.assertEqual(sum(s["loss_ms"] for s in result["segments"]),100)
+        self.assertGreater(result["gain_ms"],0)
+        self.assertEqual(result["potential_ms"]+result["gain_ms"],20000)
+        for p in trace:
+            p[2] += 100
+        self.assertIsNone(pm.potential([a,b]))
+
+    def test_small_gap(self):
+        a = loop()
+        a[80]["t"] = a[79]["t"]
+        del a[30]
+        self.assertIsNotNone(pm.analyze(a))
+        del a[50:54]
+        self.assertIsNone(pm.analyze(a))
