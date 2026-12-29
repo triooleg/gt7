@@ -47,6 +47,23 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 200)
         return await response.json()
 
+    async def test_platforms(self):
+        for lang in ("uk", "en"):
+            page = await (await self.public.get("/?lang=" + lang)).text()
+            for anchor in ("android", "platforms"):
+                self.assertIn(f'id="{anchor}"', page)
+            self.assertIn("/releases/download/v2.13.0/ApexRadio.apk", page)
+            for platform in ("android", "windows", "linux"):
+                url = f"/media/platform-{platform}.webp"
+                self.assertIn(url, page)
+                response = await self.public.get(url)
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.content_type, "image/webp")
+                self.assertEqual((await response.read())[8:12], b"WEBP")
+            guide = await (await self.public.get("/discord?lang=" + lang)).text()
+            self.assertIn('id="android"', guide)
+        self.assertEqual((await self.public.get("/media/platform-unknown.webp")).status, 404)
+
     async def test_english_pages_and_saved_preference(self):
         for client, path, heading in (
                 (self.public, "/", "Eyes on track."),
@@ -266,7 +283,9 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await report())["online"], 1)
         self.assertNotIn(event["id"], str(result))
         self.assertNotIn(event["id"].encode(), (self.data / "traffic.sqlite3").read_bytes())
-        self.assertEqual(before, await (await self.public.get("/v1/stats")).json())
+        after = await (await self.public.get("/v1/stats")).json()
+        self.assertGreaterEqual(after.pop("now"), before.pop("now"))
+        self.assertEqual(before, after)
         await self.admin.post("/api/logout", json={}, headers=self.headers)
         self.assertEqual((await self.admin.get(path, headers=self.headers)).status, 401)
 

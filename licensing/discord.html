@@ -39,6 +39,13 @@ code{overflow-wrap:anywhere;color:#d6e2ff}footer{padding:18px 0 45px}footer a{di
 #locale:hover,#locale:focus-visible{background:#c2ff40;color:#10141a}
 @media(max-width:490px){header>div,.brand{gap:6px}header a{font-size:12px}.brand{font-size:15px}.brand img{width:27px;height:27px}}
 .trafficChoice{display:block;font:14px/1.55 Arial;color:#b7c6d7;max-width:850px;margin:14px auto 28px;cursor:pointer}.trafficChoice input{accent-color:#bffc39;width:17px;height:17px;vertical-align:middle}
+#android{background:#171f29;border:1px solid #364639;border-radius:18px;margin:24px 0;padding:clamp(16px,3vw,28px)}
+#android h3{color:#c2ff40}
+#android img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
+#android ol{margin-bottom:0}
+#android figcaption{margin:12px auto 0;max-width:380px}
+#android figcaption a{display:inline-block;padding:6px 2px}
+#server .pair>div{min-width:0;overflow-wrap:anywhere}
 </style></head><body>
 <header><div><a class="brand" href="/{{query}}"><img width="40" height="40" src="/icon-192.png" alt="">APEX <em>RADIO</em></a><a href="/{{query}}">{{discordHome}}</a><a id="locale" hreflang="{{switchLang}}" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchLabel}}" title="{{switchLabel}}">{{switchText}}</a></div></header>
 <main><div class="intro"><div class="hero">
@@ -47,7 +54,7 @@ code{overflow-wrap:anywhere;color:#d6e2ff}footer{padding:18px 0 45px}footer a{di
 <h1>{{discordHearYourCoach}}<br><em>{{discordInPs5VoiceChat}}</em></h1>
 <p>{{discordCreateADiscordBotFor}} <a href="#ps5">{{discordConnectingYourConsole}}</a>.</p>
 <div class="channel" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>{{discordRaceEngineer}}<span>Discord</span></div></div>
-<nav aria-label="{{discordSections}}"><a href="#voice">{{discord01Channel}}</a><a href="#bot">{{discord02Bot}}</a><a href="#install">{{discord03Permissions}}</a><a href="#server">04 Apex Radio</a><a href="#ps5">05 PS5</a><a href="#test">{{discord06Sound}}</a><a href="#help">{{discordHelp}}</a></nav></div>
+<nav aria-label="{{discordSections}}"><a href="#voice">{{discord01Channel}}</a><a href="#bot">{{discord02Bot}}</a><a href="#install">{{discord03Permissions}}</a><a href="#server">04 Apex Radio</a><a href="#android">Android</a><a href="#ps5">05 PS5</a><a href="#test">{{discord06Sound}}</a><a href="#help">{{discordHelp}}</a></nav></div>
 <aside><b>{{discordBeforeYouStart}}</b><br>{{discordUseOnePersonalDiscordAccount}} <a href="https://support.discord.com/hc/en-us/articles/4419534960919-Discord-and-PlayStation-Network-Connection-FAQ">{{discordPlaystationCompatibility}}</a></aside>
 <section id="voice" class="pair"><div><div class="step">01 / DISCORD</div><h2>{{discordCreateAVoiceChannel}}</h2>
 <ol><li>{{discordOpen}} <a href="https://discord.com/app">Discord</a>{{discordSelectYourServerOrClick}} <b>+ → Create My Own</b>{{discordGiveItANameSuch}}</li>
@@ -73,6 +80,10 @@ code{overflow-wrap:anywhere;color:#d6e2ff}footer{padding:18px 0 45px}footer a{di
 <section id="server"><div class="step">04 / APEX RADIO</div><h2>{{discordConnectYourBotToApex}}</h2>
 <p>{{discordFinishYourSessionAndExit}}</p>
 <aside><b>{{discordProtectTheTokenLikeA}}</b> {{discordOpen}} <b>Bot → Reset Token</b> {{discordInThePortalConfirmAnd}}</aside>
+<div id="android" class="pair"><div><h3>{{dcAndroid}}</h3><a href="#voice">{{dcAndroidPrerequisite}}</a>
+<ol><li>{{dcPrepare}}</li><li>{{dcSave}}</li><li>{{dcEnable}}</li></ol></div>
+<figure><img src="/media/platform-android.webp" alt="" loading="lazy" width="600" height="400">
+<figcaption>{{dcRemote}}<br><a href="/{{query}}#android">{{androidSteps}} ↗</a></figcaption></figure></div>
 <div class="pair"><div><h3>{{discordWindows10And11}}</h3>
 <ol><li>{{discordInstall}} <a href="/{{query}}#start">Apex Radio</a>{{discordYouNeedEdgeOrChrome}} <b>Discord</b>.</li>
 <li>{{discordEnterTheNumericVoiceChannel}} <code>Bot</code>{{discordNeitherTheClientSecretNor}}</li>
@@ -131,12 +142,13 @@ docker compose ps engineer</pre>
 <p><b>{{discordYouCanAlsoUseYour}}</b> {{discordJoinTheVoiceChannelIn}} <b>Join on PlayStation</b> {{discordAndChooseYourPs5}}</p></section>
 <section id="test" class="pair"><div><div class="step">{{discord06SoundCheck}}</div><h2>{{discordTestYourAudioBeforeThe}}</h2><ol>
 <li>{{discordOnTheApexRadioRemote}} <b>{{discordSoundDiscordPs5}}</b>{{discordChooseYourVoicesAndEnable}}</li>
-<li>{{discordClick}} <b>{{discordEnableDiscord}}</b> {{discordOr}} <b>{{discordApplySettings}}</b>{{discordCheckThatTheBotJoined}} <b>{{discordLive}}</b>.</li>
-<li>{{discordWithGt7InTheMenu}} <b>{{discordTestVoiceInDiscord}}</b>{{discordYouShouldHearAComplete}}</li>
+<li>{{discordClick}} <b>{{discordEnableDiscord}}</b>. {{dcWindowsApply}} {{dcVoiceLive}}</li>
+<li>{{discordWithGt7InTheMenu}} <b>{{discordTestVoiceInDiscord}}</b>. {{dcTestAndroid}} {{discordYouShouldHearAComplete}}</li>
 <li>{{discordLeaveTheServerRunningAnd}}</li></ol>
 <aside>{{discordSeeingDiscordInTheWindows}}</aside></div>
 <figure><img class="phone" src="/media/pair{{imageSuffix}}.png" width="245" alt="{{discordApexRadioRemoteWithDiscord}}"><figcaption>{{discordBeforeConnectingExpandTheFirst}}</figcaption></figure></section>
 <section id="help"><h2>{{discordTroubleshootAudio}}</h2>
+<details><summary>{{dcLocked}}</summary><p>{{dcKeepOpen}}</p></details>
 <details><summary>{{discordTheBotIsOnThe}}</summary><p>{{discordCheckTheChannelIdPermissions}}</p></details>
 <details><summary>{{discordTheRemoteShowsNoConnection}}</summary><p>{{discordCheckYourInternetConnectionConfirm}}</p></details>
 <details><summary>{{discordTheBotJoinedButI}}</summary><p>{{discordCheckTheBotVolumeAudio}}</p></details>

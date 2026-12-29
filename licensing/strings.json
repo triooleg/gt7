@@ -8,8 +8,8 @@
     "en": "Team"
   },
   "install": {
-    "uk": "Встановлення",
-    "en": "Setup"
+    "uk": "Сервери",
+    "en": "Servers"
   },
   "questions": {
     "uk": "Запитання",
@@ -44,8 +44,8 @@
     "en": "▷ &nbsp;Listen"
   },
   "trial": {
-    "uk": "30 днів безкоштовно &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp;",
-    "en": "Free for 30 days &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp;"
+    "uk": "30 днів безкоштовно &nbsp; · &nbsp; Android, Windows і Linux",
+    "en": "Free for 30 days &nbsp; · &nbsp; Android, Windows and Linux"
   },
   "sample": {
     "uk": "ТРЕНЕР &nbsp; / &nbsp; ПРИКЛАД",
@@ -104,12 +104,12 @@
     "en": "Gained one place. Now third."
   },
   "startLabel": {
-    "uk": "02 &nbsp; / &nbsp; ШВИДКИЙ СТАРТ",
-    "en": "02 &nbsp; / &nbsp; QUICK START"
+    "uk": "02 &nbsp; / &nbsp; WINDOWS 10 І 11",
+    "en": "02 &nbsp; / &nbsp; WINDOWS 10 AND 11"
   },
   "setup": {
-    "uk": "Від встановлення",
-    "en": "From setup"
+    "uk": "Від запуску сервера",
+    "en": "From PC setup"
   },
   "firstLap": {
     "uk": "до першого кола",
@@ -196,16 +196,16 @@
     "en": "What if the server cannot find my PS5?"
   },
   "troubleshooting": {
-    "uk": "Переконайся, що консоль увімкнена й обидва пристрої підключені до однієї локальної мережі без гостьової ізоляції. Перевір дозвіл для Apex Radio в брандмауері приватної мережі. Запусти заїзд у GT7 і повтори пошук.",
-    "en": "Make sure your PS5 is on and both devices are on the same local network without guest isolation. Check that your firewall allows Apex Radio on private networks. Start a session in GT7 and search again."
+    "uk": "Увімкни консоль і запусти GT7. Перевір, чи обидва пристрої в одній мережі без гостьової ізоляції та чи працює лише один сервер Apex Radio. На Android за потреби введи IPv4-адресу PS5 вручну. На Windows перевір дозвіл у брандмауері приватної мережі.",
+    "en": "Start GT7 on your PS5. Make sure both devices use the same network without guest isolation and only one Apex Radio server is running. On Android, try entering the PS5 IPv4 address manually. On Windows, allow Apex Radio through the firewall for your private network."
   },
   "activation": {
     "uk": "Як активувати ліцензію після 30 днів пробного періоду?",
     "en": "How do I activate a license after the 30-day trial?"
   },
   "activate": {
-    "uk": "Перші 30 днів код не потрібен. Потім отримай код в адміністратора проєкту та введи його у вікні «Ліцензія» на ПК або через «Заїзд → Ліцензія» на пульті. Строк дії починається з активації. Один код прив’язується до однієї інсталяції.",
-    "en": "No code is needed for the first 30 days. After that, get a code from the project administrator and enter it under License on your PC or Session → Licence on the remote. Each code is tied to one installation. Its term starts at activation."
+    "uk": "Перші 30 днів код не потрібен. Потім отримай його в адміністратора проєкту. На Android вибери «Сервер» → «Ввести код ліцензії», на Windows — «Ліцензія», у пульті — «Заїзд» → «Ліцензія». Код діє для однієї інсталяції від моменту активації.",
+    "en": "No code is needed for the first 30 days. Then request one from the project administrator. On Android, choose Server → Enter license code. On Windows, select License. On the remote, select Session → Licence. Each code applies to one installation from activation."
   },
   "expiry": {
     "uk": "Сервер перевіряє ліцензію кожні три години. Після трьох невдалих перевірок приймання телеметрії та голосові підказки призупиняються. Перевір інтернет і повтори активацію. Історія та налаштування збережуться.",
@@ -296,8 +296,8 @@
     "en": "Updates every minute"
   },
   "meta": {
-    "uk": "Голосові підказки для GT7 за телеметрією PS5. Тренер, інженер і спотер українською та англійською. Windows і Linux, 30 днів безкоштовно.",
-    "en": "Live GT7 voice guidance using PS5 telemetry. Hear your coach, race engineer and spotter in English. Free for 30 days on Windows and Linux."
+    "uk": "Голосовий тренер GT7 на PS5. Отримуй підказки щодо гальма й газу через телефон або Discord. Сервер для Android, Windows і Linux. 30 днів безкоштовно.",
+    "en": "GT7 voice coach for PS5. Hear brake and throttle cues on your phone or through Discord. Run the server on Android, Windows or Linux. Free for 30 days."
   },
   "alt": {
     "uk": "Пульт Apex Radio з тестовою телеметрією GT7",
@@ -392,12 +392,12 @@
     "en": "Hear the game and the coach together"
   },
   "howDiscord": {
-    "uk": "Сервер отримує телеметрію з PS5 і передає підказки в голосовий канал Discord. Створи бота, підключи його до Apex Radio й приєднайся до каналу з консолі.",
-    "en": "The server receives telemetry from your PS5 and sends voice calls to Discord. Create a bot, connect it to Apex Radio and join the voice channel from your console."
+    "uk": "Хочеш чути голос разом зі звуком GT7? Створи бота, налаштуй його на вибраному сервері Apex Radio й увійди до голосового каналу з PS5. Баланс гри та чату регулюй на консолі.",
+    "en": "Want voice cues alongside GT7 audio? Set up a bot on your chosen Apex Radio server, join its voice channel on PS5 and adjust the game and chat balance on the console."
   },
   "phone": {
-    "uk": "Телефон залишається пультом. Змінюй голоси й режим тренування, а баланс гри та чату налаштовуй на PS5. Без Discord слухай підказки в браузері.",
-    "en": "Use your phone to switch voices and training modes. Set the game and chat balance on your PS5. You can also listen in your browser without Discord."
+    "uk": "На Windows і Linux звук передає комп’ютер. На Android у режимі «Цей телефон» залиш пульт відкритим, а екран увімкненим. Без Discord слухай підказки на телефоні або в навушниках.",
+    "en": "On Windows or Linux the computer streams the audio. On Android in This phone mode, keep the remote visible and the screen on. Without Discord, listen on your phone or through headphones."
   },
   "discordLink": {
     "uk": "Як підключити Discord",
@@ -436,8 +436,8 @@
     "en": "?lang=en"
   },
   "release": {
-    "uk": "Останній випуск",
-    "en": "Latest release"
+    "uk": "Випуск для Windows",
+    "en": "Windows release"
   },
   "discordGuide": {
     "uk": "",
@@ -460,28 +460,28 @@
     "en": "Set up your phone ↘"
   },
   "publicAddYourRemoteToYour": {
-    "uk": "Як додати пульт на телефон",
-    "en": "Add your remote to your home screen"
+    "uk": "Ярлик пульта для Windows або Linux",
+    "en": "A home screen shortcut for Windows or Linux"
   },
   "publicSaveTheLocalAddressOf": {
-    "uk": "Цей крок необов’язковий. Збережи на телефоні адресу пульта з вікна сервера, а не адресу цього сайту. Для звичайного ярлика сертифікат не потрібен.",
-    "en": "This step is optional. Save the remote address from the server window on your phone, not this website. A regular shortcut needs no certificate."
+    "uk": "Це додатковий спосіб керувати сервером на ПК із браузера телефона. Збережи локальну адресу пульта. Ярлик не запускає сервер на телефоні. Для автономної роботи на Android встанови APK.",
+    "en": "Use your phone browser to control a Windows or Linux server. Save the local remote address. A shortcut does not run a server on your phone. For standalone Android use, install the APK instead."
   },
   "publicOpenTheLocalRemote": {
     "uk": "Відкрий локальний пульт",
     "en": "Open the local remote"
   },
   "publicStartTheServerAndConnect": {
-    "uk": "Увімкни сервер, підключи телефон до домашнього Wi-Fi. Відскануй QR-код у вікні Apex Radio або відкрий адресу зі свого ПК в Chrome чи Safari. На Windows можна скопіювати адресу навіть після прив’язки. У деморежимі пульт доступний лише на ПК.",
-    "en": "Start the server and connect your phone to your home Wi-Fi. Scan the QR code in Apex Radio or open the address shown on your PC in Chrome or Safari. Windows lets you copy the address even after pairing. Demo mode only works on your PC."
+    "uk": "Запусти сервер на ПК або Linux. Під’єднай телефон до домашньої Wi-Fi мережі. Відкрий адресу пульта в Chrome чи Safari. На Windows можна відсканувати QR-код із вікна сервера.",
+    "en": "Start your Windows or Linux server. Connect the phone to your home Wi-Fi. Open your remote address in Chrome or Safari. On Windows you can also scan the QR code in the server window."
   },
   "publicPairYourPhone": {
     "uk": "Прив’яжи телефон",
     "en": "Pair your phone"
   },
   "publicEnterTheOneTimeCode": {
-    "uk": "Введи одноразовий код із вікна сервера. Він діє 15 хвилин. Якщо пульт уже відкривається, повторне введення не потрібне. Залиш сервер увімкненим. Для стабільної адреси закріпи IP комп’ютера на роутері.",
-    "en": "Enter the one-time code shown in the server window. It expires in 15 minutes. If the remote already opens, you can skip this step. Keep the server running. To keep the address stable, reserve an IP address for your computer on your router."
+    "uk": "Введи одноразовий код прив’язки з сервера. Якщо пульт уже відкрився, пропусти цей крок. Залиш сервер увімкненим. Щоб адреса не змінювалася, закріпи IP комп’ютера в роутері.",
+    "en": "Enter the one-time pairing code from the server. If the remote already opens, skip this step. Keep the server running. Reserve its IP address on your router to keep the address stable."
   },
   "publicAddTheIcon": {
     "uk": "Додай іконку",
@@ -500,8 +500,8 @@
     "en": "Open the remote in a full Chrome tab and tap ⋮ → Add to Home screen → Create shortcut → Add. This opens the remote in your browser. HTTP is unencrypted, so use it only on your trusted home network. Keep remote ports closed to the internet."
   },
   "publicAndroidStandaloneAppOverHttps": {
-    "uk": "Android · окремий застосунок через HTTPS",
-    "en": "Android · Standalone app over HTTPS"
+    "uk": "Android · вебпульт через HTTPS",
+    "en": "Android · web remote over HTTPS"
   },
   "publicIfYourLocalRemoteAlready": {
     "uk": "Якщо твій локальний пульт уже відкривається через довірений HTTPS, переходь одразу до останнього кроку. Для звичайного локального IP Windows-сервер готує власний сертифікат під час запуску з консоллю.",
@@ -580,8 +580,8 @@
     "en": "in PS5 voice chat"
   },
   "discordCreateADiscordBotFor": {
-    "uk": "Створи власного бота Discord і запроси його в голосовий канал. Під час заїзду Apex Radio передаватиме туди підказки, а телефон залишиться пультом. Якщо бот уже працює, почни з",
-    "en": "Create a Discord bot for your voice channel. Apex Radio will send driving cues there during each session while your phone works as a remote. If your bot already works, skip to"
+    "uk": "Створи бота для свого голосового каналу. На кроці 4 вибери, звідки Apex Radio передаватиме підказки — з Android, Windows або Linux. Якщо бот уже налаштований, переходь до",
+    "en": "Create a bot for your voice channel. In step 4, choose where Apex Radio will stream from — Android, Windows or Linux. If the bot is already set up, skip to"
   },
   "discordConnectingYourConsole": {
     "uk": "підключення консолі",
@@ -772,8 +772,8 @@
     "en": "Connect your bot to Apex Radio"
   },
   "discordFinishYourSessionAndExit": {
-    "uk": "Заверши заїзд і вийди з деморежиму. Використовуй лише один сервер Apex Radio та один запущений екземпляр бота. Увімкни PS5 в одній мережі з ПК і запусти сервер.",
-    "en": "Finish your session and exit demo mode. Run only one Apex Radio server and one instance of the bot. Turn on your PS5 on the same network as your PC and start the server."
+    "uk": "Заверши заїзд і вийди з деморежиму. Вибери одну платформу нижче. Під’єднай її та PS5 до однієї домашньої мережі. Використовуй лише один сервер Apex Radio і одну копію бота.",
+    "en": "Finish your session and exit demo mode. Pick one platform below. Connect that device and PS5 to the same home network. Run only one Apex Radio server and one copy of the bot."
   },
   "discordProtectTheTokenLikeA": {
     "uk": "Бережи токен як пароль.",
@@ -932,8 +932,8 @@
     "en": "Test your audio before the race"
   },
   "discordOnTheApexRadioRemote": {
-    "uk": "У налаштуваннях пульта розгорни перший рядок",
-    "en": "In the remote settings, expand the first row"
+    "uk": "У пульті відкрий",
+    "en": "On the remote, open"
   },
   "discordSoundDiscordPs5": {
     "uk": "Звук → Discord · PS5",
@@ -964,24 +964,24 @@
     "en": "On air"
   },
   "discordWithGt7InTheMenu": {
-    "uk": "Поки GT7 у меню, натисни",
-    "en": "With GT7 in the menu, click"
+    "uk": "Залиш GT7 у меню. Якщо сервер на Windows або Linux, натисни",
+    "en": "Leave GT7 in the menu. For a Windows or Linux server, select"
   },
   "discordTestVoiceInDiscord": {
     "uk": "Перевірити голос у Discord",
     "en": "Test voice in Discord"
   },
   "discordYouShouldHearAComplete": {
-    "uk": ". Має прозвучати ціла фраза. У картці голосового чату PS5 відрегулюй баланс гри та голосу.",
-    "en": ". You should hear a complete phrase. Adjust the game and chat balance on your PS5 voice chat card."
+    "uk": "Має прозвучати ціла фраза. У картці голосового чату PS5 відрегулюй баланс гри та голосу.",
+    "en": "You should hear a complete phrase. Adjust the game and chat balance on your PS5 voice chat card."
   },
   "discordLeaveTheServerRunningAnd": {
     "uk": "Залиш сервер увімкненим і почни заїзд. На новій машині чи трасі спершу проїдь повне коло без пауз.",
     "en": "Leave the server running and start a session. For each new car or track, drive a full lap without pausing first."
   },
   "discordSeeingDiscordInTheWindows": {
-    "uk": "Сам напис Discord у вікні Windows не підтверджує передачу звуку. Перед стартом обов’язково прослухай тестову фразу.",
-    "en": "Seeing Discord in the Windows app does not guarantee that sound is coming through. Always listen to the test phrase before starting."
+    "uk": "Перевірка аудіомодуля на Android або напис Discord у вікні Windows не підтверджують передавання звуку на PS5. Прослухай тестову фразу в каналі до старту.",
+    "en": "The offline Android test and the Discord label on Windows cannot confirm audio on PS5. Listen for the full test phrase in the channel before starting."
   },
   "discordApexRadioRemoteWithDiscord": {
     "uk": "Пульт до підключення з розділом Discord · PS5 на вкладці Звук",
@@ -1008,8 +1008,8 @@
     "en": "The remote shows no connection"
   },
   "discordCheckYourInternetConnectionConfirm": {
-    "uk": "Перевір інтернет, чи запущений сервер і чи збережений правильний токен. Після скидання токена старий перестає діяти. На Windows перевір наявність Chrome або Edge, на Linux — стан bot і runner.",
-    "en": "Check your internet connection, confirm the server is running and verify the saved token. Resetting a token invalidates the previous one. On Windows, check for Chrome or Edge. On Linux, check bot and runner."
+    "uk": "Перевір інтернет, запуск сервера й дійсність токена. На Android перевір аудіомодуль, онови Android System WebView і відкрий пульт. На Windows перевір наявність Chrome або Edge, на Linux — стан bot і runner.",
+    "en": "Check your internet connection, server and saved token. On Android, check the audio engine, update Android System WebView and open the remote. On Windows, check for Chrome or Edge. On Linux, check bot and runner."
   },
   "discordTheBotJoinedButI": {
     "uk": "Бот у каналі, а підказок не чути",
@@ -1272,16 +1272,16 @@
     "en": "day"
   },
   "publicRemotePlatforms": {
-    "uk": "ПУЛЬТ &nbsp; / &nbsp; ANDROID ТА iPHONE",
-    "en": "REMOTE &nbsp; / &nbsp; ANDROID AND iPHONE"
+    "uk": "ВЕБПУЛЬТ &nbsp; / &nbsp; ANDROID ТА iPHONE",
+    "en": "WEB REMOTE &nbsp; / &nbsp; ANDROID AND iPHONE"
   },
   "imageSuffix": {
     "uk": "",
     "en": "-en"
   },
   "quickGuide": {
-    "uk": "Як підключити PS5 і почути тренера",
-    "en": "Connect your PS5 and hear the coach"
+    "uk": "Налаштування Windows",
+    "en": "Windows setup"
   },
   "localTitle": {
     "uk": "Звук на телефоні або ПК",
@@ -1570,5 +1570,161 @@
   "winUncertain": {
     "uk": "Немає відповіді. Закрийте вікно й перевірте термін у списку перед повторною спробою.",
     "en": "No response. Close this dialog and check the expiry in the list before trying again."
+  },
+  "chooseServer": {
+    "uk": "Вибрати сервер",
+    "en": "Choose a server"
+  },
+  "platformLabel": {
+    "uk": "ВСТАНОВЛЕННЯ",
+    "en": "INSTALLATION"
+  },
+  "platformHeading": {
+    "uk": "Де працюватиме Apex Radio?",
+    "en": "Where will you run Apex Radio?"
+  },
+  "platformIntro": {
+    "uk": "Вибери один пристрій, який прийматиме телеметрію з PS5. Він має бути в тій самій домашній мережі, що й консоль.",
+    "en": "Choose one device to receive telemetry from your PS5. Connect both devices to the same home network."
+  },
+  "platformAndroid": {
+    "uk": "Грай без комп’ютера. Телефон приймає дані з PS5, озвучує підказки й показує пульт в одному застосунку.",
+    "en": "Race without a computer. One app receives PS5 telemetry, plays voice cues and displays the remote on your phone."
+  },
+  "platformWindows": {
+    "uk": "Встанови сервер на ПК і керуй заїздом з комп’ютера чи телефона. Інсталятор працює без Docker і WSL.",
+    "en": "Install the server on your PC and control the session from your computer or phone. No Docker or WSL required."
+  },
+  "platformLinux": {
+    "uk": "Для домашнього мінісервера. Запусти Apex Radio у Docker і відкрий пульт на телефоні через домашню мережу.",
+    "en": "For a home server. Run Apex Radio in Docker and open the remote on your phone over your home network."
+  },
+  "downloadAndroid": {
+    "uk": "Завантажити APK",
+    "en": "Download APK"
+  },
+  "downloadWindows": {
+    "uk": "Завантажити EXE",
+    "en": "Download EXE"
+  },
+  "androidSteps": {
+    "uk": "Налаштування Android",
+    "en": "Android setup"
+  },
+  "linuxSteps": {
+    "uk": "Встановити на Linux",
+    "en": "Linux setup guide"
+  },
+  "oneServer": {
+    "uk": "Одна PS5 — один активний сервер Apex Radio. Перед зміною пристрою зупини попередній сервер і його бота. Історія заїздів залишається на пристрої, де ти її записав.",
+    "en": "Use one active Apex Radio server per PS5. Stop the previous server and its bot before switching devices. Session history stays on the device that recorded it."
+  },
+  "androidTitle": {
+    "uk": "Сервер і пульт на Android",
+    "en": "Server and remote on Android"
+  },
+  "androidIntro": {
+    "uk": "Для автономного режиму достатньо телефона Android 8 або новішого й PS5. Код прив’язки, браузер і сертифікат для цього режиму не потрібні.",
+    "en": "All you need for standalone mode is an Android 8 or newer phone and your PS5. No pairing code, browser or certificate is required."
+  },
+  "androidPC": {
+    "uk": "Сервер уже працює на ПК?",
+    "en": "Already running a desktop server?"
+  },
+  "androidPCSteps": {
+    "uk": "Залиш його увімкненим. У застосунку зупини сервер телефона й вибери «Пульт» → «ПК / Linux». Введи локальну адресу пульта, потім код прив’язки з сервера. Телефон керуватиме заїздом, а обробка даних і бот залишаться на ПК.",
+    "en": "Keep it running. Stop the phone server in the app, then select Remote → PC / Linux. Enter the local remote address followed by the pairing code from the server. The phone controls the session while the computer handles telemetry and Discord."
+  },
+  "browserOption": {
+    "uk": "Пульт у браузері без APK",
+    "en": "Browser remote without the APK"
+  },
+  "androidInstall": {
+    "uk": "Встанови APK",
+    "en": "Install the APK"
+  },
+  "androidInstallInfo": {
+    "uk": "Завантаж APK з GitHub, відкрий його й натисни «Встановити». Якщо Android попросить дозволити встановлення з цього джерела, після встановлення дозвіл можна відкликати.",
+    "en": "Download the APK from GitHub, open it and tap Install. If Android asks you to allow installs from this source, you can revoke that permission afterwards."
+  },
+  "androidFind": {
+    "uk": "Знайди консоль",
+    "en": "Find your console"
+  },
+  "androidFindInfo": {
+    "uk": "Увімкни PS5 і запусти GT7. На вкладці «Сервер» залиш поле IP порожнім, натисни «Запустити сервер» і дозволь сповіщення. Якщо пошук не вдався, зупини сервер, введи локальну IPv4-адресу PS5 і запусти його знову.",
+    "en": "Turn on your PS5 and launch GT7. In Server, leave the IP field blank, tap Start server and allow notifications. If discovery fails, stop the server, enter your PS5’s local IPv4 address and start it again."
+  },
+  "androidVoice": {
+    "uk": "Перевір голос до старту",
+    "en": "Test the voice before starting"
+  },
+  "androidVoiceInfo": {
+    "uk": "Натисни «Перевірити звук». Короткі команди вже в APK. Для часу кіл і динамічних фраз встанови офлайн-голос Android потрібною мовою. Щоб слухати тренера на PS5, окремо налаштуй бота.",
+    "en": "Tap Test sound. Short cues are built in. Install an offline Android voice in your language for lap times and dynamic messages. To hear the coach on your PS5, set up a Discord bot."
+  },
+  "androidDiscord": {
+    "uk": "Discord із сервера на Android",
+    "en": "Discord from the Android server"
+  },
+  "androidLap": {
+    "uk": "Відкрий пульт і проїдь коло",
+    "en": "Open the remote and drive a lap"
+  },
+  "androidLapInfo": {
+    "uk": "Натисни «Пульт». Коли сервер на телефоні працює, пульт під’єднається автоматично. Увімкни тренера, перевір швидкість і педалі. Для нового авто або траси проїдь повне коло без пауз.",
+    "en": "Tap Remote. It connects automatically while the phone server is running. Enable Coach and check that speed and pedals update. For each new car or track, complete a lap without pausing."
+  },
+  "androidKeep": {
+    "uk": "Залиш пульт на екрані",
+    "en": "Keep the remote on screen"
+  },
+  "androidKeepInfo": {
+    "uk": "Для Discord і запису MP3 тримай пульт відкритим. У фоні працює спрощений локальний тренер з окремими еталонами. Після заїзду відкрий «Сервер» → «Зупинити сервер».",
+    "en": "Keep the remote open for Discord and MP3 recording. In the background a simpler local coach uses its own reference laps. After your session, tap Server → Stop server."
+  },
+  "dcAndroid": {
+    "uk": "Android · сервер на телефоні",
+    "en": "Android · phone server"
+  },
+  "dcPrepare": {
+    "uk": "Для передавання потрібен телефон ARM з оновленим Android System WebView. На вкладці «Сервер» зупини приймач. Відкрий «Discord · PS5» → «Перевірити аудіомодуль (офлайн)».",
+    "en": "Streaming requires an ARM phone with an up-to-date Android System WebView. On the Server tab, stop the server. Open Discord · PS5 → Check audio engine (offline)."
+  },
+  "dcSave": {
+    "uk": "Після «Opus + DAVE OK» встав токен бота в перше поле, а числовий ID голосового каналу з кроку 1 — у друге. Натисни «Зберегти». Офлайн-перевірка ще не підключає бота до каналу.",
+    "en": "After you see “Opus + DAVE OK”, paste the bot token in the first field and the voice channel ID from step 1 in the second. Tap Save. The offline test does not connect the bot to your channel."
+  },
+  "dcEnable": {
+    "uk": "Натисни «Запустити сервер», потім «Пульт». Приєднайся до каналу на PS5 за кроком 5. У пульті ввімкни Discord і перевір звук за кроком 6. Залиш пульт на екрані.",
+    "en": "Tap Start server, then Remote. Join the channel on PS5 in step 5. Enable Discord and check audio in step 6. Keep the remote on screen."
+  },
+  "dcRemote": {
+    "uk": "Якщо вибрано «ПК / Linux», налаштовуй бота на комп’ютері. На телефоні токен вводити не потрібно.",
+    "en": "If you selected PC / Linux, set up the bot on the computer. You do not need to enter its token on the phone."
+  },
+  "dcLocked": {
+    "uk": "На Android голос зникає після блокування екрана",
+    "en": "Android audio stops when the screen locks"
+  },
+  "dcKeepOpen": {
+    "uk": "Коли сервер працює на телефоні, блокування екрана, згортання застосунку або перехід на вкладку «Сервер» зупиняє передачу. Повернись у «Пульт», знову ввімкни Discord і залиш пульт відкритим. Для передачі без активного екрана телефона запусти сервер на Windows або Linux.",
+    "en": "When the server runs on the phone, locking the screen, minimising the app or switching to Server stops streaming. Return to Remote, re-enable Discord and keep the remote visible. For streaming with the phone screen off, run the server on Windows or Linux."
+  },
+  "dcTestAndroid": {
+    "uk": "На Android вибери «Перевірити голос до старту».",
+    "en": "On Android, choose “Test voice before driving”."
+  },
+  "dcVoiceLive": {
+    "uk": "Перевір, чи бот з’явився в каналі. Пульт має показати, що звук передається в Discord.",
+    "en": "Check that the bot joins your channel and that the remote shows audio streaming to Discord."
+  },
+  "dcWindowsApply": {
+    "uk": "Для Windows або Linux з уже активною трансляцією вибери «Застосувати налаштування».",
+    "en": "On Windows or Linux, choose “Apply settings” if streaming is already active."
+  },
+  "dcAndroidPrerequisite": {
+    "uk": "Спочатку створи бота та запиши ID каналу за кроками 1–3.",
+    "en": "Complete steps 1–3 to create your bot and copy the channel ID first."
   }
 }

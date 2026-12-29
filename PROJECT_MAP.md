@@ -46,6 +46,8 @@ windows/Apex.cs и windows/desktop.py передают состояние уст
 
 ## 2.3.0 · Выдача и проверка лицензий
 
+Выбор платформ и инструкция Android — licensing/public.html (#platforms, #android), licensing/discord.html (#android), переводы в licensing/strings.json. Карточки используют licensing/media/platform-*.webp из списка разрешённых файлов licensing/service.py.
+
 [licensing/](licensing/README.md) — изолированный контейнер выдачи, два HTTP-приложения на разных портах, отдельная SQLite. Маршрут /chat читает адрес группы Telegram из /data/telegram-chat при каждом переходе. Страницы public.html, discord.html и admin.html работают на украинском и английском языках. Параметр lang=en открывает английскую версию. Главная страница использует строки strings.json, примеры речи, иллюстрацию и снимок пульта из media/, статистику /v1/stats. apex_license.py отсчитывает 30 суток пробного периода по UTC и при обновлении пересчитывает срок старых пробных установок. Файл хранит состояние установки для server.py и оболочки Windows. Дата установки записывается в windows/Setup.cs. В windows/host.py локальный запрос unpair-request отзывает сессии пультов через server.py без сброса Discord. web/install.js предлагает установку из раздела заезда. Проверки — test_unpair.py и windows/Smoke.cs. Пульт обращается к локальному API после сопряжения. Проверки — test_license_client.py, licensing/test_service.py, test-license.cjs --browser, windows/Smoke.cs.
 
 ## 2.2.0 · Запуск и остановка Windows

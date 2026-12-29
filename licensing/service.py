@@ -621,12 +621,14 @@ def applications(data):
 
     async def media(request):
         name = request.match_info["name"]
-        if name not in {"traffic.js", "seaside.jpg", "discord-ps5.jpg", "remote.png", "discord.png", "pair.png",
+        if name not in {"platform-android.webp", "platform-windows.webp", "platform-linux.webp",
+                        "traffic.js", "seaside.jpg", "discord-ps5.jpg", "remote.png", "discord.png", "pair.png",
                         "windows.png", "windows-en.png", "remote-en.png", "discord-en.png", "pair-en.png",
                         "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav",
                         "coach-en.wav", "engineer-en.wav", "spotter-en.wav"}:
             raise web.HTTPNotFound()
-        return web.FileResponse(Path(__file__).with_name("media") / name)
+        headers = {"Content-Type": "image/webp"} if name.endswith(".webp") else None
+        return web.FileResponse(Path(__file__).with_name("media") / name, headers=headers)
 
     async def icon(request):
         return web.FileResponse(logo, headers={"Content-Type": "image/png"})

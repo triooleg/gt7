@@ -1,14 +1,20 @@
 # Apex Radio · Voice coach for Gran Turismo 7
 
-[Android · remote, server and Discord (beta)](android/README.md#english)
+[Official website](https://ap-radio.yoleotard.com/?lang=en) · [Discord on PS5](docs/en/Discord.md) · [Українська](README.md) · [Русский](README.ru.md)
 
-[Local Linux server control](linux-control/README.md)
+Apex Radio turns live GT7 telemetry from your PS5 into spoken braking and throttle cues. It learns a reference lap for each car and track. Listen on your phone, through headphones or alongside game audio in a PS5 Discord call.
 
-[Українська](README.md) · [Русский](README.ru.md) · [English website](https://ap-radio.yoleotard.com/?lang=en)
+## Choose where to run the server
 
-**[Download for Windows x64](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe)** · [Windows setup](docs/windows/README.en.md) · [Linux setup](docs/en/Linux.md) · [Discord on PS5](docs/en/Discord.md)
+| Platform | Download | Get started |
+|---|---|---|
+| **Android 8+** · server and remote in one app | **[APK 2.13.0 · beta](https://github.com/triooleg/gt7/releases/download/v2.13.0/ApexRadio.apk)** | [Set up without a PC](android/README.md#english) |
+| **Windows 10 / 11 x64** · no Docker or WSL required | **[Stable installer](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe)** | [Windows walkthrough](docs/windows/README.en.md) |
+| **Linux** · Ubuntu 24.04 and Docker | **[Source ZIP with setup wizard](https://github.com/triooleg/gt7/archive/refs/heads/main.zip)** | [Install on Linux](docs/en/Linux.md) · [Local control panel](#linux-control-panel) |
 
-Apex Radio uses live GT7 telemetry from your PS5 to give you spoken feedback without taking your eyes off the track. Run the server on a Windows PC or a Linux machine on your home network. Your phone works as a remote. Listen through a browser or join a Discord voice channel on PS5 to hear the calls alongside the game.
+**Use one active receiver per PS5.** Keep both devices on the same home network. For phone-only play, start the server in the app and choose **Remote → This phone**. If a desktop server is already running, select **Remote → PC / Linux** instead. Each server keeps its own history.
+
+**Discord on Android.** We confirmed that calls sent from a Redmi Note 10 Pro running Android 13 were audible on PS5. For local Discord streaming and MP3 recording, keep the race panel open and the phone unlocked. Only the basic local coach runs in the background.
 
 | Radio role | What you hear |
 | --- | --- |
@@ -20,21 +26,25 @@ The Windows tray app sends a random profile ID, version, running status, license
 
 ## Your first laps
 
-1. Install the server, turn on your PS5 and start GT7. Use the QR code in the server window to open the remote.
+1. Start GT7 and open the remote. On Windows, scan the QR code in the server window. On Linux, use the address printed by the installer. On Android, tap **Remote**.
 2. Select English on the remote. In the sound settings, choose English for speech and try **Alex**, **Sam** or **Jordan**. Set a separate voice for each role or use one throughout.
 3. Enable voice, test it at a comfortable volume and turn on the coach. Complete a clean lap for the current car and track. The coach learns your braking and acceleration points.
 4. Use the stable reference to practice consistency or enable progress mode to work on faster exits. After the run, compare laps and review your largest losses.
 
 ![Apex Radio remote in English](licensing/media/remote-en.png)
 
+## Linux control panel
+
+The optional local service on port 8793 can start or stop the receiver, change the panel password and show session counts, completed laps, CPU load, memory and free disk space. It stays available while the receiver is stopped. Use it on a trusted home network. [Deployment commands and service configuration (Russian)](linux-control/README.md).
+
 ## What to expect
 
-The free trial lasts **30 days** from the original installation on Windows or first launch on Linux. Activate a code under **License** to continue. The server rechecks the license every three hours. After three consecutive unsuccessful checks, it pauses until verification succeeds.
+The free trial lasts **30 days** from installation on Android or Windows, or first launch on Linux. Activate a code under **License** to continue. The server rechecks the license every three hours. After three consecutive unsuccessful checks, it pauses until verification succeeds.
 
-Speech is generated locally by Piper. The first setup downloads about 330 MiB of models. The Windows server and installer support English and Ukrainian. The remote and spoken calls also support Russian. You can change the server, remote and voice languages independently.
+Windows and Linux use local Piper speech. Windows downloads about 330 MiB of models during setup. The Android app includes short calls and uses Android offline speech for dynamic phrases. The Windows server and installer support English and Ukrainian. The remote and spoken calls also support Russian. You can change the server, remote and voice languages independently.
 
 Timing depends on telemetry, your audio route and reaction time. Tire wear and changing grip are estimates. Apex Radio does not drive the car. This independent project is not affiliated with PlayStation or Polyphony Digital.
 
-[Releases](https://github.com/triooleg/gt7/releases/latest) · [Report a problem](https://github.com/triooleg/gt7/issues) · [Community chat](https://ap-radio.yoleotard.com/chat)
+[Windows release](https://github.com/triooleg/gt7/releases/latest) · [Android release](https://github.com/triooleg/gt7/releases/tag/v2.13.0) · [Report a problem](https://github.com/triooleg/gt7/issues) · [Community chat](https://ap-radio.yoleotard.com/chat)
 
 English speech uses [Piper LibriTTS-R medium](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/libritts_r/medium/MODEL_CARD), trained on [LibriTTS-R](https://www.openslr.org/141/) by Koizumi et al. ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The demo clips are synthesized from original race instructions.

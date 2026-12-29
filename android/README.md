@@ -1,8 +1,8 @@
 # Apex Radio для Android · 2.13.0 beta
 
-[Завантажити APK](https://github.com/triooleg/gt7/releases/download/v2.13.0/ApexRadio.apk) · [English](#english)
+[Завантажити APK](https://github.com/triooleg/gt7/releases/download/v2.13.0/ApexRadio.apk) · [English](#english) · [По-русски](#запуск-на-телефоне) · [Сайт](https://ap-radio.yoleotard.com/)
 
-Телефон сам приймає телеметрію GT7 з PS5, зберігає еталони, розраховує підказки й відтворює їх через свій аудіовихід. Потрібен Android 8 або новіший. Тестування на емуляторі виконано на Android 11.
+Телефон сам приймає телеметрію GT7 з PS5, зберігає еталони, розраховує підказки й відтворює їх через свій аудіовихід. Потрібен Android 8 або новіший. На Redmi Note 10 Pro з Android 13 перевірили передачу через Discord і почули підказки на PS5. [Як створити бота та приєднатися до каналу на PS5](https://ap-radio.yoleotard.com/discord).
 
 1. Завантаж APK із цього випуску на телефон, відкрий файл і підтвердь встановлення. Якщо Android запитає дозвіл установлювати програми з цього джерела, після встановлення його можна вимкнути.
 2. Зупини інші приймачі Apex Radio для цієї PS5. З’єднай телефон і консоль з однією домашньою мережею. Гостьова мережа з ізоляцією пристроїв не підійде.
@@ -30,6 +30,18 @@
 [Download Android beta](https://github.com/triooleg/gt7/releases/download/v2.13.0/ApexRadio.apk). Install on Android 8+, stop the other receiver and use the same network as your PS5. Choose EN at the top for English controls and select the voice language separately. Leave IP blank for automatic discovery, or enter the local PS5 IPv4 address. Start the server, allow notifications, test sound before driving, cross the start line and complete a full uninterrupted lap. Increase cue lead if your headphones introduce latency. Stop from the app or notification after driving.
 
 Use the pinned Server and Remote tabs. The green check marks the current view. Choose Remote → This phone for local coaching or leave the desktop server running and use **PC / Linux remote** with its URL and pairing code. For local Discord on ARM, stop other copies of the bot, run the offline test under **Discord · PS5** with the server stopped, save your bot token and voice channel ID, join the channel as the owner on PS5, then start the server and enable Discord in the panel. Keep the panel visible for Discord and MP3 recording. In the background only the simpler local coach remains. Dynamic speech uses Android offline voices. History is local to the selected server. The 30-day trial and manual licence are separate from Windows.
+
+We tested a live Discord call from a Redmi Note 10 Pro running Android 13 and confirmed that the prompts were audible on PS5. [Create a bot and connect your console](../docs/en/Discord.md).
+
+## Запуск на телефоне
+
+1. Установите [APK 2.13.0](https://github.com/triooleg/gt7/releases/download/v2.13.0/ApexRadio.apk) на Android 8 или новее. Обновляйте поверх официальной версии для сохранения данных. Подключите телефон и PS5 к одной домашней сети.
+2. Если сервер будет работать на телефоне, остановите другие приёмники для этой консоли. Включите PS5, запустите GT7, оставьте IP пустым и нажмите **Сервер → Запустити сервер**. Если поиск не удался, остановите сервер и укажите локальный IP консоли.
+3. Откройте **Пульт → Цей телефон**. Выберите язык, проверьте голос и включите тренера. Проедьте чистый круг. Для динамических фраз установите офлайн-голос Android. Первые 30 дней код активации не нужен.
+4. Если сервер уже работает на другом устройстве, оставьте сервер телефона выключенным. Выберите **Пульт → ПК / Linux**, введите адрес пульта и код привязки с ПК или минисервера. Данные и бот останутся на этом устройстве.
+5. Для [Discord на PS5](../docs/Discord-Setup.ru.md) нужен ARM-телефон. Перед настройкой остановите локальный сервер, откройте **Discord · PS5** и проверьте аудиомодуль. После настройки бота запустите сервер. Для Discord и записи MP3 оставьте пульт открытым и экран разблокированным. При сворачивании приложения остаётся упрощённый локальный тренер.
+
+Проверили передачу команд с Redmi Note 10 Pro на Android 13. В голосовом канале Discord на PS5 подсказки слышны.
 
 ## Сборка и проверка
 
