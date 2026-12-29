@@ -116,8 +116,8 @@
     "en": "to your first lap"
   },
   "needs": {
-    "uk": "Потрібні PS5 з Gran Turismo 7 і комп’ютер в одній домашній мережі. Телефон можна використовувати як пульт.",
-    "en": "Connect your PS5 running Gran Turismo 7 and your computer to the same home network. Use your phone as the remote."
+    "uk": "Підключи ПК і PS5 до одного домашнього роутера через Wi-Fi або кабель. Залиш ПК увімкненим на весь заїзд.",
+    "en": "Connect your PC and PS5 to the same home router via Wi-Fi or Ethernet. Keep the PC on throughout the session."
   },
   "guide": {
     "uk": "Інструкція зі знімками екрана ↗",
@@ -140,16 +140,16 @@
     "en": "Connect your console"
   },
   "search": {
-    "uk": "Увімкни PS5 і запусти GT7. Дочекайся, поки сервер знайде консоль. Відкрий пульт на ПК або відскануй QR-код телефоном і введи одноразовий код.",
-    "en": "Turn on your PS5 and launch GT7. Wait for Apex Radio to find the console. Open the remote on your PC or scan the QR code with your phone and enter the one-time code."
+    "uk": "Увімкни PS5, запусти Gran Turismo 7 і дочекайся появи кнопки «Відкрити пульт». Якщо консоль не знайдено, натисни «Знайти знову».",
+    "en": "Turn on your PS5 and start Gran Turismo 7. Wait for “Open remote” to become available. If the console isn’t found, click “Search again”."
   },
   "enable": {
     "uk": "Увімкни голос",
     "en": "Turn on voice guidance"
   },
   "select": {
-    "uk": "Вибери ролі в розділі «Звук» і перевір гучність. Щоб чути підказки на PS5,",
-    "en": "Choose your roles under Audio and check the volume. To hear the calls on PS5,"
+    "uk": "На пульті натисни «Увімкнути голос». У налаштуваннях відкрий «Звук», вибери голос і натисни «Прослухати». Щоб чути підказки через PS5,",
+    "en": "Tap “Enable voice” on the remote. Open Settings → Audio, choose a voice and tap “Preview”. For PS5 audio,"
   },
   "discord": {
     "uk": "підключи бота Discord",
@@ -464,8 +464,8 @@
     "en": "Add your remote to your home screen"
   },
   "publicSaveTheLocalAddressOf": {
-    "uk": "Збережи на головному екрані локальну адресу свого сервера. Ця сторінка з інструкціями та пульт мають різні адреси.",
-    "en": "Save the local address of your Apex Radio server. This guide and the remote use different addresses."
+    "uk": "Цей крок необов’язковий. Збережи на телефоні адресу пульта з вікна сервера, а не адресу цього сайту. Для звичайного ярлика сертифікат не потрібен.",
+    "en": "This step is optional. Save the remote address from the server window on your phone, not this website. A regular shortcut needs no certificate."
   },
   "publicOpenTheLocalRemote": {
     "uk": "Відкрий локальний пульт",
@@ -504,7 +504,7 @@
     "en": "Android · Standalone app over HTTPS"
   },
   "publicIfYourLocalRemoteAlready": {
-    "uk": "Якщо твій локальний пульт уже відкривається через довірений HTTPS, переходь одразу до останнього кроку. Для звичайного локального IP Windows-сервер 2.4 готує власний сертифікат під час запуску з консоллю.",
+    "uk": "Якщо твій локальний пульт уже відкривається через довірений HTTPS, переходь одразу до останнього кроку. Для звичайного локального IP Windows-сервер готує власний сертифікат під час запуску з консоллю.",
     "en": "If your local remote already opens over trusted HTTPS, skip to the last step. For a local IP address, the Windows server creates a certificate when it starts with your console."
   },
   "publicOnYourPcOpenFile": {
@@ -772,8 +772,8 @@
     "en": "Connect your bot to Apex Radio"
   },
   "discordFinishYourSessionAndExit": {
-    "uk": "Заверши заїзд і вийди з деморежиму. Використовуй лише один сервер Apex Radio та один запущений екземпляр бота.",
-    "en": "Finish your session and exit demo mode. Run only one Apex Radio server and one instance of the bot."
+    "uk": "Заверши заїзд і вийди з деморежиму. Використовуй лише один сервер Apex Radio та один запущений екземпляр бота. Увімкни PS5 в одній мережі з ПК і запусти сервер.",
+    "en": "Finish your session and exit demo mode. Run only one Apex Radio server and one instance of the bot. Turn on your PS5 on the same network as your PC and start the server."
   },
   "discordProtectTheTokenLikeA": {
     "uk": "Бережи токен як пароль.",
@@ -812,8 +812,8 @@
     "en": "Save"
   },
   "discordAndWaitForTheRestart": {
-    "uk": "й дочекайся перезапуску. Відкрий пульт на ПК або відскануй QR-код телефоном і введи одноразовий код з вікна сервера.",
-    "en": "and wait for the restart. Open the remote on your PC or scan the QR code with your phone and enter the one-time code from the server window."
+    "uk": "і дочекайся перезапуску. Якщо сервер зупинено, натисни «Запустити сервер». Відкрий пульт на ПК або відскануй QR-код телефоном і введи одноразовий код із вікна сервера.",
+    "en": "and wait for the restart. If the server is stopped, click “Start server”. Open the remote on your PC or scan the QR code on your phone and enter the pairing code from the server window."
   },
   "discordWindowsDialogWithFieldsFor": {
     "uk": "Форма Windows із полями ID голосового каналу й токена бота",
@@ -932,8 +932,8 @@
     "en": "Test your audio before the race"
   },
   "discordOnTheApexRadioRemote": {
-    "uk": "У пульті Apex Radio відкрий",
-    "en": "On the Apex Radio remote, open"
+    "uk": "У налаштуваннях пульта розгорни перший рядок",
+    "en": "In the remote settings, expand the first row"
   },
   "discordSoundDiscordPs5": {
     "uk": "Звук → Discord · PS5",
@@ -1278,5 +1278,57 @@
   "imageSuffix": {
     "uk": "",
     "en": "-en"
+  },
+  "quickGuide": {
+    "uk": "Як підключити PS5 і почути тренера",
+    "en": "Connect your PS5 and hear the coach"
+  },
+  "localTitle": {
+    "uk": "Звук на телефоні або ПК",
+    "en": "Phone or PC audio"
+  },
+  "localPath": {
+    "uk": "Виконай п’ять кроків. Discord і сертифікат для цього не потрібні.",
+    "en": "Follow these five steps. No Discord account or certificate needed."
+  },
+  "consoleTitle": {
+    "uk": "Звук у голосовому чаті PS5",
+    "en": "PS5 voice chat"
+  },
+  "psPath": {
+    "uk": "Як налаштувати Discord на PS5",
+    "en": "Set up Discord on PS5"
+  },
+  "linkRemote": {
+    "uk": "Відкрий пульт",
+    "en": "Open the remote"
+  },
+  "linkSteps": {
+    "uk": "На ПК натисни «Відкрити пульт». На телефоні підключися до домашнього Wi-Fi та відскануй QR-код із вікна сервера. Якщо браузер запитає код, введи шість цифр із цього ж вікна. Для повторної спроби натисни «Новий код».",
+    "en": "On your PC, click “Open remote”. On a phone, join your home Wi-Fi and scan the QR code in the server window. If prompted, enter the six digits shown in that window. Click “New code” to try again."
+  },
+  "windowAlt": {
+    "uk": "Вікно Apex Radio у Windows з адресою пульта, одноразовим кодом і QR-кодом",
+    "en": "Apex Radio on Windows showing the remote link, pairing code and QR code"
+  },
+  "sampleOnly": {
+    "uk": "Це приклад. Використовуй QR-код і цифри зі свого ПК. Код прив’язки та код ліцензії — різні речі.",
+    "en": "Example only. Use the QR code and digits on your own PC. The pairing code is separate from your license key."
+  },
+  "audioAlt": {
+    "uk": "Вкладка «Звук» з перемикачем тренера та кнопкою «Прослухати»",
+    "en": "Audio tab with the Coach switch and Preview button"
+  },
+  "coachHint": {
+    "uk": "На прикладі тренер вимкнений. Увімкни «Тренер», щоб чути команди гальмування й газу. Для звуку на телефоні статус Discord «Немає зв’язку» не заважає.",
+    "en": "The coach is off in this example. Turn on “Coach” for brake and throttle calls. You can use phone audio even if Discord is disconnected."
+  },
+  "noSound": {
+    "uk": "Показники змінюються, але звуку немає. Що перевірити?",
+    "en": "Telemetry works but I hear nothing. What should I check?"
+  },
+  "checkAudio": {
+    "uk": "Для звуку на телефоні вимкни трансляцію в Discord, натисни «Увімкнути голос» і перевір гучність медіа та підключені навушники. Якщо приклад чути, але команд немає, увімкни тренера й проїдь повне коло без пауз на цьому авто та трасі.",
+    "en": "For phone audio, turn off Discord streaming, tap “Enable voice” and check media volume and connected headphones. If the preview works but you hear no driving cues, enable Coach and complete an uninterrupted lap in this car on this track."
   }
 }

@@ -359,7 +359,7 @@ def applications(data):
     async def media(request):
         name = request.match_info["name"]
         if name not in {"seaside.jpg", "discord-ps5.jpg", "remote.png", "discord.png", "pair.png",
-                        "remote-en.png", "discord-en.png", "pair-en.png",
+                        "windows.png", "windows-en.png", "remote-en.png", "discord-en.png", "pair-en.png",
                         "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav",
                         "coach-en.wav", "engineer-en.wav", "spotter-en.wav"}:
             raise web.HTTPNotFound()

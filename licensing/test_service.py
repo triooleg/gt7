@@ -75,6 +75,20 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("apex_lang", (await client.get(path + "?lang=unknown")).cookies)
         self.assertEqual((await self.admin.get("/api/licenses", headers={"Cookie": "apex_lang=en"})).status, 401)
 
+    async def test_connection_walkthrough(self):
+        for language, suffix in (("uk", ""), ("en", "-en")):
+            html = await (await self.public.get("/?lang=" + language)).text()
+            steps = html.split('id="start"', 1)[1].split('id="phone"', 1)[0]
+            self.assertEqual(steps.count("<li>"), 5)
+            self.assertIn('href="#start"', html.split('class="hero"', 1)[1])
+            for image in ("windows", "pair"):
+                url = f"/media/{image}{suffix}.png"
+                self.assertIn(f'src="{url}"', steps)
+                self.assertIn(f'href="{url}"', steps)
+                response = await self.public.get(url)
+                self.assertEqual(response.status, 200)
+                self.assertTrue((await response.read()).startswith(b"\x89PNG"))
+
     async def test_english_links_and_samples(self):
         landing = await (await self.public.get("/?lang=en")).text()
         guide = await (await self.public.get("/discord?lang=en")).text()

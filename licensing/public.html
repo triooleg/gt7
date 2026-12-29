@@ -105,6 +105,13 @@ body{overflow-x:clip}
 #locale{display:inline-flex;align-items:center;justify-content:center;min-width:42px;min-height:36px;padding:0 8px;color:#c2ff40;background:#19212a;border:1px solid #46505a;border-radius:10px;font:700 13px Arial,sans-serif;text-decoration:none}
 #locale:hover,#locale:focus-visible{background:#c2ff40;color:#10141a}
 @media(max-width:460px){header img{width:30px;height:30px}header strong{font-size:17px}.pill{font-size:12px;padding:7px}header{gap:5px}}
+#start .paths{margin:20px 0;padding:18px;border-left:3px solid #c2ff40;background:#161f29;border-radius:0 14px 14px 0}
+#start .paths b{display:block;font:700 18px/1.3 Arial;color:white;margin-bottom:4px}#start .paths p{font-size:16px;margin:0 0 10px}#start .paths p:last-child{margin:0}
+#start figure{margin:18px 0 0}#start figure img{display:block;width:100%;max-width:522px;height:auto;border-radius:9px}
+#start figcaption{font-size:15px;line-height:1.45;margin-top:10px;color:#c7d4e0}
+#start .audioShot{display:flex;align-items:center;gap:16px}#start .audioShot a{width:45%;max-width:210px;flex:none}
+#start .audioShot figcaption{margin:0}#start li{overflow-wrap:anywhere}
+@media(max-width:480px){#start .audioShot{display:block}#start .audioShot a{display:block;width:100%;margin:0 auto 12px}}
 </style></head>
 <body><main>
 <header><img src="/icon-192.png" width="50" height="50" alt=""><strong>APEX <em>RADIO</em></strong>
@@ -116,7 +123,7 @@ body{overflow-x:clip}
 <h1>{{focus}}<br><em>{{listen}}</em></h1>
 <p>{{intro}}</p>
 <div class="actions"><a class="download" href="https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M1 3L9 2V9H1ZM10 2L19 1V9H10ZM1 10H9V18L1 17ZM10 10H19V19L10 18Z"/></svg>{{download}}</a><a class="listen" href="#team">{{play}}</a></div>
-<small>{{trial}} <a href="https://github.com/triooleg/gt7/blob/main/{{linux}}">Linux ↗</a></small>
+<small>{{trial}} <a href="https://github.com/triooleg/gt7/blob/main/{{linux}}">Linux ↗</a></small><p><a href="#start">{{quickGuide}} ↓</a></p>
 </div>
 <div class="race-tag"><span>DRAGON TRAIL — SEASIDE</span>Lexus RC F GT500 ’16 &nbsp; / &nbsp; Nissan GT-R NISMO GT3</div></div>
 <div class="paddock"><div>{{profiles}}</div>
@@ -149,10 +156,14 @@ body{overflow-x:clip}
 <div><h2 id="tg-title">{{telegramTitle}}</h2><p>{{telegramText}}</p></div>
 <div class="tg-actions"><a class="tg-link" href="https://t.me/ApexRadioGT7" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 3.3c.8-.3 1.4.2 1.2 1.3L19.5 20c-.2 1-1 1.3-1.8.7l-5.1-3.8-2.5 2.4c-.4.4-.7.6-1.1.6l.4-5.6 10.2-9c.5-.4.2-.6-.4-.3L6.7 12.9l-5.2-1.6c-1.1-.4-1.1-1.1.2-1.6Z"/></svg>{{telegramAction}}</a>
 <a class="tg-link tg-chat" href="/chat" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-9l-6 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h6"/></svg>{{publicCommunityChat}}</a></div></aside>
-<div id="start" class="block split"><div><div class="eyebrow">{{startLabel}}</div><h2>{{setup}}<br>{{firstLap}}</h2><p>{{needs}}</p><a href="https://github.com/triooleg/gt7/blob/main/{{windows}}">{{guide}}</a><br><a href="#phone">{{publicSetUpYourPhone}}</a></div>
+<div id="start" class="block split"><div><div class="eyebrow">{{startLabel}}</div><h2>{{setup}}<br>{{firstLap}}</h2><p>{{needs}}</p>
+<div class="paths"><p><b>{{localTitle}}</b> {{localPath}}</p><p><b>{{consoleTitle}}</b> <a href="/discord{{query}}">{{psPath}}</a></p></div><a href="https://github.com/triooleg/gt7/blob/main/{{windows}}">{{guide}}</a><br><a href="#phone">{{publicSetUpYourPhone}}</a></div>
 <ol><li><h3>{{installServer}}</h3><a href="https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe">{{getInstaller}}</a> {{requirements}}</li>
 <li><h3>{{console}}</h3>{{search}}</li>
-<li><h3>{{enable}}</h3>{{select}} <a href="/discord{{query}}">{{discord}}</a> {{join}}</li>
+<li><h3>{{linkRemote}}</h3>{{linkSteps}}
+<figure><a href="/media/windows{{imageSuffix}}.png"><img loading="lazy" width="522" height="597" src="/media/windows{{imageSuffix}}.png" alt="{{windowAlt}}"></a><figcaption>{{sampleOnly}}</figcaption></figure></li>
+<li><h3>{{enable}}</h3>{{select}} <a href="/discord{{query}}">{{discord}}</a> {{join}}
+<figure class="audioShot"><a href="/media/pair{{imageSuffix}}.png"><img loading="lazy" width="585" height="1266" src="/media/pair{{imageSuffix}}.png" alt="{{audioAlt}}"></a><figcaption>{{coachHint}}</figcaption></figure></li>
 <li><h3>{{clean}}</h3>{{drive}}</li></ol></div>
 <section id="phone" class="block">
 <div class="eyebrow">{{publicRemotePlatforms}}</div>
@@ -176,6 +187,7 @@ body{overflow-x:clip}
 <details><summary>{{modes}}</summary><p>{{modeInfo}}</p></details>
 <details><summary>{{demo}}</summary><p>{{demoInfo}}</p></details>
 <details><summary>{{missing}}</summary><p>{{troubleshooting}}</p></details>
+<details><summary>{{noSound}}</summary><p>{{checkAudio}}</p><a href="/discord{{query}}#test">{{psPath}}</a></details>
 <details><summary>{{activation}}</summary><p>{{activate}}</p><p>{{expiry}}</p></details>
 <details><summary>{{privacy}}</summary><p>{{data}}</p></details></div>
 <div id="stats" class="block"><div class="eyebrow">{{statsLabel}}</div>
