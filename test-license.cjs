@@ -21,7 +21,7 @@ async function run(engine){
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     await setupPortrait(p,true);
-    let license={allowed:true,status:'trial',expires_at:Math.floor(Date.now()/1000+86400*15),failures:0,success:true};
+    let license={allowed:true,status:'trial',expires_at:Math.floor(Date.now()/1000+86400*31),failures:0,success:true};
     let reads=0,posted=0,source='live';
     const fake='AR-'+Array(6).fill('TEST2').join('-');
     await p.route('http://localhost/api/v1/status',r=>r.fulfill({json:{license,source,voices:{denis:'Денис'}}}));
@@ -54,10 +54,10 @@ async function run(engine){
     assert.equal(await p.evaluate(()=>window.installCount),1);
     await p.click('#licenseCard summary');
     await p.waitForSelector('#licenseCode');
-    assert.match(await p.textContent('#licenseStatus'),/15/);
+    assert.match(await p.textContent('#licenseStatus'),/1 (месяц|місяць)/);
     assert.equal(await p.evaluate(()=>$('licenseCard').scrollWidth<=$('licenseCard').clientWidth),true);
     await p.evaluate(()=>{const l=$('uiLanguage');l.value='uk';l.dispatchEvent(new Event('change',{bubbles:true}))});
-    assert.match(await p.textContent('#licenseStatus'),/Пробний/);
+    assert.match(await p.textContent('#licenseStatus'),/Пробний період · 1 місяць/);
     license={...license,status:'warning',failures:2};
     await p.evaluate(()=>refreshLicense());
     assert.match(await p.textContent('#licenseStatus'),/2\/3/);

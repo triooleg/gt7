@@ -339,7 +339,7 @@ internal static class Setup
         {
             var label = new Label { Left = 22, Top = 22, Width = 440, Height = 65,
                 Text = uninstall ? "Видалити Apex Radio? Заїзди, налаштування та голоси збережуться."
-                    : "Голосовий тренер для Gran Turismo 7\nПробний період — 15 днів із першого встановлення.\n" + target };
+                    : "Голосовий тренер для Gran Turismo 7\nПробний період — 1 місяць із першого встановлення.\n" + target };
             var startup = new CheckBox { Left = 22, Top = 90, Width = 440, Checked = autoStart,
                 Text = "Запускати під час входу у Windows", Visible = !uninstall };
             var action = new Button { Left = 310, Top = 140, Width = 150, Height = 32,

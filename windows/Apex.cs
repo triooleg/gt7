@@ -229,7 +229,7 @@ class Apex : Form {
             var summary=new Label{Bounds=new Rectangle(20,18,425,33),Text=LicenseSummary(),
                 ForeColor=licenseText.ForeColor,Font=new Font("Segoe UI",12,FontStyle.Bold)};
             var note=new Label{Bounds=new Rectangle(20,55,425,68),ForeColor=Color.Silver,
-                Text="Пробний період — 15 днів. Перевірка коду на ap-radio.yoleotard.com кожні 3 години. Три невдалі перевірки поспіль призупиняють роботу сервера."};
+                Text="Пробний період — 1 місяць. Перевірка коду на ap-radio.yoleotard.com кожні 3 години. Три невдалі перевірки поспіль призупиняють роботу сервера."};
             var caption=new Label{Bounds=new Rectangle(20,125,425,24),ForeColor=Color.White,Text="Код ліцензії"};
             var field=new TextBox{Bounds=new Rectangle(20,150,425,28),MaxLength=160,UseSystemPasswordChar=true};
             var feedback=new Label{Bounds=new Rectangle(20,184,425,44),ForeColor=Color.Orange,

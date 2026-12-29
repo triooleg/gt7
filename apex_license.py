@@ -1,5 +1,7 @@
 """Persistent installation entitlement shared by the Windows shell and HTTP host."""
+import calendar
 import contextlib
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -11,11 +13,20 @@ import time
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
 ORIGIN = 'https://ap-radio.yoleotard.com'
-TRIAL = 15 * 86400
+LEGACY_TRIAL = 15 * 86400
 INTERVAL = 3 * 3600
 UNAVAILABLE = 'Сервер лицензий недоступен. Проверьте подключение и повторите попытку.'
 ERRORS = {'expired': 'Срок лицензии истёк.', 'revoked': 'Лицензия отозвана.',
           'invalid': 'Неверный код лицензии.', 'bound': 'Код уже привязан к другой установке.'}
+
+
+def trial_end(started):
+    """One calendar month in UTC, clamped to the last day of the next month."""
+    start = datetime.fromtimestamp(started, timezone.utc)
+    year = start.year + (start.month == 12)
+    month = start.month % 12 + 1
+    day = min(start.day, calendar.monthrange(year, month)[1])
+    return int(start.replace(year=year, month=month, day=day).timestamp())
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -58,15 +69,28 @@ class Entitlement:
                 failures INTEGER DEFAULT 0, due INTEGER DEFAULT 0, reason TEXT DEFAULT '',
                 seen INTEGER NOT NULL)""")
             db.execute('BEGIN IMMEDIATE')
-            if not db.execute('SELECT id FROM entitlement').fetchone():
+            row = db.execute('SELECT started,expires,code IS NULL AS trial FROM entitlement WHERE id=1').fetchone()
+            if row is None:
                 if not stamp.exists():
                     with stamp.open('x', encoding='ascii') as f:
                         f.write(str(now))
-                started = int(stamp.read_text('utf-8-sig').strip())
-                if started <= 0 or started > now + 60:
-                    started = now - TRIAL
+                started = self.read_start(stamp)
+                if not 0 < started <= now + 60:
+                    started = 0
                 db.execute('INSERT INTO entitlement(id,device,started,expires,seen) VALUES(1,?,?,?,?)',
-                           (secrets.token_hex(32), started, started + TRIAL, now))
+                           (secrets.token_hex(32), started, trial_end(started) if started else 0, now))
+            elif (row['trial'] and row['expires'] == row['started'] + LEGACY_TRIAL
+                  and 0 < row['started'] <= now + 60
+                  and (not stamp.exists() or self.read_start(stamp) == row['started'])):
+                # Only a legacy trial can enter here. Never change a paid expiry.
+                db.execute('UPDATE entitlement SET expires=? WHERE id=1', (trial_end(row['started']),))
+
+    @staticmethod
+    def read_start(stamp):
+        try:
+            return int(stamp.read_text('utf-8-sig').strip())
+        except ValueError:
+            return 0
 
     @contextlib.contextmanager
     def connection(self):
@@ -82,7 +106,7 @@ class Entitlement:
         failed = row['failures']
         if now >= row['expires']:
             status = 'expired'
-            message = ERRORS['expired'] if row['code'] else 'Пробные 15 дней закончились. Введите код лицензии.'
+            message = ERRORS['expired'] if row['code'] else 'Пробный месяц закончился. Введите код лицензии.'
         elif failed >= 3:
             status = 'unconfirmed'
             message = 'Три проверки не пройдены. Проверьте лицензию. ' + ERRORS.get(row['reason'], UNAVAILABLE)
@@ -91,7 +115,7 @@ class Entitlement:
         elif row['code']:
             status, message = 'active', 'Лицензия подтверждена.'
         else:
-            status, message = 'trial', 'Пробный период — 15 дней.'
+            status, message = 'trial', 'Пробный период — 1 месяц.'
         return dict(status=status, allowed=status in ('trial', 'active', 'warning'),
                     expires_at=row['expires'], failures=failed, message=message, success=True)
 
@@ -151,10 +175,10 @@ if __name__ == '__main__':
         ERRORS['revoked']: 'Ліцензію відкликано.',
         ERRORS['invalid']: 'Неправильний код ліцензії.',
         ERRORS['bound']: 'Код уже прив’язано до іншої інсталяції.',
-        'Пробные 15 дней закончились. Введите код лицензии.': 'Пробні 15 днів закінчилися. Введіть код ліцензії.',
+        'Пробный месяц закончился. Введите код лицензии.': 'Пробний місяць закінчився. Введіть код ліцензії.',
         'Три проверки не пройдены. Проверьте лицензию. ': 'Три невдалі перевірки. Перевірте ліцензію. ',
         'Лицензия подтверждена.': 'Ліцензію підтверджено.',
-        'Пробный период — 15 дней.': 'Пробний період — 15 днів.',
+        'Пробный период — 1 месяц.': 'Пробний період — 1 місяць.',
         'Проверьте доступ к папке лицензии.': 'Перевірте доступ до папки ліцензії.',
     }
     for source, translation in messages.items():

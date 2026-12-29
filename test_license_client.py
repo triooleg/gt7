@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import ipaddress
 import json
 import os
@@ -33,13 +34,55 @@ class Checks(unittest.TestCase):
 
     def test_install_and_expiry_boundary(self):
         (self.home/'license-start').write_text(str(self.now), 'ascii')
-        self.now += lic.TRIAL - 1
+        self.now = lic.trial_end(self.now) - 1
         self.assertTrue(self.client().status()['allowed'])
         self.now += 1
         self.assertEqual(self.client().status()['status'], 'expired')
         self.now -= 20
         self.assertFalse(self.client().status()['allowed'])
         self.assertFalse(self.calls)
+
+    def test_calendar_month(self):
+        def stamp(y, m, d):
+            return int(datetime(y, m, d, 23, 59, 47, tzinfo=timezone.utc).timestamp())
+        for y, m, d, ny, nm, nd in (
+            (2026, 12, 29, 2027, 1, 29), (2027, 1, 31, 2027, 2, 28),
+            (2028, 1, 31, 2028, 2, 29), (2028, 2, 29, 2028, 3, 29),
+            (2027, 3, 31, 2027, 4, 30), (2027, 2, 1, 2027, 3, 1)
+        ):
+            self.assertEqual(lic.trial_end(stamp(y, m, d)), stamp(ny, nm, nd))
+
+    def test_migrate_trial_preserves_start_and_device(self):
+        client = self.client()
+        start = self.now
+        with client.connection() as db:
+            device = db.execute('SELECT device FROM entitlement').fetchone()[0]
+            db.execute('UPDATE entitlement SET expires=?', (start + 15 * 86400,))
+        self.now += 17 * 86400
+        self.assertEqual(client.status()['status'], 'expired')
+        self.assertEqual(self.client().status()['status'], 'trial')
+        with client.connection() as db:
+            row = db.execute('SELECT started, device, seen, expires FROM entitlement').fetchone()
+            self.assertEqual(tuple(row), (start, device, self.now, lic.trial_end(start)))
+        self.now = lic.trial_end(start)
+        self.assertEqual(self.client().status()['status'], 'expired')
+        self.assertFalse(self.calls)
+
+    def test_paid_fifteen_day_expiry_unchanged(self):
+        client = self.client()
+        expiry = self.now + 15 * 86400
+        client.request = lambda *_: dict(valid=True, reason='ok', expires_at=expiry)
+        self.assertEqual(client.status(self.code)['status'], 'active')
+        self.assertEqual(self.client().status()['expires_at'], expiry)
+
+    def test_invalid_marker_does_not_renew_trial(self):
+        stamp = self.home / 'license-start'
+        stamp.write_text(str(self.now + 86400), 'ascii')
+        client = self.client()
+        self.assertFalse(client.status()['allowed'])
+        with client.connection() as db:
+            db.execute('UPDATE entitlement SET started=?,expires=?', (self.now-15*86400, self.now))
+        self.assertFalse(self.client().status()['allowed'])
 
     def test_three_checks_recovery_and_restart(self):
         self.assertTrue(self.client().status(self.code)['success'])
@@ -89,7 +132,7 @@ class LockedApp(unittest.IsolatedAsyncioTestCase):
         with TemporaryDirectory() as tmp, patch.multiple(
                 server, data=Path(tmp), source='demo', net=ipaddress.ip_network('127.0.0.0/8')
         ), patch.dict(os.environ, APEX_LICENSE_HOME=tmp):
-            Path(tmp, 'license-start').write_text(str(int(time.time())-lic.TRIAL), 'ascii')
+            Path(tmp, 'license-start').write_text(str(int(time.time())-32*86400), 'ascii')
             Path(tmp, 'sessions.json').write_text(json.dumps({'fixture': time.time()+60}))
             app = server.make_app()
             app.cleanup_ctx.pop(0)  # no telemetry, database or synthesized audio
