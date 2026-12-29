@@ -5,6 +5,8 @@ from statistics import median
 
 import history
 import pilot_metrics
+import pilot_duel
+import car_names
 from pilot_profile import profile
 from sample_codec import samples
 
@@ -70,19 +72,69 @@ def compare(db, sid, anchor):
     return timeline[::-1], old, min(r['best'] for r in results)
 
 
-def report(path, sid):
+def _garage(db):
+    # Metadata only. Incomplete layouts are never combined across sessions.
+    rows = db.execute("SELECT s.car,m.track,m.config,m.direction,l.sid,l.ms" + history.JOIN +
+                      " WHERE " + history.VALID + " AND l.ms BETWEEN 10000 AND 1800000"
+                      " ORDER BY s.rowid DESC,l.rowid DESC")
+    groups = {}
+    for row in rows:
+        key = tuple(row[k] for k in ('car', 'track', 'config', 'direction'))
+        if not history.compatible(dict(row),dict(row)):
+            key += (row['sid'],)
+        group = groups.setdefault(key, ([],set()))
+        group[0].append(row['ms'])
+        group[1].add(row['sid'])
+    return [dict(car=key[0],carName=car_names.identify(key[0]),track=key[1],config=key[2],
+                 direction=key[3],count=len(times),sessions=len(ids),
+                 best_ms=min(times),median_ms=round(median(times)))
+            for key,(times,ids) in groups.items()]
+
+
+def garage(path):
+    with closing(history._connect(path)) as db:
+        return _garage(db)
+
+
+def _same(a,b):
+    if history.compatible(a,a):
+        return matches(a,b)
+    return (a['sid']==b['sid'] and a['car']==b['car'] and a['stint']==b['stint']
+            and all(a[k]==b[k] for k in CONDITIONS))
+
+
+def duel(path,sid,a,b):
+    if not a or not b or a==b:
+        return None
+    with closing(history._connect(path)) as db:
+        rows = {r['lid']:r for r in candidates(db,sid) if r['lid'] in (a,b)}
+        if len(rows)!=2 or not _same(rows[a],rows[b]):
+            return None
+        laps = load(db,[rows[b],rows[a]],2)
+        return pilot_duel.pair(*laps) if len(laps)==2 else None
+
+
+def report(path, sid, summary=False):
     with closing(history._connect(path)) as db:
         rows = candidates(db, sid)
         if not rows:
             return None
         anchor = rows[0]
-        current = [r for r in rows if matches(anchor, r)] if history.compatible(anchor, anchor) else [
-            r for r in rows if all(r[k] == anchor[k] for k in CONDITIONS) and r['stint'] == anchor['stint']]
+        current = [r for r in rows if _same(anchor,r)]
         laps = load(db, current)
         if not laps:
             return None
+        if summary and len(laps)<3:
+            return None
         timeline, older, record = compare(db, sid, anchor)
         prior = load(db, older, 6) if older else []
+        vehicles = [] if summary else _garage(db)
+    if summary:
+        # Spoken finish review needs only the repeated observations. Avoid
+        # computing the chart, theoretical lap, corner times and programme.
+        pb = record is not None and min(lap['ms'] for lap in laps) < record
+        return dict(count=len(laps), achievements=pilot_duel.achievements(laps,pb),
+                    **pilot_duel.review(laps,prior,None,summary=True))
     pilot_metrics.corner_times(prior+laps)
     result = profile(laps)
     result.update(track=anchor['track'], potential=pilot_metrics.potential(laps),
@@ -93,4 +145,7 @@ def report(path, sid):
                                           median_ms=result['median_ms'], day=(anchor['started'] or '')[:10])])
     from pilot_program import program
     result['goal'] = program(prior+laps)
+    result.update(pilot_duel.review(laps,prior,result['potential']))
+    result.update(laps=[dict(id=r['lid'],lap=r['lap'],ms=r['ms']) for r in reversed(current)],
+                  achievements=pilot_duel.achievements(laps,result['record']),garage=vehicles)
     return result

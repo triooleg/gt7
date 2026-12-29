@@ -102,11 +102,14 @@ class Driver {
   reset(){
     this.habits.runs.clear();
     this.turn=null;
-    this.pending=this.braking=null;this.hardAt=this.lastDrive=-Infinity;this.plans={};this.slip=0;this.slipUntil=0;
+    this.pending=this.braking=null;this.tapAt=this.hardAt=this.lastDrive=-Infinity;this.plans={};this.slip=0;this.slipUntil=0;
     this.spinUntil=0;this.rolling=null;
   }
   heard(c,when,frame){
     const pedal=({soft:'soft',brake:'brake',release:'release',short:'release',quick:'gas',gas:'gas',full:'full'})[c.key];
+    // A cue inferred from throttle already being applied cannot measure
+    // the driver's reaction to a normal full-throttle instruction.
+    if(c.anticipated){this.pending=null;return}
     if(this.enabled&&pedal&&Number.isFinite(when))
       this.pending={when,pedal,peak:frame?.brake,zone:c.zone,lap:c.lap};
   }
@@ -187,6 +190,7 @@ class Driver {
     this.fuel=f.capacity>0?f.fuel/f.capacity:null;
     this.temp=f.tyres?.every(Number.isFinite)&&f.tyres.length===4?f.tyres.reduce((a,b)=>a+b)/4:null;
     if(f.gas>=40)this.lastDrive=f.t;
+    if(f.brake>=10)this.tapAt=f.t;
     if(f.brake>=75)this.hardAt=f.t;
     if(f.brake<75){this.braking=null;return}
     if(!this.braking)this.braking=f;
@@ -717,7 +721,16 @@ class TrackGuide {
         marker.v>0&&exitSpeed>0&&f.speed>marker.v*.93;
       const reserve=heavy?clamp((.33-exitSpeed/marker.v)*1.125,0,.09):0;
       const floor=heavy&&marker.v>exitSpeed*2?base-this.driver.correction('brake'):0;
-      return Math.max(floor,base+reserve+this.driver.turnAdjustment(n,marker.key));
+      // Coasting after a brake tap near reference speed can precede a
+      // second press. Allow at most one reaction interval. Clamp at the
+      // current frame so a new forecast never moves a deadline into the past.
+      const adjusted=base+this.driver.turnAdjustment(n,marker.key);
+      const sinceTap=f.t-this.driver.tapAt;
+      const settled=heavy&&f.brake<2&&prev.brake<2&&f.gas<10&&prev.gas<10&&
+        sinceTap>=.18&&sinceTap<.6&&f.t-this.driver.hardAt>1&&
+        Math.abs(f.speed-marker.v)<=marker.v*.05;
+      const margin=settled?clamp(eta(marker.t)-adjusted,0,clamp(base-lead.transport,0,.48)):0;
+      return Math.max(floor,adjusted+Math.max(reserve,margin));
     };
     for(const original of g.zones){
       if(this.driver&&prev&&!crossingLap){
@@ -862,7 +875,14 @@ class TrackGuide {
       const squeezeExit=clearExit&&f.gas<45&&f.gas>=prev.gas&&
         (f.gas>0||prev.brake>=2||f.t-this.driver?.hardAt<.65)&&
         (predict||recovered);
-      const reactionRoom=squeezeExit?clamp(fullLead-lead.transport,0,.55):0;
+      // On a long exit a sustained partial opening can precede a short
+      // sprint to full throttle. Keep the next braking reservation and
+      // demand the normal grip checks even after a recovered lock-up.
+      const building=squeezeExit&&t>=gas.t&&full.t-gas.t>=2&&prev.brake<2&&
+        (deficit < -5||recovered)&&f.speed<=full.v&&prev.gas>=25&&
+        f.gas>=30&&f.gas<40&&f.gas-prev.gas<=5&&this.driver.canAdvance(f,lead,true);
+      const reaction=squeezeExit?clamp(fullLead-lead.transport,0,.55):0;
+      const reactionRoom=reaction+(building?Math.min(.26,lead.transport+age):0);
       const boost=(predict||sustained||squeezeExit)&&free&&f.brake<2?
         clamp(eta(full.t)-fullLead,0,Math.max(learned,extra,rush?.42:0,extension,reactionRoom)):0;
       // A downshift under pressure can precede the real exit. Recheck the
@@ -1011,7 +1031,8 @@ class TrackGuide {
         if(relay&&wait>0&&urgent&&(m!==full||free)){advance+=wait;wait=0}
         if(m===release)this.releaseEnd={lid:f.lid,at:f.mono+age+Math.max(0,wait)+length(key)};
         if(m===gas)this.gasEnd={lid:f.lid,at:f.mono+age+Math.max(0,wait)+length(key)};
-        return {key,id:tag,lap:f.lap,zone:z.n,target:exit?.t??m.t,lead:advance,wait:Math.max(0,wait),priority:4};
+        const anticipated=m===full&&building&&boost>Math.max(learned,extra,reaction);
+        return {key,id:tag,anticipated,lap:f.lap,zone:z.n,target:exit?.t??m.t,lead:advance,wait:Math.max(0,wait),priority:4};
       }
     }
     const cue=preview||warning||(!this.quiet&&feedback);

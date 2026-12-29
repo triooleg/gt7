@@ -291,6 +291,11 @@ const Cockpit=(()=>{
     'Причины пропусков · '+(Object.entries(d.skips).map(([k,n])=>(reasonNames[k]||k)+' ×'+n).join(', ')||'—'),
     'Задержки в мс · p50 / p95 / p99'];
    for(const [k,v] of Object.entries(d.latency))lines.push(stages[k]+' · '+(v?.join(' / ')||'—'));
+   if(globalThis.RaceDirector)lines.push('',...RaceDirector.lines(document.documentElement.lang,performance.now(),async()=>{
+    const response=await fetch('/api/v1/voice-log',{cache:'no-store'});
+    if(!response.ok)throw Error('offline');
+    return response.json();
+   }));
    $('diag29').textContent=lines.join('\n');
   }
   shell.ontoggle=()=>{refresh();if(shell.open&&!permission)checkMic()};

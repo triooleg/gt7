@@ -142,7 +142,7 @@ def _splits(trace):
     return marks+[len(trace)-1]
 
 
-def _match(ref, lap, marks):
+def _match(ref, lap, marks, strict=None):
     """Interpolate local XYZ crossings; never match the far side of a hairpin."""
     trace = lap["trace"]
     scale = trace[-1][1]/ref[-1][1]
@@ -176,7 +176,7 @@ def _match(ref, lap, marks):
         err, frame, speed, s = nearest
         if i in (0,len(ref)-1):
             frame, s, _, _, _, speed, _, _ = trace[0 if not i else -1]
-        elif err > 8:
+        elif err > 8 and (strict is None or i in strict):
             return None
         if aligned and (frame <= aligned[-1][0] or s <= aligned[-1][2]):
             return None

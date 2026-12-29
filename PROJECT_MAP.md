@@ -1,5 +1,12 @@
 # Карта проекта Homecat 80
 
+## 3.0.0 · Баланс радио и персональные рекомендации
+
+- `web/coach.js` рассчитывает моменты команд. `web/race-director.js` учитывает занятость голосового канала и свежесть связи только для вторичных сообщений. Состояние сбрасывается при смене заезда. Счётчики Discord приходят из `web/discord.js` и `android/discord/mobile-panel.js`.
+- `pilot_history.py` выбирает сопоставимые круги, `pilot_duel.py` выравнивает их по пути и ищет повторяющиеся потери. В `web/pilot.js` доступны карта, проигрывание и гараж. Данные запрашиваются через `/api/v1/garage` и `/api/v1/sessions/{sid}/pilot?a=...&b=...`.
+- `web/pace-radio.js` после завершения итоговой фразы запрашивает `/api/v1/audio/finish-review`. Сервер проверяет завершённый заезд до и после расчёта. `finish_review.py` выбирает одну задачу. Личный архив остаётся на устройстве.
+- Проверки — `node test-race-director.cjs`, `node test-timing239.cjs --recordings` (локальные записи), `node test-pace-radio.cjs`, `node test-duel.cjs`, `python -m unittest test_pilot_duel test_finish_review`. При проверке Discord отличать оценку начала фразы от звука, услышанного на консоли.
+
 ## 2.38.0 · Персональные тренировки
 
 - web/coach.js и web/approach.js ведут статистику поворотов и одну цель. web/race-tools.js фильтрует прогноз, сравнивает стратегии и рассчитывает отрыв. web/app.js проверяет длительность реплик в общей очереди. Проверки — test-habits.cjs и test-race-tools.cjs.

@@ -576,8 +576,10 @@ class Race(asyncio.DatagramProtocol):
     def snapshot(self):
         state = self.state()
         same_car = not self.foreign_pause()
-        if clock() - self.timing_at >= 1:
-            self.timing_at = clock()
+        now = clock()
+        cutoff = now - 1
+        if now - self.timing_at >= 1:
+            self.timing_at = now
             self.timings = dict(process=percentiles(self.processing), send=percentiles(self.enqueued),
                                 voice=percentiles(self.voice_wait))
         return dict(
@@ -585,8 +587,8 @@ class Race(asyncio.DatagramProtocol):
             schema=1,
             source=source,
             state=state,
-            age=round((clock() - self.last) * 1000) if self.frame else None,
-            hz=sum(t >= clock() - 1 for t in self.arrivals),
+            age=round((now - self.last) * 1000) if self.frame else None,
+            hz=sum(t >= cutoff for t in self.arrivals),
             f=self.frame if state in ("running", "pause", "stale") else None,
             generation=self.generation,
             format=self.decoder.status(),
@@ -1381,7 +1383,6 @@ def make_app(race=None):
                 pending=not stable and (task is None or not task.done()),
                 zones=[{k: z[k] for k in ("n", "side", "v")} for z in profile["zones"]]),
                 headers=headers)
-        base = adaptive.read_guide(path) if path.is_file() else adaptive.starter()
         async with profile_lock:
             if not current_lap():
                 return web.json_response({"waiting": True})
@@ -1392,6 +1393,10 @@ def make_app(race=None):
                 profile = last_profile.get((sid, car, stable))
                 if profile is None:
                     if len(points) < 18:
+                        return web.json_response({"waiting": True})
+                    base = await asyncio.to_thread(
+                        lambda: adaptive.read_guide(path) if path.is_file() else adaptive.starter())
+                    if not current_lap():
                         return web.json_response({"waiting": True})
                     # A longer prefix can disambiguate catalogued layouts on
                     # retries. Keep the cost of path projection bounded.
@@ -1446,7 +1451,15 @@ def make_app(race=None):
             raise web.HTTPConflict()
         import pilot_history
         async with pilot_lock:
-            result = await asyncio.to_thread(pilot_history.report, db_path, r.match_info["id"])
+            if "id" not in r.match_info:
+                result = await asyncio.to_thread(pilot_history.garage, db_path)
+            elif "a" in r.query or "b" in r.query:
+                a,b = r.query.get("a"),r.query.get("b")
+                if not a or not b or a==b or max(len(a),len(b))>128:
+                    raise web.HTTPBadRequest()
+                result = await asyncio.to_thread(pilot_history.duel, db_path, r.match_info["id"], a,b)
+            else:
+                result = await asyncio.to_thread(pilot_history.report, db_path, r.match_info["id"])
         return web.json_response(result, headers={"Cache-Control": "no-store"})
 
     async def analysis(r):
@@ -1559,6 +1572,34 @@ def make_app(race=None):
                 "Content-Type": "application/javascript" if key == "wake-lib" else "application/octet-stream"})
         if name not in race.voices:
             raise web.HTTPNotFound()
+        if key == "finish-review":
+            import pilot_history
+            from finish_review import phrase
+            sid = r.query.get("sid")
+
+            def valid_finish():
+                return (source=="live" and not race.replay and sid and sid==race.finish_sid
+                        and not race.engine.sid and race.state() in ("running","menu","pause","unconfirmed")
+                        and not race.foreign_pause()
+                        and (race.state()!="running" or (race.frame or {}).get("finished")))
+
+            if not valid_finish():
+                raise web.HTTPConflict()
+            if pilot_lock.locked() or answer_lock.locked():
+                raise web.HTTPTooManyRequests()
+            async with pilot_lock:
+                report = await asyncio.to_thread(pilot_history.report, db_path, sid, summary=True)
+            language = "uk" if name in UK_NAMES else "en" if name in EN_SPEAKERS else "ru"
+            text = phrase(report,language) if report else None
+            if not valid_finish() or not text:
+                raise web.HTTPConflict()
+            if answer_lock.locked():
+                raise web.HTTPTooManyRequests()
+            async with answer_lock:
+                wav = await asyncio.to_thread(spoken, race.voices[name], text)
+            if not valid_finish():
+                raise web.HTTPConflict()
+            return web.Response(body=wav, content_type="audio/wav", headers={"Cache-Control":"no-store"})
         if key == "debrief":
             token = r.query.get("stop")
             def valid():
@@ -1714,7 +1755,7 @@ def make_app(race=None):
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|plan|race-recorder|recordings|mp3-worker|lame|pcm-worklet|presets|panel|remote|discord|radio|data-usage|questions|answers|wake|wake-input|road|approach|locale|uk|en|vision|analysis|cockpit|strategy-view|driver-profile|pilot|pace-radio|race-tools|finish-distance|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|plan|recordings|remote|bootstrap|data-usage|discord)\.css|LAME-NOTICE\.txt|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|plan|race-recorder|recordings|mp3-worker|lame|pcm-worklet|presets|panel|remote|discord|radio|data-usage|questions|answers|wake|wake-input|road|approach|locale|uk|en|vision|analysis|cockpit|strategy-view|driver-profile|pilot|pace-radio|race-director|race-tools|finish-distance|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|plan|recordings|remote|bootstrap|data-usage|discord)\.css|LAME-NOTICE\.txt|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/discord", discord.control),
             web.post("/api/v1/discord", discord.control),
             web.get("/api/v1/compare", compare),
@@ -1745,6 +1786,7 @@ def make_app(race=None):
             web.delete("/api/v1/sessions/{id}/audio", race.recordings.file),
             web.get("/api/v1/sessions", race.history),
             web.get("/api/v1/sessions/{id}/pilot", pilot_review),
+            web.get("/api/v1/garage", pilot_review),
             web.get("/api/v1/sessions/{id}/laps", race.history),
             web.get("/api/v1/sessions/{id}/identity", race.history),
             web.get("/api/v1/laps/{id}/samples", race.history),

@@ -71,8 +71,8 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             page = await (await self.public.get("/?lang=" + lang)).text()
             for anchor in ("android", "platforms"):
                 self.assertIn(f'id="{anchor}"', page)
-            self.assertEqual(page.count("/releases/download/v2.38.0/ApexRadio.apk"), 2)
-            self.assertIn("APK · 2.38.0 BETA", page)
+            self.assertEqual(page.count("/releases/download/v3.0.0/ApexRadio.apk"), 2)
+            self.assertIn("APK · 3.0.0 BETA", page)
             lock_setting = "Звук під час блокування екрана" if lang == "uk" else "Audio with screen locked"
             self.assertIn(lock_setting, page)
             for platform in ("android", "windows", "linux"):

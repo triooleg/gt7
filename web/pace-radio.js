@@ -58,7 +58,7 @@ window.PaceRadio=(()=>{
   if(spoken.has(token)||!valid()||!channel()||!allowed())return;
   spoken.add(token);
   speak({id:'pace-'+sid+'-'+token,priority:1,ttl:1,logKind:'engineer',sid,lap,
-   buffer,text:label(key),valid,...extra});
+   buffer,text:extra.text||label(key),valid,...extra});
  }
  function observe(m,f,age){
   source=m.source;
@@ -97,7 +97,7 @@ window.PaceRadio=(()=>{
    return;
   }
   const token='trend-'+lap;
-  if(!data.trend||!trainer?.locked||run.at(-1).lap!==lap-1||lap-trendAt<3||spoken.has(token)||
+  if(globalThis.RaceDirector?.quiet()||!data.trend||!trainer?.locked||run.at(-1).lap!==lap-1||lap-trendAt<3||spoken.has(token)||
      invalid.has(lap)||f.t<8||f.trafficConfirmed||f.pitExit||f.pitActive||m.pitStop?.active||
      !cockpit.frequency()||performance.now()-lastRadio<cockpit.frequency()*1000||
      raceUpdates.size||adviceQueue.length||!fitsRadio(4)||!clearStraight(f,4))return;
@@ -105,7 +105,7 @@ window.PaceRadio=(()=>{
   if(!row.buffer)return;
   const sec=row.buffer.duration/(+$('rate').value);
   const valid=()=>radioFrame?.sid===f.sid&&radioFrame.lap===f.lap&&performance.now()-last<=180&&
-    trainer?.locked&&fitsRadio(sec+.6)&&clearStraight(radioFrame,sec+.6+speechGap);
+    !globalThis.RaceDirector?.quiet()&&trainer?.locked&&fitsRadio(sec+.6)&&clearStraight(radioFrame,sec+.6+speechGap);
   say(data.trend,token,row.buffer,valid,{paceTrend:true,longRadio:true,kind:'straight'});
   if(spoken.has(token))trendAt=lap;
  }
@@ -114,20 +114,28 @@ window.PaceRadio=(()=>{
  async function afterFinish(e){
   if(e.sid!==sid||!e.finished||source!=='live'||finish||!allowed())return;
   const data=stats();
-  if(!data)return;
-  const id=finish=e.id,query=voiceQuery('engineer'),key='runpace'+data.pace;
+  const id=finish=e.id,query=voiceQuery('engineer'),key=data?'runpace'+data.pace:null;
   const valid=()=>sid===e.sid&&finish===id&&source==='live'&&finishAllowed(e)&&
     query===voiceQuery('engineer')&&allowed();
-  const [pace,conclusion]=await Promise.all([load(key).promise,load(data.summary).promise]);
-  if(!pace||!valid())return;
-  const buffer=conclusion?joinAdvice([pace,conclusion]):pace;
-  const drain=()=>{
-   if(!valid()||priority||current||lapReport||raceUpdates.has('notice'))return;
-   if(betweenCalls())return;
-   say(key,'finish',buffer,valid,{finished:true,paceFinish:true,paceParked:true,
-    text:label(key)+(conclusion?' · '+label(data.summary):'')});
+  // Start the review only after the final lap voice has completed. Keep
+  // the existing pace clips independent of server computation or synthesis.
+  const review=globalThis.RaceDirector&&valid()?audioBuffer(api+'audio/finish-review'+query+
+   '&sid='+encodeURIComponent(e.sid),15000).catch(()=>null):null;
+  const [pace,conclusion]=data?await Promise.all([load(key).promise,load(data.summary).promise]):[];
+  const drain=(token,buffer,text)=>{
+   if(!buffer||!valid())return;
+   const due=performance.now()+20000;let tries=100;
+   const play=()=>{
+    if(!valid()||--tries<0||performance.now()>due)return;
+    if(!channel()||raceUpdates.has('notice')){setTimeout(play,200);return}
+    say(key,token,buffer,valid,{finished:true,paceFinish:true,paceParked:true,text});
+   };
+   setTimeout(play,Math.max(0,(radioFreeAt-ctx.currentTime)*1000)+35);
   };
-  setTimeout(drain,Math.max(0,(radioFreeAt-ctx.currentTime)*1000)+35);
+  if(pace)drain('finish',conclusion?joinAdvice([pace,conclusion]):pace,
+   label(key)+(conclusion?' · '+label(data.summary):''));
+  if(review)drain('review',await review,
+   ['Разбор гонки','Розбір гонки','Race review'][({uk:1,en:2})[document.documentElement.lang]||0]);
  }
  return {observe,result,play,afterFinish,stats};
 })();

@@ -356,6 +356,8 @@
    localRoles.engineerVoice=q('engineerVoice').value;
   }
   state=data;failed=false;
+  if(!window.apexAndroid)globalThis.RaceDirector?.route(data.enabled?
+   {remote:true,live:data.status==='live',delay:data.actualDelay}:null,performance.now());
   if(!editing)coachChoice.checked=data.settings?.coach!=='0';
   if(active()||!editing){
    if(!('delay' in tuning))delay.value=String(data.delay);

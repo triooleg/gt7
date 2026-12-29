@@ -38,7 +38,17 @@ async function test(){
  tick(parked,pit);assert.equal(heard.length,2);
  await p.afterFinish({sid:'s',finished:true,id:'f'});assert.equal(heard.length,3);assert(heard.at(-1).paceFinish);
  await p.afterFinish({sid:'s',finished:true,id:'f'});assert.equal(heard.length,3);
+ c.current=null;
  tick({...f,sid:'new'});assert.equal(p.stats(),null);
+ c.RaceDirector={quiet:()=>false};c.voiceQuery=()=>'?voice=test';
+ await p.afterFinish({sid:'new',finished:true,id:'r'});
+ assert.equal(heard.length,4);assert.match(heard.at(-1).buffer.key,/finish-review\?voice=test&sid=new/);
+ c.current=null;
+ tick({...f,sid:'next'});
+ assert(!heard.at(-1).valid());
+ c.audioBuffer=async()=>{tick({...f,sid:'again'});return {duration:2}};
+ await p.afterFinish({sid:'next',finished:true,id:'r2'});
+ assert.equal(heard.length,4);
  console.log('Pace: pedal priority, pit entry priority, ordinary stop, restart, finish, duplicate protection OK');
 }
 test().catch(err=>{console.error(err);process.exitCode=1});

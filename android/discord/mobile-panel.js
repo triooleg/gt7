@@ -122,6 +122,7 @@
   old?.close();
   local();
   if(tap){tap.port.onmessage=null;tap.port.close();tap.disconnect()}
+  globalThis.RaceDirector?.route(null,performance.now());
   tap=source=null;stage=reason;render();
  }
  function watchdog(ms){
@@ -146,6 +147,8 @@
   const previous=stage;stage=message.status;
   if(previous!==stage)render();
   timing(message.lagMs);
+  globalThis.RaceDirector?.route({live:muted,delay:window.mobileDelay,
+   drops:backpressure+late+upstream[2],gaps:upstream[3],interval:upstream[5]},performance.now());
   watchdog(stage==='connecting'?30000:4500);
  }
  async function prepare(context){

@@ -1,5 +1,13 @@
 {
   "closePhoto": {"uk":"Закрити зображення","en":"Close image"},
+  "personalTitle": {
+    "uk": "Як знайти втрати часу за допомогою тренера 3.0?",
+    "en": "How do I find lost time with the 3.0 coach?"
+  },
+  "personalInfo": {
+    "uk": "Відкрий історію кіл і розділ «Мій пілотаж». Обери два чисті кола на тому самому авто й трасі. Пересувай позначку на мапі, порівнюй швидкість, відпускання гальма та вихід на газ. Коли втрати повторюються, тренер пропонує завдання на наступні кола. Після фінішу інженер може озвучити одну пораду. Під час руху пріоритет мають команди педалей.",
+    "en": "Open lap history and your driving report. Pick two clean laps with the same car and track. Move along the map to compare speed, brake release and acceleration. Repeated losses lead to practice goals. After the finish the engineer can read out one tip. Pedal calls take priority while driving."
+  },
   "rivalTitle": {
     "uk": "Як змагатися зі своїм найкращим колом?",
     "en": "How do I race my best lap?"

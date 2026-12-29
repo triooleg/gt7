@@ -150,6 +150,7 @@ function logVoice(e,phase,reason,extra={}){
   if(e.parts&4)row.tip=tip;
  }
  if(c)Object.assign(row,{age_ms:Math.round((e.age||0)*1000),lead_ms:Math.round(c.lead*1000),target_ms:Math.round(c.target*1000)});
+ globalThis.RaceDirector?.log(row,performance.now());
  cockpit?.record(row);
  outbox.push(JSON.stringify(row));
  if(outbox.length>60)outbox.shift();
@@ -423,6 +424,8 @@ function playUpdate(f,onlyPit=false,onlyRank=false){
   if(event.rankOnly){
    if(!buffer||betweenCalls()||!RadioRoad.rankWindow(event,f,trainer,seconds+speechGap))continue;
   }else if(voiceRole(event)==='spotter'&&(!buffer||!RadioRoad.spotRoom(event,f,trainer,seconds+speechGap)))continue;
+  if(!event.resumeAt&&event.priority<3&&kind==='coach_tip'&&
+     globalThis.RaceDirector?.quiet())continue;
   if(kind==='coach_tip'&&(!buffer||!trainer?.locked||!clearStraight(f,seconds+speechGap)))continue;
   if(kind==='notice'&&lapReport&&!event.finishNotice)continue;
   if(!event.rankOnly&&(f.pitActive||f.finished?betweenCalls():!fitsRadio(seconds)))continue;
@@ -433,7 +436,7 @@ function playUpdate(f,onlyPit=false,onlyRank=false){
   if(kind==='straight'&&!cockpit.frequency()){
    raceUpdates.delete(kind);logVoice(event,'skip','off');continue;
   }
-  if(kind==='straight'&&(lapReport||raceUpdates.has('fuel')||!event.resumeAt&&performance.now()-lastRadio<cockpit.frequency()*1000))continue;
+  if(kind==='straight'&&(globalThis.RaceDirector?.quiet()||lapReport||raceUpdates.has('fuel')||!event.resumeAt&&performance.now()-lastRadio<cockpit.frequency()*1000))continue;
   if(kind==='pit_stop'&&trainer&&!trainer.locked)continue;
   raceUpdates.delete(kind);
   speak({...event,ttl,queued:true,expires,longRadio,studyLap,buffer});return;
@@ -604,9 +607,10 @@ async function speak(e,test=false){
   if(beep)voiceFilter.beep(now);
   if(e.logKind==="question")e.meta?.started();
   if(e.meta?.finishCall){e.meta.started();lastRadio=performance.now()}
-  if(e.kind==='straight'&&!offset)lastRadio=performance.now();
+  if((e.kind==='straight'||e.meta?.rival||e.meta?.forecast)&&!offset)lastRadio=performance.now();
   const timing=telemetry.audio(e,start,wait);
   current.began=performance.now();
+  if(!test&&speech&&volume.gain.value>0)globalThis.RaceDirector?.reserve(e,current.began,(current.audioEnd-now)*1000);
   if(e.cue){
    if(volume.gain.value>0)trainer?.driver?.heard(e.cue,e.mono+e.age+wait+(performance.now()-start)/1000+relayDelay(),radioFrame);
    const c=e.cue,ms=x=>Math.round(x*1000);
@@ -652,13 +656,16 @@ function setVoice(on,preview=true){
  syncRaceVoice();
 }
 function draw(f){
- const canvas=document.querySelector('canvas'),g=canvas.getContext('2d');
- if(lid!==f?.lid){lid=f?.lid;path=[];g.clearRect(0,0,380,190)}
+ if(lid!==f?.lid){lid=f?.lid;path=[];document.querySelector('canvas').getContext('2d').clearRect(0,0,380,190)}
  if(!f?.pos||!lid)return;
  const [x,,z]=f.pos,prev=path.at(-1);
  if(prev&&Math.hypot(x-prev[0],z-prev[1])<4)return;
  path.push([x,z]);if(path.length>5000)path.shift();
- if(window.mobileInBackground)return;
+ paintTrack();
+}
+function paintTrack(){
+ if(!path.length||window.mobileInBackground||document.hidden||!raceView.host.hidden)return;
+ const [x,z]=path.at(-1),g=document.querySelector('canvas').getContext('2d');
  let xs=path.map(p=>p[0]),zs=path.map(p=>p[1]),a=Math.min(...xs),b=Math.min(...zs),w=Math.max(...xs)-a,h=Math.max(...zs)-b,k=Math.min(350/(w||1),160/(h||1));
  const xy=([u,v])=>[190+(u-a-w/2)*k,95+(v-b-h/2)*k];
  g.clearRect(0,0,380,190);g.beginPath();for(const p of path)g.lineTo(...xy(p));
@@ -753,7 +760,8 @@ function frame(m){
     performance.now()<lapReport.expires){
    lapReport.event.finished=true;
  }
- const keepFinish=lapReport?.event.finished&&(!sid||sid===lapReport.event.sid&&m.f?.finished)&&
+ const finishSid=lapReport?.event.finished?lapReport.event.sid:current?.paceFinish?current.sid:null;
+ const keepFinish=finishSid&&m.source==='live'&&(!sid||sid===finishSid&&m.f?.finished)&&
    ['running','pause','menu','unconfirmed'].includes(m.state);
  if(changedCar||(sid&&raceSession&&sid!==raceSession)||(raceSession&&m.state==='menu')){
    if(!testing&&!keepFinish)cancel(false,'session');
@@ -797,6 +805,7 @@ function frame(m){
  compounds.frame(m);pitPanel.frame(m);m.serviceSummary=pitPanel.summary();
  if(guideSound&&(m.pitStop?.active||f.finished||f.car!==guide?.car))cancel(true,'session');
  radioFrame=f;
+ globalThis.RaceDirector?.sample(m,f,age,performance.now());
  window.PaceRadio?.observe(m,f,age);
  stopReview(m,f,age);
  recordMix?.(m.recording);
@@ -938,6 +947,7 @@ function returnToRace(){
  if(enabled){keepAwake();recover()}
 }
 document.onvisibilitychange=()=>{
+ if(!document.hidden)paintTrack();
  if(document.hidden&&wake){wake.release().catch(()=>{});wake=null}
  if(audioHidden()){
   raceView.frame({state:'offline'});trainer?.reset();cancel(false,'hidden');
@@ -1174,7 +1184,8 @@ $('history').onclick=async()=>{
        return;
       }
       const names=displayNames(s);
-      window.Pilot.mount(holder,{...data,car:names.car,track:data.track||names.track});
+      window.Pilot.mount(holder,{...data,car:names.car,track:data.track||names.track},
+        (a,b)=>get('sessions/'+encodeURIComponent(s.id)+'/pilot?'+new URLSearchParams({a,b})));
       show.remove();
      }catch(err){
       show.disabled=false;
@@ -1627,6 +1638,7 @@ function updateCoach(m,f,age){
  const task=m.exercise;
  if(cue?.priority===1&&task?.status==='active'&&!task.waiting&&
     task.goals[task.index]?.n!==cue.zone)return;
+ if(cue?.priority===1&&globalThis.RaceDirector?.quiet())return;
  if(cue?.priority===1&&!fitsRadio(clips[key]?.duration/(+$('rate').value)))return;
  if(cue?.priority===1&&(lapReport||raceUpdates.has('pit_stop')||raceUpdates.has('position')||raceUpdates.has('grid'))&&clearStraight(f,1))return;
  if(cue&&cornerView.enabled()&&cornerView.focus()&&cue.zone!==cornerView.focus())return;
@@ -1821,7 +1833,7 @@ function forecastFrame(m,f,age){
  const label=['Прогноз круга','Прогноз кола','Lap estimate'][lang]+' · '+fmt(Math.round(projected/100)*100).slice(0,-2);
  m.forecast=label;
  m.estimatedLap=projected;
- const rival=()=>ghostSwitch.checked&&!$('important').checked&&cockpit.frequency()>0&&weather.surface==='dry';
+ const rival=()=>!globalThis.RaceDirector?.quiet()&&ghostSwitch.checked&&!$('important').checked&&cockpit.frequency()>0&&weather.surface==='dry';
  if(gap?.best&&rival()){
   m.rivalGap=(gap.diff>0?'+':gap.diff<0?'−':'')+Math.abs(gap.diff/1000).toFixed(2);
   const owner=trainer;
@@ -1834,7 +1846,7 @@ function forecastFrame(m,f,age){
    if(enqueueAdvice(gap.key,'corner',title,f,valid,1300,ready,{rival:true})!==false)gap.mark();
   }
  }
- const allowed=()=>cockpit.frequency()>0&&!$('important').checked&&weather.surface==='dry';
+ const allowed=()=>!globalThis.RaceDirector?.quiet()&&cockpit.frequency()>0&&!$('important').checked&&weather.surface==='dry';
  if(!gap?.stable||!trainer||forecastLap===f.lid||!allowed()||f.t<projected*.00055||lapReport||
     raceUpdates.size||adviceQueue.length||performance.now()-lastRadio<cockpit.frequency()*1000||
     !clearStraight(f,4))return;
@@ -2002,6 +2014,8 @@ function playAdvice(m,f,age){
  if(priority||testing||blocked||trainer?.quiet||f.brake>5||audioHidden()||$('historyDialog').open)return;
  for(const a of adviceQueue){
   const corner=a.logKind==='corner';
+  if(!a.urgent&&!a.meta?.finishCall&&(corner||a.meta?.forecast||a.logKind==='strategy')&&
+     globalThis.RaceDirector?.quiet())continue;
   if(corner&&!trainer?.locked)continue;
   if(!a.urgent&&(f.gas<35||f.speed<35))continue;
   if(age>180||!a.valid())continue;
@@ -2031,6 +2045,7 @@ function closeRace(){
  if(raceView.host.hidden)return;
  if(panel.open)dismissPanel();
  raceView.host.hidden=true;
+ paintTrack();
  document.documentElement.style.overflow=oldOverflow;
  document.body.style.overflow=oldBodyOverflow;
  for(const el of document.querySelectorAll('body > header,body > main,body > #installation'))el.inert=false;
