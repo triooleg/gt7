@@ -10,6 +10,7 @@
 
 - engineer.py формирует запас в полных кругах по расходу и резерву. Для выбранного плана web/strategy-live.js проверяет дистанцию, сценарий финиша и остановку с заправкой. web/app.js воспроизводит короткие фразы radio.py на прямой. web/questions.js передаёт запас в ответ на вопрос об остатке.
 - tyre_life.py собирает серию кругов. pace_trend.py проверяет устойчивость изменения темпа, stint.py ограничивает предупреждения по комплекту шин. Проверки в test_pace_trend.py, test_tyre_life.py, test_fuel_strategy.py и test-strategy-live.cjs.
+- `licensing/hosting/build.py` собирает публичные страницы для Apache из тех же шаблонов. `licensing/hosting/index.tpl` обслуживает страницы и обращается к шести публичным операциям /relay на сервисе лицензий.
 - licensing/public.html и licensing/strings.json содержат навигацию и примеры упражнений на двух языках. Миниатюры хранятся в licensing/media.
 
 ## 2.14.3 · Звук при заблокированном экране

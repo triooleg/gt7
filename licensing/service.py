@@ -650,8 +650,14 @@ def applications(data):
     async def index(request):
         return html(request, "admin")
 
+    # The hosted frontend forwards only these public operations over TLS.
+    # Match the resolved handler, never a URL prefix or a client-supplied header.
+    public_operations = (chat, health, windows, visit, stats, check)
+
     @web.middleware
     async def auth(request, handler):
+        if handler in public_operations:
+            return await handler(request)
         # The browser keeps the token in page memory, never in a cookie or URL.
         if request.method != "GET" and request.method != "HEAD":
             if request.headers.get("Origin") != f"{request.scheme}://{request.host}":
@@ -737,10 +743,13 @@ def applications(data):
         return web.json_response({"ok": True})
 
     public = web.Application(client_max_size=2048, middlewares=[no_cache])
-    public.add_routes([web.get("/", landing), web.get("/discord", discord), web.get("/chat", chat),
-                       web.get("/media/{name}", media), web.get("/icon-192.png", icon), web.get("/healthz", health),
-                       web.post("/v1/windows", windows), web.post("/api/visit", visit), web.get("/v1/stats", stats), web.post("/v1/check", check)])
+    public.add_routes([web.get("/", landing), web.get("/discord", discord),
+                       web.get("/media/{name}", media), web.get("/icon-192.png", icon)])
     admin = web.Application(client_max_size=2048, middlewares=[no_cache, auth])
+    for listener, prefix in ((public, ""), (admin, "/relay")):
+        listener.add_routes([web.get(prefix + "/chat", chat), web.get(prefix + "/healthz", health),
+                             web.post(prefix + "/v1/windows", windows), web.post(prefix + "/api/visit", visit),
+                             web.get(prefix + "/v1/stats", stats), web.post(prefix + "/v1/check", check)])
     admin.add_routes([web.get("/", index), web.post("/api/login", login), web.post("/api/credentials", credentials),
                       web.post("/api/logout", logout), web.post("/api/licenses", issue),
                       web.get("/api/windows", servers), web.post("/api/windows/grant", assign), web.get("/api/analytics", analytics), web.get("/api/licenses", listing),

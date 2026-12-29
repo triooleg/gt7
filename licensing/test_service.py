@@ -47,6 +47,17 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 200)
         return await response.json()
 
+    async def test_hosted_frontend_routes(self):
+        for path in ("/healthz", "/v1/stats"):
+            self.assertEqual((await self.admin.get("/relay" + path)).status, 200)
+        for path in ("/v1/check", "/v1/windows", "/api/visit"):
+            response = await self.admin.post("/relay" + path, json={})
+            self.assertEqual(response.status, (await self.public.post(path, json={})).status)
+        for path in ("/api/analytics", "/api/windows", "/api/licenses"):
+            self.assertEqual((await self.admin.get(path)).status, 401)
+            self.assertEqual((await self.public.get(path)).status, 404)
+        self.assertEqual((await self.admin.post("/api/licenses", json={})).status, 403)
+
     async def test_coach_progress_note(self):
         for lang, setting in (("uk", "«Прогрес»"), ("en", "“Progress”")):
             html = await (await self.public.get("/?lang=" + lang)).text()
