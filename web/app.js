@@ -179,7 +179,7 @@ async function audioBuffer(url,ms){
 }
 let recovering=false,blocked=false,wake=null,retryCoach=false;
 async function keepAwake(){
- if(!enabled||document.hidden||!navigator.wakeLock||wake&&!wake.released)return;
+ if(!enabled||document.hidden||window.mobileInBackground||!navigator.wakeLock||wake&&!wake.released)return;
  try{
   const lock=await navigator.wakeLock.request('screen');
   if(!enabled||document.hidden)await lock.release();else wake=lock;
@@ -869,7 +869,7 @@ function connect(){
   if(m.type==='pong'){sync(m);return}
   if(m.type!=='event'){
    // Hidden tabs may throttle timers. Keep the clock fresh on live packets.
-   if(document.hidden&&performance.now()-lastPing>=2000)ping();
+   if((document.hidden||window.mobileInBackground)&&performance.now()-lastPing>=2000)ping();
    if(window.apexAndroid)window.mobileReceived=m.stats?.received||0;
    frame(m);return
   }

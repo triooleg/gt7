@@ -26,7 +26,14 @@ final class RacePanel {
         if(owner!=null&&owner!=activity)owner.releaseLocal();
         if(view==null){
             context=new MutableContextWrapper(activity);
-            view=new WebView(context);
+            // The service runs the local coach even when its Activity window
+            // is hidden. WebView otherwise freezes WebSocket delivery after
+            // a minute. Handle actual visibility (including mic) separately.
+            view=new WebView(context){
+                @Override protected void onWindowVisibilityChanged(int visibility){
+                    if(visibility==VISIBLE||service.closed)super.onWindowVisibilityChanged(visibility);
+                }
+            };
             view.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT,false);
         }
         context.setBaseContext(activity);
@@ -41,9 +48,9 @@ final class RacePanel {
         epoch++;
         handler.removeCallbacks(tick);
         if(visible){
-            view.evaluateJavascript("if(typeof resumePage==='function')resumePage()",null);
+            view.evaluateJavascript("window.mobileInBackground=false;if(typeof resumePage==='function')resumePage()",null);
         }else{
-            view.evaluateJavascript("if(!window.mobileBackgroundEnabled?.()&&typeof suspendPage==='function')suspendPage()",null);
+            view.evaluateJavascript("window.mobileInBackground=true;if(typeof pilotQuestions!=='undefined')pilotQuestions.reset();if(!window.mobileBackgroundEnabled?.()&&typeof suspendPage==='function')suspendPage()",null);
             handler.post(tick);
         }
     }
@@ -59,7 +66,7 @@ final class RacePanel {
                 if(now-lastReport>=10000){
                     lastReport=now;
                     if(result!=null&&result.matches("\"[a-z]{1,16} [a-z]{1,16} [0-9]{1,12} [0-9]{1,12} [0-9]{1,12} [01]\""))
-                        Log.i("ApexBackground",result);
+                        Log.i("ApexBackground",result+" udp="+service.frames);
                 }
                 handler.postDelayed(this,1000);
             });

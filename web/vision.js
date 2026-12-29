@@ -61,7 +61,7 @@ window.Vision=(()=>{
     const video=q('Video'),canvas=q('Canvas'),box=q('Box'),visible=q('Visible');
     let url=null,areas={},drag=null,generation=0;
     const status=text=>{q('Status').textContent=text};
-    function active(){return !!url&&!q('Editor').hidden&&visible.checked&&!document.hidden}
+    function active(){return !!url&&!q('Editor').hidden&&visible.checked&&!(document.hidden||window.mobileInBackground)}
     function render(){
       const rect=active()?areas[q('Region').value]:null;
       box.hidden=!valid(rect);
@@ -192,7 +192,7 @@ window.Vision=(()=>{
     document.getElementById('raceSettings').addEventListener('close',stop);
     const page=document.getElementById('racePage');
     new MutationObserver(()=>{if(page.hidden)stop()}).observe(page,{attributes:true,attributeFilter:['hidden']});
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+    document.addEventListener('visibilitychange',()=>{if((document.hidden||window.mobileInBackground))stop()});
     window.addEventListener('pagehide',stop);
     stop();
     return {stop};

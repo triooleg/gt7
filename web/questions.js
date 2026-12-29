@@ -168,7 +168,7 @@ function createPilotQuestions(){
   wakeWord.start(document.documentElement.lang);
  };
  window.addEventListener('pagehide',()=>wakeWord.stop());
- const active=()=>$('queries').checked&&!document.hidden;
+ const active=()=>$('queries').checked&&!(document.hidden||window.mobileInBackground);
  function reset(){
   wakeWord.stop();rec.stop();parse=PilotQuestions.dialogue();snapshot=pending=null;revision++;
   $('answer').textContent='';
@@ -227,7 +227,7 @@ function createPilotQuestions(){
  $('askNetwork').onchange=()=>rec.stop();
  root.ontoggle=()=>{if(!root.open)rec.stop()};
  $('raceSettings').addEventListener('close',()=>rec.stop());
- document.addEventListener('visibilitychange',()=>{if(document.hidden)reset()});
+ document.addEventListener('visibilitychange',()=>{if((document.hidden||window.mobileInBackground))reset()});
  new MutationObserver(()=>{wakeWord.stop();rec.stop();$('answer').textContent='';present()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  present();
  return {frame,reset,stop:()=>{wakeWord.mute();if(rec.active()){rec.stop();show('busy')}}};

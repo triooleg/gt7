@@ -18,6 +18,7 @@ public final class RaceService extends Service implements Telemetry.Listener {
         RaceService s=live;
         return s==null||s.mobile==null?"":s.mobile.pair();
     }
+    volatile long frames;
     volatile Telemetry.Frame frame;
     volatile String status="searching", address="", coachState="learning", cue="";
     volatile long cueTime;
@@ -105,7 +106,7 @@ public final class RaceService extends Service implements Telemetry.Listener {
     }
     public void onFrame(Telemetry.Frame f){
         if(closed)return;
-        frame=f;
+        frames++;frame=f;
         if(mobile!=null)mobile.offer(f);
         boolean moving=f.driving&&!f.paused;
         if(!moving&&driving)ui.post(()->{if(!closed){voice.silence();cue="";}});

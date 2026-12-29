@@ -44,7 +44,7 @@ const PilotWake=(()=>{
    const rec=x.decoder=new x.model.KaldiRecognizer(x.context.sampleRate);
    for(const type of ['result','partialresult']){
     rec.on(type,msg=>{
-     if(x!==run||rec!==x.decoder||speaking()||document.hidden)return;
+     if(x!==run||rec!==x.decoder||speaking()||(document.hidden||window.mobileInBackground))return;
      const now=performance.now();
      const q=listen.listen(msg.result.text||msg.result.partial||'',type==='partialresult',now);
      if(q){
@@ -90,13 +90,13 @@ const PilotWake=(()=>{
     const node=x.processor=new AudioWorkletNode(x.context,'pilot-input',{numberOfOutputs:0});
     node.port.onmessage=e=>{
      if(x!==run)return;
-     if(speaking()||document.hidden){mute();return}
+     if(speaking()||(document.hidden||window.mobileInBackground)){mute();return}
      if(performance.now()<x.after)return;
      if(!x.decoder)decode(x);
      x.decoder.acceptWaveformFloat(e.data,x.context.sampleRate);
     };
     x.timer=setInterval(()=>{
-     if(document.hidden||document.documentElement.lang!==lang||x.context.state!=='running')stop();
+     if((document.hidden||window.mobileInBackground)||document.documentElement.lang!==lang||x.context.state!=='running')stop();
      else if(x.decoder&&!listen.armed(performance.now()))notify('ready');
     },500);
     x.source.connect(node);
