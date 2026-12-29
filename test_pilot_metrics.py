@@ -30,3 +30,16 @@ class Metrics(unittest.TestCase):
         self.assertEqual((m["coast_ms"],m["rebrakes"],m["relifts"]), (833,1,1))
         self.assertLess(m["smooth_pct"], pm._release(list(range(100,0,-2))))
         self.assertIsNone(pm.analyze(loop())["smooth_pct"])
+
+    def test_exit(self):
+        a = loop()
+        for i in range(20, 60):
+            a[i].update(gas=0, brake=80)
+        for f in a[60:90]:
+            f.update(gas=50)
+        m = pm.analyze(a)
+        self.assertEqual((m["accel_ms"],m["exit_kmh"]), (500,108))
+        self.assertIsNone(m["slip_ms"])
+        for i, f in enumerate(a):
+            f.update(pos=[i*.5,0,0], wheelKmh=[108,108,122,122])
+        self.assertGreater(pm._traction(a)["slip_ms"], 3000)
