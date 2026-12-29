@@ -23,6 +23,11 @@ window.Pilot=(()=>{
  .pilot28 .p-bar{background:#32404d;height:6px;border-radius:6px;overflow:hidden}
  .pilot28 .p-fill{height:100%;background:var(--accent)}
  .pilot28 .p-note{background:#222e30;border-left:3px solid var(--accent);padding:10px 12px;margin-top:13px;border-radius:0 10px 10px 0}
+ .pilot28 .p-chart{display:flex;align-items:flex-end;gap:3px;height:94px;margin-top:12px;background:#10161c;border-radius:10px;padding:7px 5px}
+ #list .pilot28 .p-chart button,.pilot28 .p-chart button{width:auto;min-width:0;flex:1;padding:0;height:100%;background:transparent;color:var(--muted);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;font-size:11px}
+ .pilot28 .p-stick{width:76%;max-width:28px;background:#7198bb;border-radius:4px 4px 0 0}
+ .pilot28 button[aria-pressed=true] .p-stick{background:var(--accent)}
+ .pilot28 .p-chart button[aria-pressed=true]{color:var(--accent)}
  .pilot28 summary{padding:9px 0;font-weight:650;color:#f4f7fb}
  .pilot28 .p-map{width:100%;display:block;margin:10px 0;background:#0b1117;border-radius:12px}
  .pilot28 .p-picks{display:flex;flex-wrap:wrap;gap:5px}
@@ -58,7 +63,8 @@ window.Pilot=(()=>{
    braking:t('Торможение','Гальмування','Braking'),
    coasting:t('Накат','Рух накатом','Coasting'),
    traction:t('Сцепление','Зчеплення','Traction'),
-   exits:t('Выходы','Виходи','Corner exits')
+   exits:t('Разгон на выходе','Розгін на виході','Exit acceleration'),
+   corners:t('Повороты','Повороти','Cornering')
   };
   const data={r,t,panel,skills,sec,speed,pct,num,el,box,cells,cell,section};
   profile(data);
@@ -66,6 +72,7 @@ window.Pilot=(()=>{
   map(data);
   comparison(data);
   goal(data);
+  historyCharts(data);
   download(data);
  }
  // 2.22.0
@@ -79,6 +86,12 @@ window.Pilot=(()=>{
    cell(times,t('Потенциал','Потенціал','Potential'),clock(r.potential.potential_ms),'p-good');
    cell(times,t('Резерв','Резерв','Room to gain'),sec(r.potential.gain_ms));
   }else cell(times,t('Медиана','Медіана','Median'),clock(r.median_ms));
+  if(valid(r.rating)){
+   cell(times,t('Мой рейтинг','Мій рейтинг','My rating'),num(r.rating)+' / 100','p-good');
+   box(panel,'small',t('Среднее за стабильность, торможение, разгон и повороты относительно своих кругов.',
+    'Середнє за стабільність, гальмування, розгін і повороти відносно власних кіл.',
+    'Average of consistency, braking, exit acceleration and cornering against your own laps.'));
+  }
   for(const [key,label] of Object.entries(skills)){
    const x=r.skills?.[key];if(!valid(x))continue;
    const row=box(panel,'score');box(row,'label',label);
@@ -100,6 +113,7 @@ window.Pilot=(()=>{
    [t('Вероятная пробуксовка','Імовірне буксування','Possible wheelspin'),sec(m.slip_ms)],
    [t('Возможная блокировка колёс','Можливе блокування коліс','Possible wheel lock'),sec(m.lock_ms)],
    [t('Газ → полный газ','Газ → повний газ','Throttle → full'),sec(m.accel_ms)],
+   [t('Время в поворотах','Час у поворотах','Time in corners'),sec(m.corner_ms)],
    [t('Скорость через 100 м','Швидкість через 100 м','Speed after 100 m'),speed(m.exit_kmh)]
   ]){
    const row=box(detail,'row');box(row,'small',label);el(row,'b','',value);
@@ -112,6 +126,9 @@ window.Pilot=(()=>{
    braking:t('Отпускай тормоз плавнее. Сравни скорость в апексе.','Відпускай гальмо плавніше. Порівняй швидкість в апексі.','Release the brake smoothly and compare apex speed.'),
    coasting:t('Сверь паузы между педалями с быстрым кругом. Сохрани накат там, где он помогает.','Зістав паузи між педалями зі швидким колом. Залиш накат там, де він допомагає.','Compare pedal gaps with your fast lap. Keep coasting where it helps.'),
    traction:t('Добавляй газ плавнее при распрямлении руля.','Додавай газ плавніше, коли вирівнюєш кермо.','Feed in throttle as you unwind the steering.'),
+   corners:t('Выбери поворот на карте потерь. Повтори траекторию быстрого круга и сравни время участка.',
+    'Вибери поворот на карті втрат. Повтори траєкторію швидкого кола й порівняй час ділянки.',
+    'Pick a corner on the time map. Repeat your fast line and compare the section time.'),
    exits:t('Проверь, как скорость на входе влияет на разгон через 100 м.','Перевір, як швидкість на вході впливає на розгін через 100 м.','Compare entry speed with your speed 100 m after the corner.')
   };
   const skill=r.goal?.skill||r.focus;
@@ -223,7 +240,52 @@ window.Pilot=(()=>{
   const total=g.passes||3,done=Math.max(0,Math.min(total,g.done||0));
   box(box(area,'bar'),'fill').style.width=done/total*100+'%';
   box(area,'small',t('Круги подряд с выполненной целью','Кола поспіль із досягнутою метою','Consecutive laps meeting target')+' · '+done+' / '+total);
+  if(valid(g.max_ms))box(area,'small',t('Время каждого круга до ','Час кожного кола до ','Each lap within ')+clock(g.max_ms));
   if(g.completed?.length)box(area,'good',t('Выполнено','Виконано','Completed')+' · '+g.completed.map(k=>skills[k]).join(', '));
+  if(g.next?.length){
+   box(area,'row',t('Следующие упражнения','Наступні вправи','Up next'));
+   for(const item of g.next){
+    if(!skills[item.skill]||!valid(item.target))continue;
+    const row=box(area,'row');box(row,'small',skills[item.skill]);box(row,'good','≥ '+pct(item.target));
+   }
+   box(area,'small',t('После трёх успешных кругов план пересчитывается.',
+    'Після трьох успішних кіл план оновлюється.','The plan updates after three successful laps.'));
+  }
+ }
+ function historyCharts({r,t,section,el,box,num}){
+  const laps=(r.lap_times||[]).filter(x=>valid(x.ms)&&x.ms>0);
+  const runs=(r.timeline||[]).filter(x=>valid(x.best_ms)&&x.best_ms>0);
+  if(laps.length<2&&runs.length<2)return;
+  const area=section(t('История темпа','Історія темпу','Pace history'));
+  box(area,'small',t('Выше — быстрее. Выбери столбец для деталей.',
+   'Вище — швидше. Вибери стовпчик для деталей.','Taller is faster. Select a bar for details.'));
+  function chart(rows,label,metric,describe){
+   if(rows.length<2)return;
+   box(area,'row',label);
+   const plot=box(area,'chart'),output=box(area,'small');
+   output.setAttribute('aria-live','polite');
+   const times=rows.map(x=>x[metric]),min=Math.min(...times),max=Math.max(...times);
+   const buttons=rows.map((row,i)=>{
+    const button=el(plot,'button');button.type='button';
+    button.setAttribute('aria-label',describe(row,i));
+    const stick=el(button,'span','p-stick');
+    stick.style.height=(14+44*(max-times[i])/Math.max(1,max-min))+'px';
+    el(button,'span','',num(row.lap??i+1));
+    button.onclick=()=>{
+     buttons.forEach((btn,n)=>btn.setAttribute('aria-pressed',String(n===i)));
+     output.textContent=describe(row,i);
+    };
+    return button;
+   });
+   buttons.at(-1).onclick();
+  }
+  chart(laps,t('Круги заезда','Кола заїзду','Session laps'),'ms',
+   row=>t('Круг ','Коло ','Lap ')+num(row.lap)+' · '+clock(row.ms));
+  chart(runs,t('Лучшие круги по заездам','Найкращі кола за заїздами','Session bests'),'best_ms',
+   (row,i)=>[t('Заезд ','Заїзд ','Session ')+num(i+1),row.day,clock(row.best_ms),
+    t('Медиана ','Медіана ','Median ')+clock(row.median_ms)].filter(Boolean).join(' · '));
+  if(runs.length>1)box(area,'small',t('Только эта машина, конфигурация трассы и совпадающие условия.',
+   'Лише це авто, конфігурація траси й однакові умови.','Same car, layout and matching conditions only.'));
  }
  return {mount};
 })();

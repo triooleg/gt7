@@ -1,5 +1,7 @@
 # Apex Radio · Голосовой тренер GT7
 
+**2.38.0** · В разделе «Тренер» включите виртуального соперника и фоновые сводки, чтобы услышать отрыв от эталона на свободной прямой. После заезда откройте «Мой пилотаж» в истории кругов. Рейтинг, упражнения и графики зависят от числа сопоставимых кругов на этой машине и трассе.
+
 [Официальный сайт](https://ap-radio.yoleotard.com/) · [Discord на PS5](docs/Discord-Setup.ru.md) · [English](README.en.md) · [Українська](README.md)
 
 Apex Radio получает телеметрию GT7 с PS5. Тренер изучает круги отдельно для каждой машины и трассы и подсказывает, когда тормозить, добавлять газ и открывать его полностью. Инженер следит за темпом и топливом, споттер сообщает об изменениях позиции.
@@ -16,7 +18,7 @@ Apex Radio получает телеметрию GT7 с PS5. Тренер изу
 
 | Платформа | Скачать | Как настроить |
 |---|---|---|
-| **Android 8+** · сервер и пульт в одном приложении | **[APK 2.28.0 · бета](https://github.com/triooleg/gt7/releases/download/v2.28.0/ApexRadio.apk)** | [Запуск без ПК](android/README.md#запуск-на-телефоне) |
+| **Android 8+** · сервер и пульт в одном приложении | **[APK 2.38.0 · бета](https://github.com/triooleg/gt7/releases/download/v2.38.0/ApexRadio.apk)** | [Запуск без ПК](android/README.md#запуск-на-телефоне) |
 | **Windows 10 / 11 x64** · без Docker и WSL | **[Стабильный EXE](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe)** | [Установка в картинках](docs/windows/README.ru.md) |
 | **Linux** · Ubuntu 24.04 и Docker | **[ZIP с мастером установки](https://github.com/triooleg/gt7/archive/refs/heads/main.zip)** | [Установка](#чистая-установка) · [Локальная панель](linux-control/README.md) |
 

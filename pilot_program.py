@@ -1,5 +1,14 @@
 """Reconstruct three-pass targets from comparable history, including across restarts."""
-from pilot_profile import benchmark, profile, scores
+from pilot_profile import benchmark, middle, profile, scores
+
+
+def plan(skills, completed):
+    """Assign the largest current deficit first. Rebuild the queue at graduation."""
+    available = [k for k, value in skills.items() if value is not None and k not in completed]
+    ranked = sorted(available, key=skills.get)
+    return [dict(skill=key, baseline=skills[key],
+                 target=min(100, skills[key]+max(1, round((100-skills[key])/4))))
+            for key in ranked]
 
 
 def program(laps):
@@ -11,25 +20,28 @@ def program(laps):
         baseline = laps[start-3:start]
         ref = benchmark(baseline)
         skills = profile(baseline, ref)['skills']
-        available = [k for k in skills if skills[k] is not None]
-        if not available:
+        queue = plan(skills, completed)
+        if not queue:
+            completed.clear()
+            queue = plan(skills, completed)
+        if not queue:
             return None
-        skill = min(available, key=lambda k: (k in completed, skills[k]))
-        initial = skills[skill]
-        # Improve by a quarter of the gap, or maintain the benchmark.
-        target = min(100, initial + max(1, round((100-initial)/4)))
+        skill = queue[0]['skill']
+        target = queue[0]['target']
         done = 0
+        ceiling = round(ref['typical_ms']*1.01)
         for index, row in enumerate(laps[start:], start):
-            grade = scores(row, ref)[skill]
-            if grade is None:
-                continue
-            done = done + 1 if grade >= target else 0
+            # Faster, repeatable laps are allowed to move the pace forward.
+            center = min(ref['typical_ms'], middle(laps[index-2:index+1], 'ms'))
+            grade = scores(row, dict(ref, typical_ms=center))[skill]
+            done = done + 1 if grade is not None and grade >= target and row['ms'] <= ceiling else 0
             if done == 3:
                 break
         if done < 3:
-            return dict(skill=skill, baseline=initial, target=target, unit='%', lower=False,
-                        passes=3, done=done, completed=completed)
+            # Refresh the preview with recent evidence without moving the
+            # goalposts of an exercise that is already in progress.
+            preview = plan(profile(laps[-3:])['skills'], completed+[skill])
+            return dict(**queue[0], unit='%', lower=False, passes=3, done=done,
+                        max_ms=ceiling, completed=completed, next=preview[:2])
         completed.append(skill)
         start = index + 1
-        if all(k in completed for k in available):
-            completed.clear()

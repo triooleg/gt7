@@ -1,5 +1,11 @@
 # Карта проекта Homecat 80
 
+## 2.38.0 · Персональные тренировки
+
+- web/coach.js и web/approach.js ведут статистику поворотов и одну цель. web/race-tools.js фильтрует прогноз, сравнивает стратегии и рассчитывает отрыв. web/app.js проверяет длительность реплик в общей очереди. Проверки — test-habits.cjs и test-race-tools.cjs.
+- pilot_profile.py, pilot_history.py, pilot_program.py и web/pilot.js показывают рейтинг и динамику для сопоставимых заездов. Новых таблиц нет.
+- licensing/lightbox.html встраивается в главную и инструкцию Discord через licensing/service.py и licensing/hosting/build.py. На хостинг публикуется собранный публичный index.php.
+
 ## 2.28.0 · Пилотаж
 
 - pilot_metrics.py проверяет непрерывность, измеряет педали и совмещает участки. pilot_profile.py рассчитывает относительные оценки. pilot_program.py восстанавливает прогресс по записям. pilot_history.py читает SQLite в режиме только чтения. GET /api/v1/sessions/{id}/pilot запускает разбор вне активной езды.

@@ -1,7 +1,7 @@
 """Personal benchmarks for comparable recordings. No timing or radio side effects."""
 from statistics import median
 
-FIELDS = ('coast_ms', 'smooth_pct', 'rebrakes', 'relifts', 'slip_ms', 'lock_ms', 'accel_ms', 'exit_kmh')
+FIELDS = ('coast_ms', 'smooth_pct', 'rebrakes', 'relifts', 'slip_ms', 'lock_ms', 'accel_ms', 'exit_kmh', 'corner_ms')
 
 
 def middle(items, key):
@@ -13,7 +13,9 @@ def benchmark(laps):
     # Keep the reference at the pace of the fastest third. Coasting, lift
     # and throttle ramp time alone are not necessarily lost time.
     quick = sorted(laps, key=lambda row: row['ms'])[:max(1, (len(laps)+2)//3)]
-    return {k: middle(quick, k) for k in (*FIELDS, 'ms')}
+    ref = {k: middle(quick, k) for k in (*FIELDS, 'ms')}
+    ref['typical_ms'] = middle(laps, 'ms')
+    return ref
 
 
 def scores(lap, ref):
@@ -27,11 +29,16 @@ def scores(lap, ref):
         known = [n for n in losses if n is not None]
         return 100-round(sum(known)/len(known)) if known else None
 
-    return dict(consistency=score(deficit('ms', ref['ms']*.06)),
-                braking=score(deficit('smooth_pct', 40, -1), deficit('rebrakes', 4)),
+    # Distinguish repeatability from being close to the fastest lap.
+    deviation = abs(lap['ms']-ref.get('typical_ms', ref['ms']))
+    return dict(consistency=score(min(100, round(deviation*100/(ref['ms']*.04)))),
+                braking=score(deficit('smooth_pct', 40, -1), deficit('rebrakes', 4))
+                if lap.get('smooth_pct') is not None and ref.get('smooth_pct') is not None else None,
                 coasting=score(deficit('coast_ms', ref['ms']*.04)),
                 traction=score(deficit('slip_ms', ref['ms']*.025)),
-                exits=score(deficit('exit_kmh', 20, -1), deficit('relifts', 4)))
+                corners=score(deficit('corner_ms', max(1, (ref.get('corner_ms') or 0)*.08))),
+                exits=score(deficit('exit_kmh', 20, -1), deficit('relifts', 4))
+                if lap.get('exit_kmh') is not None and ref.get('exit_kmh') is not None else None)
 
 
 def profile(laps, ref=None):
@@ -42,5 +49,8 @@ def profile(laps, ref=None):
               else None for k in rows[0]}
     choices = [k for k in skills if skills[k] is not None]
     focus = min(choices, key=skills.get) if choices else None
+    parts = [skills[k] for k in ('consistency', 'braking', 'exits', 'corners')]
+    rating = round(sum(parts)/len(parts)) if None not in parts else None
     return dict(count=len(laps), best_ms=min(r['ms'] for r in laps),
-                median_ms=middle(laps, 'ms'), metrics=values, skills=skills, focus=focus)
+                median_ms=middle(laps, 'ms'), metrics=values, skills=skills, focus=focus,
+                rating=rating)

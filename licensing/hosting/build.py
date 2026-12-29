@@ -11,7 +11,7 @@ for admin in (False,True):
     pages={}
     for key,fn in templates:
         for lang in ('uk','en'):
-            page=re.sub(r'\{\{(\w+)\}\}',lambda m:strings[m[1]][lang],(src/(fn+'.html')).read_text('utf8'))
+            page=re.sub(r'\{\{(\w+)\}\}',lambda m:strings[m[1]][lang],(src/(fn+'.html')).read_text('utf8').replace('<!--PHOTO_VIEW-->',(src/'lightbox.html').read_text('utf8')))
             assert '__NONCE__' in page and '{{' not in page
             pages[key+lang]=base64.b64encode(gzip.compress(page.encode(),mtime=0)).decode()
     php=(d/'index.tpl').read_text('utf-8-sig').replace('__ADMIN__', 'true' if admin else 'false').replace('__PAGES__','['+','.join(repr(k)+'=>'+repr(v) for k,v in pages.items())+']')

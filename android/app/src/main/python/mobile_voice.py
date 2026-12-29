@@ -16,7 +16,8 @@ def _pack():
     from radio import LINES
     return common_lines() | WEATHER | {
         name: LINES[name] for name in (
-            "spotcheck", "tiplong", "tipshort", "tipsoft", "tipgradual", "fuelcritical", "box"
+            "spotcheck", "tiplong", "tipshort", "tipsoft", "tipgradual", "fuelcritical", "box",
+            "tipapex", "tipexitfocus", "tipgassmooth"
         )
     }
 

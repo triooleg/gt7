@@ -18,7 +18,7 @@ _LIVE_SETTINGS = _ROLES | {"syncDelay", "coach", "engineerVoice"}
 _OPTIONS = {
     "coach": ("0", "1"),
     "engineerRole": _SWITCH, "spotterRole": _SWITCH,
-    "coachProgress": _SWITCH, "autoReaction": _SWITCH, "syncDelay": _SWITCH,
+    "coachProgress": _SWITCH, "autoReaction": _SWITCH, "ghostVoice": _SWITCH, "syncDelay": _SWITCH,
     "hc80.radioEffect": _SWITCH, "hc80.radioBeep": _SWITCH,
     "important": ("true", "false"), "hc80.heatVoice.v1": ("true", "false"),
     "hc80.corners.v1": _SWITCH,

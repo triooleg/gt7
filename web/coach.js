@@ -1,12 +1,106 @@
 'use strict';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const emptyReactions=()=>({brake:[],soft:[],release:[],gas:[],full:[]});
+// One guide, car and tyre set. Measurements use the original distance markers,
+// never the timestamps of our own commands or the adaptive braking trial.
+class CornerHabits {
+  constructor(){
+    this.runs=new Map();this.history=new Map();this.completed=new Map();
+    this.goal=null;
+  }
+  sample(z,f,a,b,d){
+    if(b.time<z.start||a.time>=z.end)return;
+    const [br,release,gas]=z.marks;
+    const step=b.elapsed-a.elapsed;
+    if(!d.enabled||!d.progress||d.surface!=='dry'||d.coldUntil>f.mono||
+       d.gripLoss>=4||d.rearLoss>=4||f.trafficConfirmed||f.offTrack||f.pitActive||f.pitExit||
+       !(a.offset<=6&&b.offset<=6&&step>0&&step<=.15&&b.time>a.time&&b.time-a.time<=step*2+.1)||
+       ![a.gas,a.brake,b.gas,b.brake].every(x=>x>=0&&x<=100)){
+      this.runs.delete(z.n);return;
+    }
+    const at=(t,k)=>a[k]+(b[k]-a[k])*(t-a.time)/(b.time-a.time);
+    if(a.time<z.start&&Math.abs(at(z.start,'speed')-d.interpolate(z.start,3,5))<=8)
+      this.runs.set(z.n,{lap:f.lap,start:at(z.start,'elapsed'),high:0,lifts:0});
+    const r=this.runs.get(z.n);
+    if(!r||r.lap!==f.lap)return;
+    if(b.time<z.entry&&a.brake<10&&b.brake>=10&&r.press==null)r.press=b.s-br.s;
+    if(a.time<z.entry&&b.time>=z.entry)r.entry=at(z.entry,'speed')-z.v;
+    if(b.time>=release.t&&b.brake<5){
+      if(b.gas>=10&&r.throttle==null)r.throttle=b.s-gas.s;
+      // Count a lift only after a distinct squeeze. A held low pedal counts once.
+      if(r.high>=45&&r.high-b.gas>=30){r.lifts++;r.high=0}
+      r.high=Math.max(r.high,b.gas);
+    }
+    // Distinguish sustained wheel divergence from one noisy sensor sample.
+    // Never infer a compound, rain or a wear percentage from this signal.
+    const wheels=f.wheelKmh;
+    const valid=f.speed>=50&&wheels?.length===4&&wheels.every(v=>v>0&&v<f.speed*2);
+    const spin=valid&&b.time>=release.t&&b.gas>=45&&b.brake<5&&wheels.some(v=>v>f.speed*1.18);
+    const lock=valid&&b.time<z.entry&&b.brake>=45&&wheels.some(v=>v<f.speed*.82);
+    for(const key of ['spin','lock']){
+      const since=key+'Since';
+      if(key==='spin'?spin:lock){
+        r[since]??=b.elapsed;
+        if(b.elapsed-r[since]>=.16)r[key]=true;
+      }else r[since]=null;
+    }
+    if(b.time<z.end)return;
+    this.runs.delete(z.n);
+    r.loss=at(z.end,'elapsed')-r.start-(z.end-z.start);
+    r.exit=at(z.end,'speed')-d.interpolate(z.end,3,5);
+    this.record(z.n,r);
+  }
+  record(n,r){
+    if(!Number.isFinite(r.exit)||!Number.isFinite(r.loss)||!Number.isInteger(r.lap))return;
+    const rows=this.history.get(n)||[];
+    if(rows.at(-1)?.lap===r.lap)return;
+    if(rows.at(-1)?.lap!==r.lap-1)rows.length=0;
+    r.style=r.lifts>=2?'corrections':r.spin||r.lock?null:r.press<=-5&&r.entry<=-2?'earlyBrake':
+      r.throttle>=5&&r.exit<=-2?'lateGas':null;
+    rows.push(r);if(rows.length>3)rows.shift();
+    this.history.set(n,rows);
+  }
+  risk(n,lap,key){
+    const rows=this.history.get(n);
+    const prior=rows?.at(-1)?.lap===lap?-2:-1;
+    return !!(rows?.at(prior)?.lap===lap-1&&rows.at(prior)[key]&&rows.at(prior-1)?.[key]);
+  }
+  // Freeze one objective at the first lock of a lap. No other turn can
+  // displace it mid-lap. Require three successful, consecutive repeats.
+  begin(lap){
+    if(this.lap===lap)return;
+    this.lap=lap;
+    const goal=this.goal;
+    if(goal){
+      const row=this.history.get(goal.n)?.at(-1);
+      if(row?.lap===lap-1){
+        const better=row.loss<=goal.loss-.05&&row.exit>=goal.exit-1&&row.style!==goal.style;
+        goal.streak=better?goal.streak+1:0;
+        if(goal.streak>=3)this.completed.set(goal.n,lap-1);
+        else if(row.style===goal.style||better)return;
+      }
+      this.goal=null;
+    }
+    for(const [n,rows] of this.history){
+      if(rows.length!==3||rows.at(-1).lap!==lap-1||rows[0].lap<=this.completed.get(n))continue;
+      const style=rows[0].style;
+      if(!style||!rows.every(r=>r.style===style&&r.loss>=.15))continue;
+      const middle=k=>rows.map(r=>r[k]).sort((a,b)=>a-b)[1];
+      const loss=middle('loss');
+      if(this.goal&&this.goal.loss>=loss)continue;
+      // Only server analysis may explicitly advise later braking or earlier throttle.
+      const tip={earlyBrake:'apex',lateGas:'exit_focus',corrections:'gas_smooth'}[style];
+      this.goal={n,style,tip,loss,exit:middle('exit'),streak:0};
+    }
+  }
+}
 class Driver {
   constructor(g){
     this.g=g;this.enabled=true;this.progress=true;this.surface='dry';
     this.reactions=emptyReactions();this.samples=[];this.clearTrials();this.reset();
   }
   reset(){
+    this.habits.runs.clear();
     this.turn=null;
     this.pending=this.braking=null;this.hardAt=this.lastDrive=-Infinity;this.plans={};this.slip=0;this.slipUntil=0;
     this.spinUntil=0;this.rolling=null;
@@ -27,7 +121,7 @@ class Driver {
   rememberTurn(pending,dt,f){
     const {zone,lap,pedal}=pending;
     if(!Number.isInteger(zone)||zone<1||!Number.isInteger(lap)||lap!==f.lap||
-       !['brake','soft','gas'].includes(pedal)||!this.canAdvance(f,{}))return;
+       !['brake','soft','gas','full'].includes(pedal)||!this.canAdvance(f,{}))return;
     const key=zone+':'+pedal;
     const rows=this.turnReactions.get(key)||[];
     if(rows.at(-1)?.lap===lap)return;
@@ -39,7 +133,7 @@ class Driver {
     const times=rows.map(r=>r.dt).sort((a,b)=>a-b);
     const center=times[times.length>>1];
     if(times.filter(t=>Math.abs(t-center)<=.09).length<3)return 0;
-    const local=clamp(center-(pedal==='gas'?.55:.48),-.12,.12);
+    const local=clamp(center-(['gas','full'].includes(pedal)?.55:.48),-.12,.12);
     // Blend instead of summing two corrections for the same response.
     return clamp((local-this.correction(pedal))*.5,-.06,.06);
   }
@@ -137,6 +231,7 @@ class Driver {
     return {t:this.interpolate(target,4,3),seconds:2*(target-s)/(v+Math.sqrt(v*v+2*accel*(target-s)))};
   }
   clearTrials(){
+    this.habits=new CornerHabits();
     this.turnReactions??=new Map();this.turnReactions.clear();
     this.exits??=new Map();this.exits.clear();
     this.fullExits??=new Map();this.fullExits.clear();
@@ -273,16 +368,20 @@ class Driver {
     // Allocate only observed gains. Never turn an overall deficit into a later brake.
     const gain=chain?chain.gain_ms:best?best.reference_ms-best.ms:0;
     const budget=ideal?.gain_ms||0;
-    const rear=this.rearLoss>=4?this.rearLoss:0;
+    // A repeated problem protects this turn only. Use the larger existing
+    // safety margin rather than accumulating penalties from related signals.
+    const lock=this.habits.risk(z.n,f.lap,'lock');
+    const spin=this.habits.risk(z.n,f.lap,'spin');
+    const rear=Math.max(this.rearLoss>=4?this.rearLoss:0,spin?4:0);
     const safe=!rear&&!wet&&!slip&&!this.slip&&!(this.gripLoss>=4||this.coldUntil>f.mono||
       f.pitActive||f.pitExit||f.offTrack||f.trafficConfirmed);
-    const eligible=!rear&&(!chain||safe)&&gain>=40&&budget>=gain&&best.brake_m!=null&&
+    const eligible=!lock&&!rear&&(!chain||safe)&&gain>=40&&budget>=gain&&best.brake_m!=null&&
       Number.isFinite(best.entry_kmh)&&Math.abs(best.brake_m-br.s)<=16;
     const weight=eligible?clamp(.35+1.4*gain/budget,0,1):0;
     const diff=eligible?best.entry_kmh-z.v:0;
     let delta=wet||slip?(wet>=2?-6:-3):Math.abs(diff)<=6&&diff<=-2?-3:diff>=2&&diff<=6?3:0;
     // Multi-zone deceleration loss, not a wear percentage. Do not stack with rain.
-    if(this.gripLoss>=4)delta=Math.min(delta,this.gripLoss>=8?-6:-3);
+    if(lock||this.gripLoss>=4)delta=Math.min(delta,this.gripLoss>=8?-6:-3);
     if(delta>0&&(this.gripLoss>=4||f.speed>ref+1||this.coldUntil>f.mono))delta=0;
     if(last&&last.lap===f.lap&&sent.has(f.lap+':entryPlan'+z.n))delta=Math.min(delta,last.v-z.v);
     const v=clamp(z.v+delta,20,450),audio=(z.side==='Правый'?'r':'l')+v;
@@ -302,7 +401,7 @@ class Driver {
     const limit=Math.min(br.s,35,br.v*.22);
     const baseline=clamp(extra/25.92+brakeOffset,canPush?-delayLimit:0,limit);
     const result=this.trials.get(z.n);
-    const comparable=!rear&&!chain&&result?.lap===f.lap-1&&br.key==='brake'&&!wet&&!slip&&!this.slip&&
+    const comparable=!lock&&!rear&&!chain&&result?.lap===f.lap-1&&br.key==='brake'&&!wet&&!slip&&!this.slip&&
       !f.pitActive&&!f.pitExit&&!f.offTrack&&!f.trafficConfirmed&&!(this.coldUntil>f.mono)&&
       !(this.gripLoss>=4)&&grip>=.95;
     // A later trial may not offset extra braking distance or a faster section's earlier marker.
@@ -461,6 +560,7 @@ class TrackGuide {
   }
   reverse(){
     if(this.driver&&this.checkpoint){
+      this.driver.habits=new CornerHabits();
       this.driver.samples=this.checkpoint.samples;
       this.driver.reactions=this.checkpoint.reactions;
       this.driver.turnReactions=this.checkpoint.turnReactions;
@@ -594,11 +694,12 @@ class TrackGuide {
         reactions:Object.fromEntries(Object.entries(reactions).map(([k,v])=>[k,v.slice()]))};
     }
     this.driver?.observe(f);
+    this.driver?.habits.begin(f.lap);
     if(t<2&&f.t<2&&Math.abs(t-f.t)<.65)this.fromStart=f.lid;
     if(this.fromStart===f.lid||(this.g.version==='learned1'&&f.t<5&&Math.abs(f.t-t)<.65)){this.fromStart=f.lid;this.delta=f.t-t}
     const g=this.g,ratio=Math.min(1.35,Math.max(.65,g.path[this.index][5]/f.speed));
     const length=k=>duration[k]/rate;
-    const fullLead=lead.full??lead.gas;
+    const baseFull=lead.full??lead.gas;
     const eta=point=>(point-t)*ratio-age;
     const crossing=point=>prev.elapsed+(f.t-prev.elapsed)*(point-prev.time)/(t-prev.time);
     // Short reports must finish before the same quiet window as long ones.
@@ -619,11 +720,15 @@ class TrackGuide {
       return Math.max(floor,base+reserve+this.driver.turnAdjustment(n,marker.key));
     };
     for(const original of g.zones){
-      if(this.driver&&prev&&!crossingLap)this.driver.measure(original,f,prev,this.before);
+      if(this.driver&&prev&&!crossingLap){
+        this.driver.habits.sample(original,f,prev,this.before,this.driver);
+        this.driver.measure(original,f,prev,this.before);
+      }
       const wrap=original.n===1 && t>g.duration-10 && (!f.total||f.lap<f.total);
       const z=this.driver?.plan(original,wrap?{...f,lap:f.lap+1}:f,g.path[this.index][5],
         wrap?t-g.duration:t,duration,this.sent)||original;
       const [br,release,gas,full]=z.marks;
+      const fullLead=baseFull+(predict?this.driver.turnAdjustment(z.n,'full'):0);
       const brakeLead=brakeAdvance(br,z.n);
       const releaseLead=lead.release??lead.brake;
       const lap=f.lap+Number(wrap),left=eta(br.t+(wrap?g.duration:0))-brakeLead;
@@ -637,7 +742,8 @@ class TrackGuide {
       if(left>0&&left<7 || (t>=z.start-1&&t<full.t+.6))this.quiet=true;
       const previous=g.zones[z.n-2];
       // Work backwards from the spoken brake deadline, not the physical brake point.
-      const roomForIntro=!previous||t>previous.marks[3].t-fullLead+length('full')+.08;
+      const previousLead=previous&&predict?baseFull+this.driver.turnAdjustment(previous.n,'full'):baseFull;
+      const roomForIntro=!previous||t>previous.marks[3].t-previousLead+length('full')+.08;
       const longBrake=br.key==='brake'&&release.t-br.t>=1.7;
       const spoken=length('tiplong'), entry=length(audio);
       const tones=practice?.n===z.n&&practice.mode==='tones';
@@ -724,7 +830,8 @@ class TrackGuide {
       const interval=(full.t-gas.t)*ratio+gasLead-fullLead;
       // Only use spare time after a complete gas cue, with the throttle opening.
       const free=!this.gasEnd||this.gasEnd.lid!==f.lid||this.gasEnd.at+.05<=f.mono+age;
-      const learned=predict?this.driver.fullAdvance(z,f,prev,t,ratio,lead):0;
+      const learned=predict?this.driver.fullAdvance(z,f,prev,t,ratio,
+        fullLead===baseFull?lead:{...lead,full:fullLead}):0;
       const opening=f.gas>=20&&f.gas>=prev.gas;
       // On a long exit, recognise the first squeeze even below the 10% trigger.
       // Do not advance full throttle while a gas cue still occupies the channel.
@@ -893,8 +1000,14 @@ class TrackGuide {
         // queuing audio after we have evidence of an early exit.
         const earlyGas=m===gas&&f.gas<3&&f.brake<60&&prev.brake>=f.brake&&
           (easing||gasLead>baseGas+.15&&(f.gas>0||deficit>5));
+        // A short throttle ramp after two fully released samples leaves
+        // little time for another relay frame. Consume only the scheduled
+        // wait (at most 90 ms), never move a marker through brake release.
+        const coast=relay&&m===gas&&key==='quick'&&released&&t>=release.t&&
+          f.brake<2&&prev.brake<2&&f.gas<3&&prev.gas<3&&deficit>=-2&&
+          f.mono>prev.mono&&f.mono-prev.mono<=.12&&full.t-gas.t<.65;
         const earlyFull=m===full&&opening&&f.brake<2&&boost>.15&&deficit>5;
-        const urgent=m===full&&(sustained||squeezeExit)||predict&&(earlyGas||earlyFull||m===full&&rush||m===gas&&earlyExit);
+        const urgent=m===full&&(sustained||squeezeExit)||predict&&(earlyGas||coast||earlyFull||m===full&&rush||m===gas&&earlyExit);
         if(relay&&wait>0&&urgent&&(m!==full||free)){advance+=wait;wait=0}
         if(m===release)this.releaseEnd={lid:f.lid,at:f.mono+age+Math.max(0,wait)+length(key)};
         if(m===gas)this.gasEnd={lid:f.lid,at:f.mono+age+Math.max(0,wait)+length(key)};

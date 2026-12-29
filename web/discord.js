@@ -10,7 +10,7 @@
    engineerRole:flag('engineerRole'),spotterRole:flag('spotterRole'),
    coachVoice:value('coachVoice')||'inherit',spotterVoice:value('spotterVoice')||'inherit',
    volume:value('volume'),rate:value('rate'),important:String(q('important').checked),
-   coachProgress:flag('coachProgress'),autoReaction:flag('autoReaction'),syncDelay:flag('discordSyncDelay'),
+   coachProgress:flag('coachProgress'),autoReaction:flag('autoReaction'),ghostVoice:flag('ghostVoice'),syncDelay:flag('discordSyncDelay'),
    trimBrake:value('trimBrake'),trimGas:value('trimGas'),
    'hc80.radioEffect':flag('radioEffect'),'hc80.radioBeep':flag('radioBeep'),
    'hc80.corners.v1':flag('cornerEnabled'),'hc80.corners.v1.input':value('cornerInput'),
@@ -311,7 +311,7 @@
   // Show the saved values without firing change handlers or persisting defaults on the phone.
   const profile=JSON.parse(settings[cockpitKey]||'{}');
   const fields={volume:settings.volume,rate:settings.rate,important:settings.important,
-   trimBrake:settings.trimBrake,trimGas:settings.trimGas,autoReaction:settings.autoReaction,
+   trimBrake:settings.trimBrake,trimGas:settings.trimGas,autoReaction:settings.autoReaction,ghostVoice:settings.ghostVoice,
    coachProgress:settings.coachProgress,radioEffect:settings['hc80.radioEffect'],
    radioBeep:settings['hc80.radioBeep'],cornerEnabled:settings['hc80.corners.v1'],
    cornerInput:settings['hc80.corners.v1.input'],heatVoice:settings['hc80.heatVoice.v1'],

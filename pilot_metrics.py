@@ -1,5 +1,5 @@
 """Read-only driving metrics from complete GT7 A laps. No live pedal control."""
-from math import dist, isfinite
+from math import atan2, dist, isfinite, radians
 from statistics import median
 
 
@@ -182,6 +182,37 @@ def _match(ref, lap, marks):
             return None
         aligned.append((frame,speed,s))
     return aligned
+
+
+def corner_times(laps):
+    """Use identical spatial gates for the whole review, including earlier runs."""
+    if not laps or not laps[0].get('trace'):
+        return
+    ref = laps[0]['trace']
+    gates = []
+    # Half-second chords suppress single-frame steering and GPS jitter.
+    for i in range(5, len(ref)-5):
+        a, b, c = ref[i-5], ref[i], ref[i+5]
+        x, z = b[2]-a[2], b[4]-a[4]
+        u, v = c[2]-b[2], c[4]-b[4]
+        if min(x*x+z*z, u*u+v*v) < 9:
+            continue
+        if abs(atan2(x*v-z*u, x*u+z*v)) < radians(10):
+            continue
+        if gates and i-5 <= gates[-1]:
+            gates[-1] = i+5
+        else:
+            gates.extend([i-5, i+5])
+    if not gates or ref[-1][1] < 100:
+        return
+    for row in laps:
+        if row.get('car') != laps[0].get('car') or not row.get('trace'):
+            continue
+        trace = row['trace']
+        match = ([(ref[i][0],) for i in gates] if trace is ref else _match(ref, row, gates))
+        if match and trace[-1][0] > 0:
+            frames = sum(b[0]-a[0] for a, b in zip(match[::2], match[1::2]))
+            row['corner_ms'] = round(frames*row['ms']/trace[-1][0])
 
 
 def potential(laps):

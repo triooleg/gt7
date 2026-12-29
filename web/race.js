@@ -603,7 +603,7 @@ main header>.row#lapGroup{display:grid;grid-template-columns:auto auto;gap:2px 4
  const now=performance.now();
  const {age,ok,fresh,pt,f,change,z,mark,gap,stationTime}=model;
  if(history.length&&history.at(-1)[0]>f.t)history=[];
- put('pace',change===null?'':'К эталону '+(change>0?'+':'')+change);
+ put('pace',fresh&&m.estimatedLap?'≈ '+fmt(m.estimatedLap).slice(0,-2):change===null?'':'К эталону '+(change>0?'+':'')+change);
  q('pace').style.color='#65d6ff';
  const status=({pause:'Пауза',menu:'Меню GT7',waiting:'Ожидание',unconfirmed:'Нет данных',offline:'Нет связи'})[m.state]||'Данные устарели';
  put('link',m.capture?.active?'● ЗАП':demo?(m.paused?'ДЕМО':'ДЕМО'):m.source==='demo'?'ДЕМО':ok?(m.hz??'—')+' Гц':({unconfirmed:'Ожидание',stale:'Задержка'})[m.state]||status);
@@ -624,7 +624,7 @@ main header>.row#lapGroup{display:grid;grid-template-columns:auto auto;gap:2px 4
  put('km',num(f.speed)&&f.speed<999.5?Math.round(f.speed):'—');put('gear',f.gear??'—');put('rev',f.rpm??'—');
  bars.forEach((el,i)=>el.style.background=i<28*f.rpm/max?'#bdff43':'#344048');
  put('delta',num(f.delta)?(f.delta>0?'+':f.delta<0?'−':'')+(Math.abs(f.delta)/1000).toFixed(3):'—');
- put('result',!num(f.delta)?'':f.delta>0?'потеря':f.delta<0?'выигрыш':'ровно');plot(f);
+ put('result',fresh&&m.rivalGap?'🏁 '+m.rivalGap:!num(f.delta)?'':f.delta>0?'потеря':f.delta<0?'выигрыш':'ровно');plot(f);
  for(const [id,bar,n] of [['gas','go',f.gas],['brake','stop',f.brake]]){
  put(id,num(n)?Math.round(n)+'%':'—');q(bar).style.width=(num(n)?Math.min(100,Math.max(0,n)):0)+'%'}
  const temps=f.tyres||[],hot=Math.max(...temps),cold=Math.min(...temps);

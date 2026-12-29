@@ -33,8 +33,9 @@ def load(db, rows, limit=LIMIT):
             item = pilot_metrics.analyze(frames)
         except (ValueError, TypeError, ArithmeticError, KeyError, IndexError):
             continue
-        if item and item['car'] == row['car']:
-            laps.append(dict(item, ms=row['ms'], lid=row['lid']))
+        if (item and item['car'] == row['car'] and frames[0].get('sid') == row['sid']
+                and frames[0].get('lid') == row['lid'] and frames[0].get('lap') == row['lap']):
+            laps.append(dict(item, ms=row['ms'], lid=row['lid'], lap=row['lap']))
     return laps[::-1]
 
 
@@ -44,20 +45,29 @@ def matches(a, b):
 
 def compare(db, sid, anchor):
     if not history.compatible(anchor, anchor):
-        return None, [], None
+        return [], [], None
     params = [sid, anchor['car']] + [anchor[k] for k in CONDITIONS]
     # Only look backwards, even when reviewing a race from months ago.
     results = db.execute(
-        "SELECT l.sid,min(l.ms) AS best, s.rowid AS number" + history.JOIN +
+        "SELECT l.sid,min(l.ms) AS best, s.started AS started" + history.JOIN +
         " WHERE s.rowid < (SELECT rowid FROM sessions WHERE id=?) AND s.car=? AND " +
         " AND ".join("m."+k+" IS ?" for k in CONDITIONS) + " AND " + history.VALID +
         " GROUP BY s.rowid ORDER BY s.rowid DESC", params).fetchall()
     if not results:
-        return None, [], None
-    old = [r for r in candidates(db, results[0]['sid']) if matches(anchor, r)]
-    times = [r['ms'] for r in old[:LIMIT]]
-    return (dict(count=len(times), best_ms=min(times), median_ms=round(median(times))),
-            old, min(r['best'] for r in results))
+        return [], [], None
+    old, timeline = [], []
+    # The chart reads lap metadata only. Cap extra telemetry reads at six
+    # accepted laps total, even for drivers with hundreds of sessions.
+    for run in results[:LIMIT-1]:
+        group = [r for r in candidates(db, run['sid']) if matches(anchor, r)][:LIMIT]
+        if not group:
+            continue
+        times = [r['ms'] for r in group]
+        timeline.append(dict(count=len(times), best_ms=min(times), median_ms=round(median(times)),
+                             day=(run['started'] or '')[:10]))
+        if len(old) < LIMIT:
+            old.extend(group[:LIMIT-len(old)])
+    return timeline[::-1], old, min(r['best'] for r in results)
 
 
 def report(path, sid):
@@ -71,11 +81,16 @@ def report(path, sid):
         laps = load(db, current)
         if not laps:
             return None
-        previous, older, record = compare(db, sid, anchor)
+        timeline, older, record = compare(db, sid, anchor)
         prior = load(db, older, 6) if older else []
+    pilot_metrics.corner_times(prior+laps)
     result = profile(laps)
     result.update(track=anchor['track'], potential=pilot_metrics.potential(laps),
-                  previous=previous, record=record is not None and result['best_ms'] < record)
+                  previous=timeline[-1] if timeline else None,
+                  record=record is not None and result['best_ms'] < record,
+                  lap_times=[dict(lap=r['lap'], ms=r['ms']) for r in laps],
+                  timeline=timeline+[dict(count=len(laps), best_ms=result['best_ms'],
+                                          median_ms=result['median_ms'], day=(anchor['started'] or '')[:10])])
     from pilot_program import program
     result['goal'] = program(prior+laps)
     return result

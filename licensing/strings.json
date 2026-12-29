@@ -1,11 +1,20 @@
 {
+  "closePhoto": {"uk":"Закрити зображення","en":"Close image"},
+  "rivalTitle": {
+    "uk": "Як змагатися зі своїм найкращим колом?",
+    "en": "How do I race my best lap?"
+  },
+  "rivalInfo": {
+    "uk": "На пульті відкрий «Тренер» і ввімкни «Віртуальний суперник» та фонові зведення. На вільній прямій тренер може раз за коло озвучити відрив від еталона. Якщо попереду гальмування, підказка зачекає або буде пропущена. Прогноз часу кола з’являється після проходження 30% еталона за наявності стабільних даних. У стратегіях порівняй варіанти піт-стопу на однаковій дистанції.",
+    "en": "In Coach, enable Virtual rival and background reports. On a clear straight the coach can call the gap to your reference once per lap. If braking is close, the call waits or is skipped. A lap estimate appears after 30% of the reference lap with stable data. In strategy, compare pit options for the same race distance."
+  },
   "pilotTitle": {
     "uk": "Де подивитися карту втрат і зберегти результат?",
     "en": "Where can I see the track map and save my result?"
   },
   "pilotInfo": {
-    "uk": "Після заїзду відкрий історію кіл, вибери заїзд і натисни «Мій пілотаж». Порівняй роботу педалей і швидкість на виході. За наявності зіставних кіл вибери ділянку на карті, щоб побачити виграний або втрачений час. Потенційний час поєднує найкращі сумісні ділянки. Після трьох кіл з’явиться ціль тренування. Картку результату можна зберегти у PNG.",
-    "en": "After driving, open lap history, select a session and tap My driving. Check pedal use and exit speed. With comparable laps, select a map segment to see time gained or lost. Potential lap time combines your best compatible segments. A training target appears after three comparable laps. Save your result as a PNG card."
+    "uk": "Після заїзду відкрий історію кіл, вибери заїзд і натисни «Мій пілотаж». Порівняй роботу педалей і швидкість на виході. За наявності зіставних кіл вибери ділянку на карті, щоб побачити виграний або втрачений час. Потенційний час поєднує найкращі сумісні ділянки. Після трьох кіл з’явиться ціль тренування. Перевір свій рейтинг, переглянь графік прогресу для цієї машини й траси та вибери вправу. Картку результату можна зберегти у PNG.",
+    "en": "After driving, open lap history, select a session and tap My driving. Check pedal use and exit speed. With comparable laps, select a map segment to see time gained or lost. Potential lap time combines your best compatible segments. A training target appears after three comparable laps. Check your rating, review progress for this car and track and choose a drill. Save your result as a PNG card."
   },
   "paceTitle": {
     "uk": "Що говорить інженер у боксах?",

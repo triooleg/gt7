@@ -61,6 +61,17 @@ class Metrics(unittest.TestCase):
             p[2] += 100
         self.assertIsNone(pm.potential([a,b]))
 
+    def test_corner_alignment(self):
+        a = dict(pm.analyze(loop(900)),ms=15000,lid='a')
+        b = dict(pm.analyze(loop(900)),ms=15100,lid='b')
+        c = dict(b, car=2)
+        d = dict(b, trace=[(i,s,x+800,y,z,v,br,gas) for i,s,x,y,z,v,br,gas in b['trace']])
+        pm.corner_times([a,b,c,d])
+        self.assertEqual(a['corner_ms'], 15000)
+        self.assertEqual(b['corner_ms'], 15100)
+        self.assertNotIn('corner_ms', c)
+        self.assertNotIn('corner_ms', d)
+
     def test_small_gap(self):
         a = loop()
         a[80]["t"] = a[79]["t"]

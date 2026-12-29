@@ -125,6 +125,9 @@ const Approach = (() => {
         (!report.r.tyres||!m.stint||report.r.tyres[0]===m.stint.front&&report.r.tyres[1]===m.stint.rear);
       const reviewed=match&&report.rows.get(z.n);
       const row=reviewed||previous?.rows.get(z.n);
+      const habits=d?.habits;
+      const goal=!focus&&!drill&&m.exercise?.status!=='active'&&d?.progress&&
+        habits?.lap===f.lap&&habits.goal;
       let tip='';
       if(row){
         if(left<=15.5){
@@ -138,11 +141,20 @@ const Approach = (() => {
         // brake or earlier throttle from a time loss alone.
         if(row.confirmations>=3&&Object.hasOwn(tips,row.code))tip=row.code;
       }
+      if(goal){
+        // Explicit drills and a selected turn take precedence. Keep timing on
+        // the HUD for other turns without offering a competing instruction.
+        if(goal.n!==z.n||f.trafficConfirmed||f.offTrack||f.pitExit||d.slip||
+           f.t<d.slipUntil||d.surface!=='dry'||f.mono<d.coldUntil||
+           d.gripLoss>=4||d.rearLoss>=4)return '';
+        m.turnTime='◎ '+z.n+' · '+goal.streak+'/3'+(m.turnTime?' · '+m.turnTime:'');
+        if(!tip)tip=goal.tip;
+      }
       if(drill&&Object.hasOwn(tips,drill.code))tip=drill.code;
       if((tip==='gas_earlier'||tip==='brake_later'||tip==='apex'||tip==='early_lift'||tip==='release_earlier'||tip.startsWith('line_'))&&
           (d.surface!=='dry'||d.gripLoss>=4||d.rearLoss>=4||f.t<d.slipUntil||f.mono<d.coldUntil||f.trafficConfirmed||f.offTrack||
            f.speed>referenceSpeed+1||planned?.shift>0))tip='';
-      if(!tip)tip=referenceTip(z.marks);
+      if(!tip&&!goal)tip=referenceTip(z.marks);
       const text=tips[tip]||'';
       const caption=left<=15.5&&left>5.4?text:'';
       if(left<=7.5||trainer.quiet||!tip)return caption;

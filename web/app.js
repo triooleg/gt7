@@ -1326,6 +1326,9 @@ function syncRemoteReference(m,f){
 }
 const legacyAdaptive=prefs.getItem('adaptive');
 progressSwitch.checked=(prefs.getItem('coachProgress')??legacyAdaptive)!=='off';
+const ghostSwitch=$('ghostVoice');
+ghostSwitch.checked=prefs.getItem('ghostVoice')==='on';
+ghostSwitch.onchange=()=>prefs.setItem('ghostVoice',ghostSwitch.checked?'on':'off');
 autoReaction.checked=(prefs.getItem('autoReaction')??legacyAdaptive)!=='off';
 autoReaction.onchange=()=>prefs.setItem('autoReaction',autoReaction.checked?'on':'off');
 function renderMode(){
@@ -1747,7 +1750,8 @@ const refuelGuide=createRefuelGuide([pitPanel.refuel,fillSummary],call=>{
    meta:{revision,plan_id,release(){}},load:()=>audioBuffer(url,5000),
    valid:()=>strategyView.config()===cfg&&performance.now()-last<=180&&valid()});
 });
-let projected=null,forecastLap=null;
+let projected=null,forecastLap=null,liveGap=null;
+const updateRival=RaceTools.create();
 // The estimate and the race clock are one observation. A shorter option may
 // omit the clock, never the word "approximately" or the distance itself.
 function finishCall(distance,serviceVoice,lang){
@@ -1809,12 +1813,29 @@ function finishFrame(m,f,age){
   finishRetry=performance.now()+1500;
 }
 function forecastFrame(m,f,age){
- projected=m.source==='live'&&state==='running'?RadioRoad.forecast(f,trainer,age):null;
+ const raw=m.source==='live'&&state==='running'?RadioRoad.forecast(f,trainer,age):null;
+ const gap=liveGap=updateRival(m,trainer,raw,age);
+ projected=trainer?gap?.ms:raw;
  if(!projected)return;
- const label='Прогноз круга · '+fmt(Math.round(projected/100)*100).slice(0,-2);
+ const lang=({uk:1,en:2})[document.documentElement.lang]||0;
+ const label=['Прогноз круга','Прогноз кола','Lap estimate'][lang]+' · '+fmt(Math.round(projected/100)*100).slice(0,-2);
  m.forecast=label;
+ m.estimatedLap=projected;
+ const rival=()=>ghostSwitch.checked&&!$('important').checked&&cockpit.frequency()>0&&weather.surface==='dry';
+ if(gap?.best&&rival()){
+  m.rivalGap=(gap.diff>0?'+':gap.diff<0?'−':'')+Math.abs(gap.diff/1000).toFixed(2);
+  const owner=trainer;
+  const valid=()=>rival()&&owner===trainer&&radioFrame?.lid===f.lid&&liveGap?.key===gap.key&&
+    radioFrame.sid===f.sid&&!lapReport&&!raceUpdates.size&&performance.now()-last<=180;
+  const ready=sec=>fitsRadio(sec+.6)&&clearStraight(radioFrame,sec+.6+speechGap);
+  if(gap.available&&valid()&&!priority&&!adviceQueue.length&&
+     performance.now()-lastRadio>=cockpit.frequency()*1000&&ready(1.5)){
+   const title=['К эталону','До еталона','Reference gap'][lang]+' · '+m.rivalGap;
+   if(enqueueAdvice(gap.key,'corner',title,f,valid,1300,ready,{rival:true})!==false)gap.mark();
+  }
+ }
  const allowed=()=>cockpit.frequency()>0&&!$('important').checked&&weather.surface==='dry';
- if(!trainer||forecastLap===f.lid||!allowed()||f.t<projected*.00055||lapReport||
+ if(!gap?.stable||!trainer||forecastLap===f.lid||!allowed()||f.t<projected*.00055||lapReport||
     raceUpdates.size||adviceQueue.length||performance.now()-lastRadio<cockpit.frequency()*1000||
     !clearStraight(f,4))return;
  const n=Math.round(projected/100)/10,owner=trainer;
@@ -2158,7 +2179,7 @@ window.addEventListener('discord-state',()=>{renderMode();syncRaceVoice();syncCo
 start();
 
 // Settings travel separately from server data. Never copy cookies or pairing.
-const prefKey=/^(hc80\.(?:pairs\.v1|radioEffect|radioBeep|backgroundVoice|cockpit\.v1\.(?:active|training|engineer|endurance))|uiLanguage|engineerVoice|coachVoice|spotterVoice|engineerRole|spotterRole|(?:engineer|coach|spotter)(?:Level|Radio)|volume|rate|important|adaptive|coachProgress|autoReaction|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|vision\.profile|strategy\.templates)\.v1[\w.-]*)$/;
+const prefKey=/^(hc80\.(?:pairs\.v1|radioEffect|radioBeep|backgroundVoice|cockpit\.v1\.(?:active|training|engineer|endurance))|uiLanguage|engineerVoice|coachVoice|spotterVoice|engineerRole|spotterRole|(?:engineer|coach|spotter)(?:Level|Radio)|volume|rate|important|adaptive|coachProgress|autoReaction|ghostVoice|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|vision\.profile|strategy\.templates)\.v1[\w.-]*)$/;
 $('exportPrefs').onclick=()=>{
  const items=Object.fromEntries(Object.keys(localStorage).filter(k=>prefKey.test(k)).map(k=>[k,prefs.getItem(k)]));
  const link=document.createElement('a');

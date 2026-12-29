@@ -107,6 +107,8 @@ window.StrategyView=(()=>{
     const r=result,unit=r.unit==='l'?' л':'%',fuel=v=>amount(v,unit);
     const parts=[];
     if(note)parts.push(escape(note));
+    const duel=globalThis.RaceTools?.pit(r,document.documentElement.lang);
+    if(duel)parts.push('<strong>'+escape(duel)+'</strong>');
     if(r.action)parts.push('<strong>'+escape(r.action)+'</strong>');
     if(r.reason)parts.push(r.reason==='fuel'&&finite(r.rate)?'Не хватает топлива при текущем расходе':reasons[r.reason]||'Проверьте параметры');
     if(r.validation)parts.push('Ошибка прогноза на контрольном отрезке · '+amount(r.validation.error,' с')+

@@ -551,6 +551,8 @@ def applications(data):
     pages = {}
     for name in ("public", "discord", "admin"):
         template = Path(__file__).with_name(name + ".html").read_text("utf-8")
+        if "<!--PHOTO_VIEW-->" in template:
+            template = template.replace("<!--PHOTO_VIEW-->", Path(__file__).with_name("lightbox.html").read_text("utf-8"))
         for lang in ("uk", "en"):
             pages[name, lang] = re.sub(r"\{\{(\w+)\}\}", lambda m: strings[m[1]][lang], template)
 

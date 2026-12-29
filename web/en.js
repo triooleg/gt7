@@ -149,6 +149,7 @@ Apex Radio · Голосовой тренер GT7|Apex Radio · GT7 voice coach
 Лучшие участки|Best sections
 Опережение команд до поправок · тормоз 480 мс, газ 550 мс.|Base cue lead time · brake 480 ms, throttle 550 ms.
 Поправка на реакцию за рулём|Driver reaction adjustment
+Виртуальный соперник · отрыв на прямой|Virtual rival · gap on straights
 Учитывать измеренную реакцию|Use measured reaction time
 Если опаздываете, сдвиньте вправо. Плюс означает раньше. Меняйте до старта.|Move right if cues arrive late. Positive values mean earlier cues. Adjust before starting.
 Мои ориентиры|My markers

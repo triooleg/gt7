@@ -352,14 +352,36 @@ footer{padding:36px 0;gap:22px}
  .grid{gap:10px}
 }
 
+#site-links svg{display:none}
+@media(max-width:1120px){
+ header{clip-path:none;box-shadow:none;background:transparent;backdrop-filter:none;isolation:isolate}
+ header:before{content:"";position:absolute;inset:0 calc((100% - 100vw)/2);background:#0b0e13e8;backdrop-filter:blur(15px);z-index:-1;border-bottom:1px solid #ffffff16}
+ #site-links{position:absolute;top:calc(100% + 6px);left:0;box-sizing:border-box;padding:10px;background:#0b121ce8;
+ border:1px solid #b9d3ed38;border-radius:20px;box-shadow:0 20px 50px #0008,inset 0 1px #ffffff0d;overscroll-behavior:contain}
+ #nav-toggle[aria-expanded=true]+#site-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #site-links a{display:flex;align-items:center;gap:10px;padding:12px;min-height:48px;white-space:normal;overflow-wrap:anywhere;background:#dcefff0b;border:1px solid transparent;line-height:1.25}
+ #site-links svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#c2ff40}
+ #site-links a:last-child svg{color:#a5acff}
+ #site-links a:is(:hover,:focus-visible,[aria-current]){background:#bdff4319;border-color:#bdff434d}
+ @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ #site-links{background:linear-gradient(140deg,#263443ac,#080d14ca);-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%)}}
+}
+@media(max-width:420px){#site-links a{gap:6px;font-size:14px;padding:10px 6px}}
+@media(max-width:1120px) and (prefers-reduced-motion:no-preference){
+ #nav-toggle[aria-expanded=true]+#site-links{animation:revealNav .22s ease-out}
+ #site-links a,#nav-toggle svg{transition:transform .18s,background .18s}
+ #site-links a:active{transform:scale(.96)}
+ #nav-toggle[aria-expanded=true] svg{transform:rotate(90deg)}
+ @keyframes revealNav{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+}
 </style></head>
 <body><main>
 <header><img src="/icon-192.png" width="50" height="50" alt=""><strong>APEX <em>RADIO</em></strong>
 <button id="nav-toggle" class="pill" aria-controls="site-links" aria-expanded="false"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M1 4h18M1 10h18M1 16h18" stroke="currentColor" stroke-width="2"/></svg>{{navMenu}}</button>
 <nav class="links" id="site-links" aria-label="{{navMenu}}">
-<a href="#platforms">{{install}}</a><a href="#team">{{team}}</a><a href="#coach-progress">{{navProgress}}</a><a href="#review">{{navReview}}</a>
-<a href="#android">Android</a><a href="#start">Windows</a><a href="#phone">{{publicRemote}}</a>
-<a href="#faq">FAQ</a><a href="#stats">{{stats}}</a><a href="/discord{{query}}">Discord ↗</a>
+<a href="#platforms"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>{{install}}</a><a href="#team"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 14v-3a8 8 0 0 1 16 0v6q0 4-7 4M4 12h4v6H4zM20 12h-4v6h4z"/></svg>{{team}}</a><a href="#coach-progress"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 18l7-8 4 4 7-9m-7 0h7v7"/></svg>{{navProgress}}</a><a href="#review"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M10 2h4m-2 0v3m0 4v5l3 2M20 13a8 8 0 1 1-16 0 8 8 0 1 1 16 0"/></svg>{{navReview}}</a>
+<a href="#android"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 16a8 8 0 1 1 16 0H4zm3-7L5 5m12 4 2-4M9 12v1m6-1v1"/></svg>Android</a><a href="#start"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 5l18-3v20L3 19zM3 12h18M11 4v16"/></svg>Windows</a><a href="#phone"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M6 3h12v18H6zM11 18h2"/></svg>{{publicRemote}}</a>
+<a href="#faq"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M9 9a3 3 0 1 1 4 3q-1 0-1 2m0 3v.1M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"/></svg>FAQ</a><a href="#stats"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 19v-5m7 5V5m7 14V9"/></svg>{{stats}}</a><a href="/discord{{query}}"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M8 5 5 6Q2 11 2 17l5 2 2-3m7-11 3 1q3 5 3 11l-5 2-2-3M6 8q6-3 12 0M7 15q5 3 10 0M9 11v1m6-1v1"/></svg>Discord ↗</a>
 </nav>
 <a id="locale" hreflang="{{switchLang}}" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchLabel}}" title="{{switchLabel}}">{{switchText}}</a></header>
 <div class="hero">
@@ -381,7 +403,7 @@ footer{padding:36px 0;gap:22px}
 <div class="choices">
 <article class="choice"><img src="/media/platform-android.webp" alt="" width="600" height="400" loading="lazy">
 <div><h3>Android <span>8+ · Beta</span></h3><p>{{platformAndroid}}</p>
-<a class="download" href="https://github.com/triooleg/gt7/releases/download/v2.28.0/ApexRadio.apk">{{downloadAndroid}} ↓</a>
+<a class="download" href="https://github.com/triooleg/gt7/releases/download/v2.38.0/ApexRadio.apk">{{downloadAndroid}} ↓</a>
 <a class="next" href="#android">{{androidSteps}} ↘</a></div></article>
 <article class="choice"><img src="/media/platform-windows.webp" alt="" width="600" height="400" loading="lazy">
 <div><h3>Windows <span>10 / 11 · x64</span></h3><p>{{platformWindows}}</p>
@@ -431,6 +453,7 @@ footer{padding:36px 0;gap:22px}
 <ol><li><h3>{{reviewStart}}</h3><p>{{reviewSetup}}</p></li>
 <li><h3>{{reviewBrake}}</h3><p>{{reviewStop}}</p></li>
 <li><h3>{{reviewListen}}</h3><p>{{reviewAdvice}}</p></li></ol>
+<details><summary>{{rivalTitle}}</summary><p>{{rivalInfo}}</p></details>
 <details><summary>{{pilotTitle}}</summary><p>{{pilotInfo}}</p></details>
 <details><summary>{{paceTitle}}</summary><p>{{paceInfo}}</p></details>
 <details><summary>{{reviewDelay}}</summary><p>{{reviewControl}}</p></details>
@@ -454,9 +477,9 @@ footer{padding:36px 0;gap:22px}
 <div class="tg-actions"><a class="tg-link" href="https://t.me/ApexRadioGT7" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 3.3c.8-.3 1.4.2 1.2 1.3L19.5 20c-.2 1-1 1.3-1.8.7l-5.1-3.8-2.5 2.4c-.4.4-.7.6-1.1.6l.4-5.6 10.2-9c.5-.4.2-.6-.4-.3L6.7 12.9l-5.2-1.6c-1.1-.4-1.1-1.1.2-1.6Z"/></svg>{{telegramAction}}</a>
 <a class="tg-link tg-chat" href="/chat" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-9l-6 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h6"/></svg>{{publicCommunityChat}}</a></div></aside>
 <div id="android" class="block">
-<div><div class="eyebrow">ANDROID &nbsp; / &nbsp; APK · 2.28.0 BETA</div>
+<div><div class="eyebrow">ANDROID &nbsp; / &nbsp; APK · 2.38.0 BETA</div>
 <h2>{{androidTitle}}</h2><p>{{androidIntro}}</p>
-<div class="actions"><a href="https://github.com/triooleg/gt7/releases/download/v2.28.0/ApexRadio.apk" class="download">{{downloadAndroid}} ↓</a></div>
+<div class="actions"><a href="https://github.com/triooleg/gt7/releases/download/v2.38.0/ApexRadio.apk" class="download">{{downloadAndroid}} ↓</a></div>
 <figure><img src="/media/android-voice.webp" alt="" width="960" height="640" loading="lazy">
 <figcaption><svg width="26" height="24" viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 10v4m5-9v14m6-17v20m6-15v10m5-7v4"/></svg>{{androidCaption}}</figcaption></figure></div>
 <ol>
@@ -581,7 +604,9 @@ refresh();setInterval(refresh,60000);
 const menu=el('site-links'),toggle=el('nav-toggle');
 function setMenu(open){toggle.setAttribute('aria-expanded',String(open))}
 toggle.addEventListener('click',()=>setMenu(toggle.getAttribute('aria-expanded')!=='true'));
-menu.addEventListener('click',()=>setMenu(false));
+menu.addEventListener('click',e=>{if(e.target.closest('a'))setMenu(false)});
+document.addEventListener('focusin',e=>{if(!toggle.contains(e.target)&&!menu.contains(e.target))setMenu(false)});
+matchMedia('(max-width:1120px)').addEventListener('change',()=>setMenu(false));
 document.addEventListener('click',e=>{if(!toggle.contains(e.target)&&!menu.contains(e.target))setMenu(false)});
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&toggle.getAttribute('aria-expanded')==='true'){setMenu(false);toggle.focus()}
@@ -612,4 +637,4 @@ if('IntersectionObserver' in window){
 </script><script nonce="__NONCE__">
 function keepSection(){document.getElementById('locale').hash=location.hash}
 keepSection();window.addEventListener('hashchange',keepSection);
-</script></body></html>
+</script><!--PHOTO_VIEW--></body></html>

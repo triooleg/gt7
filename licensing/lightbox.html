@@ -1,0 +1,48 @@
+<style nonce="__NONCE__">
+img[data-zoom]{cursor:zoom-in}
+img[data-zoom]:focus-visible{outline:3px solid #bcfa46;outline-offset:3px}
+html:has(#photo-view[open]){overflow:hidden}
+#photo-view{border:1px solid #ffffff30;box-shadow:0 24px 70px #0009;background:#101821;color:#fff;padding:0;border-radius:18px;width:fit-content;max-width:94vw;max-height:94vh;max-height:94dvh;overscroll-behavior:contain}
+#photo-view::backdrop{background:#03070bd9;backdrop-filter:blur(9px)}
+#photo-view img{display:block;width:auto;height:auto;max-width:92vw;max-height:70vh;max-height:70dvh;margin:auto;object-fit:contain;border-radius:0}
+#photo-view .photo-head{display:flex;align-items:center;justify-content:space-between;padding:5px 10px 5px 18px;color:#bcfa46;font-weight:bold;letter-spacing:.1em;font-size:13px}
+#photo-view button{display:grid;place-items:center;padding:0;background:#ffffff14;border:0;border-radius:50%;width:44px;height:44px;color:white;font:26px/1 Arial;cursor:pointer}
+#photo-caption{font-size:15px;line-height:1.45;margin:0 auto;padding:14px 18px;max-width:min(65ch,92vw);overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){#photo-view[open]{animation:zoomPhoto .18s ease-out}@keyframes zoomPhoto{from{transform:scale(.97);opacity:0}}}
+</style>
+<dialog id="photo-view" aria-labelledby="photo-caption">
+<div class="photo-head">APEX RADIO<button type="button" autofocus aria-label="{{closePhoto}}">×</button></div>
+<img alt="" referrerpolicy="no-referrer"><p id="photo-caption"></p>
+</dialog>
+<script nonce="__NONCE__">
+(()=>{
+ const box=document.getElementById('photo-view'),photo=box.querySelector('img'),caption=document.getElementById('photo-caption');
+ if(!box.showModal)return;
+ box.querySelector('button').onclick=()=>box.close();
+ box.addEventListener('click',e=>{
+  if(e.target!==box)return;
+  const r=box.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)box.close();
+ });
+ box.addEventListener('close',()=>photo.removeAttribute('src'));
+ for(const img of document.querySelectorAll('main img:not(header img):not(.cockpit)')){
+  const link=img.closest('a');
+  if(link&&link.href!==img.src)continue;
+  const label=img.closest('figure')?.querySelector('figcaption')?.textContent.trim()||img.alt||
+    img.closest('article,aside')?.querySelector('h3,h2')?.textContent.trim();
+  if(!label)continue;
+  const target=link||img;
+  img.dataset.zoom='';
+  target.setAttribute('aria-haspopup','dialog');
+  target.setAttribute('aria-label',label);
+  if(!link){
+   target.tabIndex=0;target.setAttribute('role','button');
+   target.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();target.click()}});
+  }
+  target.addEventListener('click',e=>{
+   if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+   e.preventDefault();caption.textContent=label;photo.alt=img.alt;photo.src=img.currentSrc||img.src;box.showModal();
+  });
+ }
+})();
+</script>
