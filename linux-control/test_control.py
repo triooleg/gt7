@@ -2,6 +2,7 @@
 import http.client
 import ipaddress
 import json
+import os
 import secrets
 import sqlite3
 import tempfile
@@ -9,7 +10,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import control
 
@@ -107,7 +108,11 @@ class PanelTests(unittest.TestCase):
 
     def setUp(self):
         self.pw = secrets.token_urlsafe(24)
-        self.server.access = control.Access(self.pw.encode())
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.password_file = Path(tmp.name)/".control-password"
+        self.password_file.write_bytes(self.pw.encode())
+        self.server.access = control.Access(self.pw.encode(), self.password_file)
         self.server.engine = Mock()
         self.server.engine.snapshot.return_value = dict(ok=True, running=False)
         self.server.engine.change.return_value = (200, dict(ok=True))
@@ -124,6 +129,8 @@ class PanelTests(unittest.TestCase):
         reply = client.getresponse()
         raw = reply.read()
         self.assertNotIn(self.pw.encode(), raw)
+        if path.startswith("/api/"):
+            self.error = json.loads(raw).get("error")
         cookie = reply.getheader("Set-Cookie")
         if cookie:
             self.assertIn("HttpOnly", cookie)
@@ -147,6 +154,81 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(self.request("/api/logout", {}), 200)
         self.cookie = old
         self.assertEqual(self.request("/api/status"), 401)
+
+    def test_password_persistence_and_revocation(self):
+        self.login()
+        first = self.cookie
+        self.login()
+        second = self.cookie
+        new = secrets.token_urlsafe(9)
+        self.assertEqual(len(new), 12)
+        data = {"currentPassword": self.pw, "newPassword": new}
+        self.assertEqual(self.request("/api/password", data), 200)
+        self.assertEqual(self.cookie, control.COOKIE+"=")
+        for cookie in (first, second):
+            self.cookie = cookie
+            self.assertEqual(self.request("/api/status"), 401)
+        self.assertEqual(self.request("/api/login", {"password":self.pw}), 401)
+        self.assertEqual(self.request("/api/login", {"password":new}), 200)
+        disk = self.password_file.read_bytes()
+        self.assertTrue(disk.startswith(control.SCRYPT))
+        self.assertFalse(new.encode() in disk)
+        record = control.parse_password(disk)
+        if os.name == "posix":
+            self.assertEqual(self.password_file.stat().st_mode & 0o777, 0o600)
+            record = control.read_password(self.password_file)
+        self.server.access = control.Access(record, self.password_file)
+        self.assertEqual(self.request("/api/login", {"password":self.pw}), 401)
+        self.assertEqual(self.request("/api/login", {"password":new}), 200)
+        self.assertEqual(self.request("/api/password", dict(currentPassword=new, newPassword=self.pw)), 200)
+        self.server.access = control.Access(control.parse_password(self.password_file.read_bytes()), self.password_file)
+        self.login()
+
+    def test_legacy_and_salted_records(self):
+        legacy = secrets.token_urlsafe(144)
+        self.assertTrue(control.matches_password(legacy, control.parse_password(legacy.encode()+b"\r\n")))
+        new = secrets.token_urlsafe(18)
+        first = control.encode_password(new.encode())
+        second = control.encode_password(new.encode())
+        self.assertFalse(first == second)
+        self.assertTrue(control.matches_password(new, first))
+        self.assertFalse(control.matches_password(first.decode(), first))
+        with self.assertRaises(ValueError):
+            control.parse_password(first[:-2])
+
+    def test_password_validation_and_csrf(self):
+        body = dict(currentPassword=self.pw, newPassword=secrets.token_urlsafe(15))
+        self.assertEqual(self.request("/api/password", body), 401)
+        self.login()
+        for header in ("Origin", "Host", "X-Apex-Request"):
+            self.assertEqual(self.request("/api/password", body, {header:"other"}), 403)
+        self.assertEqual(self.request("/api/password"), 404)
+        self.assertEqual(self.request("/api/password", {}), 400)
+        for value in ("x"*11, "x"*129, self.pw, "x"*18+"\n", "\ud800"*16):
+            self.assertEqual(self.request("/api/password", dict(body, newPassword=value)), 400)
+            self.assertEqual(self.error, "invalid_password")
+        self.assertTrue(self.password_file.read_bytes() == self.pw.encode())
+        self.assertEqual(self.request("/api/status"), 200)
+
+    def test_password_throttle(self):
+        self.login()
+        body = dict(currentPassword="wrong", newPassword=secrets.token_urlsafe(26))
+        for _ in range(5):
+            self.assertEqual(self.request("/api/password", body), 400)
+            self.assertEqual(self.error, "wrong_password")
+        self.assertEqual(self.request("/api/password", dict(body, currentPassword=self.pw)), 429)
+        self.assertEqual(self.request("/api/login", {"password":self.pw}), 429)
+
+    def test_password_atomic_failure(self):
+        self.login()
+        body = dict(currentPassword=self.pw, newPassword=secrets.token_urlsafe(32))
+        with patch("control.os.replace", side_effect=OSError):
+            self.assertEqual(self.request("/api/password", body), 503)
+            self.assertEqual(self.error, "unavailable")
+        self.assertTrue(self.password_file.read_bytes() == self.pw.encode())
+        self.assertEqual(list(self.password_file.parent.iterdir()), [self.password_file])
+        self.assertEqual(self.request("/api/status"), 200)
+        self.login()
 
     def test_scope_and_csrf(self):
         self.login()

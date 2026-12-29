@@ -1,5 +1,9 @@
 # Карта проекта Homecat 80
 
+## 2.13.0 · Навигация Android и доступ к панели Linux
+
+В Android общий компонент ModeBar.java встроен в MainActivity и PanelActivity вне области прокрутки. В linux-control/control.py метод Access.change_password меняет пароль через POST /api/password. Тесты смены и отзыва сессий находятся в linux-control/test_control.py.
+
 ## 2.12.0 · Локальная панель Linux
 
 [linux-control](linux-control/README.md) работает отдельной пользовательской службой systemd. control.py обслуживает вход, проверку адреса, сессии, состояние Docker и статистику SQLite. В web лежит панель UA/EN. Проверки выполняются командой python -B linux-control/test_control.py. Приложение Android и установщик Windows выпускаются отдельно.

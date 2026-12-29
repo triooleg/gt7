@@ -18,7 +18,9 @@ public final class MainActivity extends Activity {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private TextView state,detail,speed,lap,coach,lead,sound,plan,stats;
     private EditText ip;
-    private Button power,test,activate,panel;
+    private Button power,test,activate;
+    private ModeBar modes;
+    private long openUntil;
     private SeekBar slider;
     private final Button[] languages=new Button[3];
     private String language;
@@ -68,11 +70,15 @@ public final class MainActivity extends Activity {
         prefs=getSharedPreferences("radio",0);license=new License(this);
         en=prefs.getBoolean("en",false);language=prefs.getString("lang","uk");
         ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(BG);
-        scroll.setOnApplyWindowInsetsListener((v,i)->{
+        LinearLayout shell=box(null,false);shell.setBackgroundColor(BG);
+        shell.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
         });
         LinearLayout page=box(null,false);page.setPadding(dp(16),dp(10),dp(16),dp(24));scroll.addView(page);
-        setContentView(scroll);
+        modes=new ModeBar(this,en,false,v->openRemote(),null);
+        shell.addView(modes,-1,-2);
+        shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        setContentView(shell);
         LinearLayout header=box(page,true);
         ImageView logo=new ImageView(this);logo.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
         header.addView(logo,dp(48),dp(48));
@@ -86,7 +92,6 @@ public final class MainActivity extends Activity {
         coach=text(dash,"",16,GREEN);
         stats=text(dash,"",14,GREY);
         power=btn(page,"",v->toggleServer());
-        panel=btn(page,t("Пульт заїзду","Race panel"),v->startActivity(new Intent(this,PanelActivity.class)));
         LinearLayout links=box(page,true);
         btn(links,t("Пульт ПК / Linux","PC / Linux remote"),v->remote());
         btn(links,"Discord · PS5",v->BotService.settings(this,en));
@@ -118,7 +123,7 @@ public final class MainActivity extends Activity {
         LinearLayout info=box(page,false);
         plan=text(info,license.summary(en),15,WHITE);
         activate=btn(info,t("Ввести код ліцензії","Enter license code"),v->activate());
-        text(page,"APEX RADIO    /    ANDROID   2.11.0   ·   BETA",12,GREY);
+        text(page,"APEX RADIO    /    ANDROID   2.13.0   ·   BETA",12,GREY);
         new Thread(()->license.check(null)).start();
     }
     private void updateLead(){
@@ -161,15 +166,39 @@ public final class MainActivity extends Activity {
                 }).start();
             }).show();
     }
+    private void openRemote(){
+        if(RaceService.live!=null){
+            if(openUntil!=0){openUntil=0;return;}
+            openUntil=SystemClock.elapsedRealtime()+45000;
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle(t("Де працюватиме сервер?","Choose a server"))
+            .setMessage(t("На телефоні сервер зупинено. Запусти його або підключися до сервера на ПК.",
+                          "The phone server is off. Start it or connect to a computer."))
+            .setPositiveButton(t("Цей телефон","This phone"),(d,w)->{
+                if(!license.allowed()){Toast.makeText(this,license.summary(en),Toast.LENGTH_LONG).show();return;}
+                if(RaceService.live==null)startLocal();
+                else openRemote();
+            }).setNeutralButton(t("ПК / Linux","PC / Linux"),(d,w)->remote())
+            .setNegativeButton(android.R.string.cancel,null).show();
+    }
+    private void startLocal(){
+        if(startReceiver())openUntil=SystemClock.elapsedRealtime()+45000;
+    }
     private void toggleServer(){
+        openUntil=0;
+        if(RaceService.live!=null){stopService(new Intent(this,RaceService.class));return;}
+        startReceiver();
+    }
+    private boolean startReceiver(){
         Intent i=new Intent(this,RaceService.class);
-        if(RaceService.live!=null){stopService(i);return;}
+
         String value=ip.getText().toString().trim();
-        if(!value.isEmpty())try{Telemetry.privateAddress(value);}catch(Exception e){ip.setError(t("Введи локальну IPv4-адресу","Enter a local IPv4 address"));return;}
+        if(!value.isEmpty())try{Telemetry.privateAddress(value);}catch(Exception e){ip.setError(t("Введи локальну IPv4-адресу","Enter a local IPv4 address"));return false;}
         prefs.edit().putString("ip",value).apply();
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0)
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},1);
-        startForegroundService(i);
+        startForegroundService(i);return true;
     }
     static String time(int ms){
         return ms<=0?"—":String.format(Locale.ROOT,"%d:%02d.%03d",ms/60000,ms/1000%60,ms%1000);
@@ -188,14 +217,21 @@ public final class MainActivity extends Activity {
                 power.setBackground(shape(running?SOFT:GREEN,14));power.setTextColor(running?WHITE:BG);
                 ip.setEnabled(!running);slider.setEnabled(!running);for(Button b:languages)b.setEnabled(!running);
             }
-            panel.setVisibility(running?View.VISIBLE:View.GONE);
-            if(running){
-                boolean ready=s.mobile!=null&&s.mobile.ready;
-                panel.setEnabled(ready);
-                set(panel,ready?t("Відкрити пульт заїзду","Open race panel"):
-                    s.mobile!=null&&s.mobile.failed?t("Помилка пульта · перезапусти сервер","Panel error · restart server"):
-                    t("Підготовка пульта…","Preparing panel…"));
+            boolean ready=running&&s.mobile!=null&&s.mobile.ready;
+            boolean failed=running&&s.mobile!=null&&s.mobile.failed;
+            if(openUntil!=0){
+                if(failed||now>=openUntil){
+                    openUntil=0;
+                    Toast.makeText(MainActivity.this,t("Перезапусти сервер","Restart the server"),Toast.LENGTH_LONG).show();
+                }else if(ready){
+                    openUntil=0;
+                    startActivity(new Intent(MainActivity.this,PanelActivity.class));
+                }
             }
+            set(modes.status,openUntil!=0?t("Відкриваю пульт… Натисни ще раз, щоб скасувати","Opening remote… Tap again to cancel"):
+                failed?t("Помилка пульта · перезапусти сервер","Remote error · restart server"):
+                running&&!ready?t("Android · Підготовка пульта…","Android · Preparing remote…"):
+                t("Сервер на телефоні · ","Phone server · ")+(running?t("працює","running"):t("зупинено","stopped")));
             power.setEnabled(running||license.allowed());power.setAlpha(power.isEnabled()?1f:.5f);
             Telemetry.Frame f=running?s.frame:null;
             set(state,status(running?s.status:"",en));

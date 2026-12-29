@@ -84,14 +84,8 @@ public final class PanelActivity extends Activity {
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
                     i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
         });
-        LinearLayout bar=new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        int h=Math.round(44*getResources().getDisplayMetrics().density);
-        bar.addView(action("←",t("Назад","Back"),v->finish()),h,h);
-        status=new TextView(this);
-        status.setTextSize(14);status.setTextColor(0xffd6e1ee);status.setGravity(Gravity.CENTER);
-        bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
-        bar.addView(action("↻",t("Оновити","Reload"),v->connect()),h,h);
+        ModeBar bar=new ModeBar(this,en,true,v->finish(),action("↻",t("Оновити","Reload"),v->connect()));
+        status=bar.status;
         shell.addView(bar,-1,-2);
         panel=new WebView(this);
         shell.addView(panel,new LinearLayout.LayoutParams(-1,0,1));
@@ -216,7 +210,7 @@ public final class PanelActivity extends Activity {
         }
         @Override public void onPageFinished(WebView view,String url){
             if(!same(Uri.parse(url))||!url.equals(view.getUrl()))return;
-            status.setText(local?t("Пульт · Android","Remote · Android"):origin);
+            status.setText(local?t("Пульт · сервер на цьому телефоні","Remote · server on this phone"):t("Пульт · ПК / Linux · ","Remote · PC / Linux · ")+origin);
             String lang=en?"en":"uk";
             view.evaluateJavascript("(()=>{const b=document.getElementById('installation');if(b)b.style.display='none';"
                     +"const p=document.getElementById('uiLanguage');if(p&&!localStorage.getItem('uiLanguage')){"

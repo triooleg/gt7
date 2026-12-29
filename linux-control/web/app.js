@@ -1,5 +1,17 @@
 'use strict';
 const words = {
+  editPassword:['Змінити пароль панелі','Change panel password'],
+  currentPassword:['Поточний пароль','Current password'],
+  newPassword:['Новий пароль','New password'],
+  confirmation:['Повтори новий пароль','Confirm new password'],
+  save:['Зберегти','Save'],
+  requirements:['Від 12 до 128 друкованих символів. Після зміни пароля потрібно знову увійти на всіх пристроях.',
+    'Use 12–128 printable characters. You will need to sign in again on every device.'],
+  changed:['Пароль змінено. Увійди з новим паролем.','Password changed. Sign in with your new password.'],
+  wrong_password:['Неправильний поточний пароль.','Incorrect current password.'],
+  invalid_password:['Вибери інший пароль із 12–128 друкованих символів.','Choose a different password with 12–128 printable characters.'],
+  mismatch:['Нові паролі не збігаються.','New passwords do not match.'],
+  saveFailed:['Не вдалося змінити пароль. Спробуй пізніше.','Password change failed. Try again later.'],
   title:['Гоночний інженер','Race engineer'],
   password:['Пароль панелі Linux','Linux control panel password'],
   login:['Увійти','Sign in'], logout:['Вийти','Sign out'],
@@ -35,7 +47,8 @@ const words = {
 };
 const el = id => document.getElementById(id);
 const panel = document.querySelector('article');
-const modal = document.querySelector('dialog');
+const modal = document.querySelector('dialog[aria-labelledby="confirm-heading"]');
+const passwordDialog = el('passwordDialog');
 let locale='uk';
 try { if (localStorage.getItem('apexLinuxLang')==='en') locale='en'; } catch {}
 const t = key => (Object.prototype.hasOwnProperty.call(words,key)?words[key]:words.failed)[locale==='en'?1:0];
@@ -67,6 +80,7 @@ function render() {
   el('waiting').hidden=authenticated||!el('login').hidden;
   el('login').querySelector('button').disabled=!!pending;
   el('refresh').disabled=el('logout').disabled=!!pending;
+  el('editPassword').disabled=!!pending;
   if (!authenticated) return;
   const s=data||{};
   const state=!data?'unavailable':s.busy?'busy':s.running&&s.health==='unhealthy'?'unhealthy':
@@ -95,7 +109,7 @@ function render() {
 }
 function schedule(){
   clearTimeout(timer);
-  if (authenticated&&!document.hidden&&!modal.open) timer=setTimeout(()=>request('status'),(data?.busy||['starting','restarting'].includes(data?.state))?2500:10000);
+  if (authenticated&&!document.hidden&&!modal.open&&!passwordDialog.open) timer=setTimeout(()=>request('status'),(data?.busy||['starting','restarting'].includes(data?.state))?2500:10000);
 }
 async function api(path,body){
   const controller=new AbortController();
@@ -118,6 +132,7 @@ async function request(path,body){
   if (pending) return;
   clearTimeout(timer);
   pending=path;
+  if(path==='login')el('changed').hidden=true;
   error='';
   render();
   try {
@@ -164,7 +179,55 @@ el('action').onclick=()=>{
 modal.onclose=schedule;
 el('cancel').onclick=()=>modal.close();
 el('stop').onclick=()=>{modal.close();request('stop');};
-function refresh(){if(!document.hidden&&!modal.open&&authenticated)request('status');}
+el('editPassword').onclick=()=>{
+  clearTimeout(timer);
+  passwordDialog.showModal();
+};
+el('dismiss').onclick=()=>passwordDialog.close();
+passwordDialog.oncancel=e=>{ if(pending)e.preventDefault(); };
+passwordDialog.onclose=()=>{
+  el('passwordForm').reset();
+  el('passwordError').hidden=true;
+  refresh();
+};
+function passwordError(message,field) {
+  set('passwordError',t(message));
+  el('passwordError').hidden=false;
+  el(field).focus();
+}
+el('passwordForm').onsubmit=async event=>{
+  event.preventDefault();
+  if(pending)return;
+  const currentPassword=el('currentPassword').value;
+  const newPassword=el('newPassword').value;
+  const length=Array.from(newPassword).length;
+  if(length<12||length>128||currentPassword===newPassword)return passwordError('invalid_password','newPassword');
+  if(newPassword!==el('confirmation').value)return passwordError('mismatch','confirmation');
+  pending='password';
+  el('save').disabled=el('dismiss').disabled=true;
+  el('passwordError').hidden=true;
+  try {
+    await api('password',{currentPassword,newPassword});
+    error='';
+    el('changed').hidden=false;
+  } catch(e) {
+    if(e.message==='unauthorized')error='expired';
+    else {
+      if(e.message==='wrong_password')el('currentPassword').value='';
+      const msg=e.message==='unavailable'?'saveFailed':Object.prototype.hasOwnProperty.call(words,e.message)?e.message:'network';
+      return passwordError(msg,msg==='invalid_password'?'newPassword':'currentPassword');
+    }
+  } finally {
+    pending='';
+    el('save').disabled=el('dismiss').disabled=false;
+  }
+  authenticated=false;
+  data=updated=null;
+  passwordDialog.close();
+  render();
+  el('password').focus();
+};
+function refresh(){if(!document.hidden&&!modal.open&&!passwordDialog.open&&authenticated)request('status');}
 document.addEventListener('visibilitychange',refresh);
 window.addEventListener('online',refresh);
 window.addEventListener('pageshow',event=>{if(event.persisted)refresh();});

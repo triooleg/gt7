@@ -1,6 +1,7 @@
 """Local-only Apex Radio control plane. No server, Docker or login secrets in responses."""
 import contextlib
 import datetime as dt
+import hashlib
 import hmac
 import ipaddress
 import json
@@ -14,6 +15,7 @@ import signal
 import sqlite3
 import stat
 import subprocess
+import tempfile
 import threading
 import time
 from http.cookies import SimpleCookie, CookieError
@@ -28,6 +30,38 @@ STATIC = {"/": "index.html", "/index.html": "index.html",
           "/app.js": "app.js", "/style.css": "style.css"}
 TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html"}
 OPS = {"/api/start": "start", "/api/stop": "stop"}
+SCRYPT = b"apex-scrypt-v1\n"
+
+
+def encode_password(password, salt=None):
+    # Fixed cost per format revision. The file cannot request arbitrary work.
+    if salt is None:
+        salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(password, salt=salt, n=32768, r=8, p=1, maxmem=64 << 20, dklen=32)
+    return SCRYPT + (salt + digest).hex().encode("ascii")
+
+
+def matches_password(password, record):
+    if not password.isprintable() or len(password) > 256:
+        return False
+    candidate = password.encode()
+    if record.startswith(SCRYPT):
+        salt = bytes.fromhex(record[len(SCRYPT):len(SCRYPT)+32].decode("ascii"))
+        candidate = encode_password(candidate, salt)
+    return hmac.compare_digest(candidate, record)
+
+
+def parse_password(record):
+    value = record.rstrip(b"\r\n")
+    if value.startswith(SCRYPT):
+        if not re.fullmatch(b"[0-9a-f]{96}", value[len(SCRYPT):]):
+            raise ValueError("Invalid password record")
+        return value
+    # Existing deployments store a single printable line until the first change.
+    password = value.decode("utf8")
+    if not 12 <= len(password) <= 256 or not password.isprintable():
+        raise ValueError("Expected a single 12–256 character password")
+    return value
 
 
 def read_password(path):
@@ -35,10 +69,25 @@ def read_password(path):
     if (not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077
             or info.st_uid != os.getuid() or info.st_size > 1024):
         raise ValueError("Password file must be private and owned by the service user")
-    password = path.read_text(encoding="utf8").rstrip("\r\n")
-    if not 16 <= len(password) <= 256 or not password.isprintable():
-        raise ValueError("Expected a single 16–256 character password")
-    return password.encode()
+    return parse_password(path.read_bytes())
+
+
+def save_password(path, password):
+    pending = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".control-", suffix=".env",
+                                         delete=False) as f:
+            pending = Path(f.name)
+            if hasattr(os, "fchmod"):
+                os.fchmod(f.fileno(), 0o600)
+            f.write(password + b"\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(pending, path)
+        pending = None
+    finally:
+        if pending is not None:
+            pending.unlink(missing_ok=True)
 
 
 def database(folder):
@@ -168,23 +217,55 @@ class Engineer:
 
 
 class Access:
-    def __init__(self, password):
+    def __init__(self, password, path=None):
         self.password = password
+        self.path = path
         self.lock = threading.Lock()
         self.sessions = {}
         self.failures = {}
 
+    def _verify(self, ip, password, now):
+        self.failures = {addr: (count, until) for addr, (count, until) in self.failures.items() if until > now}
+        count, until = self.failures.get(ip, (0, now+300))
+        if count >= 5:
+            return 429
+        if not matches_password(password, self.password):
+            self.failures[ip] = (count+1, until)
+            return 401
+        self.failures.pop(ip, None)
+        return 200
+
+    def change_password(self, key, ip, current, new):
+        with self.lock:
+            now = time.monotonic()
+            owner, until = self.sessions.get(key, (None, 0))
+            if owner != ip or until <= now:
+                return 401, "unauthorized"
+            code = self._verify(ip, current, now)
+            if code == 429:
+                return 429, "rate_limit"
+            if code != 200:
+                return 400, "wrong_password"
+            if not 12 <= len(new) <= 128 or not new.isprintable() or new == current:
+                return 400, "invalid_password"
+            if self.path is None:
+                return 503, "unavailable"
+            try:
+                updated = encode_password(new.encode())
+                save_password(self.path, updated)
+            except (OSError, ValueError, MemoryError):
+                return 503, "unavailable"
+            self.password = updated
+            self.sessions.clear()
+            self.failures.clear()
+            return 200, ""
+
     def login(self, ip, password):
         with self.lock:
             now = time.monotonic()
-            self.failures = {addr: (count, until) for addr, (count, until) in self.failures.items() if until > now}
-            count, until = self.failures.get(ip, (0, now+300))
-            if count >= 5:
-                return 429, ""
-            if not hmac.compare_digest(password.encode("utf8", "replace"), self.password):
-                self.failures[ip] = (count+1, until)
-                return 401, ""
-            self.failures.pop(ip, None)
+            code = self._verify(ip, password, now)
+            if code != 200:
+                return code, ""
             self.sessions = {key: value for key, value in self.sessions.items() if value[1] > now}
             if len(self.sessions) >= 64:
                 self.sessions.pop(next(iter(self.sessions)))
@@ -253,11 +334,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length", [])) > 1:
             return self.error(400)
         if post:
-            if self.path not in ("/api/login", "/api/logout", *OPS):
+            if self.path not in ("/api/login", "/api/logout", "/api/password", *OPS):
                 return self.error(404)
             try:
                 size = int(self.headers.get("Content-Length", "0"))
-                if not 0 <= size <= 2048 or (size and self.headers.get_content_type() != "application/json"):
+                limit = 5120 if self.path == "/api/password" else 2048
+                if not 0 <= size <= limit or (size and self.headers.get_content_type() != "application/json"):
                     return self.error(400)
                 data = json.loads(self.rfile.read(size).decode("utf8")) if size else {}
                 if not isinstance(data, dict):
@@ -271,7 +353,7 @@ class Handler(BaseHTTPRequestHandler):
                 if code == 200:
                     return self.reply(200, dict(ok=True), cookie=key)
                 return self.error(code, "rate_limit" if code == 429 else "unauthorized")
-            if data:
+            if data and self.path != "/api/password":
                 return self.error(400)
         elif self.path != "/api/status":
             return self.error(404)
@@ -284,6 +366,14 @@ class Handler(BaseHTTPRequestHandler):
         if COOKIE not in jar or not self.server.access.valid(jar[COOKIE].value, ip, logout):
             return self.error(401, "unauthorized")
         if logout:
+            return self.reply(200, dict(ok=True), cookie="")
+        if self.path == "/api/password":
+            if set(data) != {"currentPassword", "newPassword"} or not all(isinstance(v, str) for v in data.values()):
+                return self.error(400)
+            code, error = self.server.access.change_password(
+                jar[COOKIE].value, ip, data["currentPassword"], data["newPassword"])
+            if code != 200:
+                return self.error(code, error)
             return self.reply(200, dict(ok=True), cookie="")
         if post:
             return self.reply(*self.server.engine.change(OPS[self.path]))
@@ -311,7 +401,8 @@ def main():
     private = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
     if address not in network or not any(network.subnet_of(ipaddress.IPv4Network(n)) for n in private):
         raise ValueError("Expected a private LAN address and network")
-    access = Access(read_password(BASE/".control-password"))
+    path = BASE/".control-password"
+    access = Access(read_password(path), path)
     engine = Engineer(BASE)
     port = int(os.environ.get("APEX_PORT", "8793"))
     with LocalServer((str(address), port), network, access, engine) as lan, \

@@ -29,6 +29,11 @@ public final class BotService extends Service {
         help.setText(!supported(a)?(en?"Local Discord requires an ARM phone. Use a PC remote on this device.":"Локальний Discord потребує ARM. На цьому пристрої використовуй пульт ПК."):
             (en?"Use your own bot. Join the voice channel as its owner. Stop any other copy of this bot. Turn Discord on in the race panel.":"Використовуй свого бота. Зайди до голосового каналу як власник бота. Зупини інші копії бота. Увімкни Discord у пульті заїзду."));
         layout.addView(help);
+        TextView hints=new TextView(a);
+        hints.setText(en?"Bot token: Developer Portal → your app → Bot. Channel ID: enable Developer Mode in Discord, then press and hold the voice channel → Copy Channel ID.":
+            "Токен бота: Developer Portal → твій застосунок → Bot. ID каналу: увімкни режим розробника в Discord, затисни голосовий канал → Копіювати ID каналу.");
+        hints.setPadding(0,pad/2,0,pad/2);
+        layout.addView(hints);
         EditText token=new EditText(a), channel=new EditText(a);
         token.setHint(prefs.contains("sealed")?(en?"New token (optional)":"Новий токен (за потреби)"):(en?"Bot token":"Токен бота"));
         token.setSingleLine(true);token.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -51,7 +56,8 @@ public final class BotService extends Service {
             test.postDelayed(()->{if(!test.isEnabled())callback.send(0,null);},25000);
             a.startService(new Intent(a,BotService.class).putExtra("test",callback));
         });
-        AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Discord · PS5").setView(layout)
+        ScrollView scroll=new ScrollView(a);scroll.addView(layout);
+        AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Discord · PS5").setView(scroll)
             .setPositiveButton(en?"Save":"Зберегти",null)
             .setNeutralButton(en?"Forget":"Видалити",(d,w)->{prefs.edit().clear().apply();a.stopService(new Intent(a,BotService.class));})
             .setNegativeButton(android.R.string.cancel,null).create();

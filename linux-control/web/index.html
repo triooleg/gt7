@@ -24,9 +24,10 @@
   <main>
     <p id="error" role="alert" hidden></p>
     <p id="waiting" role="status" data-key="wait">З’єднання…</p>
-    <form id="login" hidden>
+    <form id="login" method="post" hidden>
       <span class="eyebrow">Linux / GT7</span>
       <h1 data-key="title"></h1>
+      <p id="changed" role="status" data-key="changed" hidden></p>
       <label for="password" data-key="password"></label>
       <input type="password" id="password" name="password" autocomplete="current-password" required>
       <button data-key="login" class="primary" type="submit"></button>
@@ -72,7 +73,25 @@
           </dl>
         </section>
       </div>
+      <button id="editPassword" type="button" data-key="editPassword"></button>
     </article>
+    <dialog id="passwordDialog" aria-labelledby="passwordHeading">
+      <form id="passwordForm" method="post">
+        <h2 id="passwordHeading" data-key="editPassword"></h2>
+        <p id="requirements" data-key="requirements"></p>
+        <label for="currentPassword" data-key="currentPassword"></label>
+        <input id="currentPassword" type="password" autocomplete="current-password" required autofocus>
+        <label for="newPassword" data-key="newPassword"></label>
+        <input id="newPassword" type="password" autocomplete="new-password" aria-describedby="requirements" required>
+        <label for="confirmation" data-key="confirmation"></label>
+        <input id="confirmation" type="password" autocomplete="new-password" required>
+        <p id="passwordError" role="alert" hidden></p>
+        <div class="buttons">
+          <button type="button" id="dismiss" data-key="cancel"></button>
+          <button type="submit" class="primary" id="save" data-key="save"></button>
+        </div>
+      </form>
+    </dialog>
     <dialog aria-labelledby="confirm-heading" aria-describedby="warning">
       <h2 id="confirm-heading" data-key="confirm"></h2>
       <p id="warning"></p>

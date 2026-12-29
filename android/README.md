@@ -1,6 +1,6 @@
-# Apex Radio для Android · 2.11.0 beta
+# Apex Radio для Android · 2.13.0 beta
 
-[Завантажити APK](https://github.com/triooleg/gt7/releases/download/v2.11.0/ApexRadio.apk) · [English](#english)
+[Завантажити APK](https://github.com/triooleg/gt7/releases/download/v2.13.0/ApexRadio.apk) · [English](#english)
 
 Телефон сам приймає телеметрію GT7 з PS5, зберігає еталони, розраховує підказки й відтворює їх через свій аудіовихід. Потрібен Android 8 або новіший. Тестування на емуляторі виконано на Android 11.
 
@@ -17,7 +17,7 @@
 
 ## Пульт і Discord
 
-**На телефоні** натисни «Запустити сервер», потім «Відкрити пульт заїзду». Власний сервер підключається автоматично. У меню є налаштування звуку, тренера та заїзду, стратегії, історія кіл і запис радіо. Залиш пульт на екрані. Під час блокування працює спрощений фоновий тренер зі своїми еталонами. Пульт веде окрему історію.
+Угорі завжди видно «Сервер» і «Пульт». Активну вкладку позначено галочкою та кольором. Натисни «Пульт» і вибери «Цей телефон» або «ПК / Linux». Повернення на вкладку «Сервер» не вимикає приймач, але припиняє передавання голосу з пульта в Discord. Власний сервер підключається автоматично. У меню є налаштування звуку, тренера та заїзду, стратегії, історія кіл і запис радіо. Залиш пульт на екрані. Під час блокування працює спрощений фоновий тренер зі своїми еталонами. Пульт веде окрему історію.
 
 **З ПК** залиш сервер на Windows або Linux увімкненим, зупини локальний сервер телефона. Натисни «Пульт ПК / Linux», введи адресу з вікна сервера і код прив’язки. Використовуй довірену домашню мережу. Для HTTPS потрібен довірений сертифікат. Дані й бот залишаться на ПК.
 
@@ -27,9 +27,9 @@
 
 ## English
 
-[Download Android beta](https://github.com/triooleg/gt7/releases/download/v2.11.0/ApexRadio.apk). Install on Android 8+, stop the other receiver and use the same network as your PS5. Choose EN at the top for English controls and select the voice language separately. Leave IP blank for automatic discovery, or enter the local PS5 IPv4 address. Start the server, allow notifications, test sound before driving, cross the start line and complete a full uninterrupted lap. Increase cue lead if your headphones introduce latency. Stop from the app or notification after driving.
+[Download Android beta](https://github.com/triooleg/gt7/releases/download/v2.13.0/ApexRadio.apk). Install on Android 8+, stop the other receiver and use the same network as your PS5. Choose EN at the top for English controls and select the voice language separately. Leave IP blank for automatic discovery, or enter the local PS5 IPv4 address. Start the server, allow notifications, test sound before driving, cross the start line and complete a full uninterrupted lap. Increase cue lead if your headphones introduce latency. Stop from the app or notification after driving.
 
-Open the race panel for local coaching or leave the desktop server running and use **PC / Linux remote** with its URL and pairing code. For local Discord on ARM, stop other copies of the bot, run the offline test under **Discord · PS5** with the server stopped, save your bot token and voice channel ID, join the channel as the owner on PS5, then start the server and enable Discord in the panel. Keep the panel visible for Discord and MP3 recording. In the background only the simpler local coach remains. Dynamic speech uses Android offline voices. History is local to the selected server. The 30-day trial and manual licence are separate from Windows.
+Use the pinned Server and Remote tabs. The green check marks the current view. Choose Remote → This phone for local coaching or leave the desktop server running and use **PC / Linux remote** with its URL and pairing code. For local Discord on ARM, stop other copies of the bot, run the offline test under **Discord · PS5** with the server stopped, save your bot token and voice channel ID, join the channel as the owner on PS5, then start the server and enable Discord in the panel. Keep the panel visible for Discord and MP3 recording. In the background only the simpler local coach remains. Dynamic speech uses Android offline voices. History is local to the selected server. The 30-day trial and manual licence are separate from Windows.
 
 ## Сборка и проверка
 
