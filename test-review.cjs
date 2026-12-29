@@ -15,10 +15,14 @@ async function test(){
   const text=await p.locator('#list .teamCard').innerText({timeout:2500});
   for(const token of ['1:40.667','выиграл 0,395','Поворот 5','≤ 0,300'])assert.ok(text.includes(token),text);
   assert.ok(await p.evaluate(r=>{
-   document.documentElement.lang='uk';
+   $('uiLanguage').value='uk';$('uiLanguage').dispatchEvent(new Event('change',{bubbles:true}));
    return driverSummary({...r,change_ms:800}).textContent.includes('програв 0,800');
   },review));
-  console.log('History and goals RU/UK PASS');
+  assert.ok(await p.evaluate(r=>{
+   $('uiLanguage').value='en';$('uiLanguage').dispatchEvent(new Event('change',{bubbles:true}));
+   return driverSummary(r).textContent.includes('gained 0.395 s');
+  },review));
+  console.log('History and goals RU/UK/EN PASS');
  }finally{await browser.close()}
 }
 if(process.argv.includes('--browser'))test().catch(e=>{console.error(e);process.exitCode=1});

@@ -141,6 +141,7 @@ _PREFIX = {
 }
 
 _LINES.update({
+    "Несколько вариантов остановки близки по времени": "Several pit strategies are close on time",
     "Старт": "Starting grid", "Передача R": "Reverse", "Передача N": "Neutral",
     "Передача —": "Gear unknown", "Ровно с эталоном": "Matched the reference",
     "Разбор круга": "Lap review", "Недостаточно данных": "Not enough data",
@@ -199,7 +200,14 @@ def sentence(s):
         return label + prefix + m[3] + " point " + " ".join(m[4].replace("ноль ", "0"))
     if m := re.fullmatch(r"Время (\d+) (?:и (\d)|ровно)", s):
         return "Time " + (m[1] + " point " + m[2] if m[2] else m[1])
-    s = re.sub(r"(?:(\d+) и )?(одну|одна|две|три|четыре|пять|шесть|семь|восемь|девять|[1-9]) десят(?:ую|ая|ых)",
+    # Standalone lap deltas are integer tenths, including values above nine.
+    # Compound times such as "2 и 5 десятых" already have whole seconds.
+    if m := re.fullmatch(r"(.+?) (\d+) десятых(?: секунды)?", s):
+        if m[1] in _ACTION:
+            whole, fraction = divmod(int(m[2]), 10)
+            value = f"{whole} point {fraction}" if fraction else whole
+            return _ACTION[m[1]] + " " + units(value, "second")
+    s = re.sub(r"(?<!\d)(?:(\d+) и )?(одну|одна|две|три|четыре|пять|шесть|семь|восемь|девять|[1-9]) десят(?:ую|ая|ых)",
                lambda m: (m[1] or "0") + " point " + _NUM.get(m[2], m[2]), s)
     if m := re.fullmatch(r"(.+?) (двадцать одну|двадцать две|одну|две|\d+(?: point \d)?)(?: (милли)?секунд[ауы]?)?", s):
         if m[1] in _ACTION:

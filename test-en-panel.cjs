@@ -49,11 +49,19 @@ async function run(engine){
   assert.deepEqual(await p.evaluate(()=>['speechLanguage','engineerVoice','coachVoice','spotterVoice'].map(id=>document.getElementById(id).value)),['en','alex','sam','jordan']);
   assert.deepEqual(await p.evaluate(()=>['engineer','coach','spotter'].map(role=>voiceQuery(role))),['?voice=alex','?voice=sam','?voice=jordan']);
   assert.match(await p.textContent('#spotterVoice option[value=jordan]'),/Jordan · EN/);
+  await p.route('**/api/v1/data-usage*',route=>route.fulfill({status:503}));
+  await p.evaluate(()=>{document.getElementById('dataUsage').open=true});
+  await p.waitForFunction(()=>document.querySelector('#dataUsage [role=status]').textContent==='Server data unavailable.');
   for(const lang of ['uk','ru','en']){
     await p.evaluate(lang=>{const el=document.querySelector('#uiLanguage');el.value=lang;el.dispatchEvent(new Event('change',{bubbles:true}))},lang);
     assert.equal(await p.getAttribute('html','lang'),lang);
     assert.match(await p.textContent('#coachVoice option[value=denis]'),lang==='en'?/Denis/:/Денис/);
     assert.equal(await p.inputValue('#engineerVoice'),'alex');
+    assert.equal(await p.textContent('#presetPair'),{
+      en:'Identify track and car before saving',uk:'Для збереження потрібні розпізнана траса та авто',
+      ru:'Для сохранения нужна распознанная трасса и машина'}[lang]);
+    assert.equal(await p.textContent('#dataUsage [role=status]'),{
+      en:'Server data unavailable.',uk:'Дані сервера недоступні.',ru:'Данные сервера недоступны.'}[lang]);
   }
   await p.evaluate(()=>{
    document.getElementById('raceSettings').showModal();

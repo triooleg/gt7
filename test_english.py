@@ -73,6 +73,14 @@ class EnglishRadio(unittest.TestCase):
             with self.subTest(text=event["text"]):
                 self.assertNotRegex(translate(event["text"]), "[А-я]")
 
+    def test_lap_deltas(self):
+        for n, spoken in [(3, "0 point 3 seconds"), (10, "1 second"), (11, "1 point 1 seconds"),
+                          (25, "2 point 5 seconds"), (50, "5 seconds"), (125, "12 point 5 seconds")]:
+            for ru, en in [("Проигрываем", "Losing"), ("Выигрываем", "Gaining"),
+                           ("Потеря", "Loss"), ("Выигрыш", "Gain")]:
+                self.assertEqual(translate(f"{ru} {n} десятых секунды."), f"{en} {spoken}.")
+        self.assertEqual(translate("Поворот за 12 и 5 десятых."), "Corner time 12 point 5 seconds.")
+
     def test_model(self):
         self.assertEqual(len(set(EN_SPEAKERS.values())), 3)
         self.assertEqual({model(n) for n in EN_SPEAKERS}, {"en_US-libritts_r-medium"})

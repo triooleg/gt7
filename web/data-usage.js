@@ -65,13 +65,13 @@ const HomecatDataUsage=(()=>{
   const t=(ru,ua)=>document.documentElement.lang==='uk'?ua:document.documentElement.lang==='en'?HomecatLocale.translate(ru):ru;
   const bytes=n=>size(n,uk(),en());
   const count=n=>valid(n)?n.toLocaleString(en()?'en-GB':uk()?'uk-UA':'ru-RU'):'—';
-  let stats,usage,pending=false,message='',serverReset=false,deviceReset=false,remaining=0;
+  let stats,usage,pending=false,message=()=>'',serverReset=false,deviceReset=false,remaining=0;
   const blocked=()=>busy()||stats?.busy!==false;
   function render(){
    summary.textContent=t('Данные и память','Дані та пам’ять');
    if(!root.open)return;
    body.replaceChildren();
-   status.textContent=message;
+   status.textContent=message();
    const node=(tag,parent,text)=>{
     const el=document.createElement(tag);
     el.textContent=text;parent.append(el);return el;
@@ -190,7 +190,7 @@ const HomecatDataUsage=(()=>{
   async function refresh(category,phrase){
    if(pending)return;
    pending=true;
-   message=category?t('Очистка…','Очищення…'):t('Обновление…','Оновлення…');
+   message=()=>category?t('Очистка…','Очищення…'):t('Обновление…','Оновлення…');
    render();
    try{
     if(category!=='local'&&!serverReset)stats=await request(category,fetch,phrase);
@@ -201,7 +201,7 @@ const HomecatDataUsage=(()=>{
      deviceReset=true;
      if(!remaining)location.reload();
      else{
-      message=t('Устройство очищено.','Пристрій очищено.');
+      message=()=>t('Устройство очищено.','Пристрій очищено.');
       pending=false;render();
       if(root.open)status.scrollIntoView({block:'nearest'});
      }
@@ -209,11 +209,11 @@ const HomecatDataUsage=(()=>{
     }
     if(category==='local'||category==='voice')for(const row of recent.splice(0))row.remove();
     if(category==='captures'&&stats.captureCount>0){
-     message=t('Очистка прервана. Осталось файлов — ','Очищення перервано. Залишилося файлів — ')+count(stats.captureCount);
-    }else message=category?t('Очистка завершена.','Очищення завершено.'):'';
+     message=()=>t('Очистка прервана. Осталось файлов — ','Очищення перервано. Залишилося файлів — ')+count(stats.captureCount);
+    }else message=()=>category?t('Очистка завершена.','Очищення завершено.'):'';
    }catch(e){
     stats=null;
-    message=serverReset?t('Сервер очищен. Закройте другие вкладки приложения и повторите очистку устройства.',
+    message=()=>serverReset?t('Сервер очищен. Закройте другие вкладки приложения и повторите очистку устройства.',
       'Сервер очищено. Закрийте інші вкладки застосунку та повторіть очищення пристрою.'):
      e.message==='409'?t('Сервер занят. Повторите после заезда.','Сервер зайнятий. Повторіть після заїзду.'):
      category?t('Удаление не подтверждено. Обновите размеры.','Видалення не підтверджено. Оновіть розміри.'):

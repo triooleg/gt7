@@ -1597,4 +1597,11 @@ Discord · Роли переключаются сразу. Голоса меня
 Тренер включён|Coach on
 Запись запущена|Recording started
 Обработано|Processed
+выиграл|gained
+Только источник PS5|PS5 source only
+Повтор недоступен или уже открыт|Replay unavailable or already open
+Проверьте команду и версию игры|Check the command and game version
+Запись занята или недоступна|Recording busy or unavailable
+Сначала завершите заезд и запись|Finish the run and recording first
+Несколько вариантов остановки близки по времени|Several pit strategies are close on time
 `);

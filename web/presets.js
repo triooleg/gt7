@@ -20,7 +20,11 @@ const RacePresets=(()=>{
  function mount(context,store){
   const q=id=>document.getElementById(id),storage='hc80.pairs.v1';
   const text=(ru,uk)=>document.documentElement.lang==='uk'?uk:document.documentElement.lang==='en'?HomecatLocale.translate(ru):ru;
-  const say=(...args)=>q('presetStatus').textContent=text(...args);
+  let notice=['',''];
+  function say(...args){
+   notice=args;
+   q('presetStatus').textContent=text(...notice);
+  }
   let shownPair=null;
   function read(){
    try{const data=JSON.parse(store.getItem(storage));if(data&&typeof data==='object'&&!Array.isArray(data))return data}catch{}
@@ -75,6 +79,10 @@ const RacePresets=(()=>{
   q('presetForget').onclick=()=>update('forget');
   q('presetBox').ontoggle=()=>{say('','');refresh()};
   window.addEventListener('discord-state',refresh);
+  new MutationObserver(()=>{
+   refresh();
+   q('presetStatus').textContent=text(...notice);
+  }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   return refresh;
  }
  return {mount,key,preset,valid};
