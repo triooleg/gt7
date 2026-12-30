@@ -182,7 +182,8 @@ def _packet_times(rows, lap_ms):
         return None
     period = lap_ms / 1000 / (span + 1)
     previous = previous_t = None
-    tied = False
+    batched = False
+    catchup = 0
     timed = []
     for row in rows:
         t, seq = row["t"], row["seq"]
@@ -192,12 +193,23 @@ def _packet_times(rows, lap_ms):
         if previous is not None:
             if not 1 <= offset - previous <= 12 or not 0 <= t - previous_t <= .5:
                 return None
-            tied |= t == previous_t
+            # High resolution Windows clocks distinguish packets drained
+            # together. Require a real burst following every long stall.
+            dt = t - previous_t
+            if catchup:
+                if offset != previous + 1 or dt > .006:
+                    return None
+                catchup -= 1
+            if dt > .25:
+                if offset != previous + 1:
+                    return None
+                catchup = 3
+            batched |= dt == 0 or dt > .25
         if abs(t - offset * period) > .5:
             return None
         timed.append(dict(row, t=offset * period))
         previous, previous_t = offset, t
-    return timed if tied else None
+    return timed if batched and not catchup else None
 
 
 def make_guide(rows, lap_ms, lid):

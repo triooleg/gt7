@@ -66,6 +66,18 @@ class OptimalTests(unittest.TestCase):
                 (p["lid"], row["seq"], json.dumps(row)) for row in rows
             ))
 
+    def test_batched_arrival_preserves_projection(self):
+        from optimal import _trace, ExcludedLap
+        rows = lap(1, [360, 360])
+        for i in range(100, 119):
+            rows[i]["t"] = 100/60 + .3 + .0004 * (i - 100)
+        self.insert(rows)
+        args = self.db, profile(2), "lap1", "test", 1, 12000
+        self.assertEqual(len(_trace(*args, details=True)), 720)
+        self.db.execute("DELETE FROM samples WHERE seq=101")
+        with self.assertRaises(ExcludedLap):
+            _trace(*args, details=True)
+
     def test_training_sections_are_specific_to_car_layout_and_direction(self):
         # Identical XYZ on purpose: no faster section from another pair may win.
         with self.db:

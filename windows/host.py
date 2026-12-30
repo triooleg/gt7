@@ -32,6 +32,8 @@ async def main():
     try:
         await runner.setup()
         await web.TCPSite(runner, server.bind, server.port).start()
+        if server.desktop_ai and server.bind != "127.0.0.1":
+            await web.TCPSite(runner, "127.0.0.1", server.port).start()
         tls = server.data / "tls"
         if server.source == "live" and (tls / "server.pem").is_file():
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

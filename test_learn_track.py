@@ -84,6 +84,24 @@ class LearnedGuideTests(unittest.TestCase):
             row["seq"] = i
         self.assertIsNone(make_guide(rows, 16000, "trial"))
 
+    def test_high_resolution_packet_burst(self):
+        rows = lap()
+        for i, row in enumerate(rows):
+            row["seq"] = round(i * 1.2)
+        # Put the burst inside a stretch of consecutive sequence numbers.
+        for i in range(100, 120):
+            rows[i]["seq"] = rows[99]["seq"] + i - 99
+        for i in range(100, 114):
+            rows[i]["t"] = 2.26 + (i - 100) * .0004
+        before = [dict(row) for row in rows]
+        self.assertEqual(len(make_guide(rows, 16000, "trial")["zones"]), 2)
+        self.assertEqual(rows, before)
+        for i, patch in [(101, {"t": 2.27}), (102, {"state": "pause"}),
+                         (100, {"seq": rows[99]["seq"]}), (103, {"speed": 0})]:
+            changed = rows.copy()
+            changed[i] = dict(rows[i], **patch)
+            self.assertIsNone(make_guide(changed, 16000, "trial"))
+
     def test_invalid_lap(self):
         for bad in [dict(t=0), dict(t=math.nan), dict(pos=[1, 2]), dict(pos=[0, 5, 900]),
                     dict(pos=[math.inf, 0, 1]), dict(car=42), dict(lap=6), dict(lid="other"),

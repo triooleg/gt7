@@ -43,10 +43,21 @@ def _trace(db, guide, lid, sid, lap, ms, *, details=False):
     trace = []
     grip = Grip() if details else None
     index = 0
+    recovered = False
     rows = sample_rows(db, "SELECT seq,data FROM samples WHERE lid=? ORDER BY id", (lid,))
     for seq, raw in rows:
         f = json.loads(raw)
         pos, speed, t = f["pos"], f["speed"], f["t"]
+        if previous is not None and not recovered and (t == previous["t"] or t - previous["t"] > .3):
+            # Projection already uses packet index. Only relax arrival-clock
+            # checks after the whole lap passes the guide's burst validator.
+            from learn_track import _packet_times
+            stamps = []
+            for (value,) in sample_rows(db, "SELECT data FROM samples WHERE lid=? ORDER BY id", (lid,)):
+                point = json.loads(value)
+                stamps.append(dict(seq=point["seq"], t=point["t"]))
+            recovered = bool(_packet_times(stamps, ms))
+            del stamps
         if details:
             if f.get("trafficConfirmed") is True:
                 raise ExcludedLap("traffic")
@@ -55,7 +66,7 @@ def _trace(db, guide, lid, sid, lap, ms, *, details=False):
             if f.get("gear") == "R":
                 raise ExcludedLap("reverse")
             if previous is not None and ((seq-previous["seq"]) % 2**32 > 10
-                                         or t-previous["t"] > .3):
+                                         or (not recovered and t-previous["t"] > .3)):
                 raise ExcludedLap("gap")
         if (f["car"] != guide["car"] or f.get("state", "running") != "running"
                 or f.get("pitActive") or f.get("offTrack") or f.get("gear") == "R"
@@ -71,7 +82,7 @@ def _trace(db, guide, lid, sid, lap, ms, *, details=False):
         else:
             step = dist(previous["pos"], pos)
             frames = (seq - previous["seq"]) % 2**32
-            if (not 1 <= frames <= (10 if details else 1) or not 0 < t - previous["t"] <= .3
+            if (not 1 <= frames <= (10 if details else 1) or (not recovered and not 0 < t - previous["t"] <= .3)
                     or abs(step - frames*speed / (60 * 3.6)) > .2 + (frames-1)*.05):
                 return None
             index += frames
