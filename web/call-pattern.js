@@ -15,7 +15,21 @@ globalThis.CallPattern=(()=>{
    const scale=Math.max(42,Math.sqrt(norm));
    for(let k=t;k<t+9;k++)v[k]/=scale;
   }
-  return changes>=800?v:null;
+  if(changes<800)return null;
+  // Remove timbre shared by different words from the same voice, then
+  // compare the movement of the spectrum, keeping quiet bins bounded.
+  for(let k=0;k<9;k++){
+   let mean=0;
+   for(let i=k;i<144;i+=9)mean+=v[i]/16;
+   for(let i=k;i<144;i+=9)v[i]-=mean;
+  }
+  for(let t=0;t<144;t+=9){
+   let norm=0;
+   for(let i=t;i<t+9;i++)norm+=v[i]*v[i];
+   norm=Math.max(.3,Math.sqrt(norm));
+   for(let i=t;i<t+9;i++)v[i]/=norm;
+  }
+  return v;
  }
  function distance(a,b){
   if(!a||!b)return Infinity;

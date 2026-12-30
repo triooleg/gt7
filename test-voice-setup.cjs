@@ -4,6 +4,16 @@ const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright-core');
 const {profile,valid,near}=require('./web/voice-setup.js');
 const {gate}=require('./web/wake.js');
+const contour=require('./web/call-pattern.js');
+// Identical long-term spectral envelope, opposite temporal changes.
+function sample(direction,jitter){
+ return btoa(Array.from({length:144},(_,i)=>String.fromCharCode(Math.round(
+  100+55*Math.sin(i%9*.72)+30*Math.cos(i%9*1.4+direction*Math.floor(i/9)*.45+jitter)))).join(''));
+}
+const examples=[0,.01,.02].map(j=>sample(1,j));
+assert(contour.match(sample(1,.03),examples));
+assert(!contour.match(sample(-1,0),examples));
+assert(!contour.match(sample(1,0),examples.slice(0,2)));
 assert.equal(near('джар вис','Джарвис','ru'),true);
 assert(!near('газ','Джарвис','ru'));
 assert(!valid('записати радіо','uk'));
