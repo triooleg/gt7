@@ -1574,23 +1574,43 @@ def make_app(race=None):
 
     install_lock = asyncio.Lock()
 
+    def voice_busy():
+        frame = race.frame or {}
+        return race.resetting or (not frame.get("finished") and frame.get("state") in ("running","pause")
+                                  and (bool(race.engine.sid) or clock() - race.last <= 3))
+
+    async def voice_profile(r):
+        lang = r.query.get("lang", "")
+        if lang not in voice_assets.MODELS:
+            raise web.HTTPBadRequest()
+        status = await asyncio.to_thread(voice_assets.profile, data, lang,
+                                         lambda: install_lock.locked() or voice_busy())
+        return web.json_response(status, headers={"Cache-Control":"no-store"})
+
+    async def prepare_voice(lang):
+        # Retain exclusive ownership of the partial archive even if the client disconnects.
+        if install_lock.locked():
+            raise web.HTTPConflict()
+        async with install_lock:
+            status = await asyncio.to_thread(voice_assets.profile, data, lang, voice_busy)
+            if not status['allowed'] or voice_busy():
+                raise web.HTTPConflict(text=json.dumps(status), content_type='application/json')
+            if not status['installed']:
+                await asyncio.to_thread(voice_assets.install, data, lang, voice_busy)
+
     async def wake_assets(r):
         lang = r.query.get("lang", "")
         if lang not in voice_assets.MODELS:
             raise web.HTTPBadRequest()
         if r.method == "POST" and not voice_assets.ready(data, lang):
-            def busy():
-                return race.resetting or (race.engine.sid and race.frame and
-                    not race.frame.get("finished") and race.frame.get("state") in ("running","pause"))
-            if busy() or install_lock.locked():
-                raise web.HTTPConflict()
-            async with install_lock:
-                try:
-                    await asyncio.to_thread(voice_assets.install, data, lang, busy)
-                except InterruptedError:
-                    raise web.HTTPConflict() from None
-                except Exception:
-                    raise web.HTTPServiceUnavailable() from None
+            try:
+                await asyncio.shield(prepare_voice(lang))
+            except web.HTTPException:
+                raise
+            except InterruptedError:
+                raise web.HTTPConflict() from None
+            except Exception:
+                raise web.HTTPServiceUnavailable() from None
         return web.json_response({"ready":voice_assets.ready(data, lang)}, headers={"Cache-Control":"no-store"})
 
     async def audio(r):
@@ -1791,6 +1811,7 @@ def make_app(race=None):
         [
             web.get("/", static),
             web.get(r"/{file:(?:app|plan|race-recorder|recordings|mp3-worker|lame|pcm-worklet|presets|panel|remote|discord|radio|data-usage|questions|voice-commands|call-pattern|voice-setup|answers|wake|wake-input|road|approach|locale|uk|en|vision|analysis|cockpit|strategy-view|driver-profile|pilot|pace-radio|race-director|race-tools|finish-distance|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|plan|recordings|remote|bootstrap|data-usage|discord)\.css|LAME-NOTICE\.txt|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get("/api/v1/voice-profile", voice_profile),
             web.get("/api/v1/wake/status", wake_assets),
             web.post("/api/v1/wake/install", wake_assets),
             web.get("/api/v1/discord", discord.control),

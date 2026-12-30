@@ -25,6 +25,17 @@ final class SpeechInput {
         long retryAt=SystemClock.elapsedRealtime()+6000;
         while(active()&&SystemClock.elapsedRealtime()<retryAt)Thread.sleep(250);
     }
+    private boolean probe(Recognizer decoder,short[] signal){
+        long start=SystemClock.elapsedRealtime();
+        short[] frame=new short[SAMPLES];
+        for(int i=0;active()&&i<signal.length;i+=SAMPLES){
+            System.arraycopy(signal,i,frame,0,SAMPLES);
+            if(decoder.acceptWaveForm(frame,SAMPLES))decoder.getResult();
+        }
+        decoder.getFinalResult();
+        decoder.reset();
+        return SpeechTuning.fits(SystemClock.elapsedRealtime()-start,RATE,signal.length);
+    }
     void listen(File path)throws Exception{
         while(active()){
             String waiting=bridge.blocked(true);
@@ -41,6 +52,24 @@ final class SpeechInput {
                 for(int i=0;i<10&&active();i++)decoder.acceptWaveForm(silence,SAMPLES);
                 decoder.getFinalResult();
                 decoder.reset();
+                if(!active())return;
+                // Never benchmark on a running lap. Recheck after each pass:
+                // transient memory/thermal pressure is not model failure.
+                if(bridge.blocked(true)!=null)continue;
+                short[] signal=SpeechTuning.testSignal(RATE,SAMPLES);
+                boolean fits=probe(decoder,signal);
+                if(!active())return;
+                if(bridge.blocked(true)!=null)continue;
+                if(!fits){
+                    Thread.sleep(200);
+                    if(!active())return;
+                    if(bridge.blocked(true)!=null)continue;
+                    fits=probe(decoder,signal);
+                    if(!active())return;
+                    if(bridge.blocked(true)!=null)continue;
+                    if(!fits){bridge.rejected(id);return;}
+                }
+                bridge.accepted(id);
                 coldFrames=6;
                 while(active()){
                     blocked=bridge.blocked(false);
@@ -67,6 +96,8 @@ final class SpeechInput {
             if(mic.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IOException();
             state("ready");
             short[][] chunks=new short[3][SAMPLES];
+            int[] lengths=new int[chunks.length];
+            SpeechTuning gate=new SpeechTuning();
             int index=0,history=0,tail=0,pressure=0;
             long nextCheck=0;
             boolean muted=false;
@@ -90,14 +121,17 @@ final class SpeechInput {
                     continue;
                 }
                 if(muted){state("ready");muted=false;}
-                // A short preroll protects initial consonants. Only digital
-                // silence and very quiet input are gated, never a word ending.
+                // Keep the 160 ms pre-roll and 1.2 s release tail around
+                // adaptive onset detection, even on short AudioRecord reads.
                 long energy=0;
                 for(int i=0;i<length;i++)energy+=(long)samples[i]*samples[i];
-                boolean voice=energy>length*55L*55;
+                lengths[index]=length;
+                boolean voice=gate.passes(energy,length);
                 if(voice){
-                    if(tail==0)for(int n=history;n>0;n--)
-                        decode(decoder,chunks[(index+chunks.length-n)%chunks.length],SAMPLES,stamp);
+                    if(tail==0)for(int n=history;n>0;n--){
+                        int j=(index+chunks.length-n)%chunks.length;
+                        decode(decoder,chunks[j],lengths[j],stamp);
+                    }
                     tail=15;
                 }
                 if(tail>0){

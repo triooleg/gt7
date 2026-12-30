@@ -53,7 +53,7 @@ async function run(type){
   await page.selectOption('#wakeName','jarvis');
   await page.evaluate(()=>device.start('uk'));
   await page.waitForFunction(()=>commands.length>0);
-  assert.deepEqual(await page.evaluate(()=>commands[0]),{op:'start',lang:'uk',sessionId:'1'});
+  assert.deepEqual(await page.evaluate(()=>commands[0]),{op:'start',variant:'base',lang:'uk',sessionId:'1'});
   await page.evaluate(()=>deviceSend({state:'ready'}));
   await page.waitForFunction(()=>statuses.at(-1)==='ready');
   await page.click('#wakeSummary');await page.click('#wakeTrain');

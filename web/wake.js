@@ -28,13 +28,114 @@ const PilotWake=(()=>{
   const listen=gate(()=>setup.config().names);
   const reset=listen.reset;
   const send=msg=>{try{port.postMessage(JSON.stringify(msg));return true}catch{return false}};
+  // Device checks must not open the microphone or cause a package download.
+  const locale=()=>document.documentElement.lang;
+  const tr=(ru,uk,en)=>locale()==='uk'?uk:locale()==='en'?en:ru;
+  const keyword=document.getElementById('keyword');
+  const box=document.createElement('div');
+  box.translate=false;box.id='asrProfile';
+  box.style.cssText='display:grid;gap:9px;padding:14px;background:#111920;border:1px solid #34404b;border-radius:14px;margin:12px 0;overflow-wrap:anywhere;min-width:0';
+  keyword.closest('label').before(box);
+  const title=document.createElement('strong'),details=document.createElement('div');
+  const check=document.createElement('button'),install=document.createElement('button');
+  details.setAttribute('role','status');details.style.cssText='white-space:pre-line;font-size:.92em;line-height:1.5';
+  for(const b of [check,install]){
+   b.type='button';b.style.cssText='max-width:100%;white-space:normal;min-width:0;height:auto;min-height:44px;padding:10px';
+  }
+  check.id='asrCheck';install.id='asrInstall';
+  box.append(title,details,check,install);
+  let offer=null,pendingCheck=null;
+  const reason=k=>({
+   space:tr('Освободите место.','Звільни місце.','Free up storage.'),
+   memory:tr('Мало свободной памяти.','Бракує оперативної пам’яті.','Not enough free memory.'),
+   slow:tr('Модель слишком медленная. Проверьте снова.','Модель надто повільна. Перевір ще раз.','Model too slow. Check again.'),
+   hot:tr('Дайте устройству остыть.','Зачекай, поки пристрій охолоне.','Let the device cool down.'),
+   busy:tr('Повторите вне заезда с выключенным микрофоном.','Повтори поза заїздом із вимкненим мікрофоном.','Retry outside a session with listening off.'),
+   wifi:tr('Подключитесь к Wi-Fi без ограничений.','Підключись до Wi-Fi без обмежень.','Connect to unmetered Wi-Fi.'),
+   abi:tr('Процессор не поддерживается.','Процесор не підтримується.','Unsupported CPU.')
+  })[k]||tr('Не удалось проверить устройство.','Не вдалося перевірити пристрій.','Device check failed.');
+  function discard(){
+   if(pendingCheck){clearTimeout(pendingCheck.timer);pendingCheck.abort.abort();pendingCheck=null}
+   offer=null;install.hidden=true;check.disabled=false;
+  }
+  function intro(){
+   discard();
+   title.textContent=tr('Подбор модели речи','Підбір моделі мовлення','Speech model selection');
+   details.textContent=tr('Проверка без загрузки и микрофона.','Перевірка без завантаження та мікрофона.','No downloads or microphone access during the check.');
+   check.textContent=tr('Подобрать автоматически','Підібрати автоматично','Check device');
+  }
+  intro();
+  new MutationObserver(intro).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  function report(p){
+   discard();
+   if(!p||p.lang!==locale()||!['lite','standard','premium'].includes(p.tier)||!Number.isFinite(p.bytes)||p.bytes<0){
+    details.textContent=reason(p?.reason);return;
+   }
+   const name='Vosk '+p.lang.toUpperCase()+(p.lang==='uk'&&p.variant!=='small'?' Nano':' Small');
+   const tier={lite:'Lite',standard:'Standard',premium:'Premium'}[p.tier];
+   const lines=[(isNative()?tr('Телефон','Телефон','Phone'):tr('Сервер','Сервер','Server'))+' · '+tier+' · '+String(p.device||'').slice(0,48)];
+   const mb=tr(' МБ',' МБ',' MB');
+   if(p.ramMB>0&&p.freeMB>=0)lines.push(tr('Свободно ОЗУ','Вільно ОЗП','Available RAM')+' '+p.freeMB+' / '+p.ramMB+mb);
+   if(p.diskMB>0)lines.push(tr('На диске свободно','Вільне місце','Free storage')+' '+p.diskMB+mb);
+   if(p.benchMs>0)lines.push(tr('Проба CPU','Проба CPU','CPU test')+' · '+p.benchMs+tr(' мс',' мс',' ms'));
+   if(!isNative())lines.push(tr('Речь распознаёт браузер пульта.','Мовлення розпізнає браузер пульта.','Recognition runs in the remote browser.'));
+   if(p.allowed!==true)lines.push(reason(p.reason));
+   else{
+    lines.push(name+' · '+(p.installed?tr('Установлена','Встановлено','Installed'):p.bytes?Math.ceil(p.bytes/1048576)+mb:tr('Архив загружен','Архів завантажено','Archive downloaded')));
+    offer=p;
+    if(!p.installed){
+     lines.push(tr('Сначала включите голос. Установка запустит микрофон.','Спершу увімкни голос. Встановлення запустить мікрофон.','Enable voice first. Installation will start listening.'));
+     install.textContent=tr('Установить и слушать','Встановити й слухати','Install and listen');
+     install.hidden=false;
+    }
+   }
+   details.textContent=lines.join('\n');
+  }
+  function inspect(auto=false){
+   if(run||pendingCheck)return;
+   const lang=locale(),id='check'+(++sequence);
+   if(!['ru','uk','en'].includes(lang))return;
+   discard();check.disabled=true;
+   details.textContent=tr('Проверка…','Перевірка…','Checking…');
+   const abort=new AbortController();
+   const finish=p=>{
+    if(id!==pendingCheck?.id)return;
+    if(p&&!isNative()&&p.allowed){
+     // The browser hosts the actual recognizer. Do not rely on server RAM alone.
+     if(navigator.deviceMemory&&navigator.deviceMemory<1)p={...p,allowed:false,reason:'memory'};
+     else if(!p.installed&&navigator.connection?.saveData)p={...p,allowed:false,reason:'wifi'};
+    }
+    if(lang!==locale()){intro();return}
+    report(p);
+    if(auto&&offer?.installed&&!document.hidden&&!keyword.checked&&keyword.getClientRects().length)keyword.click();
+   };
+   pendingCheck={id,finish,abort,timer:setTimeout(()=>finish(null),10000)};
+   if(isNative()){
+    if(!send({op:'profile',lang,sessionId:id}))finish(null);
+   }else if(window.apexAndroid)finish(null);
+   else fetch('/api/v1/voice-profile?lang='+lang,{signal:abort.signal,cache:'no-store'})
+     .then(r=>r.ok?r.json():null).then(finish,()=>finish(null));
+  }
+  check.onclick=()=>inspect(false);
+  install.onclick=()=>{if(offer&&!keyword.checked)keyword.click()};
+  function request(lang){
+   if(!offer||offer.lang!==lang){
+    keyword.checked=false;inspect(true);return;
+   }
+   const variant=offer.variant==='small'?'small':'base';
+   discard();details.textContent=details.textContent.split('\n').slice(0,1).join('');
+   return start(lang,variant);
+  }
   function signal(state,percent){
+   check.disabled=!!run||!!pendingCheck;
+   if(state==='removed')intro();
    if(run&&run.signal===state&&run.percent===percent)return;
    if(run){run.signal=state;run.percent=percent}
    setup.status(state,percent);
    notify(({hot:'busy',download:'loading',removed:'off',permission:'off',blocked:'off'})[state]||state);
   }
   function stop(why='off'){
+   if(pendingCheck||offer)intro();
    const x=run;run=null;reset();
    if(x){
     if(x.native)send({op:'stop'});
@@ -75,6 +176,7 @@ const PilotWake=(()=>{
    const matched=x.native&&!partial&&x.patterns&&templates.length>=3&&
     typeof pattern==='string'&&globalThis.CallPattern.valid(pattern)&&globalThis.CallPattern.match(pattern,templates);
    if(setup.sample(text,partial,confidence,pattern,matched))return;
+   if(/\[unk\]/i.test(text)){reset();return}
    const prefix=clean(text);
    if(matched&&(confidence<.60||!names.some(n=>prefix===n||prefix.startsWith(n+' ')))){
     // A template can open a second turn only; never dispatch the words
@@ -88,6 +190,11 @@ const PilotWake=(()=>{
    }else if(listen.armed(now))signal('armed');
   }
   function message(data){
+   if(data.state==='profile'){
+    if(data.sessionId===pendingCheck?.id)pendingCheck?.finish(data);
+    else if(run&&data.sessionId===run.id)report(data);
+    return;
+   }
    const x=run;
    if(!x&&['removed','error'].includes(data.state)){signal(data.state);return}
    if(!x?.native||data.sessionId!=null&&String(data.sessionId)!==x.id)return;
@@ -104,7 +211,7 @@ const PilotWake=(()=>{
    if(event.data!=='apex-vosk'||!event.ports?.[0]||!window.apexAndroid||
       location.origin!=='http://127.0.0.1:18789'||(event.origin&&event.origin!==location.origin&&!(event.origin==='null'&&!event.source))||
       event.source&&event.source!==window)return;
-   if(run)stop();
+   intro();if(run)stop();
    port?.close();port=event.ports[0];
    port.onmessage=e=>{
     let data;try{data=JSON.parse(e.data)}catch{return}
@@ -138,14 +245,14 @@ const PilotWake=(()=>{
    if(installed.status===409&&x===run)stop('blocked');
    if(!installed.ok)throw Error();
   }
-  async function start(lang){
+  async function start(lang,variant='base'){
    stop();
    if(!['ru','uk','en'].includes(lang))return signal('error');
    const x=run={lang,after:0,muted:-Infinity,native:isNative(),id:String(++sequence),ready:false};
    signal('loading');
    try{
     if(x.native){
-     if(!send({op:'start',lang,sessionId:x.id}))throw Error();
+     if(!send({op:'start',lang,variant,sessionId:x.id}))throw Error();
      setup.sync();
      x.timer=setInterval(()=>{
       if(x!==run)return;
@@ -202,7 +309,7 @@ const PilotWake=(()=>{
     x.source.connect(node);
    }catch{if(x===run)stop('error')}
   }
-  return {start,stop,mute,reset,active:()=>!!run,name:()=>setup.config().label};
+  return {request,start,stop,mute,reset,active:()=>!!run,name:()=>setup.config().label};
  }
  return {gate,create,isNative};
 })();

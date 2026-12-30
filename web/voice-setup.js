@@ -122,8 +122,8 @@ const VoiceSetup=(()=>{
    };
    toggle.textContent=tr('Слушать','Слухати','Listen for')+' «'+config.label+'»';
    help.textContent=tr('После имени задайте вопрос за 8 секунд.','Після імені постав запитання за 8 секунд.','Ask within 8 seconds of the wake name.')+' '+
-    (actions.native()?tr('Микрофон работает и при блокировке. При первом запуске модель загрузится на телефон (45 МБ).','Мікрофон працює й після блокування. Перший запуск завантажить модель на телефон (73 МБ).','Microphone stays active when locked. First use downloads a 40 MB model to your phone.'):
-    tr('Оставьте пульт на экране. При первом запуске модель загружается на сервер и пульт (около 45 МБ).','Залиш пульт на екрані. Під час першого запуску модель завантажується на сервер і пульт (близько 73 МБ).','Keep the remote open. First use downloads the model to your server and remote (about 40 MB).'));
+    (actions.native()?tr('Микрофон работает и при блокировке.','Мікрофон працює й після блокування.','Microphone stays active when locked.'):
+    tr('Оставьте пульт на экране.','Залиш пульт на екрані.','Keep the remote open.'));
    const options=fields(edit,'details','wakeOptions');
    fields(options,'summary','wakeSummary',tr('Обучить и проверить','Навчити й перевірити','Train and test')+' · '+Math.max(config.samples.length,config.templates.length)+'/5');
    fields(options,'p','wakePrivacy',tr(

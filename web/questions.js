@@ -229,7 +229,7 @@ function createPilotQuestions(){
   if(!$('keyword').checked)return wakeWord.stop();
   if(!voiceActive()||!active())return statusMic('voice');
   $('askNetwork').checked=false;
-  wakeWord.start(document.documentElement.lang);
+  wakeWord.request(document.documentElement.lang);
  };
  window.addEventListener('pagehide',()=>wakeWord.stop());
  const nativeListening=()=>PilotWake.isNative?.()&&wakeWord.active();

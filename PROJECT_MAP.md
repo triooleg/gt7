@@ -1,5 +1,11 @@
 # Карта проекта Homecat 80
 
+## 3.11.0 · Проверка перед загрузкой
+
+- Android — `SpeechProfile.java` оценивает ресурс до установки, `SpeechModel.java` проверяет загрузку, `SpeechTuning.java` и `SpeechInput.java` проверяют скорость декодера и адаптируют порог шума. Вызов через `SpeechCommands.java` разрешён с локального пульта.
+- `web/wake.js` показывает результат до загрузки. В браузере `GET /api/v1/voice-profile` возвращает оценку сервера подготовки из `voice_assets.py`. В Android профиль запрашивается через WebMessagePort. Словарь в `web/voice-commands.js` уточняет только вопросы.
+- Проверки — `node test-profile311.cjs`, `node test-dictionary311.cjs`, `python -m unittest test_voice_assets`, JVM-тесты `android/tests/SpeechProfileTest.java` и `android/tests/SpeechTuningTest.java`. Модели и аудиопробы в Git не включать.
+
 ## 3.10.0 · Запросы во время гонки
 
 - `web/voice-commands.js` разбирает вопросы и выбирает данные из эталона, отчёта поворотов, стратегии и текущего комплекта шин. `web/questions.js` хранит временную коррекцию и режим тишины. `web/app.js` применяет их до запуска звука. `web/strategy-view.js` выбирает план по актуальной версии расчёта.

@@ -32,6 +32,17 @@ globalThis.PilotCommands=(()=>{
  define('helpHere','помоги мне там|тренируем его|помоги там|допоможи мені там|тренуємо його|допоможи там|help me there|practice it|train there');
  define('whyLoss','почему|чому|почему так|чому так|why|why is that');
  define('repeat','повтори|ще раз|еще раз|repeat|say again');
+ // Exact final transcripts only. A constrained Vosk grammar can force an
+ // unrelated utterance into a command. Keep open dictation and correct only
+ // complete read-only questions, never names, settings, numbers or pedal cues.
+ define('summary','сводка по гонке|дай сводку по гонке|итоги заезда|що по гонці|дай повне видання|даі повне видання|аз повне видання|без повне видання|for summary|give me a race report');
+ define('nextBrake','когда на тормоз|где тормозить дальше|коли на гальма|де далі гальмувати|when should i break|when do i break|when to break|when should i break for the next turn|when should i break for the next corner');
+ define('nextGas','когда на гас|когда открывать гас|коли додати газу|коли відкривати гас|when to apply throttle|when can i accelerate');
+ define('paceWhy','почему теряю темп|почему падает тент|почему пропал темп|чому втрачаю темп|чому впав темп|why am i losing time');
+ define('trend','падает тент|темп падает|темп падає|is my pace dropping');
+ define('fuel','сколько горючего|скільки палива|скільки пального|fuel level');
+ define('nextGear','передача на входе|передача на вході|gear on entry');
+ define('nextTurn','скорость следующего входа|швидкість наступного входу|next entry speed');
  const numbers=new Map();
  const add=(i,s)=>s.split(' ').forEach(x=>numbers.set(x,i));
  ['один перший першого першому первом первый первого one first','два другий другого другому второй второго втором two second',
