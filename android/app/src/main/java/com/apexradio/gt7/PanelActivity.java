@@ -28,7 +28,7 @@ import java.util.concurrent.Executors;
 /** Native host of the same panel used on desktop. The page never receives a native object or the PIN. */
 public final class PanelActivity extends Activity {
     static final String LOCAL="http://127.0.0.1:18789";
-    private static final int MIC=41, OPEN=42, SAVE=43;
+    private static final int MIC=41, OPEN=42, SAVE=43, COMMANDS=44;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private boolean local,en,resumed;
@@ -38,6 +38,8 @@ public final class PanelActivity extends Activity {
     private RacePanel session;
     private TextView status;
     private PermissionRequest microphone;
+    private int commandRequest;
+    private boolean commandPermission;
     private ValueCallback<Uri[]> chooser;
     private Export pending;
     private WebMessagePort blobPort;
@@ -225,6 +227,7 @@ public final class PanelActivity extends Activity {
                     &&response.getStatusCode()==401&&SystemClock.elapsedRealtime()-lastConnect>3000)connect();
         }
         @Override public void onPageStarted(WebView view,String url,Bitmap icon){
+            if(session!=null)session.commands.disconnect();
             if(!same(Uri.parse(url)))view.stopLoading();
         }
         @Override public void onPageFinished(WebView view,String url){
@@ -234,12 +237,13 @@ public final class PanelActivity extends Activity {
             view.evaluateJavascript("(()=>{const b=document.getElementById('installation');if(b)b.style.display='none';"
                     +"const p=document.getElementById('uiLanguage');if(p&&!localStorage.getItem('uiLanguage')){"
                     +"p.value='"+lang+"';p.dispatchEvent(new Event('change',{bubbles:true}));}})()",null);
+            if(session!=null&&url.equals(LOCAL+"/"))session.commands.connect(view);
             if(local&&!resumed)visibility(false);
         }
     }
     private final class Chrome extends WebChromeClient {
         @Override public void onPermissionRequest(PermissionRequest req){
-            if(!resumed||!same(req.getOrigin())||microphone!=null||(!local&&!origin.startsWith("https:"))
+            if(!resumed||!same(req.getOrigin())||microphone!=null||commandRequest!=0||(!local&&!origin.startsWith("https:"))
                     ||!java.util.Arrays.asList(req.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)){
                 req.deny();return;
             }
@@ -263,6 +267,18 @@ public final class PanelActivity extends Activity {
             return true;
         }
     }
+    boolean requestCommands(int id){
+        if(session==null||!resumed||commandRequest!=0||microphone!=null)return false;
+        commandRequest=id;
+        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},COMMANDS);
+        return true;
+    }
+    private void grantCommands(){
+        if(!commandPermission||!resumed||session==null)return;
+        int id=commandRequest;
+        commandPermission=false;commandRequest=0;
+        session.commands.approve(id);
+    }
     private void allowMic(){
         if(microphone==null)return;
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)finishMic(true);
@@ -277,6 +293,11 @@ public final class PanelActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         if(request==MIC)finishMic(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED);
+        else if(request==COMMANDS&&session!=null){
+            if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED){
+                commandPermission=true;grantCommands();
+            }else{session.commands.deny(commandRequest);commandRequest=0;}
+        }
         else super.onRequestPermissionsResult(request,permissions,results);
     }
 
@@ -400,7 +421,7 @@ public final class PanelActivity extends Activity {
     private void visibility(boolean visible){if(session!=null)session.visibility(this,visible);}
     @Override protected void onResume(){
         super.onResume();resumed=true;
-        if(panel!=null){panel.onResume();visibility(true);}
+        if(panel!=null){panel.onResume();visibility(true);grantCommands();}
     }
     @Override protected void onPause(){
         resumed=false;
@@ -413,6 +434,7 @@ public final class PanelActivity extends Activity {
     private void detachLocal(){
         generation++;
         finishMic(false);
+        if(commandRequest!=0)session.commands.deny(commandRequest);
         session.detach(this);
         panel=null;session=null;
     }

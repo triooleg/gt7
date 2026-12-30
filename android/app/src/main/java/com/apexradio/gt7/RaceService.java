@@ -3,6 +3,7 @@ package com.apexradio.gt7;
 import android.app.*;
 import android.content.*;
 import android.os.*;
+import android.content.pm.ServiceInfo;
 import android.net.wifi.WifiManager;
 import java.net.*;
 import java.util.*;
@@ -42,21 +43,44 @@ public final class RaceService extends Service implements Telemetry.Listener {
     private static final String CHANNEL="gt7-live";
     public IBinder onBind(Intent i){return null;}
 
-    private Notification notification(String text){
+    private boolean mic;
+    // The default type set would include the microphone before the user opted in.
+    void microphone(boolean enabled){
+        if(closed||enabled==mic)return;
+        foreground(enabled,notification(MainActivity.status(status,en),enabled));
+        mic=enabled;
+    }
+    private void foreground(boolean listening,Notification notification){
+        if(Build.VERSION.SDK_INT<29){startForeground(7,notification);return;}
+        int types=ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE|ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK;
+        if(listening&&Build.VERSION.SDK_INT>=30)types|=ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+        startForeground(7,notification,types);
+    }
+    private Notification notification(String text,boolean listening){
         PendingIntent open=PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop=PendingIntent.getService(this,2,new Intent(this,RaceService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this,CHANNEL).setContentTitle("Apex Radio  •  GT7")
+        Notification.Builder builder=new Notification.Builder(this,CHANNEL).setContentTitle("Apex Radio  •  GT7")
             .setSmallIcon(android.R.drawable.ic_media_play).setContentText(text).setOnlyAlertOnce(true)
-            .setOngoing(true).setContentIntent(open).addAction(android.R.drawable.ic_delete,en?"Stop":"Зупинити",stop).build();
+            .setOngoing(true).setContentIntent(open).addAction(android.R.drawable.ic_delete,en?"Stop":"Зупинити",stop);
+        if(listening){
+            PendingIntent off=PendingIntent.getService(this,3,new Intent(this,RaceService.class).setAction("mic-off"),PendingIntent.FLAG_IMMUTABLE);
+            builder.setContentTitle("Apex Radio  •  "+(en?"Microphone":"Мікрофон"))
+                .addAction(android.R.drawable.ic_btn_speak_now,en?"Mic off":"Вимкнути мікрофон",off);
+        }
+        return builder.build();
     }
     public int onStartCommand(Intent intent,int flags,int id){
         if(intent==null||"stop".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
+        if("mic-off".equals(intent.getAction())){
+            if(live==this)panel.commands.stop();else stopSelf();
+            return START_NOT_STICKY;
+        }
         if(live==this)return START_NOT_STICKY;
         SharedPreferences prefs=getSharedPreferences("radio",0);
         en=prefs.getBoolean("en",!"ru".equals(java.util.Locale.getDefault().getLanguage()));
         NotificationManager manager=getSystemService(NotificationManager.class);
         manager.createNotificationChannel(new NotificationChannel(CHANNEL,"GT7",NotificationManager.IMPORTANCE_LOW));
-        startForeground(7,notification(MainActivity.status(status,en)));
+        foreground(false,notification(MainActivity.status(status,en),false));
         license=new License(this);
         if(!license.allowed()){stopSelf();return START_NOT_STICKY;}
         wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"ApexRadio:GT7");
@@ -115,7 +139,7 @@ public final class RaceService extends Service implements Telemetry.Listener {
             frame=null;coach.accept(null,SystemClock.elapsedRealtime());driving=false;
             ui.post(()->{if(!closed){voice.silence();cue="";}});
         }
-        ui.post(()->{if(!closed)getSystemService(NotificationManager.class).notify(7,notification(MainActivity.status(next,en)));});
+        ui.post(()->{if(!closed)getSystemService(NotificationManager.class).notify(7,notification(MainActivity.status(next,en),mic));});
     }
     public void onFrame(Telemetry.Frame f){
         if(closed)return;

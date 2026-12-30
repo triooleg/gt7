@@ -15,6 +15,7 @@ from race_audio import RaceAudio
 import diagnostics
 from discord_control import DiscordControl
 import data_usage
+import voice_assets
 from frozen import FrozenGuard
 from grip import Grip
 import corners, corner_advice, planner
@@ -773,6 +774,11 @@ class Race(asyncio.DatagramProtocol):
                     recording = self.recordings.observe(self.engine.sid, time.monotonic(),
                                                         self.discord.record_audio and self.discord.config["enabled"])
                     snapshot["recording"] = recording
+                    if getattr(q, "intent", None):
+                        sid = (snapshot.get("f") or {}).get("sid") if snapshot["state"] == "running" else None
+                        code = voice_assets.take_intent(q, self.clients.values(), sid, clock())
+                        if code and self.discord.config["enabled"]:
+                            snapshot["radioIntent"] = code
                 if self.discord and not relay and snapshot["state"] == "running":
                     cue = self.discord.current_cue(snapshot["f"])
                     if cue:
@@ -801,6 +807,13 @@ class Race(asyncio.DatagramProtocol):
                     continue
                 if msg.data.lstrip().startswith("{"):
                     self.record_voice_log(msg.data, q.voice, recent, getattr(q, "roles", None))
+                    continue
+                if msg.data.startswith("intent:"):
+                    sid, _, code = msg.data[7:].partition(":")
+                    if (not relay and source == "live" and not self.resetting and self.discord
+                            and self.discord.config["enabled"] and self.state() == "running"
+                            and self.frame.get("sid") == sid and not self.frame.get("finished")):
+                        voice_assets.queue_intent(self.clients.values(), q, code, sid, clock())
                     continue
                 if msg.data.startswith("roles:"):
                     set_roles(q, msg.data[6:], self.voices)
@@ -1559,6 +1572,27 @@ def make_app(race=None):
 
     answer_lock = asyncio.Lock()
 
+    install_lock = asyncio.Lock()
+
+    async def wake_assets(r):
+        lang = r.query.get("lang", "")
+        if lang not in voice_assets.MODELS:
+            raise web.HTTPBadRequest()
+        if r.method == "POST" and not voice_assets.ready(data, lang):
+            def busy():
+                return race.resetting or (race.engine.sid and race.frame and
+                    not race.frame.get("finished") and race.frame.get("state") in ("running","pause"))
+            if busy() or install_lock.locked():
+                raise web.HTTPConflict()
+            async with install_lock:
+                try:
+                    await asyncio.to_thread(voice_assets.install, data, lang, busy)
+                except InterruptedError:
+                    raise web.HTTPConflict() from None
+                except Exception:
+                    raise web.HTTPServiceUnavailable() from None
+        return web.json_response({"ready":voice_assets.ready(data, lang)}, headers={"Cache-Control":"no-store"})
+
     async def audio(r):
         key = r.match_info["key"]
         name = r.query.get("voice", "denis")
@@ -1755,7 +1789,9 @@ def make_app(race=None):
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|plan|race-recorder|recordings|mp3-worker|lame|pcm-worklet|presets|panel|remote|discord|radio|data-usage|questions|answers|wake|wake-input|road|approach|locale|uk|en|vision|analysis|cockpit|strategy-view|driver-profile|pilot|pace-radio|race-director|race-tools|finish-distance|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|plan|recordings|remote|bootstrap|data-usage|discord)\.css|LAME-NOTICE\.txt|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|plan|race-recorder|recordings|mp3-worker|lame|pcm-worklet|presets|panel|remote|discord|radio|data-usage|questions|voice-commands|call-pattern|voice-setup|answers|wake|wake-input|road|approach|locale|uk|en|vision|analysis|cockpit|strategy-view|driver-profile|pilot|pace-radio|race-director|race-tools|finish-distance|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|plan|recordings|remote|bootstrap|data-usage|discord)\.css|LAME-NOTICE\.txt|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get("/api/v1/wake/status", wake_assets),
+            web.post("/api/v1/wake/install", wake_assets),
             web.get("/api/v1/discord", discord.control),
             web.post("/api/v1/discord", discord.control),
             web.get("/api/v1/compare", compare),

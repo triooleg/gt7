@@ -13,3 +13,8 @@ Additional synthesized phrases use ru_RU-dmitri-medium and ru_RU-irina-medium.
 See https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU
 The APK also includes node-LICENSE.txt, libcxx-LICENSE.txt, bc-LICENSE.txt
 and dependency notices in bot.zip and engine.zip.
+
+Vosk Android 0.3.75, Apache-2.0, https://github.com/alphacep/vosk-api
+JNA 5.18.1, Apache-2.0 or LGPL-2.1+, https://github.com/java-native-access/jna
+Optional Vosk models from https://alphacephei.com/vosk/models (Apache-2.0)
+vosk-model-small-uk-v3-nano, vosk-model-small-ru-0.22, vosk-model-small-en-us-0.15.

@@ -167,6 +167,14 @@ _LINES.update({
     "У плана минимальное расчётное время в своём сценарии": "Fastest predicted strategy for this scenario",
     "Пока нет чистого круга": "No clean lap yet", "Топлива или кругов до финиша": "Fuel level or laps to the finish",
     "Топлива или кругов на баке": "Fuel level or laps of fuel",
+    "Нужно три сопоставимых круга": "I need three comparable laps",
+    "Последние три круга медленнее": "Last three laps slower",
+    "Последние три круга быстрее": "Last three laps faster",
+    "Устойчивого изменения пока не видно": "No clear trend yet",
+    "Разница меньше пяти сотых": "Difference under five hundredths",
+    "Упражнение остановлено": "Exercise stopped",
+    "По расчёту топлива хватит до финиша": "Fuel should last to the finish",
+    "По расчёту топлива до финиша не хватит": "Not enough fuel to finish at this rate",
     "Нет подтверждённых данных": "No confirmed data", "Уточни вопрос": "Please repeat the question",
 })
 _PREFIX.update({"Поворот": "Turn", "Дальше Поворот": "Next turn", "Заданий пройдено": "Tasks completed",
@@ -239,7 +247,24 @@ def sentence(s):
     if m := re.fullmatch(r"(\d+|две) минут[аы]? (.+)", s):
         return units(_NUM.get(m[1], m[1]), "minute") + " " + m[2] + " seconds"
     if m := re.fullmatch(r"(.+?) (\d+(?: point \d)?)(?: градусов)?", s):
-        fmt = {"Запас в кругах примерно": "About {} laps left", "Прошлый круг в секундах": "Last lap, {} seconds",
+        fmt = {
+               "Медиана круга в секундах": "Median lap in seconds, {}",
+               "На прошлом круге выигрыш в секундах": "Last lap faster by {} seconds",
+               "На прошлом круге отставание в секундах": "Last lap behind your best by {} seconds",
+               "Выигрыш на участке в секундах": "You gained {} seconds in that section",
+               "Потеря на участке в секундах": "You lost {} seconds in that section",
+               "Время участка в секундах": "Section time in seconds, {}",
+               "Эталонная скорость входа": "Reference entry speed, {}",
+               "Газ позже эталона, разница в метрах": "Throttle {} meters later than reference",
+               "Газ раньше эталона, разница в метрах": "Throttle {} meters earlier than reference",
+               "Торможение позже эталона, разница в метрах": "Braking {} meters later than reference",
+               "Торможение раньше эталона, разница в метрах": "Braking {} meters earlier than reference",
+               "Три проезда через поворот": "Three passes through turn {}",
+               "Осталось проездов": "Passes left, {}",
+               "После трёх проездов выигрыш в секундах": "After three passes you gained {} seconds",
+               "После трёх проездов потеря в секундах": "After three passes you lost {} seconds",
+               "Расход за круг в процентах бака": "Fuel use per lap, {} percent",
+               "Запас в кругах примерно": "About {} laps left", "Прошлый круг в секундах": "Last lap, {} seconds",
                "Лучший круг в секундах": "Best lap, {} seconds", "Отставание в секундах": "{} seconds behind",
                "Выигрыш в секундах": "{} seconds ahead", "Максимум на шинах": "Peak tire temperature {} degrees"}
         if m[1] in fmt:

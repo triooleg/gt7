@@ -11,7 +11,7 @@ class PilotInput extends AudioWorkletProcessor{
   for(let i=0;i<channel.length;i++){
    this.batch[this.used++]=channel[i];
    if(this.used===this.batch.length){
-    this.port.postMessage(this.batch,[this.batch.buffer]);
+    this.port.postMessage({pcm:this.batch,time:currentTime},[this.batch.buffer]);
     this.batch=new Float32Array(this.used);this.used=0;
    }
   }

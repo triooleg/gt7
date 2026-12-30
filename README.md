@@ -2,7 +2,9 @@
 
 # Apex Radio · Голосовий тренер для Gran Turismo 7
 
-**3.0.0** · В історії обери два кола, порівняй педалі й траєкторії на мапі. Персональний тренер підбирає завдання за повторюваними втратами часу. · У розділі «Тренер» увімкни «Віртуальний суперник» і фонові зведення, щоб почути відрив на вільній прямій. Після заїзду відкрий «Мій пілотаж» в історії кіл. Рейтинг, вправи й графіки залежать від кількості зіставних кіл на цьому авто й трасі.
+**3.9.0** · Голосове керування. Увімкни звук, відкрий «Заїзд» → «Запитати інженера». Увімкни запитання та прослуховування. Обери «Тренер», «Джарвіс» або своє ім’я. Перед стартом дозволь мікрофон і дочекайся завантаження Vosk. На Android із локальним сервером можна зберегти 3–5 зразків вимови. Скажи «Тренере, скільки пального?» чи «Тренере, тільки педалі». На Windows і Linux залиш HTTPS-пульт відкритим.
+
+В історії обери два кола, порівняй педалі й траєкторії на мапі. Персональний тренер підбирає завдання за повторюваними втратами часу. · У розділі «Тренер» увімкни «Віртуальний суперник» і фонові зведення, щоб почути відрив на вільній прямій. Після заїзду відкрий «Мій пілотаж» в історії кіл. Рейтинг, вправи й графіки залежать від кількості зіставних кіл на цьому авто й трасі.
 
 [Офіційний сайт](https://ap-radio.yoleotard.com/) · [Discord на PS5](https://ap-radio.yoleotard.com/discord) · [English](README.en.md) · [По-русски](README.ru.md)
 
@@ -16,7 +18,7 @@
 
 | Платформа | Завантажити | Як запустити |
 |---|---|---|
-| **Android 8+** · сервер і пульт на телефоні | **[APK 3.0.0 · бета](https://github.com/triooleg/gt7/releases/download/v3.0.0/ApexRadio.apk)** | [Налаштувати без ПК](android/README.md) |
+| **Android 8+** · сервер і пульт на телефоні | **[APK 3.9.0 · бета](https://github.com/triooleg/gt7/releases/download/v3.9.0/ApexRadio.apk)** | [Налаштувати без ПК](android/README.md) |
 | **Windows 10 / 11 x64** · без Docker і WSL | **[Стабільний EXE](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe)** | [Інструкція зі скриншотами](docs/uk/Windows-Native.md) |
 | **Linux** · Ubuntu 24.04 та Docker | **[ZIP із майстром встановлення](https://github.com/triooleg/gt7/archive/refs/heads/main.zip)** | [Встановлення](docs/uk/Linux.md) · [Керування сервером](linux-control/README.md) |
 
@@ -51,7 +53,7 @@
 
 На Windows 10 перевірено встановлення в окрему папку. Windows 11 ще потребує перевірки. Для Ubuntu всередині Windows доступний [альтернативний запуск через WSL 2 або віртуальну машину](docs/uk/Windows.md).
 
-[Перевірка EXE](docs/Windows-QA.md) · [Перевірка Ubuntu](docs/uk/Local-QA.md) · [Випуск Windows і SHA-256](https://github.com/triooleg/gt7/releases/latest) · [Випуск Android і SHA-256](https://github.com/triooleg/gt7/releases/tag/v3.0.0)
+[Перевірка EXE](docs/Windows-QA.md) · [Перевірка Ubuntu](docs/uk/Local-QA.md) · [Випуск Windows і SHA-256](https://github.com/triooleg/gt7/releases/latest) · [Випуск Android і SHA-256](https://github.com/triooleg/gt7/releases/tag/v3.9.0)
 
 ## Що показує панель
 

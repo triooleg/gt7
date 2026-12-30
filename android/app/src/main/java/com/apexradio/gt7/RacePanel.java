@@ -19,7 +19,9 @@ final class RacePanel {
     private long lastReport;
     private int epoch;
 
-    RacePanel(RaceService service){this.service=service;}
+    final SpeechCommands commands;
+    RacePanel(RaceService service){this.service=service;commands=new SpeechCommands(service,this);}
+    PanelActivity visibleOwner(){return foreground?owner:null;}
 
     boolean active(){return view!=null;}
     WebView attach(PanelActivity activity){
@@ -50,7 +52,7 @@ final class RacePanel {
         if(visible){
             view.evaluateJavascript("window.mobileInBackground=false;if(typeof resumePage==='function')resumePage()",null);
         }else{
-            view.evaluateJavascript("window.mobileInBackground=true;if(typeof pilotQuestions!=='undefined')pilotQuestions.reset();if(!window.mobileBackgroundEnabled?.()&&typeof suspendPage==='function')suspendPage()",null);
+            view.evaluateJavascript("window.mobileInBackground=true;if(typeof pilotQuestions!=='undefined')pilotQuestions.background?.();if(!window.mobileBackgroundEnabled?.()&&typeof suspendPage==='function')suspendPage()",null);
             handler.post(tick);
         }
     }
@@ -83,6 +85,7 @@ final class RacePanel {
         context.setBaseContext(service.getApplicationContext());
     }
     void close(){
+        commands.close();
         if(owner!=null)owner.releaseLocal();
         epoch++;
         handler.removeCallbacks(tick);

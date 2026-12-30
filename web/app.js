@@ -499,6 +499,10 @@ async function speak(e,test=false){
   logVoice(e,'skip','muted');return;
  }
  if(!test&&!roleAllowed(e))return;
+ if(!test&&pilotQuestions.pedalsOnly?.()&&e.priority<3&&e.logKind!=='question'){
+  if(e.kind==='lap_result')lapReport=null;
+  logVoice(e,'skip','important');return;
+ }
  if(!test&&!cockpit.serviceVoice()&&serviceMessage(e))return;
  const report=e.kind==='lap_result';
  // Priority four describes several pedals. Only an imminent brake can cut another pedal.
@@ -844,6 +848,7 @@ function frame(m){
   m.lossZone=reviewing?.lossZone;
  m.economy=economyCoach.snapshot();
  pilotQuestions.frame(m,age);
+ if(m.radioIntent&&window.relaySink&&age<=180)pilotQuestions.remote?.(m.radioIntent,m,age);
  m.visualDrill=activeDrill(m,f);
  m.visualFocus=cornerView.enabled()?cornerView.focus():null;
  m.refuel=refuelGuide.snapshot();
@@ -1739,6 +1744,11 @@ function announcePlan(key,f,valid,meta){
 }
 const strategyLive=StrategyLive.create(strategyView,requestPlan,announcePlan);
 const cornerView=CornerView.create(raceView,()=>openPanel('coachPage'));
+window.sendRadioIntent=code=>{
+ if(!window.discordRemote?.active()||!radioFrame?.sid||ws?.readyState!==1||performance.now()-last>180)return false;
+ send('intent:'+radioFrame.sid+':'+code);
+ return true;
+};
 const pilotQuestions=createPilotQuestions();
 const approach=Approach.create(enqueueAdvice);
 document.addEventListener('cornerchange',()=>{
@@ -1879,6 +1889,7 @@ function reviewFrame(m,f,age){
      if(r.sid!==lap.sid||r.lid!==prev.lid||r.car!=null&&r.car!==lap.car)return;
      if(r.input!==cornerView.input())return;
      cornerView.show(r);
+     pilotQuestions.review?.(r,lap);
      if(lap.end||r.surface!==weather.surface||r.mode!==lap.mode||r.reference!==guide.reference)return;
      const cost=row=>'chain_first' in row?(row.chain_loss_ms??0):(row.pair_loss_ms??row.loss_ms);
      const worst=r.rows?.filter(row=>row.kind==='corner'&&cost(row)>0&&!row.reason&&row.quality>=.6&&!r.reason&&r.quality>=.6&&row.ms>0&&row.ref_ms>0)

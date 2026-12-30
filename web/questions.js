@@ -139,9 +139,22 @@ function createPilotQuestions(){
   listening:['Слушаю…','Слухаю…'],offline:['Нет свежих данных.','Немає свіжих даних.']
  };
  let snapshot=null,at=0,revision=0,pending=null,parse=PilotQuestions.dialogue();
- const phrase=values=>HomecatLocale.choose(...values);
+ const assistant=PilotCommands.create();
+ const remoteActive=()=>!!window.discordRemote?.active();
+ const voiceActive=()=>enabled||remoteActive();
+ const phrase=values=>document.documentElement.lang==='en'&&values[2]?values[2]:HomecatLocale.choose(...values);
+ const commandMessages={
+  done:['Готово.','Готово.','Done.'],sent:['Запрос отправлен.','Запит надіслано.','Request sent.'],
+  unavailable:['Команда сейчас недоступна.','Команда зараз недоступна.','Command unavailable right now.'],
+  uncertain:['Не уверен. Повтори команду.','Не впевнений. Повтори команду.','Please repeat the command.']
+ };
+ const feedback=k=>$('answer').textContent=phrase(commandMessages[k]);
+ let pedals=false,previousImportant=null,lastCommand='',lastCommandAt=-Infinity;
+ const help=document.createElement('details'),title=document.createElement('summary'),examples=document.createElement('p');
+ help.append(title,examples);$('askBody').append(help);
+ examples.style.whiteSpace='pre-line';
  const show=k=>$('answer').textContent=phrase(messages[k]);
- const rec=pilotRecognizer(text=>ask(parse(text,snapshot?.f.sid,performance.now())),show);
+ const rec=pilotRecognizer(text=>receive(text),show);
  const lamp=document.createElement('span');
  lamp.setAttribute('aria-live','polite');
  lamp.style.cssText='position:fixed;right:6px;top:1px;font:600 11px Arial;padding:2px 7px;background:#192220;color:#c1ff53;border-radius:8px;z-index:11000;pointer-events:none';
@@ -160,28 +173,110 @@ function createPilotQuestions(){
   const on=!['off','error','voice'].includes(key);
   $('keyword').checked=on;lamp.hidden=!on;
   $('askNetwork').disabled=on;$('askMic').disabled=on;
-  const text=phrase(labelsMic[key]);
+  const text=key==='ready'?'🎙 '+wakeWord.name():phrase(labelsMic[key]||labelsMic.error);
   if(lamp.textContent!==text)lamp.textContent=$('micStatus').textContent=text;
  }
- const wakeWord=PilotWake.create(text=>{
-  if(!active()||!enabled||current||priority)return;
-  if(!snapshot||performance.now()-at>180)return show('offline');
-  pending=null;ask(parse(text,snapshot.f.sid,performance.now()));
+ const wakeWord=PilotWake.create((text,confidence)=>{
+  if(active()&&voiceActive()&&!current&&!priority)receive(text,confidence);
  },()=>!!(priority||current||testing||blocked),statusMic);
  $('keyword').onchange=()=>{
   rec.stop();
   if(!$('keyword').checked)return wakeWord.stop();
-  if(!enabled||!active())return statusMic('voice');
+  if(!voiceActive()||!active())return statusMic('voice');
   $('askNetwork').checked=false;
   wakeWord.start(document.documentElement.lang);
  };
  window.addEventListener('pagehide',()=>wakeWord.stop());
- const active=()=>$('queries').checked&&!(document.hidden||window.mobileInBackground);
- function reset(){
-  wakeWord.stop();rec.stop();parse=PilotQuestions.dialogue();snapshot=pending=null;revision++;
+ const nativeListening=()=>PilotWake.isNative?.()&&wakeWord.active();
+ const active=()=>!!window.relaySink||$('queries').checked&&(!(document.hidden||window.mobileInBackground)||nativeListening());
+ function clearSession(){
+  rec.stop();wakeWord.reset();parse=PilotQuestions.dialogue();snapshot=pending=null;revision++;
+  assistant.reset();pedals=false;previousImportant=null;lastCommand='';at=-Infinity;
   $('answer').textContent='';
  }
+ function reset(){wakeWord.stop();clearSession()}
+ function background(){
+  rec.stop();
+  if(!nativeListening()&&!window.relaySink)reset();
+ }
+ function control(k){
+  const remote=remoteActive();
+  if(remote&&PilotCommands.temporary.has(k))return window.sendRadioIntent?.(k)?'sent':'unavailable';
+  const change=(id,on,event='change')=>{
+   const el=$(id);
+   if(!el||el.disabled)return 'unavailable';
+   if(el.checked===on)return 'done';
+   el.checked=on;el.dispatchEvent(new Event(event,{bubbles:true}));
+   return id==='recordAudio'?'sent':'done';
+  };
+  if(k==='pedals'||k==='restore'){
+   if(k==='pedals'&&!trainer)return 'unavailable';
+   pedals=k==='pedals';
+   if(!pedals&&previousImportant!==null){change('important',previousImportant,'input');previousImportant=null}
+   return 'done';
+  }
+  if(k==='important'||k==='all'){
+   pedals=false;
+   if(previousImportant===null)previousImportant=$('important').checked;
+   return change('important',k==='important','input');
+  }
+  if(k==='quieter'||k==='louder'){
+   const el=$('volume');
+   const n=Number(el?.value);
+   // Never mute a driving cue or raise a manually muted device.
+   if(!el||el.disabled||!Number.isFinite(n)||n<=0||k==='quieter'&&n<=.1)return 'unavailable';
+   el.value=Math.max(.1,Math.min(1,n+(k==='louder'?.1:-.1))).toFixed(2);
+   el.dispatchEvent(new Event('input',{bubbles:true}));return 'done';
+  }
+  if(k==='speed'||k==='stable')return change('coachProgress',k==='speed');
+  const role=/^(engineer|coach|spotter|record)(On|Off)$/.exec(k);
+  if(!role)return 'unavailable';
+  const id=role[1],on=role[2]==='On';
+  if(id==='record')return change('recordAudio',on);
+  if(remote)return window.discordRemote.voiceAdjust?.(id==='coach'?{coach:on?'1':'0'}:
+    {[id+'Role']:on?'on':'off'})?'sent':'unavailable';
+  if(id==='coach'&&!on)pedals=false;
+  return change(id+'Role',on);
+ }
+ function receive(text,confidence){
+  if(!active()||typeof text!=='string'||text.length>160)return;
+  const now=performance.now(),k=PilotCommands.classify(text)||parse(text,snapshot?.f.sid,now);
+  dispatch(k,confidence);
+ }
+ function dispatch(k,confidence){
+  if(!active())return;
+  const now=performance.now();
+  if(k&&k===lastCommand&&now-lastCommandAt<1200)return;
+  const editing=PilotCommands.controls.has(k)||/^(?:train|helpHere|endTask)/.test(k);
+  if(Number.isFinite(confidence)&&confidence<(editing ? .80 : .60))
+   return feedback('uncertain');
+  lastCommand=k;lastCommandAt=now;pending=null;revision++;
+  if(PilotCommands.controls.has(k))return feedback(control(k));
+  if(!snapshot||now-at>180)return show('offline');
+  if(remoteActive()&&k)return feedback(window.sendRadioIntent?.(k)?'sent':'unavailable');
+  ask(assistant.resolve(k,snapshot,now,context(k)));
+ }
+ function context(k){
+  return {surface:weather.surface,reference:guide?.reference,mode:progressSwitch.checked?'speed':'stable',
+   input:cornerView.input(),ready:!!trainer?.locked&&cornerView.enabled(),
+   stats:k==='pace'||k==='trend'?window.PaceRadio?.stats():null,
+   distance:k==='enough'&&typeof FinishDistance!=='undefined'?FinishDistance.read(snapshot):null};
+ }
+ function remote(k,m,age){
+  if(!window.relaySink||m!==snapshot||age>180||typeof k!=='string'||k.length>16)return;
+  if(!PilotCommands.controls.has(k)||PilotCommands.temporary.has(k))dispatch(k);
+ }
+ function review(r,lap){
+  if(!active()||!snapshot||snapshot.f.sid!==lap.sid||snapshot.f.lid!==lap.lid)return;
+  if(assistant.review(r,lap)&&!pending&&!pedals&&performance.now()-at<=180&&!remoteActive())ask('result');
+ }
  function present(){
+  title.textContent=phrase(['Примеры голосовых команд','Приклади голосових команд','Voice command examples']);
+  examples.textContent=phrase([
+   'После обращения скажи «Включи тренера», «Тише», «Режим стабильности», «Только педали», «Верни подсказки», «Начни запись», «Останови запись».\nВ заезде спроси «Где теряю время?», затем «Почему?» или «Помоги там». Можно сказать «Тренируй поворот четыре». Сравню три новых проезда с предыдущим. Нужен разбор поворотов.',
+   'Після звернення скажи «Увімкни тренера», «Тихіше», «Режим стабільності», «Тільки педалі», «Поверни підказки», «Почни запис», «Зупини запис».\nУ заїзді спитай «Де втрачаю час?», потім «Чому?» або «Допоможи там». Можна сказати «Тренуй поворот чотири». Порівняю три нові проїзди з попереднім. Потрібен розбір поворотів.',
+   'After the wake word say “Enable coach”, “Quieter”, “Consistency mode”, “Pedals only”, “Restore calls”, “Start recording” or “Stop recording”.\nWhile driving ask “Where am I losing time?”, then “Why?” or “Help me there”. Or say “Practice turn four”. I compare the next three passes with the previous one. Turn analysis must be on.'
+  ]);
   $('question').setAttribute('aria-label',HomecatLocale.choose('Вопрос','Запитання'));
   if(!$('keyword').checked)$('micStatus').textContent=phrase(labelsMic.off);
   root.querySelectorAll('[data-ru]').forEach(el=>el.textContent=HomecatLocale.choose(el.dataset.ru,el.dataset.uk));
@@ -191,7 +286,8 @@ function createPilotQuestions(){
   rec.stop();
   if(!active()||!snapshot||performance.now()-at>180)return show('offline');
   const id=++revision,{f}=snapshot,plan=snapshot.strategy?.revision;
-  const [key,n]=PilotQuestions.answer(k,snapshot);
+  const calculate=()=>assistant.answer(k,snapshot,context(k))||PilotQuestions.answer(k,snapshot);
+  const [key,n]=calculate();
   const reach=k==='fuel'&&key!=='missing'?PilotQuestions.answer('range',snapshot)[1]:undefined;
   const distance=['finish','estimate','timeleft'].includes(key);
   const prefix=distance?phrase(labels.finish)+': '+(key==='estimate'?'≈':''):'';
@@ -205,10 +301,13 @@ function createPilotQuestions(){
     phrase(PilotAnswers[key]).replace('{n}',document.documentElement.lang==='en'?String(n):String(n).replace('.',','));
   $('answer').textContent=text+(reach==null?'':' '+phrase(PilotAnswers.range).replace('{n}',String(reach)));
   if(!enabled)return;
-  const signature=JSON.stringify([key,n]);
+  const matches=()=>{
+   const [answer,number]=calculate();
+   return key===answer&&n===number&&(k!=='fuel'||key==='missing'||reach===PilotQuestions.answer('range',snapshot)[1]);
+  };
   const valid=()=>id===revision&&active()&&snapshot?.f.sid===f.sid&&snapshot.f.lid===f.lid&&
     snapshot.strategy?.revision===plan&&performance.now()-at<=180&&
-    signature===JSON.stringify([...PilotQuestions.answer(k,snapshot),undefined].slice(0,2));
+    matches();
   const deadline=pending?.until??performance.now()+12000;
   pending={k,valid,until:deadline,id,f,plan,retry:performance.now()+1000};
   const url=api+'audio/answer'+voiceQuery()+'&'+new URLSearchParams({sid:f.sid,code:key,n:n??0,...(reach==null?{}:{reach})});
@@ -218,10 +317,11 @@ function createPilotQuestions(){
  }
  function frame(m,age){
   if(!active()||m.source!=='live'||m.state!=='running'||!m.f?.sid||m.f.finished){
-   if(snapshot||rec.active())reset();
+   if(snapshot&&active()&&m.state==='pause'&&m.f?.sid===snapshot.f.sid){at=-Infinity;return}
+   if(snapshot)clearSession();
    return;
   }
-  if(snapshot&&snapshot.f.sid!==m.f.sid)reset();
+  if(snapshot&&(snapshot.f.sid!==m.f.sid||snapshot.f.car!==m.f.car))clearSession();
   if(age>180){at=-Infinity;return}
   snapshot=m;at=performance.now()-age;
   const p=pending;
@@ -232,12 +332,12 @@ function createPilotQuestions(){
  }
  for(const k of Object.keys(labels)){
   const b=document.createElement('button');b.dataset.question=k;
-  b.onclick=()=>{pending=null;ask(k)};$('fastQuestions').append(b);
+  b.onclick=()=>dispatch(k);$('fastQuestions').append(b);
  }
- $('askForm').onsubmit=e=>{e.preventDefault();pending=null;ask(parse($('question').value,snapshot?.f.sid,performance.now()));$('question').value=''};
+ $('askForm').onsubmit=e=>{e.preventDefault();receive($('question').value);$('question').value=''};
  $('askMic').onclick=()=>{
   if(rec.active()){rec.stop();show('empty');return}
-  if(!active()||!snapshot)return show('offline');
+  if(!active())return show('offline');
   if(current||priority)return show('busy');
   pending=null;revision++;show('listening');
   rec.start(document.documentElement.lang==='en'?'en-US':uk()?'uk-UA':'ru-RU',$('askNetwork').checked);
@@ -246,8 +346,8 @@ function createPilotQuestions(){
  $('askNetwork').onchange=()=>rec.stop();
  root.ontoggle=()=>{if(!root.open)rec.stop()};
  $('raceSettings').addEventListener('close',()=>rec.stop());
- document.addEventListener('visibilitychange',()=>{if((document.hidden||window.mobileInBackground))reset()});
- new MutationObserver(()=>{wakeWord.stop();rec.stop();$('answer').textContent='';present()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden||window.mobileInBackground)background()});
+ new MutationObserver(()=>{reset();present()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  present();
- return {frame,reset,stop:()=>{wakeWord.mute();if(rec.active()){rec.stop();show('busy')}}};
+ return {frame,reset,remote,review,background,pedalsOnly:()=>pedals&&!!trainer,stop:()=>{wakeWord.mute();if(rec.active()){rec.stop();show('busy')}}};
 }

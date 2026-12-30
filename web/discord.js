@@ -441,7 +441,11 @@
   if(active()&&state.settings?.engineerVoice!==voice)return request({engineerVoice:voice},'applied');
  }
  function voiceNames(all,uk,en=[]){names=all;ukVoices=uk;enVoices=en;render()}
- window.discordRemote={active,coach,open,test,toggleCoach,selectVoice,voiceNames};
+ window.discordRemote={active,coach,open,test,toggleCoach,selectVoice,voiceNames,
+  voiceAdjust(delta){
+   if(!active()||!Object.keys(delta).every(key=>['coach','spotterRole','engineerRole'].includes(key)))return false;
+   adjust(delta);return true;
+  }};
  apply.onclick=()=>{
   const settings=edited(formSettings());
   request({enabled:true,delay:+delay.value,settings},'applied');
