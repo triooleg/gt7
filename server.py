@@ -38,6 +38,7 @@ port = int(env.get("HTTP_PORT", "8787"))
 net = ipaddress.ip_network(env.get("LAN", "127.0.0.0/8"))
 ps5 = env.get("GT7_PS5_IP")
 origin = f"http://{bind}:{port}"
+desktop_ai = os.name == "nt" and env.get("APEX_DESKTOP_AI") == "1"
 source = env.get("SOURCE", "live")
 # Python 3.12 on Windows uses a coarse tick for monotonic(), often tying GT7 frames.
 clock = time.perf_counter if os.name == "nt" and source == "live" else time.monotonic
@@ -1030,7 +1031,9 @@ def make_app(race=None):
     @web.middleware
     async def auth(r, handler):
         trusted = f"https://{bind}:{port+1}" if r.secure else origin
-        if ipaddress.ip_address(r.remote) not in net:
+        if desktop_ai and r.remote == "127.0.0.1" and not r.secure:
+            trusted = f"http://127.0.0.1:{port}"
+        elif ipaddress.ip_address(r.remote) not in net:
             raise web.HTTPForbidden(text="403 LAN")
         if r.host != trusted.split("//", 1)[1]:
             raise web.HTTPForbidden(text="403 HOST")
@@ -1761,6 +1764,10 @@ def make_app(race=None):
     app.cleanup_ctx.append(race.run)
     app.cleanup_ctx.append(license_context)
     app.on_shutdown.append(shutdown)
+    if desktop_ai:
+        from windows.ai import SpeechPack
+        from windows.ai_http import attach
+        attach(app, SpeechPack(data), voice_busy, install_lock)
     async def reset_history(busy):
         # Do not race the writer, an active session or a review of the old database.
         if (race.resetting or race.hold.settings.locked() or race.exercises.lock.locked() or race.exercises.tasks or race.engine.sid or race.voice_task and not race.voice_task.done()
@@ -1861,6 +1868,8 @@ async def serve():
     await runner.setup()
     try:
         await web.TCPSite(runner, bind, port).start()
+        if desktop_ai and bind != "127.0.0.1":
+            await web.TCPSite(runner, "127.0.0.1", port).start()
         tls = data / "tls"
         if (tls / "server.pem").exists():
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

@@ -1,5 +1,10 @@
 # Карта проекта Homecat 80
 
+## 3.12.0 · Локальные движки Windows
+
+- windows/ai/ — проверка пакетов, установка и отдельный процесс. windows/ai_http.py — запросы с локального пульта через 127.0.0.1. web/wake.js и web/questions.js — вопросы по удержанию кнопки.
+- Android SpeechTuning — фильтр гула перед детектором речи. Проверки в android/tests/SpeechTuningTest.java, test-win-press312.cjs и windows/test_ai_http.py.
+
 ## 3.11.0 · Проверка перед загрузкой
 
 - Android — `SpeechProfile.java` оценивает ресурс до установки, `SpeechModel.java` проверяет загрузку, `SpeechTuning.java` и `SpeechInput.java` проверяют скорость декодера и адаптируют порог шума. Вызов через `SpeechCommands.java` разрешён с локального пульта.

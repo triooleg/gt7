@@ -1,6 +1,6 @@
 'use strict';
-// The audio never goes to the race server. Both native and browser recognition
-// enter through the same gate. Only a final result may trigger a command.
+// Wake detection runs on the client. Optional push-to-talk is loopback only.
+// Only a final result may trigger a command.
 const PilotWake=(()=>{
  const clean=s=>s.toLowerCase().replace(/[^a-zа-яёіїєґ0-9]+/gu,' ').trim();
  function gate(names=()=>['инженер','інженер','інженере','інженера','engineer']){
@@ -23,7 +23,158 @@ const PilotWake=(()=>{
  }
  let port=null;
  const isNative=()=>!!port;
- function create(receive,speaking,notify){
+ // A held question is the only path sending PCM to the paired Windows
+ // process. Reject non-loopback origins and redirects even after discovery.
+ function windowsPress(box,tr,canPress,accept){
+  const local=()=>!window.apexAndroid&&!port&&window.isSecureContext&&
+    ['127.0.0.1','localhost','[::1]'].includes(location.hostname);
+  const lang=()=>document.documentElement.lang;
+  const panel=document.createElement('div'),caption=document.createElement('strong'),
+   help=document.createElement('small'),choice=document.createElement('select'),
+   prepare=document.createElement('button'),talk=document.createElement('button'),
+   info=document.createElement('span');
+  panel.id='winSpeech';panel.hidden=true;panel.translate=false;
+  panel.style.cssText='border-top:1px solid #34404b;padding-top:12px;min-width:0';
+  choice.id='winEngine';prepare.id='winPrepare';talk.id='winTalk';
+  prepare.type=talk.type='button';info.setAttribute('role','status');
+  for(const el of [caption,help,choice,prepare,talk,info]){
+   el.style.cssText='max-width:100%;width:100%;min-width:0;white-space:normal;height:auto;overflow-wrap:anywhere;margin:5px 0';
+   if(el===talk||el===prepare||el===choice)el.style.minHeight='44px';
+   else el.style.display='block';
+  }
+  talk.style.touchAction='none';talk.style.userSelect='none';
+  panel.append(caption,help,choice,prepare,talk,info);box.append(panel);
+  let job=null,engines=[],revision=0,installing=false;
+  const failed=()=>tr('Проверьте доступ к пакету и повторите вне заезда.','Перевір доступ до пакета й повтори поза заїздом.','Check the pack and retry outside a session.');
+  const busy=()=>tr('Включите голос и дождитесь тишины. Отключите прослушивание имени.','Увімкни голос і дочекайся тиші. Вимкни прослуховування імені.','Enable voice, turn off wake listening and wait for silence.');
+  const repeat=()=>tr('Не расслышал. Повторите вопрос.','Не розчув. Повтори запитання.','Please repeat the question.');
+  async function api(path,options){
+   if(!local())throw Error();
+   const r=await fetch('/api/v1/ai/'+path,{...options,redirect:'error',cache:'no-store',mode:'same-origin'});
+   if(!r.ok)throw Error();
+   return r.json();
+  }
+  function release(x){
+   clearTimeout(x.timer);
+   x.stream?.getTracks().forEach(t=>t.stop());
+   x.source?.disconnect();x.node?.disconnect();
+   if(x.context){x.context.close().catch(()=>{});x.context=null}
+   x.stream=x.source=x.node=null;
+  }
+  function cancel(message=''){
+   const x=job;
+   if(!x)return;
+   job=null;release(x);x.abort.abort();
+   info.textContent=message;choice.disabled=false;
+  }
+  function render(){
+   const e=engines.find(e=>e.id===choice.value);
+   info.textContent='';
+   if(!e){panel.hidden=true;return}
+   talk.hidden=!e.ready||e.active===false;
+   prepare.hidden=!talk.hidden;
+   prepare.textContent=e.ready?tr('Запустить','Запустити','Start engine'):
+    tr('Установить','Встановити','Install')+' · '+Math.ceil(e.mb)+tr(' МБ',' МБ',' MB');
+  }
+  function reset(){revision++;cancel();panel.hidden=true}
+  async function discover(){
+   if(!local()||installing)return;
+   const id=++revision;
+   try{
+    const p=await api('profile');
+    if(id!==revision||!p?.available||!Array.isArray(p.engines))return;
+    engines=p.engines.filter(e=>e.supported&&['faster-whisper','whisper-cpp'].includes(e.id)&&
+     (e.ready||Number.isFinite(e.mb)&&e.mb>0));
+    if(!engines.length)return;
+    const selected=choice.value;
+    caption.textContent=tr('Вопрос на ПК','Запитання на ПК','Ask on this PC')+' · Windows';
+    help.textContent=tr('Включите голос. Удерживайте кнопку до 6 секунд. Речь обрабатывается только на этом ПК. Только вопросы, без изменения настроек.',
+     'Увімкни голос. Утримуй кнопку до 6 секунд. Мовлення обробляється лише на цьому ПК. Лише запитання, без зміни налаштувань.',
+     'Enable voice. Hold for up to 6 seconds. Audio stays on this PC. Questions only, no settings changes.');
+    talk.textContent=tr('Удерживайте и говорите','Утримуй і говори','Hold to ask');
+    choice.setAttribute('aria-label',tr('Движок речи','Рушій мовлення','Speech engine'));
+    choice.replaceChildren(...engines.map(e=>new Option(e.id==='whisper-cpp'?'whisper.cpp':'Faster Whisper',e.id)));
+    choice.value=engines.find(e=>e.id===selected)?.id||engines.find(e=>e.active)?.id||engines[0].id;
+    panel.hidden=false;render();
+   }catch{if(id===revision)panel.hidden=true}
+  }
+  choice.onchange=()=>{cancel();render()};
+  prepare.onclick=async()=>{
+   const id=revision,e=engines.find(e=>e.id===choice.value);
+   if(!e||installing||job||panel.hidden)return;
+   installing=prepare.disabled=choice.disabled=true;
+   info.textContent=tr('Подготовка…','Підготовка…','Preparing…');
+   try{
+    const response=await api('install?engine='+e.id,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    if(id!==revision)return;
+    if(!response.ready)throw Error();
+    for(const other of engines)other.active=other===e;
+    e.ready=true;render();
+   }catch{if(id===revision)info.textContent=failed()}
+   finally{installing=prepare.disabled=choice.disabled=false}
+  };
+  const valid=x=>job===x&&local()&&!document.hidden&&lang()===x.lang&&canPress()&&talk.getClientRects().length>0;
+  async function finish(key){
+   const x=job;
+   if(!x||key!==x.key||x.sent)return;
+   if(!valid(x))return cancel();
+   x.sent=true;release(x);
+   if(x.used<4800)return cancel(repeat());
+   info.textContent=tr('Распознаю…','Розпізнаю…','Recognizing…');
+   x.timer=setTimeout(()=>cancel(repeat()),4500);
+   try{
+    const {text}=await api('transcribe?engine='+x.engine+'&lang='+x.lang,{
+     method:'POST',headers:{'Content-Type':'application/octet-stream'},signal:x.abort.signal,body:x.pcm.subarray(0,x.used)});
+    if(job!==x)return;
+    if(!valid(x)||typeof text!=='string'||!text.trim()||text.length>160)return cancel(repeat());
+    cancel(text);accept(text);
+   }catch{if(job===x)cancel(repeat())}
+  }
+  async function begin(key){
+   if(job||installing||talk.hidden||panel.hidden||!local())return;
+   if(!canPress()){info.textContent=busy();return}
+   const x=job={key,lang:lang(),engine:choice.value,abort:new AbortController(),pcm:new Int16Array(96000),used:0};
+   choice.disabled=true;
+   info.textContent=tr('Доступ к микрофону…','Доступ до мікрофона…','Opening microphone…');
+   x.timer=setTimeout(()=>cancel(repeat()),12000);
+   try{
+    const ctx=x.context=new AudioContext({sampleRate:16000});
+    if(ctx.sampleRate!==16000)throw Error();
+    await Promise.all([ctx.resume(),ctx.audioWorklet.addModule('/wake-input.js')]);
+    if(job!==x)return;
+    if(!valid(x))return cancel();
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true},video:false});
+    if(job!==x||x.sent){stream.getTracks().forEach(t=>t.stop());return}
+    x.stream=stream;
+    if(!valid(x))return cancel();
+    x.node=new AudioWorkletNode(ctx,'pilot-input',{numberOfOutputs:0,processorOptions:{press:true}});
+    x.node.port.onmessage=({data})=>{
+     if(x!==job||x.sent)return;
+     if(document.hidden||ctx.currentTime-data.time>.25||!canPress())return cancel();
+     for(const v of data.pcm){
+      x.pcm[x.used++]=Math.round(Math.max(-1,Math.min(1,v))*32767);
+      if(x.used===x.pcm.length){finish(key);break}
+     }
+    };
+    x.source=ctx.createMediaStreamSource(stream);x.source.connect(x.node);
+    clearTimeout(x.timer);x.timer=setTimeout(()=>finish(key),6000);
+    info.textContent=tr('Слушаю…','Слухаю…','Listening…');
+   }catch{if(x===job)cancel(tr('Проверьте микрофон.','Перевір мікрофон.','Check your microphone.'))}
+  }
+  talk.onpointerdown=e=>{
+   if(e.button||!e.isPrimary)return;
+   talk.setPointerCapture(e.pointerId);begin(e.pointerId);
+  };
+  talk.onpointerup=e=>finish(e.pointerId);
+  talk.onpointercancel=talk.onlostpointercapture=e=>{if(job?.key===e.pointerId&&!job.sent)cancel()};
+  talk.oncontextmenu=e=>e.preventDefault();
+  talk.onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();if(!e.repeat)begin(e.key)}};
+  talk.onkeyup=e=>finish(e.key);
+  talk.onblur=()=>{if(job&&!job.sent)cancel()};
+  window.addEventListener('blur',()=>cancel());
+  return {discover,reset,cancel};
+ }
+ function create(receive,speaking,notify,desktop){
   let run=null,lib,setup=null,sequence=0;
   const listen=gate(()=>setup.config().names);
   const reset=listen.reset;
@@ -44,6 +195,9 @@ const PilotWake=(()=>{
   }
   check.id='asrCheck';install.id='asrInstall';
   box.append(title,details,check,install);
+  const press=desktop&&!window.apexAndroid&&windowsPress(box,tr,
+    ()=>!run&&!speaking()&&desktop.canPress(),desktop.question);
+  const cancelPress=()=>{if(press)press.cancel()};
   let offer=null,pendingCheck=null;
   const reason=k=>({
    space:tr('Освободите место.','Звільни місце.','Free up storage.'),
@@ -60,6 +214,7 @@ const PilotWake=(()=>{
   }
   function intro(){
    discard();
+   if(press)press.reset();
    title.textContent=tr('Подбор модели речи','Підбір моделі мовлення','Speech model selection');
    details.textContent=tr('Проверка без загрузки и микрофона.','Перевірка без завантаження та мікрофона.','No downloads or microphone access during the check.');
    check.textContent=tr('Подобрать автоматически','Підібрати автоматично','Check device');
@@ -78,7 +233,8 @@ const PilotWake=(()=>{
    if(p.ramMB>0&&p.freeMB>=0)lines.push(tr('Свободно ОЗУ','Вільно ОЗП','Available RAM')+' '+p.freeMB+' / '+p.ramMB+mb);
    if(p.diskMB>0)lines.push(tr('На диске свободно','Вільне місце','Free storage')+' '+p.diskMB+mb);
    if(p.benchMs>0)lines.push(tr('Проба CPU','Проба CPU','CPU test')+' · '+p.benchMs+tr(' мс',' мс',' ms'));
-   if(!isNative())lines.push(tr('Речь распознаёт браузер пульта.','Мовлення розпізнає браузер пульта.','Recognition runs in the remote browser.'));
+   if(!isNative())lines.push(tr('Имя распознаёт браузер пульта.','Ім’я розпізнає браузер пульта.','Wake detection runs in the remote browser.'));
+   if(press&&p.device==='Windows')press.discover();
    if(p.allowed!==true)lines.push(reason(p.reason));
    else{
     lines.push(name+' · '+(p.installed?tr('Установлена','Встановлено','Installed'):p.bytes?Math.ceil(p.bytes/1048576)+mb:tr('Архив загружен','Архів завантажено','Archive downloaded')));
@@ -93,6 +249,7 @@ const PilotWake=(()=>{
   }
   function inspect(auto=false){
    if(run||pendingCheck)return;
+   if(press)press.reset();
    const lang=locale(),id='check'+(++sequence);
    if(!['ru','uk','en'].includes(lang))return;
    discard();check.disabled=true;
@@ -135,6 +292,7 @@ const PilotWake=(()=>{
    notify(({hot:'busy',download:'loading',removed:'off',permission:'off',blocked:'off'})[state]||state);
   }
   function stop(why='off'){
+   cancelPress();
    if(pendingCheck||offer)intro();
    const x=run;run=null;reset();
    if(x){
@@ -149,6 +307,7 @@ const PilotWake=(()=>{
    signal(why);
   }
   function mute(){
+   cancelPress();
    const x=run;
    if(!x)return;
    const now=performance.now();
@@ -309,7 +468,7 @@ const PilotWake=(()=>{
     x.source.connect(node);
    }catch{if(x===run)stop('error')}
   }
-  return {request,start,stop,mute,reset,active:()=>!!run,name:()=>setup.config().label};
+  return {request,start,stop,mute,reset,cancelPress,active:()=>!!run,name:()=>setup.config().label};
  }
  return {gate,create,isNative};
 })();

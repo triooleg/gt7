@@ -223,7 +223,10 @@ function createPilotQuestions(){
  }
  const wakeWord=PilotWake.create((text,confidence)=>{
   if(active()&&voiceActive()&&!current&&!priority)receive(text,confidence);
- },()=>!!(priority||current||testing||blocked),statusMic);
+ },()=>!!(priority||current||testing||blocked),statusMic,{
+  canPress:()=>active()&&voiceActive()&&!rec.active()&&root.open,
+  question:text=>receive(text,undefined,true)
+ });
  $('keyword').onchange=()=>{
   rec.stop();
   if(!$('keyword').checked)return wakeWord.stop();
@@ -235,7 +238,7 @@ function createPilotQuestions(){
  const nativeListening=()=>PilotWake.isNative?.()&&wakeWord.active();
  const active=()=>!!window.relaySink||$('queries').checked&&(!(document.hidden||window.mobileInBackground)||nativeListening());
  function clearSession(){
-  rec.stop();wakeWord.reset();parse=PilotQuestions.dialogue();snapshot=pending=null;revision++;
+  rec.stop();wakeWord.cancelPress();wakeWord.reset();parse=PilotQuestions.dialogue();snapshot=pending=null;revision++;
   assistant.reset();session.reset();pedals=false;previousImportant=null;lastCommand='';at=-Infinity;
   $('answer').textContent='';
  }
@@ -295,9 +298,11 @@ function createPilotQuestions(){
   if(id==='coach'&&!on)pedals=false;
   return change(id+'Role',on);
  }
- function receive(text,confidence){
+ function receive(text,confidence,questionsOnly=false){
   if(!active()||typeof text!=='string'||text.length>160)return;
   const now=performance.now(),k=PilotQuestions.controlCode(text)||PilotCommands.classify(text)||parse(text,snapshot?.f.sid,now);
+  // Optional desktop decoders have no calibrated confidence for control commands.
+  if(questionsOnly&&(controls(k)||/^(?:train|helpHere|endTask)/.test(k)))return feedback('unavailable');
   dispatch(k,confidence);
  }
  function dispatch(k,confidence){
@@ -403,6 +408,7 @@ function createPilotQuestions(){
  }
  $('askForm').onsubmit=e=>{e.preventDefault();receive($('question').value);$('question').value=''};
  $('askMic').onclick=()=>{
+  wakeWord.cancelPress();
   if(rec.active()){rec.stop();show('empty');return}
   if(!active())return show('offline');
   if(current||priority)return show('busy');
@@ -411,8 +417,9 @@ function createPilotQuestions(){
  };
  $('queries').onchange=()=>{$('askBody').hidden=!active();reset()};
  $('askNetwork').onchange=()=>rec.stop();
- root.ontoggle=()=>{if(!root.open)rec.stop()};
- $('raceSettings').addEventListener('close',()=>rec.stop());
+ const closeMic=()=>{rec.stop();wakeWord.cancelPress()};
+ root.ontoggle=()=>{if(!root.open)closeMic()};
+ $('raceSettings').addEventListener('close',closeMic);
  document.addEventListener('visibilitychange',()=>{if(document.hidden||window.mobileInBackground)background()});
  new MutationObserver(()=>{reset();present()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  present();

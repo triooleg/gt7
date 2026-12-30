@@ -1,9 +1,9 @@
 'use strict';
-// 100 ms frames go directly to a local model. No recording or network sink.
+// Use shorter frames for push-to-talk so a release cannot clip the last word.
 class PilotInput extends AudioWorkletProcessor{
- constructor(){
+ constructor(options){
   super();
-  this.batch=new Float32Array(Math.round(sampleRate/10));this.used=0;
+  this.batch=new Float32Array(Math.round(sampleRate/(options?.processorOptions?.press?50:10)));this.used=0;
  }
  process(inputs){
   const channel=inputs[0]?.[0];

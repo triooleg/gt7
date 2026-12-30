@@ -141,6 +141,9 @@ def project_files():
     yield from ("VERSION", "LICENSE", "cars.json", "CARS_NOTICE.md", "deploy/checksums", "deploy/local_tls.py")
     for name in ("desktop.py", "discovery.py", "host.py", "listen.py", "relay.py", "updates.py", "voices.py"):
         yield "windows/" + name
+    yield "windows/ai_http.py"
+    for module in sorted((WIN / "ai").glob("*.py")):
+        yield "windows/ai/" + module.name
 
 
 def package(work, payload):

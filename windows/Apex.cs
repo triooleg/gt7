@@ -103,7 +103,7 @@ class Apex : Form {
     ComboBox ip;
     Button panel,upgrade,power,connectButton,scanButton,codeButton,demoButton,licenseButton;
     ToolStripMenuItem menuLicense;
-    ToolStripMenuItem menuPower,menuPanel,menuSound;
+    ToolStripMenuItem menuPower,menuPanel,menuSound,menuAI;
     bool stopped;
     string StopFlag { get { return Path.Combine(store,"server-stopped"); } }
     ToolStripMenuItem menuUpdate;
@@ -190,7 +190,7 @@ class Apex : Form {
         ip=new ComboBox{Bounds=new Rectangle(25,180,282,36),Font=new Font("Segoe UI",12),MaxLength=15};
         Controls.Add(ip);
         connectButton=Btn(()=>T("Підключити PS5","Connect PS5"),319,173,172,Connect);
-        panel=Btn(()=>T("Відкрити пульт","Open remote"),25,234,282,Open,true);panel.Enabled=false;
+        panel=Btn(()=>T("Відкрити пульт","Open remote"),25,234,282,()=>Open(),true);panel.Enabled=false;
         scanButton=Btn(()=>T("Знайти знову","Search again"),319,234,172,()=>Scan("scan",true));
         addressTitle=TextAt(()=>T("Пульт на ПК і телефоні","PC and phone remote"),25,291,292,28,13,Color.White);
         address=new LinkLabel{Bounds=new Rectangle(25,323,291,27),Font=new Font("Segoe UI",10,FontStyle.Bold),
@@ -220,6 +220,9 @@ class Apex : Form {
         menuPanel=new ToolStripMenuItem("",null,(s,e)=>Open());Bind(menuPanel,()=>T("Пульт","Remote"));
         menuSound=new ToolStripMenuItem("",null,(s,e)=>Sound());Bind(menuSound,()=>T("Перевірити звук","Test sound"));
         menu.Items.AddRange(new ToolStripItem[]{menuPower,menuPanel,menuSound});
+        menuAI=new ToolStripMenuItem("",null,(s,e)=>Open(true));
+        Bind(menuAI,()=>T("Пульт із локальним ШІ","Local AI remote"));
+        menu.Items.Add(menuAI);
         menuLicense=new ToolStripMenuItem("",null,(s,e)=>LicenseDialog());Bind(menuLicense,()=>T("Ліцензія","License"));
         menu.Items.Add(menuLicense);
         menuUpdate=new ToolStripMenuItem("",null,(s,e)=>UpdateClick());Bind(menuUpdate,()=>T("Оновити","Update"));menu.Items.Add(menuUpdate);
@@ -367,7 +370,7 @@ class Apex : Form {
         power.Enabled=menuPower.Enabled=demoButton.Enabled=Licensed&&!changing&&!installing&&preparing==null;
         ip.Enabled=connectButton.Enabled=scanButton.Enabled=Licensed&&!stopped&&!changing&&!installing;
         bool online=Licensed&&host!=null&&url!=""&&!host.HasExited;
-        menuSound.Enabled=menuPanel.Enabled=panel.Enabled=online&&!changing&&!installing;
+        menuAI.Enabled=menuSound.Enabled=menuPanel.Enabled=panel.Enabled=online&&!changing&&!installing;
         codeButton.Enabled=panel.Enabled&&pairOwner==null&&unpairId=="";
         unpairButton.Enabled=codeButton.Enabled&&paired>0&&!Racing();
         unpairButton.Text=unpairId==""?T("Відв’язати всі пульти","Unpair all remotes"):T("Відв’язування…","Unpairing…");
@@ -457,6 +460,7 @@ class Apex : Form {
         if(args.StartsWith("desktop.py scan")||args.StartsWith("desktop.py select")||args.StartsWith("desktop.py manual"))
             env["DATA"]=Path.Combine(store,"data");
         env["SOURCE"]=demo?"demo":"live";env["HTTP_PORT"]=demo?"18787":"8787";
+        env["APEX_DESKTOP_AI"]="1";
         env["HTTP_BIND"]=demo||active==null?"127.0.0.1":active.bind;
         env["LAN"]=demo||active==null?"127.0.0.0/8":active.lan;
         env["GT7_PS5_IP"]=active==null?"":active.ip;env["OMP_NUM_THREADS"]="2";
@@ -692,9 +696,10 @@ class Apex : Form {
             RefreshPower();
         }catch(System.Runtime.InteropServices.ExternalException){Warn(T("Буфер обміну зайнято. Спробуй ще раз.","Clipboard busy. Try again."));}
     }
-    void Open(){
+    void Open(bool localAI=false){
         if(!address.Enabled||url==""||host==null||host.HasExited){Reveal();return;}
-        try{Process.Start(new ProcessStartInfo(url+"?race=1"){UseShellExecute=true});}
+        var target=localAI?"http://127.0.0.1:"+new Uri(url).Port+"/":url;
+        try{Process.Start(new ProcessStartInfo(target+"?race=1"){UseShellExecute=true});}
         catch(System.ComponentModel.Win32Exception){Warn(T("Не вдалося відкрити браузер. Скопіюй посилання та відкрий його вручну.","Could not open the browser. Copy and open the link manually."));}
     }
     async void Discord(bool disable){

@@ -116,6 +116,7 @@ final class SpeechInput {
                 if(bridge.muted()){
                     if(!muted){
                         decoder.reset();pattern.reset();tail=history=0;previous="";muted=true;
+                        gate.resetFilter();
                         for(short[] chunk:chunks)java.util.Arrays.fill(chunk,(short)0);
                     }
                     continue;
@@ -123,8 +124,7 @@ final class SpeechInput {
                 if(muted){state("ready");muted=false;}
                 // Keep the 160 ms pre-roll and 1.2 s release tail around
                 // adaptive onset detection, even on short AudioRecord reads.
-                long energy=0;
-                for(int i=0;i<length;i++)energy+=(long)samples[i]*samples[i];
+                long energy=gate.filter(samples,length);
                 lengths[index]=length;
                 boolean voice=gate.passes(energy,length);
                 if(voice){
