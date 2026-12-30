@@ -42,7 +42,7 @@ class _Lap:
         return self.points[bisect_left(self.s, start):bisect_left(self.s, end)]
 
 
-def _read(db, guide, lid):
+def _read(db, guide, lid, *, partial=False):
     row = db.execute("SELECT l.sid,l.lap,l.ms,l.reason,s.car FROM laps l "
                      "JOIN sessions s ON l.sid=s.id WHERE l.id=?", (lid,)).fetchone()
     if not row:
@@ -54,7 +54,7 @@ def _read(db, guide, lid):
         return None, {"pit":"pit", "refuel":"pit", "gap":"gap", "pause":"gap",
                       "traffic":"traffic"}.get(reason, "partial")
     try:
-        points = _trace(db, guide, lid, sid, lap, ms, details=True)
+        points = _trace(db, guide, lid, sid, lap, ms, details=True, partial=partial)
     except ExcludedLap as exc:
         return None, str(exc)
     if not points:
@@ -166,7 +166,7 @@ def _review(db, lid, guide, ideal, result):
     config = (guide["version"], guide["car"], guide["reference"], path, zones,
               [(p["lid"], p["ms"]) for p in sections] if sections else None)
     result["config"] = blake2s(json.dumps(config, sort_keys=True).encode(), digest_size=12).hexdigest()
-    actual, error = _read(db, guide, lid)
+    actual, error = _read(db, guide, lid, partial=True)
     if error:
         return dict(result, reason=error)
     result["actual_ms"] = actual.ms

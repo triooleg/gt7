@@ -53,6 +53,32 @@ class CornerTests(unittest.TestCase):
         guide["version"] = "changed"
         self.assertNotEqual(review(self.path, "lap2", guide, ideal)["config"], result["config"])
 
+    def test_short_divergence_only_excludes_affected_section(self):
+        from optimal import _trace
+        import sqlite3
+        from contextlib import closing
+        from math import dist
+        rows = fixture.lap(2, [360]*3)
+        for i in range(80, 161):
+            rows[i]["pos"][1] = max(0, 10 - abs(i-120)*.25)
+            rows[i]["speed"] = dist(rows[i]["pos"], rows[i-1]["pos"]) * 216
+        self.insert(rows)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertIsNone(_trace(db, self.guide, "lap2", "test", 2, 18000))
+        result = review(self.path, "lap2", self.guide)
+        self.assertIsNone(result["reason"])
+        turns = [r for r in result["rows"] if r["kind"] == "corner"]
+        self.assertEqual([r["reason"] for r in turns], ["gap", None, None])
+        self.assertEqual(turns[0]["quality"], 0)
+        self.assertIsNone(turns[0]["actual"]["pad"])
+        for i, row in enumerate(rows):
+            row.update(lap=3, lid="lap3")
+            row["pos"][1] = max(0, 16 - abs(i-120)*.22)
+            if i:
+                row["speed"] = dist(row["pos"], rows[i-1]["pos"]) * 216
+        self.insert(rows)
+        self.assertEqual(review(self.path, "lap3", self.guide)["reason"], "projection")
+
     def test_gap_pit_and_reverse(self):
         rows = fixture.lap(2, [360]*3)
         del rows[100]

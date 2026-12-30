@@ -34,7 +34,7 @@ def _boundaries(guide):
     return cuts
 
 
-def _trace(db, guide, lid, sid, lap, ms, *, details=False):
+def _trace(db, guide, lid, sid, lap, ms, *, details=False, partial=False):
     """Project successive XYZ samples onto neighbouring line segments only."""
     path = guide["path"]
     i = 0
@@ -44,6 +44,7 @@ def _trace(db, guide, lid, sid, lap, ms, *, details=False):
     grip = Grip() if details else None
     index = 0
     recovered = False
+    missing = 0.
     rows = sample_rows(db, "SELECT seq,data FROM samples WHERE lid=? ORDER BY id", (lid,))
     for seq, raw in rows:
         f = json.loads(raw)
@@ -103,20 +104,32 @@ def _trace(db, guide, lid, sid, lap, ms, *, details=False):
         error = dist(pos, (a[0] + dx*u, a[1] + dy*u, a[2] + dz*u))
         s = a[4] + (b[4] - a[4]) * u
         ref = a[3] + (b[3] - a[3]) * u
-        if error > 9 or (trace and not 0 <= s - trace[-1]["s"] <= step * 2 + .3):
+        # Keep the comparison on either side of a short line deviation.
+        # Never use that section for advice, references or optimal splits.
+        outside = error > 9
+        if outside:
+            if not (details and partial and trace) or error > 18:
+                return None
+            missing += max(step, s - trace[-1]["s"])
+            if missing > min(150, guide["length"] * .05):
+                return None
+            trace[-1]["gap"] = True
+        limit = 4 if outside else 2
+        if trace and not 0 <= s - trace[-1]["s"] <= step * limit + .3:
             return None
         trace.append(dict(s=s, ref=ref, speed=speed, gas=f.get("gas"), brake=f.get("brake"),
                           distance=length, t=index / 60))
         if details:
             wheels = grip.update(f) if f.get("wheelKmh") else None
             slip = (None if not wheels or "unknown" in wheels["flags"] else "spin" in wheels["flags"])
-            trace[-1].update(index=index, gear=f.get("gear"), gap=frames > 1, error=error, slip=slip,
+            trace[-1].update(index=index, gear=f.get("gear"), gap=frames > 1 or outside, error=error, slip=slip,
                              offset=(dx*(z-a[2])-dz*(x-a[0]))/max(.01, (dx*dx+dz*dz)**.5))
     if (len(trace) < 2 or min(abs(index+1 - ms * hz) for hz in (.06, .05994)) > 3
             or abs(previous["t"] - ms / 1000) > .4
             or dist(previous["pos"], path[-1][:3]) > 9
             or trace[0]["s"] > 3 or guide["length"] - trace[-1]["s"] > 4
-            or not .995 <= length / guide["length"] <= 1.02):
+            or not .99 <= length / guide["length"] <= 1.02
+            or length + missing < .995 * guide["length"]):
         return None
     return trace
 

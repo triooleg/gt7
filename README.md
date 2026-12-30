@@ -4,7 +4,7 @@ Android фільтрує низький гул. На Windows для запита
 
 # Apex Radio · Голосовий тренер для Gran Turismo 7
 
-**3.12.1** · Голосове керування. Увімкни звук, відкрий «Заїзд» → «Запитати інженера». Увімкни запитання та прослуховування. Обери «Тренер», «Джарвіс» або своє ім’я. Перед стартом дозволь мікрофон і дочекайся завантаження Vosk. На Android із локальним сервером можна зберегти 3–5 зразків вимови. Скажи «Тренере, скільки пального?» чи «Тренере, тільки педалі». На Windows і Linux залиш HTTPS-пульт відкритим.
+**3.12.2** · Голосове керування. Увімкни звук, відкрий «Заїзд» → «Запитати інженера». Увімкни запитання та прослуховування. Обери «Тренер», «Джарвіс» або своє ім’я. Перед стартом дозволь мікрофон і дочекайся завантаження Vosk. На Android із локальним сервером можна зберегти 3–5 зразків вимови. Скажи «Тренере, скільки пального?» чи «Тренере, тільки педалі». На Windows і Linux залиш HTTPS-пульт відкритим.
 
 До заїзду увімкни голос і запитання. Натисни «Підібрати автоматично». Перевірка не вмикає мікрофон. Переглянь розмір і натисни «Встановити й слухати». Якщо модель уже є, увімкни прослуховування. На Android для завантаження потрібна безлімітна мережа Wi-Fi. Для української на потужному телефоні може бути запропонована Vosk Small замість Nano. Встановлену Nano збережено.
 
@@ -24,7 +24,7 @@ Android фільтрує низький гул. На Windows для запита
 
 | Платформа | Завантажити | Як запустити |
 |---|---|---|
-| **Android 8+** · сервер і пульт на телефоні | **[APK 3.12.1 · бета](https://github.com/triooleg/gt7/releases/download/v3.12.1/ApexRadio.apk)** | [Налаштувати без ПК](android/README.md) |
+| **Android 8+** · сервер і пульт на телефоні | **[APK 3.12.2 · бета](https://github.com/triooleg/gt7/releases/download/v3.12.2/ApexRadio.apk)** | [Налаштувати без ПК](android/README.md) |
 | **Windows 10 / 11 x64** · без Docker і WSL | **[Стабільний EXE](https://github.com/triooleg/gt7/releases/latest/download/ApexRadioSetup.exe)** | [Інструкція зі скриншотами](docs/uk/Windows-Native.md) |
 | **Linux** · Ubuntu 24.04 та Docker | **[ZIP із майстром встановлення](https://github.com/triooleg/gt7/archive/refs/heads/main.zip)** | [Встановлення](docs/uk/Linux.md) · [Керування сервером](linux-control/README.md) |
 
@@ -59,7 +59,7 @@ Android фільтрує низький гул. На Windows для запита
 
 На Windows 10 перевірено встановлення в окрему папку. Windows 11 ще потребує перевірки. Для Ubuntu всередині Windows доступний [альтернативний запуск через WSL 2 або віртуальну машину](docs/uk/Windows.md).
 
-[Перевірка EXE](docs/Windows-QA.md) · [Перевірка Ubuntu](docs/uk/Local-QA.md) · [Випуск Windows і SHA-256](https://github.com/triooleg/gt7/releases/latest) · [Випуск Android і SHA-256](https://github.com/triooleg/gt7/releases/tag/v3.12.1)
+[Перевірка EXE](docs/Windows-QA.md) · [Перевірка Ubuntu](docs/uk/Local-QA.md) · [Випуск Windows і SHA-256](https://github.com/triooleg/gt7/releases/latest) · [Випуск Android і SHA-256](https://github.com/triooleg/gt7/releases/tag/v3.12.2)
 
 ## Що показує панель
 

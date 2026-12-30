@@ -178,7 +178,7 @@ def _packet_times(rows, lap_ms):
     if type(first) is not int or not 0 <= rows[0]["t"] <= .1:
         return None
     span = (rows[-1]["seq"] - first) % (1 << 32)
-    if abs((span + 1) / 60 - lap_ms / 1000) > .1:
+    if min(abs((span + 1) / hz - lap_ms / 1000) for hz in (60, 59.94)) > .1:
         return None
     period = lap_ms / 1000 / (span + 1)
     previous = previous_t = None

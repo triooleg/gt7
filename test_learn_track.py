@@ -95,6 +95,9 @@ class LearnedGuideTests(unittest.TestCase):
             rows[i]["t"] = 2.26 + (i - 100) * .0004
         before = [dict(row) for row in rows]
         self.assertEqual(len(make_guide(rows, 16000, "trial")["zones"]), 2)
+        # 961 frames at 59.94 Hz are still within 100 ms of this GT7 time.
+        self.assertIsNotNone(make_guide(rows, 16125, "trial"))
+        self.assertIsNone(make_guide(rows, 16200, "trial"))
         self.assertEqual(rows, before)
         for i, patch in [(101, {"t": 2.27}), (102, {"state": "pause"}),
                          (100, {"seq": rows[99]["seq"]}), (103, {"speed": 0})]:
