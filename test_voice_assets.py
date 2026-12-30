@@ -13,6 +13,14 @@ import voice_assets as assets
 
 
 class IntentTests(unittest.TestCase):
+    def test_short_radio_requests(self):
+        sender, relay = asyncio.Queue(), asyncio.Queue()
+        relay.is_relay = True
+        users = [sender, relay]
+        for t, k in enumerate('potential|ideal|nextBrake|nextGear|nextGas|nextTurn|wear|tyreLife|paceWhy|strategy|summary|earlier|later|quietLap'.split('|')):
+            assets.queue_intent(users, sender, k, 'race', t)
+            self.assertEqual(assets.take_intent(relay, users, 'race', t + .1), k)
+
     def test_transport(self):
         remote, relay = asyncio.Queue(), asyncio.Queue()
         relay.is_relay = True

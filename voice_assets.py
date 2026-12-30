@@ -17,6 +17,7 @@ LIBRARY = 'https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js'
 _INTENT = re.compile(
     r'why|to|add|loss|heat|target|pit|range|finish|position|best|last|delta|fuel|clarify|'
     r'pace|compare|forecast|enough|trend|fuelrate|whyLoss|helpHere|repeat|result|endTask|'
+    r'potential|ideal|nextBrake|nextGear|nextGas|nextTurn|wear|tyreLife|paceWhy|strategy|summary|earlier|later|quietLap|'
     r'pedals|restore|quieter|louder|important|all|speed|stable|(?:train|entry|time|gap|reason)(?:[1-9][0-9]?)?'
 )
 

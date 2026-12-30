@@ -61,6 +61,24 @@ globalThis.PilotCommands=(()=>{
   const turn=/^(?:поворот|turn|corner|зона|zone)(?: номер| number)? (.+)$/.exec(task?.[1]||'')||
    /^(.+) (?:поворот|turn|corner)$/.exec(task?.[1]||'');
   if(task)return turn&&number(turn[1])?'train'+number(turn[1]):null;
+  if(/(?:теоретич|идеальн|ідеальн|theoretical|ideal|optimal).*(?:круг|коло|lap)/.test(q))return 'ideal';
+  if(/(?:сколько|скільки|how much).*(?:улучш|покращ|поліпш|сброс|скину|отыгра|відігра|improve|faster|save time|time can i gain)|(?:резерв|потенц).*(?:круг|кола)|lap potential|potential gain/.test(q))return 'potential';
+  if(/(?:где|де |where).*(?:улучши|покращ|поліпш|отыгра|відігра|improve|gain time|find time)/.test(q))return 'loss';
+  if(/(?:выигра|вигра|відігра|отыгра|\bgain(?:ed)?\b|\bsav(?:e|ed)\b).*(?:этом круг|цьому кол|this lap)/.test(q))return 'delta';
+  if(/(?:почему|чому|why).*(?:темп|медленнее|повільніш|pace|slower|slowing down)/.test(q))return 'paceWhy';
+  if(/сводк|зведенн|підсумок гонки|race report|(?:race |full )?summary|race update/.test(q))return 'summary';
+  if(/(?:стратег|план|strategy|plan).*(?:рекоменд|посовет|порад|recommend|suggest|best)|(?:рекоменд|посовет|порад|recommend|suggest|best).*(?:стратег|план|strategy|plan)/.test(q))return 'strategy';
+  if(/шин|резин|гум|\b(?:tyres?|tires?|rubber)\b/.test(q)){
+   if(/износ|изнош|знос|знош|wear|worn/.test(q))return 'wear';
+   if(/хватит|вистач|круг|кіл|кола|ресурс|остат|залиш|замен|замін|laps?|last|life|left|change/.test(q))return 'tyreLife';
+  }
+  if(/^(?:когда (?:мне )?(?:открывать газ|на газ|давать газ|вставать на газ|тормозить)|коли (?:мені )?(?:відкривати газ|на газ|додавати газ|гальмувати)|when (?:do i |should i |to )?(?:brake|get on (?:the )?(?:gas|throttle)|accelerate))$/.test(q)||
+     /(?:следующ|ближайш|наступн|найближч|next).*(?:поворот|turn|corner)/.test(q)){
+   if(/тормо|гальм|brak/.test(q))return 'nextBrake';
+   if(/передач|gear/.test(q))return 'nextGear';
+   if(/газ|gas|throttle|accelerat/.test(q))return 'nextGas';
+   return 'nextTurn';
+  }
   if(/поворот|зон[аеіу]|\b(?:turn|corner|zone)\b/.test(q)){
    const found=q.replace(/(?:двадцать|двадцять|twenty) (\S+)/g,(both)=>number(both)||both).split(' ').map(number).filter(Boolean);
    if(found.length>1)return null;
@@ -119,7 +137,7 @@ globalThis.PilotCommands=(()=>{
    if(k==='whyLoss'&&!remember)return null;
    if(k==='helpHere'&&!remember)return null;
    const match=/^(entry|time|gap|reason|train|whyLoss|helpHere)(\d{1,2})?$/.exec(k);
-   let zone=k==='loss'?m.lossZone:null;
+   let zone=k==='loss'||k==='paceWhy'?m.lossZone:null;
    if(match){
     zone=Number(match[2])||(remember?last.zone:null);
     if(!zone)return null;
@@ -136,6 +154,77 @@ globalThis.PilotCommands=(()=>{
   }
   function answer(k,m,c){
    const f=m.f;
+   const missing=['missing'];
+   if(k==='summary'||k==='strategy'){
+    const p=m.strategy,plan=p?.sid===f.sid&&p.lap===f.lap&&p.validity==='valid'?p:null;
+    if(k==='strategy'){
+     // Only the fastest ranked option (or the sole feasible one), never a manually pinned alternative.
+     const list=plan?.plans;
+     if(!Array.isArray(list)||!list.length||plan.complete===false||(!plan.ranked&&list.length!==1))return missing;
+     const stops=list.find(row=>row.scenario===plan.chosen?.scenario)?.stops;
+     return Array.isArray(stops)?stops.length?['stops',stops.length]:['nonstop']:missing;
+    }
+    const range=p?plan?.range:m.fuelMetrics?.range?.value;
+    const distance=Number.isFinite(range)&&range>=0?rounded(range):null;
+    const position=Number.isInteger(f.gridPosition)&&f.gridPosition>0?f.gridPosition:null;
+    const pace=c.stats?.pace;
+    if(position&&pace>0&&distance!=null&&distance<=1000)return ['summary',position,pace,distance];
+    return position?['position',position]:pace>0?['pace',pace]:distance!=null?['range',distance]:missing;
+   }
+   if(k==='wear'||k==='tyreLife'){
+    const w=f.tyreWearPct,s=m.stint,a=s?.condition;
+    if(f.pitActive||m.pitStop?.active||m.reversed||f.pitExit||m.invalidReason||f.gear==='R')return missing;
+    if(k==='wear'&&Array.isArray(w)&&w.length===4&&w.every(v=>Number.isFinite(v)&&v>=0&&v<=100))
+     return ['wear',Math.round(Math.max(...w))];
+    if(!s||s.confirm||m.grip?.confirm||s.sid!==f.sid||!a||a.sid!==f.sid||a.lap!==f.lap||
+       a.setId!==s.setId||a.surface!==c.surface||c.surface!=='dry'||a.confidence!=='high'||
+       !(a.laps>=3&&a.zones>=3))return missing;
+    if(k==='tyreLife')return Number.isFinite(a.remaining)&&a.remaining>=0?['tyreLife',Math.floor(a.remaining)]:missing;
+    // Grip is a separate estimate. Never turn it or temperature into wear.
+    const grip=[a.front,a.rear].filter(v=>Number.isFinite(v)&&v>=0&&v<=100);
+    return grip.length?['grip',Math.round(Math.min(...grip))]:missing;
+   }
+   if(k==='paceWhy'){
+    if(!c.stats)return ['needPace'];
+    if(c.stats.trend!=='runslower')return [c.stats.trend||'noTrend'];
+    const n=m.lossZone,row=valid(m,c)&&report.rows.get(n);
+    if(row&&row.ms>row.ref_ms&&row.confirmations>=3)return answer('reason'+n,m,c);
+    return n>0?['loss',n]:['runslower'];
+   }
+   if(['ideal','potential','nextBrake','nextGas','nextTurn','nextGear'].includes(k)){
+    const t=c.trainer,g=c.guide;
+    if(!g||!t?.locked||t.g!==g||t.lid!==f.lid||t.sid!==f.sid||g.car!==f.car||t.wide||t.exiting||
+       t.reversed||m.reversed||f.gear==='R'||f.pitActive||f.pitExit||m.pitStop?.active||f.offTrack)return missing;
+    if(k==='ideal'||k==='potential'){
+     const i=t.driver?.ideal;
+     if(c.mode!=='speed'||!(i?.total_ms>0&&i.gain_ms>=0&&i.laps>0))return missing;
+     return [k,rounded((k==='ideal'?i.total_ms:i.gain_ms)/1000)];
+    }
+    const p=g.path,now=t.before?.time??p?.[t.index]?.[3];
+    const z=g.zones?.find(zone=>zone.marks?.[0]?.t>now);
+    if(!z||!Number.isFinite(now))return missing;
+    const row=valid(m,c)&&report.rows.get(z.n);
+    if(k==='nextGear'){
+     const gear=row?.ref?.entry_gear;
+     return Number.isInteger(gear)&&gear>=1&&gear<=10?[k,gear]:missing;
+    }
+    if(k==='nextTurn')return z.v>0?['entry',Math.round(z.v)]:missing;
+    // Distances relative to the reference entry, never the moving car.
+    if(!Array.isArray(p)||!Number.isFinite(z.entry))return missing;
+    let lo=0,hi=p.length-1;
+    while(hi-lo>1){
+     const mid=(hi+lo)>>1;
+     if(p[mid][3]<z.entry)lo=mid;else hi=mid;
+    }
+    const a=p[lo],b=p[hi];
+    if(!a||!b||!(a[3]<=z.entry&&z.entry<=b[3]&&b[3]>a[3]&&b[4]>a[4]))return missing;
+    const entry=a[4]+(b[4]-a[4])*(z.entry-a[3])/(b[3]-a[3]);
+    const brake=k==='nextBrake';
+    const mark=z.marks.find(v=>brake?['brake','soft'].includes(v.key):v.key==='gas');
+    if(!Number.isFinite(mark?.s))return missing;
+    const metres=Math.round(brake?entry-mark.s:mark.s-entry);
+    return metres>0&&metres<1000?[k,metres]:missing;
+   }
    if(k==='missing')return ['missing'];
    if(k==='endTask')return ['taskOff'];
    if(k==='result')return !task||!valid(m,c)?['missing']:task.done||['taskLeft',3-task.times.length];

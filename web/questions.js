@@ -89,7 +89,49 @@ const PilotQuestions=(()=>{
    return k;
   };
  }
- return {parse,answer,dialogue};
+ // Commands which change timing or strategy must match the entire utterance.
+ function controlCode(text){
+  const q=text.toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-яіїєґ0-9]+/gu,' ').trim()
+   .replace(/^(?:пожалуйста|будь ласка|please) /,'');
+  if(/^(?:говори раньше|подсказывай раньше|говори раніше|підказуй раніше|speak earlier|call earlier|earlier calls)$/.test(q))return 'earlier';
+  if(/^(?:говори позже|подсказывай позже|говори пізніше|підказуй пізніше|speak later|call later|later calls)$/.test(q))return 'later';
+  if(/^(?:молчи (?:один |1 )?круг|мовчи (?:одне |1 )?коло|(?:mute|quiet|silence|stay quiet|be quiet) (?:for )?(?:one|a|1) lap)$/.test(q))return 'quietLap';
+  const m=/^(?:(?:переключи(?:сь)? на|выбери|увімкни|обери|вибери|перемкни(?:сь|ся)? на) (?:стратегию|стратегію|план)|(?:select|choose|switch to) (?:strategy|plan)) (а|б|бе|бэ|бі|би|с|сі|си|це|цэ|ей|эй|a|b|c)$/.exec(q);
+  if(!m)return null;
+  return /^(а|ей|эй|a)$/.test(m[1])?'planA':/^(б|бе|бэ|бі|би|b)$/.test(m[1])?'planB':'planC';
+ }
+ function lapTime(n){
+  const tenths=Math.round(10*n);
+  return Math.floor(tenths/600)+':'+String(Math.floor(tenths/10)%60).padStart(2,'0')+'.'+tenths%10;
+ }
+ function sessionControls(){
+  let adjustment=0,lastTrim=-Infinity,quiet=null;
+  return {
+   reset(){adjustment=0;lastTrim=-Infinity;quiet=null},
+   offset:()=>adjustment/1000,
+   silent:()=>!!quiet,
+   resume(){quiet=null},
+   mute(m){
+    if(!(m.f.lap>0))return false;
+    quiet={lap:m.f.lap,progress:Number.isFinite(m.fraction)?Math.min(1,Math.max(0,m.fraction)):0};
+    return true;
+   },
+   frame(m){
+    if(!quiet)return;
+    const d=m.f.lap-quiet.lap;
+    // The first position after crossing the line can still belong to the previous lap.
+    if(d<0||d>1||d===1&&(!Number.isFinite(m.fraction)||m.fraction>=quiet.progress&&
+       !(m.f.t<3&&m.fraction>.9)))quiet=null;
+   },
+   trim(code,now,inputs){
+    const next=adjustment+(code==='earlier'?25:-25);
+    if(now-lastTrim<3000||Math.abs(next)>100||inputs.some(x=>!x||x.disabled||!Number.isFinite(+x.value)||
+       +x.value+next< -200||+x.value+next>350))return false;
+    adjustment=next;lastTrim=now;return true;
+   }
+  };
+ }
+ return {parse,answer,dialogue,controlCode,lapTime,sessionControls};
 })();
 if(typeof module!=='undefined')module.exports=PilotQuestions;
 // One press, one result. The optional browser service requires separate consent.
@@ -140,6 +182,9 @@ function createPilotQuestions(){
  };
  let snapshot=null,at=0,revision=0,pending=null,parse=PilotQuestions.dialogue();
  const assistant=PilotCommands.create();
+ const session=PilotQuestions.sessionControls();
+ const temporary=new Set(['earlier','later','quietLap']);
+ const controls=k=>PilotCommands.controls.has(k)||temporary.has(k)||/^plan[ABC]$/.test(k);
  const remoteActive=()=>!!window.discordRemote?.active();
  const voiceActive=()=>enabled||remoteActive();
  const phrase=values=>document.documentElement.lang==='en'&&values[2]?values[2]:HomecatLocale.choose(...values);
@@ -191,7 +236,7 @@ function createPilotQuestions(){
  const active=()=>!!window.relaySink||$('queries').checked&&(!(document.hidden||window.mobileInBackground)||nativeListening());
  function clearSession(){
   rec.stop();wakeWord.reset();parse=PilotQuestions.dialogue();snapshot=pending=null;revision++;
-  assistant.reset();pedals=false;previousImportant=null;lastCommand='';at=-Infinity;
+  assistant.reset();session.reset();pedals=false;previousImportant=null;lastCommand='';at=-Infinity;
   $('answer').textContent='';
  }
  function reset(){wakeWord.stop();clearSession()}
@@ -201,7 +246,17 @@ function createPilotQuestions(){
  }
  function control(k){
   const remote=remoteActive();
-  if(remote&&PilotCommands.temporary.has(k))return window.sendRadioIntent?.(k)?'sent':'unavailable';
+  if(remote&&(PilotCommands.temporary.has(k)||temporary.has(k)))return window.sendRadioIntent?.(k)?'sent':'unavailable';
+  if(temporary.has(k)||/^plan[ABC]$/.test(k)){
+   if(!snapshot||performance.now()-at>180)return 'unavailable';
+   if(k==='quietLap')return session.mute(snapshot)?'done':'unavailable';
+   if(k.startsWith('plan')){
+    const p=snapshot.strategy,f=snapshot.f;
+    return p?.sid===f.sid&&p.lap===f.lap&&p.validity==='valid'&&strategyLive.snapshot()===p&&
+     strategyView.selectPlan('ABC'.indexOf(k[4]),p)?'done':'unavailable';
+   }
+   return trainer&&session.trim(k,performance.now(),[$('trimBrake'),$('trimGas')])?'done':'unavailable';
+  }
   const change=(id,on,event='change')=>{
    const el=$(id);
    if(!el||el.disabled)return 'unavailable';
@@ -211,11 +266,13 @@ function createPilotQuestions(){
   };
   if(k==='pedals'||k==='restore'){
    if(k==='pedals'&&!trainer)return 'unavailable';
+   session.resume();
    pedals=k==='pedals';
    if(!pedals&&previousImportant!==null){change('important',previousImportant,'input');previousImportant=null}
    return 'done';
   }
   if(k==='important'||k==='all'){
+   session.resume();
    pedals=false;
    if(previousImportant===null)previousImportant=$('important').checked;
    return change('important',k==='important','input');
@@ -240,18 +297,18 @@ function createPilotQuestions(){
  }
  function receive(text,confidence){
   if(!active()||typeof text!=='string'||text.length>160)return;
-  const now=performance.now(),k=PilotCommands.classify(text)||parse(text,snapshot?.f.sid,now);
+  const now=performance.now(),k=PilotQuestions.controlCode(text)||PilotCommands.classify(text)||parse(text,snapshot?.f.sid,now);
   dispatch(k,confidence);
  }
  function dispatch(k,confidence){
   if(!active())return;
   const now=performance.now();
   if(k&&k===lastCommand&&now-lastCommandAt<1200)return;
-  const editing=PilotCommands.controls.has(k)||/^(?:train|helpHere|endTask)/.test(k);
+  const editing=controls(k)||/^(?:train|helpHere|endTask)/.test(k);
   if(Number.isFinite(confidence)&&confidence<(editing ? .80 : .60))
    return feedback('uncertain');
   lastCommand=k;lastCommandAt=now;pending=null;revision++;
-  if(PilotCommands.controls.has(k))return feedback(control(k));
+  if(controls(k))return feedback(control(k));
   if(!snapshot||now-at>180)return show('offline');
   if(remoteActive()&&k)return feedback(window.sendRadioIntent?.(k)?'sent':'unavailable');
   ask(assistant.resolve(k,snapshot,now,context(k)));
@@ -259,12 +316,12 @@ function createPilotQuestions(){
  function context(k){
   return {surface:weather.surface,reference:guide?.reference,mode:progressSwitch.checked?'speed':'stable',
    input:cornerView.input(),ready:!!trainer?.locked&&cornerView.enabled(),
-   stats:k==='pace'||k==='trend'?window.PaceRadio?.stats():null,
+   guide,trainer,stats:['pace','trend','summary','paceWhy'].includes(k)?window.PaceRadio?.stats():null,
    distance:k==='enough'&&typeof FinishDistance!=='undefined'?FinishDistance.read(snapshot):null};
  }
  function remote(k,m,age){
   if(!window.relaySink||m!==snapshot||age>180||typeof k!=='string'||k.length>16)return;
-  if(!PilotCommands.controls.has(k)||PilotCommands.temporary.has(k))dispatch(k);
+  if(!controls(k)||PilotCommands.temporary.has(k)||temporary.has(k))dispatch(k);
  }
  function review(r,lap){
   if(!active()||!snapshot||snapshot.f.sid!==lap.sid||snapshot.f.lid!==lap.lid)return;
@@ -277,6 +334,11 @@ function createPilotQuestions(){
    'Після звернення скажи «Увімкни тренера», «Тихіше», «Режим стабільності», «Тільки педалі», «Поверни підказки», «Почни запис», «Зупини запис».\nУ заїзді спитай «Де втрачаю час?», потім «Чому?» або «Допоможи там». Можна сказати «Тренуй поворот чотири». Порівняю три нові проїзди з попереднім. Потрібен розбір поворотів.',
    'After the wake word say “Enable coach”, “Quieter”, “Consistency mode”, “Pedals only”, “Restore calls”, “Start recording” or “Stop recording”.\nWhile driving ask “Where am I losing time?”, then “Why?” or “Help me there”. Or say “Practice turn four”. I compare the next three passes with the previous one. Turn analysis must be on.'
   ]);
+  examples.textContent+='\n'+phrase([
+   '«Дай полную сводку», «Как пройти следующий поворот?», «Переключи на стратегию Б» (если план доступен). «Молчи один круг» оставляет педали. «Говори раньше» или «Говори позже» сдвигает команды педалей на 25 мс за шаг, максимум на 100 мс в этом заезде.',
+   '«Дай повне зведення», «Як пройти наступний поворот?», «Перемкни на стратегію Б» (якщо план доступний). «Мовчи одне коло» залишає підказки педалей. «Говори раніше» або «Говори пізніше» зсуває команди педалей на 25 мс за крок, щонайбільше на 100 мс у цьому заїзді.',
+   '“Full summary”, “How do I take the next turn?”, “Switch to strategy B” (if available). “Quiet for one lap” keeps pedal calls. “Speak earlier” or “Speak later” shifts pedal calls by 25 ms per step, up to 100 ms for this session.'
+  ]);
   $('question').setAttribute('aria-label',HomecatLocale.choose('Вопрос','Запитання'));
   if(!$('keyword').checked)$('micStatus').textContent=phrase(labelsMic.off);
   root.querySelectorAll('[data-ru]').forEach(el=>el.textContent=HomecatLocale.choose(el.dataset.ru,el.dataset.uk));
@@ -287,8 +349,8 @@ function createPilotQuestions(){
   if(!active()||!snapshot||performance.now()-at>180)return show('offline');
   const id=++revision,{f}=snapshot,plan=snapshot.strategy?.revision;
   const calculate=()=>assistant.answer(k,snapshot,context(k))||PilotQuestions.answer(k,snapshot);
-  const [key,n]=calculate();
-  const reach=k==='fuel'&&key!=='missing'?PilotQuestions.answer('range',snapshot)[1]:undefined;
+  const [key,n,add,range]=calculate();
+  const reach=k==='fuel'&&key!=='missing'?PilotQuestions.answer('range',snapshot)[1]:range;
   const distance=['finish','estimate','timeleft'].includes(key);
   const prefix=distance?phrase(labels.finish)+': '+(key==='estimate'?'≈':''):'';
   const unit=()=>{
@@ -297,20 +359,25 @@ function createPilotQuestions(){
    const last=n%100>=11&&n%100<=14?0:n%10;
    return last===1?phrase(['круг','коло']):last>=2&&last<=4?phrase(['круга','кола']):phrase(['кругов','кіл']);
   };
-  const text=distance?prefix+n+' '+unit():
-    phrase(PilotAnswers[key]).replace('{n}',document.documentElement.lang==='en'?String(n):String(n).replace('.',','));
-  $('answer').textContent=text+(reach==null?'':' '+phrase(PilotAnswers.range).replace('{n}',String(reach)));
-  if(!enabled)return;
+  const value=['last','best','forecast','pace','ideal'].includes(key)?PilotQuestions.lapTime(n):String(n);
+  const local=v=>document.documentElement.lang==='en'?String(v):String(v).replace('.',',');
+  let text=distance?prefix+n+' '+unit():phrase(PilotAnswers[key]).replace('{n}',local(value));
+  if(key==='summary')text=text.replace('{add}',local(PilotQuestions.lapTime(add))).replace('{reach}',local(range));
+  else if(reach!=null)text+=' '+phrase(PilotAnswers.range).replace('{n}',local(reach));
+  $('answer').textContent=text;
+  if(!enabled||session.silent())return;
   const matches=()=>{
-   const [answer,number]=calculate();
-   return key===answer&&n===number&&(k!=='fuel'||key==='missing'||reach===PilotQuestions.answer('range',snapshot)[1]);
+   const [answer,number,extra,r]=calculate();
+   return key===answer&&n===number&&extra===add&&range===r&&
+     (k!=='fuel'||key==='missing'||reach===PilotQuestions.answer('range',snapshot)[1]);
   };
   const valid=()=>id===revision&&active()&&snapshot?.f.sid===f.sid&&snapshot.f.lid===f.lid&&
     snapshot.strategy?.revision===plan&&performance.now()-at<=180&&
     matches();
   const deadline=pending?.until??performance.now()+12000;
   pending={k,valid,until:deadline,id,f,plan,retry:performance.now()+1000};
-  const url=api+'audio/answer'+voiceQuery()+'&'+new URLSearchParams({sid:f.sid,code:key,n:n??0,...(reach==null?{}:{reach})});
+  const url=api+'audio/answer'+voiceQuery()+'&'+new URLSearchParams({sid:f.sid,code:key,n:n??0,
+    ...(add==null?{}:{add}),...(reach==null?{}:{reach})});
   if(distance&&n>(key==='timeleft'?1440:200)){pending=null;return}
   enqueueAdvice(distance?key+n:'ask'+id,'question',text,f,valid,deadline-performance.now(),null,
     {load:distance?undefined:()=>audioBuffer(url,6000),started:()=>{if(pending?.id===id)pending=null}});
@@ -323,7 +390,7 @@ function createPilotQuestions(){
   }
   if(snapshot&&(snapshot.f.sid!==m.f.sid||snapshot.f.car!==m.f.car))clearSession();
   if(age>180){at=-Infinity;return}
-  snapshot=m;at=performance.now()-age;
+  snapshot=m;at=performance.now()-age;session.frame(m);
   const p=pending;
   if(p){
    if(performance.now()>=p.until||p.f.lid!==m.f.lid||p.plan!==m.strategy?.revision){pending=null;revision++}
@@ -349,5 +416,6 @@ function createPilotQuestions(){
  document.addEventListener('visibilitychange',()=>{if(document.hidden||window.mobileInBackground)background()});
  new MutationObserver(()=>{reset();present()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  present();
- return {frame,reset,remote,review,background,pedalsOnly:()=>pedals&&!!trainer,stop:()=>{wakeWord.mute();if(rec.active()){rec.stop();show('busy')}}};
+ return {frame,reset,remote,review,background,quietLap:session.silent,timingOffset:session.offset,
+  pedalsOnly:()=>pedals&&!!trainer,stop:()=>{wakeWord.mute();if(rec.active()){rec.stop();show('busy')}}};
 }

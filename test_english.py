@@ -19,7 +19,8 @@ class EnglishRadio(unittest.TestCase):
         samples = [TEST, *_LINES, *common_lines().values(), *WEATHER.values(), *LINES.values(), *turns.values()]
         for key in phrases:
             for value in (1, 2, 12.1, 12.2, 12.3):
-                samples.append(phrase(key, value if key not in ("pit","position","loss","heat") else 2, False, 1))
+                samples.append(phrase(key, value if key not in ("pit","position","loss","heat","summary") else 2,
+                                      False, 1, en=True, reach=3))
         for litres in (True, False):
             for value in (None, 0, .01, .1, 1, 2, 11, 12.5, 21, 32):
                 samples.append(service_text(dict(added=value, capacity=50, tyres="likely"), litres))

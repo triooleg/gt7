@@ -55,3 +55,24 @@ class Questions(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("литр",phrase("fuelP",45,False))
         with self.assertRaises(KeyError):
             phrase("anything",1,False)
+
+    def test_short_radio(self):
+        from answers import phrase, phrases
+        self.assertEqual(phrase("best", 107.4, False), "Лучший круг — минута 47 и 4 десятых.")
+        self.assertEqual(phrase("areaFaster", .1, False), "Здесь выиграл одну десятую.")
+        self.assertEqual(phrase("areaSlower", .1, True), "Тут втратив одну десяту.")
+        self.assertEqual(phrase("nextBrake", 21, True), "За еталоном гальмування за 21 метр до входу.")
+        self.assertEqual(phrase("nextGas", 3, False), "По эталону разгон через 3 метра после входа.")
+        self.assertEqual(phrase("summary", 4, False, 107.4, reach=5),
+                         "Позиция 4. Темп минута 47 и 4 десятых. Запас 5 кругов.")
+        self.assertEqual(phrase("summary", 4, False, 107.4, reach=1, en=True),
+                         "Position 4. Pace 1 minute 47 point 4 seconds. Fuel for 1 lap.")
+        for pos, pace, reach in [(4, None, 2), (4, 107, None), (4, 107, "NaN"), (0, 107, 1), (2, -1, 1)]:
+            with self.assertRaises((ValueError, TypeError)):
+                phrase("summary", pos, False, pace, reach=reach)
+        for key in phrases:
+            for language in range(3):
+                with self.subTest(key=key, language=language):
+                    line = phrase(key, 3, language==1, 2, en=language==2, reach=4)
+                    self.assertNotRegex(line, r"[{}%°]|\b[лмс]\.")
+                    self.assertNotRegex(line, r"[а-яА-Я]" if language==2 else r"[a-zA-Z]")

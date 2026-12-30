@@ -61,6 +61,16 @@ view.update({...report,plans:[{...plan,costs:{model:'observed',base:500,drift:4,
   interval:[535,542],close:true,threshold:2,gain:12,saving:8}}]});
 assert.match(output.innerHTML,/Поправка темпа.*4 с.*535–542 с.*Близкие планы/);
 assert.match(output.innerHTML,/Порог.*2 с.*12 с/);
+const spoken={...report,validity:'valid',revision:3,lap:2,sid:'live',plans:[plan,{...plan,seconds:540}]};
+view.update(spoken);
+assert(!view.selectPlan(2,spoken));
+assert(!view.selectPlan(1,{...spoken,revision:2}));
+assert(!view.selectPlan(1,{...spoken,sid:'old'}));
+assert(view.selectPlan(1,spoken));
+const selectedCount=changes;
+assert(view.selectPlan(1,spoken));
+assert.equal(changes,selectedCount);
+assert.equal(view.selected(),spoken.plans[1]);
 view.deactivate();assert.equal(view.config(),null);assert.equal(view.selected(),null);
 assert.equal(output.innerHTML,'');assert(changes>=5);
 console.log('Strategy input, templates, timing, validation, estimates, plan choice and reset PASS');

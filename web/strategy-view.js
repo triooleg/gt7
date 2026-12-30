@@ -247,6 +247,15 @@ window.StrategyView=(()=>{
       extra.innerHTML=q('Output').innerHTML=html;
     }
     const api={config:()=>config,selected:()=>selected,update,deactivate,serviced,pending};
+    api.selectPlan=(index,live)=>{
+      // A repeated voice command must not toggle the selected plan back to auto.
+      const plan=result?.plans?.[index];
+      if(!config||!plan||!Number.isInteger(index)||index<0||index>2||
+         live?.validity!=='valid'||result.sid!==live.sid||result.lap!==live.lap||
+         result.revision!==live.revision||plan!==live.plans?.[index])return false;
+      if(selected!==plan){selected=plan;api.onchange?.()}
+      return true;
+    };
     q('Enabled').onchange=reset;
     api.economyPanels=[q('Economy'),popup.querySelector('[data-economy]')];
     q('Output').onclick=extra.onclick=e=>{

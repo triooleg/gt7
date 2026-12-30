@@ -499,7 +499,8 @@ async function speak(e,test=false){
   logVoice(e,'skip','muted');return;
  }
  if(!test&&!roleAllowed(e))return;
- if(!test&&pilotQuestions.pedalsOnly?.()&&e.priority<3&&e.logKind!=='question'){
+ if(!test&&((e.priority!==4&&pilotQuestions.quietLap?.())||
+    (pilotQuestions.pedalsOnly?.()&&e.priority<3&&e.logKind!=='question'))){
   if(e.kind==='lap_result')lapReport=null;
   logVoice(e,'skip','important');return;
  }
@@ -562,7 +563,7 @@ async function speak(e,test=false){
    }
   }
   if(token!==epoch)return;
-  if(!test&&((e.valid&&!e.valid())||(e.logKind==='strategy'&&performance.now()-last>180)||outdated(e)||performance.now()-start>e.ttl*1000||(state!=='running'&&!finishAllowed(e))||
+  if(!test&&((e.priority!==4&&pilotQuestions.quietLap?.())||(e.valid&&!e.valid())||(e.logKind==='strategy'&&performance.now()-last>180)||outdated(e)||performance.now()-start>e.ttl*1000||(state!=='running'&&!finishAllowed(e))||
      (e.cue&&(backlog>180||performance.now()-last>180||ctx.currentTime-(e.when??ctx.currentTime)>.08)))){
    cancel(!report,'late');return
   }
@@ -1600,6 +1601,8 @@ function updateCoach(m,f,age){
  const correction=key=>autoReaction.checked?d.correction(key):0;
  const lead={autoGas:autoReaction.checked,brake:.48+$('trimBrake').value/1000+correction('brake'),gas:.55+$('trimGas').value/1000+correction('gas'),full:.55+$('trimGas').value/1000+correction('full')};
  for(const key of ['soft','release'])lead[key]=.48+$('trimBrake').value/1000+correction(key);
+ const offset=pilotQuestions.timingOffset?.()||0;
+ if(offset)for(const key of ['brake','soft','release','gas','full'])lead[key]+=offset;
  if(window.homecatRelay||window.apexAndroid){
    lead.transport=relayDelay();
    for(const key of ['brake','soft','release','gas','full'])lead[key]+=lead.transport;

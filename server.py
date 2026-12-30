@@ -1675,9 +1675,10 @@ def make_app(race=None):
             if source != "live" or not sid or sid != race.engine.sid:
                 raise web.HTTPForbidden()
             try:
-                text = answer_phrase(r.query["code"], r.query.get("n"), name in UK_NAMES, r.query.get("add"))
+                text = answer_phrase(r.query["code"], r.query.get("n"), name in UK_NAMES, r.query.get("add"),
+                                     en=name in EN_SPEAKERS, reach=r.query.get("reach"))
                 if r.query["code"] in ("fuelL", "fuelP") and "reach" in r.query:
-                    text += " " + answer_phrase("range", r.query["reach"], name in UK_NAMES)
+                    text += " " + answer_phrase("range", r.query["reach"], name in UK_NAMES, en=name in EN_SPEAKERS)
             except (ValueError, KeyError, TypeError):
                 raise web.HTTPBadRequest()
             if answer_lock.locked():

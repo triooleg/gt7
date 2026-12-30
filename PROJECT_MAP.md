@@ -1,5 +1,11 @@
 # Карта проекта Homecat 80
 
+## 3.10.0 · Запросы во время гонки
+
+- `web/voice-commands.js` разбирает вопросы и выбирает данные из эталона, отчёта поворотов, стратегии и текущего комплекта шин. `web/questions.js` хранит временную коррекцию и режим тишины. `web/app.js` применяет их до запуска звука. `web/strategy-view.js` выбирает план по актуальной версии расчёта.
+- `voice_assets.py` проверяет коды запросов для Discord. `web/answers.js`, `answers.py` и `server.py` формируют ответы на трёх языках.
+- Проверки — `node test-pilot310.cjs`, `node test-controls310.cjs`, `node test-strategy-view.cjs`, `python -m unittest test_questions test_voice_assets test_english`.
+
 ## 3.9.0 · Голосовое управление
 
 - `SpeechCommands.java`, `SpeechModel.java`, `SpeechInput.java` и `CallPattern.java` в Android отвечают за локальную модель, микрофон, паузы, ограничение нагрузки и короткие акустические образцы. Для собственного сервера на телефоне связь с WebView идёт через WebMessagePort только на адресе локального пульта.
