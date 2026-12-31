@@ -6,6 +6,68 @@ const path=Array.from({length:90},(_,i)=>[Math.sin(i/14),Math.cos(i/14)]);
 const example={sid:'s',car:3659,trackId:'SUGO',path,laps:[1,2].map(lap=>({
  id:'lap'+lap,lap,ms:107376+lap,ref_ms:107376,rows:[{n:1,ms:4000,ref_ms:3900,loss_ms:100,
  path:path.slice(5,20),actual:{entry_kmh:108},ref:{entry_kmh:103},side:'right'}]}))};
+async function tyreChecks(p,ui,btn){
+ const allUnknown=['','','',''];
+ const frame=async(tyreWearPct,age=0)=>p.evaluate(({tyreWearPct,age})=>{
+  clearInterval(pump);
+  const f={...sampleFrame,sid:'tyre-test',tyres:[64,70,95,105],tyreWearPct};
+  window.pump=setInterval(()=>tick(f,age),60);
+  tick(f,age);
+ },{tyreWearPct,age});
+ const check=async(values,heat=['cold','ok','ok','hot'])=>{
+  await ui.locator('#tyre3 .wearFill').waitFor({state:'attached'});
+  await p.waitForFunction(({values,heat})=>{
+   const root=raceView.host.shadowRoot.querySelector('#apex6').shadowRoot;
+   return values.every((w,i)=>{
+    const n=root.getElementById('tyre'+i);
+    return n?.dataset.wear===String(w)&&n.dataset.heat===heat[i];
+   });
+  },{values,heat});
+  const gauges=await ui.evaluate(host=>{
+   const root=host.shadowRoot;
+   return Array.from({length:4},(_,i)=>{
+    const n=root.getElementById('tyre'+i);
+    const rect=n.getBoundingClientRect();
+    const fill=n.querySelector('.wearFill'),rubber=fill.parentElement;
+    return {height:fill.style.height,level:fill.getBoundingClientRect().height/rubber.clientHeight,
+     heat:getComputedStyle(rubber).borderTopColor,wear:getComputedStyle(fill).backgroundColor,
+     label:root.getElementById('wear'+i).textContent,
+     visible:rect.height>0&&rect.width>0&&rect.left>=0&&rect.right<=innerWidth};
+   });
+  });
+  for(const [i,g] of gauges.entries()){
+   assert(g.visible);
+   assert.equal(g.height,(values[i]||0)+'%');
+   assert(Math.abs(g.level-(values[i]||0)/100)<.01);
+   assert.match(g.label,values[i]===''?/—/:/%/);
+  }
+  assert.equal(new Set(gauges.map(g=>g.heat)).size,new Set(heat).size);
+  if(values.every(Number.isFinite))
+   assert.equal(new Set(gauges.map(g=>g.wear)).size,new Set(values.map(w=>w>=75?2:w>=50?1:0)).size);
+  assert(await ui.locator('#scroll').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+ };
+ for(const [tab,width,height] of [[1,320,640],[3,390,844],[1,844,390]]){
+  await p.setViewportSize({width,height});
+  await btn('page'+tab).click();
+  await frame([0,22.5,75,100]);
+  await check([0,22.5,75,100]);
+  await frame([null,55,-1,101]);
+  await check(['',55,'','']);
+  await frame([5,10]);
+  await check(allUnknown);
+  await frame([25,50,74,75]);
+  await check([25,50,74,75]);
+  await frame(undefined);
+  await check(allUnknown);
+  await frame([10,20,30,40]);
+  await check([10,20,30,40]);
+  await frame([10,20,30,40],300);
+  await check(allUnknown,Array(4).fill('unknown'));
+ }
+ await p.setViewportSize({width:390,height:844});
+ await frame(undefined);
+ await btn('page2').click();
+}
 async function check(engine,recording){
  const browser=await engine.launch();
  try{
@@ -25,7 +87,8 @@ async function check(engine,recording){
  await p.keyboard.press('Escape');
  if(!await ui.isVisible()||await p.locator('#layoutV6,#panelClassic,#panelMode31,#auto31,#apex6 [data-action=exit]').count())throw Error('Legacy UI accessible');
  await p.evaluate(f=>{
-  window.tick=f=>sockets.at(-1).onmessage({data:JSON.stringify({state:'running',source:'live',hz:60,age:0,stats:{},f})});
+  window.sampleFrame=f;
+  window.tick=(f,age=0)=>sockets.at(-1).onmessage({data:JSON.stringify({state:'running',source:'live',hz:60,age,stats:{},f})});
   window.pump=setInterval(()=>tick(f),60);
  },frames?JSON.parse(frames[0]):{car:3659,sid:'s',lid:'l',lap:3,total:5,t:31,speed:182,gear:5,rpm:5000,gas:90,brake:0,tyres:[70,80,89,79],fuel:20,capacity:50,pos:[0,0,0]});
  await btn('page2').click();
@@ -48,6 +111,7 @@ async function check(engine,recording){
    if(recording&&lang==='uk')await p.screenshot({path:'runtime/tab315'+tab+'.png'});
   }
  }
+ if(!recording)await tyreChecks(p,ui,btn);
  await btn('quick').click();
  await btn('dismiss').click();
  await btn('settings').first().click();

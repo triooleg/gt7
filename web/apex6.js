@@ -37,12 +37,23 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
  .map{background:linear-gradient(#ffffff06 1px,transparent 1px),linear-gradient(90deg,#ffffff06 1px,transparent 1px),#101720;background-size:24px 24px;padding:10px}.map>svg{display:block;width:100%;height:clamp(188px,30vh,350px)}
  .legend{font-size:11px;color:#c8d2de;text-align:center}.legend i{display:inline-block;width:12px;height:5px;border-radius:2px;margin:0 4px 2px 8px}
  .row{width:100%;min-height:52px;border-bottom:1px solid var(--b);font-size:14px}.row:last-child{border:0}.row span:first-child{flex:1}.row b{min-width:75px;text-align:right}.row i{font-style:normal;color:var(--m)}
- .pair,.wheels{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wheels{margin-top:8px}.wheels div{background:#10161e;border-radius:11px;padding:8px}.wheels b{float:right;font-size:17px}.wheels small{clear:both}.wheels span{color:var(--m);font-size:13px}.pair b{font-size:18px}.speed{font:bold italic clamp(48px,14vw,72px) Arial;letter-spacing:-3px}.gear{background:var(--g);color:#101614;font-size:26px;border-radius:10px;padding:3px 10px}.pedals{width:44%;font-size:12px}.meter{height:7px;margin:4px 0;background:#35414d;border-radius:3px;overflow:hidden}.meter i{display:block;height:100%;background:var(--g)}#brakeBar{background:#ff7064}.led{flex:1;mask:repeating-linear-gradient(90deg,#000 0 3%,transparent 3% 4%);transform:skew(-14deg);height:10px}
+ .pair,.wheels{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wheels{margin-top:8px}
+ .wheel{--heat:#8493a4;display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;align-items:center;column-gap:10px;background:#10161e;border-radius:11px;padding:8px 10px}
+ .wheel[data-heat=cold]{--heat:#59caff}.wheel[data-heat=ok]{--heat:#baff46}.wheel[data-heat=hot]{--heat:#ff655f;background:#291a20}
+ .wheel .reading{display:flex;align-items:center;justify-content:space-between;gap:2px;flex-wrap:wrap;font-size:12px;color:var(--m)}
+ .reading b{font-size:clamp(14px,4.3vw,18px);letter-spacing:-.5px;white-space:nowrap;color:var(--heat)}
+ .wheel small{font-size:12px;font-weight:600}
+ .rubber{grid-row:1/3;width:27px;height:46px;position:relative;overflow:hidden;border:2px solid var(--heat);border-radius:7px;background:#384553;box-shadow:0 0 0 2px #080d12}
+ .wearFill{position:absolute;inset:auto 0 0;background:var(--wear);height:0}
+ .rubber svg{position:absolute;inset:0;width:100%;height:100%}
+ .wheel:not([data-wear=""]) small{color:var(--wear)}
+ @media(max-width:370px){.wheel{column-gap:6px}.rubber{width:22px;height:42px}.wheel small{font-size:11px}.reading b{font-size:14px}}
+ .pair b{font-size:18px}.speed{font:bold italic clamp(48px,14vw,72px) Arial;letter-spacing:-3px}.gear{background:var(--g);color:#101614;font-size:26px;border-radius:10px;padding:3px 10px}.pedals{width:44%;font-size:12px}.meter{height:7px;margin:4px 0;background:#35414d;border-radius:3px;overflow:hidden}.meter i{display:block;height:100%;background:var(--g)}#brakeBar{background:#ff7064}.led{flex:1;mask:repeating-linear-gradient(90deg,#000 0 3%,transparent 3% 4%);transform:skew(-14deg);height:10px}
  .hint{text-align:center;font-size:12px;margin-top:7px}.tiles #ref{color:var(--g)}#lap{background:#252f39;border-radius:10px;padding:6px}footer{border-top:1px solid var(--b);background:#121820;border-bottom:none;gap:3px}footer button:not(.square){flex:1;display:grid;place-items:center;gap:3px;min-height:47px;font-size:12px}.primary{background:var(--g);color:#101506}.link{color:var(--g);min-height:40px}.muted{color:var(--m)}.card p{margin-top:7px}.chosen{background:#293442;border-radius:10px}.bar{width:24%;height:6px;background:#313b47;border-radius:8px}.bar i{display:block;height:100%}
  dialog{background:#161e27;border:1px solid #37434f;color:white;width:min(100%,550px);max-width:100%;margin:auto auto 0;max-height:80%;border-radius:22px 22px 0 0;padding:15px 18px max(18px,env(safe-area-inset-bottom))}dialog::backdrop{background:#000a}.switch{padding:4px;border-radius:20px;width:45px;background:#4d5965}.switch:before{display:block;content:'';width:19px;height:19px;border-radius:50%;background:#fff}[aria-pressed=true] .switch{background:var(--g)}[aria-pressed=true] .switch:before{transform:translateX(18px);background:#101510}button:disabled{opacity:.5}
  .zone{cursor:pointer}.compare{display:grid;grid-template-columns:1.5fr 1fr 1fr;padding:8px 0;border-bottom:1px solid var(--b);font-size:13px}.compare b{text-align:right}.compare b:last-child{color:var(--g)}.compare span{color:var(--m)}.matrix{margin-top:12px}
  #flash{position:absolute;bottom:74px;left:10px;right:10px;border-radius:13px;font-size:23px;font-weight:bold;pointer-events:none;text-align:center;padding:12px;background:#0c1118;z-index:6;border:2px solid}
- @media(max-height:790px),(max-width:360px){header,footer{padding:5px 9px}.head{padding:7px 0}.tiles{padding:6px 0}.card{padding:10px;margin-top:7px}.tools{margin:5px 0}.tools button{padding:7px}.tools{font-size:11px}#scroll{padding-inline:10px}h1{font-size:18px}.map>svg{height:26vh}.wheels div{padding:6px}header strong{font-size:15px}header img{width:26px}.row b{min-width:62px}.row{font-size:13px}}
+ @media(max-height:790px),(max-width:360px){header,footer{padding:5px 9px}.head{padding:7px 0}.tiles{padding:6px 0}.card{padding:10px;margin-top:7px}.tools{margin:5px 0}.tools button{padding:7px}.tools{font-size:11px}#scroll{padding-inline:10px}h1{font-size:18px}.map>svg{height:26vh}.wheel{padding:6px}header strong{font-size:15px}header img{width:26px}.row b{min-width:62px}.row{font-size:13px}}
  @media(orientation:landscape) and (max-height:550px){#body{width:min(100%,1050px)}#scroll{display:grid;grid-template-columns:35% 1fr;gap:10px;align-items:start}#summary{position:sticky;top:0}footer{padding:3px}footer button:not(.square){display:flex;justify-content:center;min-height:34px}.map>svg{height:50vh}}
  `;
 
@@ -54,6 +65,31 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
  const classic=parent.querySelector('main');
  const sec=()=>t('с|с|s'),lap=()=>t('Круг|Коло|Lap'),zone=()=>t('Зона|Зона|Zone');
  const headerButton=(k,action,title)=>btn(action,svg(k),'square',title);
+ // The outer shoulder shows heat. The tread fills from the bottom with percentage worn.
+ const tyre=(label,i)=>'<div class="wheel" id="tyre'+i+'" data-heat="unknown">'+
+  '<span class="rubber" aria-hidden="true"><i class="wearFill"></i>'+
+  '<svg viewBox="0 0 24 44" preserveAspectRatio="none" fill="none" stroke="#080d12" stroke-opacity=".68" stroke-width="1.6">'+
+  '<path d="M7 0V44M17 0V44M12 0V44"/>'+
+  '<path d="'+Array.from({length:7},(_,j)=>'M0 '+(j*7)+'l7 4h3m4 0h3l7 -4').join('')+'"/>'+
+  '<path stroke="white" stroke-opacity=".22" d="M2 4V40M22 4V40"/></svg></span>'+
+  '<span class="reading">'+label+'<b id="temp'+i+'">—</b></span><small id="wear'+i+'">—</small></div>';
+ function paintTyres(m,model){
+  const f=model.f,wear=model.fresh&&m.source==='live'&&Array.isArray(f.tyreWearPct)&&f.tyreWearPct.length===4?f.tyreWearPct:null;
+  for(let i=0;i<4;i++){
+   const tile=el('tyre'+i),temp=model.fresh?f.tyres?.[i]:null;
+   const heat=view.tyreGauge(i,temp),w=wear?.[i],known=num(w)&&w>=0&&w<=100;
+   if(tile.dataset.heat!==heat)tile.dataset.heat=heat;
+   const symbol=heat==='hot'?'↑':heat==='cold'?'↓':'';
+   put('temp'+i,symbol+value(temp,'°C'));
+   const level=known?String(w):'';
+   if(tile.dataset.wear!==level){
+    tile.dataset.wear=level;
+    tile.querySelector('.wearFill').style.height=(known?w:0)+'%';
+    tile.style.setProperty('--wear',!known?'var(--m)':w>=75?'#ff756b':w>=50?'#ffbf57':'#baff46');
+    put('wear'+i,t('Износ|Знос|Wear')+' '+(known?dec(w)+'%':dash));
+   }
+  }
+ }
  const tiles=items=>'<div class="tiles">'+items.map(([title,v,id])=>'<div><small>'+title+'</small><b '+(id?'id="'+id+'"':'')+'>'+v+'</b></div>').join('')+'</div>';
  const meter=(k,label)=>'<div class="line"><b>'+label+'</b><span id="'+k+'"></span></div><div class="meter"><i id="'+k+'Bar"></i></div>';
  function base(){
@@ -73,7 +109,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   cacheKey='';projection=null;el('summary').hidden=!!report;
   label.forEach((_,i)=>control('page'+i).classList.toggle('selected',tab===i));
   const cue='<div id="cueBox"><div class="line"><small id="zone"></small><b id="target"></b></div><b id="call"></b><small id="distance"></small></div>';
-  const wheels=btn('tyres','<div class="line"><h2>'+t('Шины|Шини|Tyres')+' ›</h2><small>'+t('Температура · износ|Температура · знос|Temperature · wear')+'</small></div><div class="wheels">'+t('ПЛ ПП ЗЛ ЗП|ПЛ ПП ЗЛ ЗП|FL FR RL RR').split(' ').map((s,i)=>'<div><span>'+s+'</span><b id="temp'+i+'"></b><small id="wear'+i+'"></small></div>').join('')+'</div>','card');
+  const wheels=btn('tyres','<div class="line"><h2>'+t('Шины|Шини|Tyres')+' ›</h2><small>'+t('Температура · износ|Температура · знос|Temperature · wear')+'</small></div><div class="wheels">'+t('ПЛ ПП ЗЛ ЗП|ПЛ ПП ЗЛ ЗП|FL FR RL RR').split(' ').map(tyre).join('')+'</div>','card');
   const fuel='<div class="pair">'+btn('fuel','<small class="tag">'+t('Топливо|Пальне|Fuel')+' ›</small><b class="lime" id="range"></b><small id="fuel"></small>','card')+
    btn('weather','<small class="tag">'+t('Влажность|Вологість|Wetness')+' ›</small><b id="surface"></b><small>'+t('Вручную|Вручну|Manual')+'</small>','card')+'</div>';
   const pilot='<div class="card"><div class="line"><div class="meter led" id="revbar"></div><small id="rpm"></small></div><div class="line"><div><span class="speed" id="km"></span> <b class="gear" id="gear"></b><small>'+t('км/ч|км/год|km/h')+'</small></div><div class="pedals">'+meter('gas',t('Газ|Газ|Throttle'))+meter('brake',t('Тормоз|Гальмо|Brake'))+'</div></div></div>'+wheels+fuel;
@@ -272,11 +308,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    put('surface',document.querySelector('#weather [data-surface][aria-pressed=true]')?.textContent||dash);
    put('left',q('lapsToFinish').textContent);
    put('strategy',q('strategyAction').hidden?'':q('strategyAction').textContent);
-   for(let i=0;i<4;i++){
-    const w=model.fresh&&m.source==='live'?f.tyreWearPct?.[i]:null;
-    put('temp'+i,value(f.tyres?.[i],'°C'));
-    put('wear'+i,t('Износ|Знос|Wear')+' '+(num(w)&&w>=0&&w<=100?dec(w)+'%':dash));
-   }
+   paintTyres(m,model);
   }
  }
 

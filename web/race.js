@@ -697,6 +697,14 @@ main header>.row#lapGroup{display:grid;grid-template-columns:auto auto;gap:2px 4
    catch{console.warn('Apex Radio · классическая панель')}
  }
  const view={position:e=>dashboard?.position(e),host,frame,refresh,clear,cancelVisual,cue,icon,q,modal,history:a=>history=a,
+   // Only the visual gauge falls back to the generic range. Voice alerts still require a profile.
+   tyreGauge(i,temp){
+     if(!num(temp))return 'unknown';
+     const [lo,hi]=ranges[i]||defaults;
+     const state=thermal?.wheels[i]?.state;
+     if(state==='hot'||state==='cold'||state==='ok')return state;
+     return temp<lo?'cold':temp>hi?'hot':'ok';
+   },
    heatValid:indices=>!!(heat&&q('heatVoice').checked&&!audioHidden()&&performance.now()-received<=180&&heat.valid(indices))};
  return view;
 }
