@@ -1,5 +1,9 @@
 # Карта проекта Homecat 80
 
+## Сайт · Интерактивный пульт
+
+Раздел `#remote-tour` в `licensing/public.html` показывает четыре экрана на синтетических данных. Сценарий и изображения в `licensing/media/tour*`, переводы в `licensing/strings.json`. Проверка — `node licensing/test-tour.cjs`. При обновлении на хостинге сначала загружайте файлы в `media`, затем собранный `index.php`.
+
 ## 3.13.0 · Данные пульта
 
 - `web/apex6.js` читает модель из `web/race.js`, а управление передаёт существующим обработчикам. `web/remote.js` и `web/remote.css` группируют настройки. `UiLanguage.java` отвечает за выбор языка оболочки Android.

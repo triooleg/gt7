@@ -367,7 +367,7 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(set(re.findall(r'github.com/triooleg/gt7/blob/main/([^"]+)', landing + guide)), expected)
         for path in ("/releases/latest", "/releases/latest/download/ApexRadioSetup.exe"):
             self.assertIn('href="https://github.com/triooleg/gt7' + path + '"', landing)
-        for name in ("remote-en.png", "discord-en.png", "pair-en.png"):
+        for name in ("tour-track-en.png", "tour-driver-en.png", "tour-pace-en.png", "tour-review-en.png", "discord-en.png", "pair-en.png"):
             self.assertIn('src="/media/' + name + '"', landing + guide)
             image = await self.public.get("/media/" + name)
             self.assertEqual(image.status, 200)

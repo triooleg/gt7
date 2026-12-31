@@ -1,0 +1,47 @@
+const {chromium,webkit}=require('playwright-core'),fs=require('fs'),assert=require('assert/strict');
+(async()=>{
+ for(const engine of [chromium,webkit]){
+ const b=await engine.launch();
+ try{
+ for(const lang of ['uk','en']){
+ const p=await b.newPage({viewport:{width:1360,height:960},reducedMotion:'reduce'});
+ const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,80))});
+ p.setDefaultTimeout(4000);
+ const loc=x=>p.locator(x),txt=JSON.parse(fs.readFileSync('licensing/strings.json'));
+ const html=fs.readFileSync('licensing/public.html','utf8').replace('<!--PHOTO_VIEW-->',fs.readFileSync('licensing/lightbox.html','utf8')).replace(/\{\{(\w+)\}\}/g,(_,k)=>txt[k][lang]);
+ await p.route('**/*',r=>{
+ const path=new URL(r.request().url()).pathname;
+ if(path==='/')return r.fulfill({contentType:'text/html; charset=utf-8',body:html});
+ if(path.startsWith('/media/')&&fs.existsSync('licensing'+path))return r.fulfill({path:'licensing'+path});
+ return r.fulfill({json:{}});
+ });
+ await p.goto('http://localhost/#remote-tour');
+ await loc('#remote-tour').scrollIntoViewIfNeeded();
+ const pause=loc('#tourPlay');
+ await p.waitForFunction(()=>document.querySelector('.tourData text')?.textContent);
+ assert((await pause.innerText()).includes('▶'));
+ for(let i=0;i<4;i++){
+  await loc('.tourBar [data-view]').nth(i).click();
+  await p.waitForFunction(()=>document.querySelector('.tourScene:not([hidden]) img').naturalWidth>0);
+  assert.equal(await loc('.tourScene:visible .tourLine').count(),4);
+  await loc('.tourScene:visible .tourLine').nth(1).click();
+  assert.equal(await loc('.tourScene:visible .lit').getAttribute('data-point'),'2');
+
+ }
+ await loc('.tourBar [data-view]').nth(1).click();
+ await pause.click();const hud=loc('.tourScene:visible .tourData');
+ const start=await hud.innerHTML();await p.waitForFunction(initial=>document.querySelector('#demo-driver .tourData').innerHTML!==initial,start);
+ await pause.click();const end=await hud.innerHTML();await p.waitForTimeout(200);assert.equal(await hud.innerHTML(),end);
+ await loc('.tourScene:visible img').click();await loc('#photo-view[open]').waitFor();await p.keyboard.press('Escape');
+ for(const width of [320,390,820]){
+ await p.setViewportSize({width,height:844});
+ await loc('.tourBar [data-view]').nth(2).click();
+ await loc('.demoLap').click();await loc('#demo-review').waitFor();
+ assert(await loc('#remote-tour').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+
+ }
+ assert.deepEqual(errors,[]);console.log(engine.name(),lang,'OK');
+ }
+ }finally{await b.close()}
+ }
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,8 +1,196 @@
 {
+  "tourLabel": {
+    "uk": "Пульт у дії",
+    "en": "Remote in action"
+  },
+  "tourTitle": {
+    "uk": "Як читати пульт під час заїзду",
+    "en": "How to read your race display"
+  },
+  "tourPlay": {
+    "uk": "Запустити",
+    "en": "Play"
+  },
+  "tourStop": {
+    "uk": "Пауза",
+    "en": "Pause"
+  },
+  "tourHint": {
+    "uk": "Демонстраційні дані · натисни на зображення, щоб збільшити.",
+    "en": "Sample data · tap the screen to enlarge it."
+  },
+  "tourtrack": {
+    "uk": "Траса",
+    "en": "Track"
+  },
+  "tourtrack1": {
+    "uk": "Час і еталон",
+    "en": "Time and reference"
+  },
+  "tourtrackNote1": {
+    "uk": "Ліворуч іде час поточного кола. Праворуч — орієнтир. Дельта з’явиться, коли тренер зіставить позицію з еталоном.",
+    "en": "Your current lap time is on the left and the reference is on the right. The delta appears when the coach matches your position to the reference."
+  },
+  "tourtrack2": {
+    "uk": "Тренер і звук",
+    "en": "Coach and audio"
+  },
+  "tourtrackNote2": {
+    "uk": "Увімкни голос угорі, потім тренера. У меню «Швидко» вибери, кого чути під час заїзду.",
+    "en": "Enable sound at the top, then turn on Coach. Use Quick to choose which voices you hear during the race."
+  },
+  "tourtrack3": {
+    "uk": "Повороти на мапі",
+    "en": "Corners on the map"
+  },
+  "tourtrackNote3": {
+    "uk": "На пульті торкнися номера. Червоний означає втрату, зелений — виграш. Для нового авто знайома траса спершу буде без кольорових порівнянь.",
+    "en": "Tap a number in the app. Red means time lost and green means time gained. A known track starts without comparisons when you switch to a new car."
+  },
+  "tourtrack4": {
+    "uk": "Одна зміна на коло",
+    "en": "One change per lap"
+  },
+  "tourtrackNote4": {
+    "uk": "У зоні 3 гальмування почалося на 8 м раніше. Втрачено 0,320 с. На наступному колі порівняй точку гальмування та швидкість виходу.",
+    "en": "In zone 3, braking started 8 m earlier and the driver lost 0.320 s. Compare the braking point and exit speed next lap."
+  },
+  "tourtrackTitle": {
+    "uk": "Де втрачаю час?",
+    "en": "Where am I losing time?"
+  },
+  "tourdriver": {
+    "uk": "Пілот",
+    "en": "Driver"
+  },
+  "tourdriver1": {
+    "uk": "Швидкість і передача",
+    "en": "Speed and gear"
+  },
+  "tourdriverNote1": {
+    "uk": "Велике число — швидкість у км/год, зелене — передача. Стеж за обертами на смужці вгорі.",
+    "en": "Read speed in km/h next to the green gear indicator. The bar above shows engine revs."
+  },
+  "tourdriver2": {
+    "uk": "Газ і гальмо",
+    "en": "Pedal inputs"
+  },
+  "tourdriverNote2": {
+    "uk": "Смужки показують фактичне натискання педалей. Зелена смужка показує газ, червона — гальмо.",
+    "en": "The bars show actual pedal inputs. Watch the green throttle bar and the red brake bar as the car enters a corner."
+  },
+  "tourdriver3": {
+    "uk": "Кожне колесо окремо",
+    "en": "All four tyres"
+  },
+  "tourdriverNote3": {
+    "uk": "Торкнися картки, щоб побачити деталі. Температура показана в градусах. Якщо даних про знос немає, замість відсотка стоїть риска.",
+    "en": "Tap the card for details. Temperature is shown in degrees. A dash means the wear percentage is unavailable."
+  },
+  "tourdriver4": {
+    "uk": "Запас і покриття",
+    "en": "Range and surface"
+  },
+  "tourdriverNote4": {
+    "uk": "Порівняй запас пального з кількістю кіл до фінішу. Вологість покриття вибирай вручну за індикатором GT7.",
+    "en": "Compare the estimated fuel range with laps remaining. Select track wetness manually using the GT7 indicator."
+  },
+  "tourdriverTitle": {
+    "uk": "Що відбувається з авто?",
+    "en": "How is the car doing?"
+  },
+  "tourpace": {
+    "uk": "Темп",
+    "en": "Pace"
+  },
+  "tourpace1": {
+    "uk": "Поточне коло",
+    "en": "Current lap"
+  },
+  "tourpaceNote1": {
+    "uk": "Угорі триває сьоме коло. Нижче зібрано результати вже завершених кіл.",
+    "en": "Lap 7 is in progress at the top. The list below shows completed laps."
+  },
+  "tourpace2": {
+    "uk": "Найкраще коло",
+    "en": "Best lap"
+  },
+  "tourpaceNote2": {
+    "uk": "На п’ятому колі пілот показав 1:24.320. Від цього часу рахуються відставання у списку.",
+    "en": "Lap 5 was the fastest at 1:24.320. The gaps in this list are measured against that time."
+  },
+  "tourpace3": {
+    "uk": "Відкрити деталі",
+    "en": "Open a lap"
+  },
+  "tourpaceNote3": {
+    "uk": "Торкнися шостого кола. Його час 1:24.767, тобто на 0,447 с повільніше. Мапа покаже, де саме втрачено час.",
+    "en": "Tap lap 6. Its time was 1:24.767, or 0.447 s slower. The map shows where time was lost."
+  },
+  "tourpace4": {
+    "uk": "Попередні заїзди",
+    "en": "Earlier sessions"
+  },
+  "tourpaceNote4": {
+    "uk": "Відкрий історію, щоб повернутися до збереженого заїзду. Запис радіо доступний, якщо запис було ввімкнено.",
+    "en": "Open history to revisit a saved session. Radio audio is available if recording was enabled."
+  },
+  "tourOpen": {
+    "uk": "Розібрати коло 6 →",
+    "en": "Review lap 6 →"
+  },
+  "tourpaceTitle": {
+    "uk": "Яке коло розібрати?",
+    "en": "Which lap should I review?"
+  },
+  "tourreview": {
+    "uk": "Розбір кола",
+    "en": "Lap review"
+  },
+  "tourreview1": {
+    "uk": "З чим порівнюємо",
+    "en": "Check the reference"
+  },
+  "tourreviewNote1": {
+    "uk": "Ліворуч — обране коло, посередині — еталон тренера для цього кола. Він може відрізнятися від найкращого часу наприкінці заїзду.",
+    "en": "The selected lap is on the left. The middle shows the reference used by the coach at the time. It may differ from the final session best."
+  },
+  "tourreview2": {
+    "uk": "Вибери ділянку",
+    "en": "Select a section"
+  },
+  "tourreviewNote2": {
+    "uk": "Торкнися номера повороту на схемі або відкрий «Усі зони». Сірий колір сам по собі не означає втрату часу.",
+    "en": "Tap a corner on the map or choose All zones. Grey alone does not indicate a time loss."
+  },
+  "tourreview3": {
+    "uk": "Знайди найбільшу втрату",
+    "en": "Find the biggest loss"
+  },
+  "tourreviewNote3": {
+    "uk": "Із загального відставання 0,447 с на зону 3 припало 0,320 с. Почни з неї, а потім перевір сусідні повороти.",
+    "en": "Zone 3 accounts for 0.320 s of the 0.447 s gap. Start there, then check the surrounding corners."
+  },
+  "tourreview4": {
+    "uk": "Порівняй вхід і вихід",
+    "en": "Compare entry and exit"
+  },
+  "tourreviewNote4": {
+    "uk": "Зістав швидкості на вході, у найповільнішій точці й на виході. Перевір, чи швидший вхід допоміг раніше відкрити газ.",
+    "en": "Compare entry, minimum and exit speeds. Check whether carrying more speed into the corner helped you get back on the throttle sooner."
+  },
+  "tourReturn": {
+    "uk": "← До списку кіл",
+    "en": "← Back to laps"
+  },
+  "tourreviewTitle": {
+    "uk": "Що змінити в повороті?",
+    "en": "What can I change in a corner?"
+  },
   "closePhoto": {"uk":"Закрити зображення","en":"Close image"},
   "voicePC": {"uk": "Android фільтрує низький гул. На Windows для запитань через мікрофон ПК відкрий у треї «Пульт із локальним ШІ». Прив’яжи його, увімкни голос і запитання, вимкни прослуховування імені й натисни «Підібрати автоматично». До старту встанови один сумісний рушій (whisper.cpp або faster-whisper). Утримуй кнопку, постав коротке запитання й відпусти. Звук обробляється на цьому ПК. Змінювати налаштування цим способом не можна.", "en": "Android filters low-frequency rumble. For questions using your PC microphone, open Local AI remote from the Windows tray. Pair it, enable voice and questions, turn off wake listening and select Check device. Before driving, install one compatible engine (whisper.cpp or faster-whisper). Hold the button, ask a short question and release. Audio stays on this PC. This mode cannot change settings."},
   "voiceAITitle": {"uk": "Як викликати інженера голосом?", "en": "How do I talk to the engineer?"},
-  "voiceAIIntro": {"uk": "Увімкни голос. У налаштуваннях відкрий «Заїзд» → «Запитати інженера» й увімкни запитання. Обери «Тренер», «Джарвіс» або власне ім’я. До старту ввімкни прослуховування, дозволь мікрофон і дочекайся завантаження моделі Vosk. Потрібна лише одна мова.", "en": "Enable voice. In Settings open Session → Ask the engineer and enable questions. Choose Coach, Jarvis or a custom wake name. Before driving, turn on listening, allow microphone access and wait for Vosk to download. You only need one language."},
+  "voiceAIIntro": {"uk": "Увімкни голос. У налаштуваннях відкрий «Команда» → «Запитати інженера» й увімкни запитання. Обери «Тренер», «Джарвіс» або власне ім’я. До старту ввімкни прослуховування, дозволь мікрофон і дочекайся завантаження моделі Vosk. Потрібна лише одна мова.", "en": "Enable voice. In Settings open Team → Ask the engineer and enable questions. Choose Coach, Jarvis or a custom wake name. Before driving, turn on listening, allow microphone access and wait for Vosk to download. You only need one language."},
   "voiceAITrain": {"uk": "У застосунку Android із сервером на телефоні відкрий «Навчити й перевірити». Вимов лише ім’я 3–5 разів із паузами, збережи зразки та перевір їх. Коли ім’я розпізнано, постав запитання протягом 8 секунд. Спробуй «Тренере, скільки пального?» або «Тренере, тільки педалі».", "en": "In the Android app with the phone server, open Train and test. Say just the name 3–5 times with pauses, save the examples and test them. Ask within 8 seconds of activation. Try “Coach, how much fuel?” or “Coach, pedals only”."},
   "voiceAICalls": {"uk": "Запитай «Коли гальмувати в наступному повороті?», «Чому падає темп?» або «Дай повне зведення». Відстані для гальмування й газу рахуються від точки входу за еталоном. Команда «Мовчи одне коло» залишає підказки педалей. «Говори раніше» та «Говори пізніше» змінюють час цих підказок на 25 мс за крок у межах 100 мс на заїзд.", "en": "Ask “When should I brake for the next turn?”, “Why am I slowing down?” or “Full summary”. Braking and throttle distances are relative to the reference turn entry. “Quiet for one lap” keeps pedal calls. “Speak earlier” and “Speak later” shift pedal calls in 25 ms steps, up to 100 ms either way for this session."},
   "voiceAIProfile": {"uk": "До заїзду увімкни голос і запитання. Натисни «Підібрати автоматично». Перевірка не вмикає мікрофон. Переглянь розмір і натисни «Встановити й слухати». Якщо модель уже є, увімкни прослуховування. На Android для завантаження потрібна безлімітна мережа Wi-Fi. Для української на потужному телефоні може бути запропонована Vosk Small замість Nano. Встановлену Nano збережено.", "en": "Before driving, enable voice and questions, then tap “Check device”. This check does not use the microphone. Review the size and tap “Install and listen”. For an existing model, just enable listening. Use unmetered Wi-Fi on Android. High-end Android devices may qualify for Ukrainian Vosk Small. An existing Nano model is kept."},
@@ -244,8 +432,8 @@
     "en": "Turn on voice guidance"
   },
   "select": {
-    "uk": "На пульті натисни «Увімкнути голос». У налаштуваннях відкрий «Звук», вибери голос і натисни «Прослухати». Щоб чути підказки через PS5,",
-    "en": "Tap “Enable voice” on the remote. Open Settings → Audio, choose a voice and tap “Preview”. For PS5 audio,"
+    "uk": "На пульті натисни «Увімкнути голос». У налаштуваннях відкрий «Команда», вибери роль і голос, потім натисни «Прослухати». Щоб чути підказки через PS5,",
+    "en": "Tap “Enable voice” on the remote. Open Settings → Team, choose a role and voice, then tap “Preview”. For PS5 audio,"
   },
   "discord": {
     "uk": "підключи бота Discord",
@@ -277,7 +465,7 @@
   },
   "modeInfo": {
     "uk": "Для стабільного темпу вимкни «Прогрес» на вкладці «Тренер». Підказки спиратимуться на твоє найкраще коло. Щоб тренувати швидкість, увімкни «Прогрес». Тренер коригуватиме орієнтири за результатами проходження ділянок. Керування авто залишається за тобою.",
-    "en": "For consistency, turn off Progress in the Coach tab. Your best lap sets the reference points. For speed, turn on Progress. The coach will adjust its cues based on your performance in each section. You stay in control of the car."
+    "en": "For consistency, turn off Progress under Coach → Training goal. Your best lap sets the reference points. For speed, turn on Progress. The coach will adjust its cues based on your performance in each section. You stay in control of the car."
   },
   "demo": {
     "uk": "Як спробувати без консолі?",
@@ -300,8 +488,8 @@
     "en": "How do I activate a license after the 30-day trial?"
   },
   "activate": {
-    "uk": "Перші 30 днів код не потрібен. Потім отримай його в адміністратора проєкту. На Android вибери «Сервер» → «Ввести код ліцензії», на Windows — «Ліцензія», у пульті — «Заїзд» → «Ліцензія». Код діє для однієї інсталяції від моменту активації.",
-    "en": "No code is needed for the first 30 days. Then request one from the project administrator. On Android, choose Server → Enter license code. On Windows, select License. On the remote, select Session → Licence. Each code applies to one installation from activation."
+    "uk": "Перші 30 днів код не потрібен. Потім отримай його в адміністратора проєкту. На Android вибери «Сервер» → «Ввести код ліцензії», на Windows — «Ліцензія», у пульті — «Система» → «Ліцензія». Код діє для однієї інсталяції від моменту активації.",
+    "en": "No code is needed for the first 30 days. Then request one from the project administrator. On Android, choose Server → Enter license code. On Windows, select License. On the remote, select System → Licence. Each code applies to one installation from activation."
   },
   "expiry": {
     "uk": "Сервер перевіряє ліцензію кожні три години. Після трьох невдалих перевірок приймання телеметрії та голосові підказки призупиняються. Перевір інтернет і повтори активацію. Історія та налаштування збережуться.",
@@ -584,8 +772,8 @@
     "en": "Add the icon"
   },
   "publicInTheRaceTabTap": {
-    "uk": "Відкрий у пульті «Заїзд» і натисни «Додати пульт на головний екран» або «Встановити Apex Radio». Коли браузер дозволяє встановлення, пульт автоматично показує відповідну кнопку. Підтвердь дію на телефоні.",
-    "en": "In the Session tab, tap “Add remote to Home screen” or “Install Apex Radio”. The install button appears automatically when your browser supports it. Confirm on your phone."
+    "uk": "Відкрий у пульті «Система» → «Встановлення» і натисни «Додати пульт на головний екран» або «Встановити Apex Radio». Коли браузер дозволяє встановлення, пульт автоматично показує відповідну кнопку. Підтвердь дію на телефоні.",
+    "en": "In System → Installation, tap “Add remote to Home screen” or “Install Apex Radio”. The install button appears automatically when your browser supports it. Confirm on your phone."
   },
   "publicAndroidWithoutACertificateChrome": {
     "uk": "Android без сертифіката · ярлик у Chrome",
@@ -1564,8 +1752,8 @@
     "en": "How do I change the hold time?"
   },
   "reviewControl": {
-    "uk": "У пульті відкрий «Тренер» → «Розбір на зупинці» → «Утримання гальма». Типово це 5 с. Обери інтервал від 5 до 60 с або вимкни розбір.",
-    "en": "On the remote, go to Coach → Review when stopped → Hold brake. The default is 5 s. Choose an interval from 5 to 60 s or turn the review off."
+    "uk": "У пульті відкрий «Тренер» → «План і розбір» → «Розбір на зупинці» → «Утримання гальма». Типово це 5 с. Обери інтервал від 5 до 60 с або вимкни розбір.",
+    "en": "On the remote, go to Coach → Plan and debrief → Review when stopped → Hold brake. The default is 5 s. Choose an interval from 5 to 60 s or turn the review off."
   },
   "installedList": {
     "uk": "Список серверів Windows",
