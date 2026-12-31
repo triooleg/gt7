@@ -1,0 +1,35 @@
+name: CPU and memory profiles
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  limits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t apex-limits .
+      - name: Test one profile at a time
+        shell: bash
+        run: |
+          lscpu | grep 'Model name'
+          mkdir -p results
+          for pair in 1:256 0.50:128 0.25:96 0.125:96 0.25:64 0.0625:64; do
+            cpu="${pair%:*}"
+            mem="${pair#*:}"
+            file="results/cpu-${cpu}-ram-${mem}"
+            # A cgroup OOM is a measured result. Require at least the control to pass.
+            if docker run --rm --network none --cpus="$cpu" --memory="${mem}m" --memory-swap="${mem}m" -e HOME=/tmp -v "$PWD:/app:ro" apex-limits python -B scripts/bench_server.py --cores 1 --hz 60 --seconds 90 > "$file.json"; then
+              cat "$file.json"
+            else
+              rc=$?
+              echo "$rc" > "$file.exit"
+              if [ "$rc" -ne 137 ] || [ "$cpu" = 1 ]; then exit "$rc"; fi
+            fi
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-limits
+          path: results/
+          retention-days: 7
