@@ -129,6 +129,21 @@ async function check(engine,recording){
  await p.goto('http://localhost/?race=0&panel=classic');
  const ui=p.locator('#apex6'),btn=k=>ui.locator('[data-action="'+k+'"]');
  await ui.waitFor();
+ if(!recording){
+  // Android 11's original WebView ignores the inset shorthand.
+  const size=p.viewportSize();
+  await p.setViewportSize({width:360,height:656});
+  await p.evaluate(()=>{
+   for(const root of [raceView.host.shadowRoot,raceView.host.shadowRoot.querySelector('#apex6').shadowRoot]){
+    for(const style of root.querySelectorAll('style'))style.textContent=style.textContent.replace(/\binset:[^;}]+/g,'');
+   }
+  });
+  const rect=await ui.boundingBox();
+  assert.equal(rect.width,360);
+  assert.equal(rect.height,656);
+  assert.ok((await ui.locator('footer').boundingBox()).y<656);
+  await p.setViewportSize(size);
+ }
  if(!recording)await zoneChecks(p,ui);
  await p.keyboard.press('Escape');
  if(!await ui.isVisible()||await p.locator('#layoutV6,#panelClassic,#panelMode31,#auto31,#apex6 [data-action=exit]').count())throw Error('Legacy UI accessible');

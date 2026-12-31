@@ -22,7 +22,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   if(x&&x.textContent!==String(s))x.textContent=s};
  const putHTML=(id,s)=>{const x=el(id);if(x)x.innerHTML=s};
  const css=`
- :host{position:absolute;inset:0;z-index:20;background:#080c11;display:flex;color:#f5f8fb;font:15px/1.3 system-ui,sans-serif;--g:#c0fc42;--m:#a9b7c8;--b:#2b3542;font-variant-numeric:tabular-nums}
+ :host{position:absolute;top:0;right:0;bottom:0;left:0;z-index:20;background:#080c11;display:flex;color:#f5f8fb;font:15px/1.3 system-ui,sans-serif;--g:#c0fc42;--m:#a9b7c8;--b:#2b3542;font-variant-numeric:tabular-nums}
  :host([hidden]),[hidden]{display:none!important}*{box-sizing:border-box}button{background:none;color:inherit;font:inherit;border:0;padding:0;font-weight:600;cursor:pointer;text-align:inherit}button:active{opacity:.75}button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--g);outline-offset:-2px}
  #body{margin:auto;width:min(100%,580px);height:100%;display:flex;flex-direction:column;position:relative;background:#0d1117;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
  header,footer,.line,.row,.tools{display:flex;align-items:center;gap:8px}.line,.row{justify-content:space-between}
@@ -44,8 +44,8 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
  .reading b{font-size:clamp(14px,4.3vw,18px);letter-spacing:-.5px;white-space:nowrap;color:var(--heat)}
  .wheel small{font-size:12px;font-weight:600}
  .rubber{grid-row:1/3;width:27px;height:46px;position:relative;overflow:hidden;border:2px solid var(--heat);border-radius:7px;background:#384553;box-shadow:0 0 0 2px #080d12}
- .wearFill{position:absolute;inset:auto 0 0;background:var(--wear);height:0}
- .rubber svg{position:absolute;inset:0;width:100%;height:100%}
+ .wearFill{position:absolute;right:0;bottom:0;left:0;background:var(--wear);height:0}
+ .rubber svg{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%}
  .wheel:not([data-wear=""]) small{color:var(--wear)}
  @media(max-width:370px){.wheel{column-gap:6px}.rubber{width:22px;height:42px}.wheel small{font-size:11px}.reading b{font-size:14px}}
  .pair b{font-size:18px}.speed{font:bold italic clamp(48px,14vw,72px) Arial;letter-spacing:-3px}.gear{background:var(--g);color:#101614;font-size:26px;border-radius:10px;padding:3px 10px}.pedals{width:44%;font-size:12px}.meter{height:7px;margin:4px 0;background:#35414d;border-radius:3px;overflow:hidden}.meter i{display:block;height:100%;background:var(--g)}#brakeBar{background:#ff7064}.led{flex:1;mask:repeating-linear-gradient(90deg,#000 0 3%,transparent 3% 4%);transform:skew(-14deg);height:10px}

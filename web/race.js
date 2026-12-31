@@ -15,7 +15,7 @@ function createRaceUI(demo=false,onStale=()=>{},audioHidden=()=>document.hidden)
  host.hidden=!demo;
  root.innerHTML=`
 <style>
-:host{all:initial;position:fixed;inset:0;z-index:9999;background:#080b0e;color:#f6f9fb;--green:#bdff43;--red:#ff675e;--blue:#65d6ff;--mut:#a3afb9;font-family:Arial,sans-serif;font-variant-numeric:tabular-nums;user-select:none;color-scheme:dark}
+:host{all:initial;position:fixed;top:0;right:0;bottom:0;left:0;z-index:9999;background:#080b0e;color:#f6f9fb;--green:#bdff43;--red:#ff675e;--blue:#65d6ff;--mut:#a3afb9;font-family:Arial,sans-serif;font-variant-numeric:tabular-nums;user-select:none;color-scheme:dark}
 :host([hidden]),[hidden]{display:none!important}
 *{box-sizing:border-box}
 main{position:absolute;inset:max(.7dvh,env(safe-area-inset-top)) max(2vw,env(safe-area-inset-right)) max(1.4dvh,env(safe-area-inset-bottom)) max(2vw,env(safe-area-inset-left));display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:14% 58% 24%;gap:2%;font-size:min(1.57vw,3.33dvh)}
