@@ -4,7 +4,9 @@
 
 Раздел `#remote-tour` в `licensing/public.html` показывает четыре экрана на синтетических данных. Сценарий и изображения в `licensing/media/tour*`, переводы в `licensing/strings.json`. Проверка — `node licensing/test-tour.cjs`. При обновлении на хостинге сначала загружайте файлы в `media`, затем собранный `index.php`.
 
-## 3.14.0 · Данные пульта
+## 3.14.1 · Данные пульта
+
+- `adaptive.faster_lap` и `server.py` проверяют смену эталона на следующем круге. `engineer.py` передаёт идентификаторы завершённого круга отдельно от активной сессии. Проверки — `test_best_reference.py`, `test_finish_dashboard.py`, `test-best-reference.cjs` и `test-apex6.cjs`.
 
 После сопряжения web/app.js открывает Apex6 для всех размеров экрана. Скрытые элементы модели гонки служат источниками данных. Фоновый процесс Discord работает без визуального пульта.
 

@@ -12,12 +12,44 @@ async function zoneChecks(p,ui){
   const g={car:3659,path:path.map(([x,z],i)=>[x,0,z,i]),zones:[{n:1,start:2,end:9},{n:2,start:33,end:45}]};
   const draw=(locked,lid,car=g.car,sid='neutral')=>{
    const f={car,lid,sid,lap:1,pos:[0,0,0],tyres:[]};
+   if(f.finished)tick(f);
    raceView.apex6.frame({f,source:'live',state:'running'},{f,ok:true,locked},g,false);
    return root.querySelectorAll('#course polyline.zone[stroke-dasharray]').length;
   };
   return [draw(false,'a'),draw(true,'b'),draw(false,'c'),draw(true,'d',123),draw(false,'e',3659,'new')];
  },path);
  assert.deepEqual(counts,[0,2,2,0,0]);
+}
+async function finishChecks(p,ui,btn){
+ let reads=0;
+ const laps=[155873,138814,142052,140503].map((ms,i)=>({
+  id:'finish'+i,lap:i+1,ms,reason:['partial','candidate','gap','candidate'][i],rows:[]
+ }));
+ await p.route('**/sessions/mount/dashboard*',r=>{
+  reads++;
+  return r.fulfill({json:{sid:'mount',car:3256,best_ms:138814,path,
+   laps:reads<3?laps.slice(0,3):laps}});
+ });
+ await p.evaluate(()=>{
+  clearInterval(pump);
+  window.mountFrame=extra=>raceView.frame({
+    f:{...sampleFrame,car:3256,lap:4,total:4,...extra},source:'live',state:'running',
+    hz:60,age:0,remoteRefMs:138814,stats:{}
+  },null,null,false);
+  mountFrame({sid:'mount',lid:'finish3'});
+ });
+ await btn('lap2').waitFor();
+ assert.match(await btn('lap0').textContent(),/Неполный/);
+ assert.match(await btn('lap1').textContent(),/Лучший/);
+ assert.match(await btn('lap2').textContent(),/Разрыв/);
+ assert.equal(await ui.locator('#ref').textContent(),'2:18.814');
+ await p.evaluate(()=>mountFrame({sid:null,lid:null,lap:5,finished:true,finishSid:'mount',
+  finishLid:'finish3',finishLap:4,finishMs:140503}));
+ // Database flush is later than the last frame. No extra frame or click.
+ await btn('lap3').waitFor({timeout:3500});
+ assert.match(await btn('lap3').textContent(),/2:20.503/);
+ assert.match(await btn('lap3').textContent(),/1[.,]689/);
+ assert.equal(reads,3);
 }
 async function tyreChecks(p,ui,btn){
  const allUnknown=['','','',''];
@@ -125,7 +157,7 @@ async function check(engine,recording){
    if(recording&&lang==='uk')await p.screenshot({path:'runtime/tab315'+tab+'.png'});
   }
  }
- if(!recording)await tyreChecks(p,ui,btn);
+ if(!recording){await finishChecks(p,ui,btn);await tyreChecks(p,ui,btn)}
  await btn('quick').click();
  await btn('dismiss').click();
  await btn('settings').first().click();

@@ -159,6 +159,7 @@ class Engineer:
         self.reason = ""
         self.last_active = 0
         self.finish_key = None
+        self.finish_info = None
         self.paused_at = None
         self.confirm = None
         # Separate confirmed GT7 times from local estimates used for strategy.
@@ -413,6 +414,8 @@ class Engineer:
                        text=text, priority=3 if urgent else 2, ttl=20 if urgent else 100, percent=percent))
 
     def report_lap(self, lap, ms, include_finish=False):
+        if lap.finished and self.finish_info and self.finish_info["finishLid"] == lap.lid:
+            self.finish_info["finishMs"] = ms
         result = None
         # GT7 can start timing before a standing start is visible in telemetry.
         # Only widen the tolerance if GT7 independently confirms its best time.
@@ -470,8 +473,11 @@ class Engineer:
         previous = self.prev.get("last") or 0
         self.confirm = None
         if f["lap"] == self.lap + 1:
+            # At the finish GT7 can still be echoing the previous lap. An
+            # approximate match (up to a second) is not proof of a new time.
+            tolerance = 1 if f.get("finished") else 1000
             if (f.get("last") or 0) > 0 and (
-                f["last"] != previous or abs(f["last"] - duration * 1000) < 1000
+                f["last"] != previous or abs(f["last"] - duration * 1000) < tolerance
             ):
                 last = f["last"]
             lap = LapResult(
@@ -769,23 +775,39 @@ class Engineer:
             f["finished"] = True
             if f["state"] == "running":
                 self.confirm_lap(f)
+            if self.finish_info:
+                f.update(self.finish_info)
             return
         if self.finish_key:
             self.confirm = None
             self.best_ms = self.worst_ms = None
+            self.finish_info = None
         self.finish_key = None
-        if f["state"] == "running" and 0 < f["total"] < f["lap"]:
+        # Some finish packets already reset total. Require the exact next
+        # counter and a fresh N/N observation from this car in that case.
+        final_step = (self.sid and self.prev["car"] == f["car"] and
+                      self.lap + 1 == f["lap"] and 0 <= now - self.last_active <= .5)
+        reset_total = (not f["total"] and final_step and self.prev["total"] == self.lap)
+        if f["state"] == "running" and (0 < f["total"] < f["lap"] or reset_total):
             f["finished"] = True
-            if self.sid and self.lap == f["total"] and self.prev["car"] == f["car"]:
+            if self.sid and self.prev["car"] == f["car"] and (self.lap == f["total"] or reset_total):
+                # Keep a read-only link for the dashboard after the active
+                # recorder is gone. Never make a new active lap for cooldown.
+                info = dict(finishSid=self.sid, finishLid=self.lid,
+                            finishLap=self.lap, finishMs=None)
                 self.close_lap(f)
                 if self.confirm or f["lap"] != self.lap + 1:
                     self.say("Финиш. Гонка завершена", 3)
+                else:
+                    info["finishMs"] = f["last"]
                 self.save("finished", (self.sid,))
                 # A late official result can arrive after the recorder closes.
                 pending, best, worst = self.confirm, self.best_ms, self.worst_ms
                 self.sid = None
                 self.finish("finished")
                 self.confirm, self.best_ms, self.worst_ms = pending, best, worst
+                self.finish_info = info
+                f.update(info)
             elif self.sid:
                 self.finish("outside")
             self.finish_key = (f["car"], f["lap"])

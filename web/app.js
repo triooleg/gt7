@@ -1357,6 +1357,7 @@ function syncRemoteReference(m,f){
   view=remoteReference={sid,lid,car,mode,due:0};
  }
  if(view.data){
+  m.remoteRefMs=view.data.ms;
   const current=identity?.id===sid&&identity.car===car?identity:null;
   const names=displayNames({id:sid,car,trackName:current?.trackName||view.data.trackName,carName:current?.carName||view.data.carName});
   txt('profileName','Мои ориентиры · '+names.track+' · '+names.car);
@@ -1463,6 +1464,7 @@ async function refreshTraining(f){
     if(samePair&&previous.sid===f.sid){
       trainer.driver.reactions=previous.driver.reactions;
       trainer.driver.samples=previous.driver.samples;
+      if(changed)trainer.adoptLap(previous,f);
     }
   }
   Object.assign(guide.lines,data.variants);

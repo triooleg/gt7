@@ -197,8 +197,16 @@ def _packet_times(rows, lap_ms):
             # together. Require a real burst following every long stall.
             dt = t - previous_t
             if catchup:
-                if offset != previous + 1 or dt > .006:
+                if dt > .006:
                     return None
+                if offset != previous + 1:
+                    # A mobile receiver may drop queued packets while it
+                    # catches up. Only bridge a small steady-pedal interval.
+                    before = timed[-1]
+                    if (catchup == 3 or offset - previous > 5 or
+                            max(before.get("brake", 100), row.get("brake", 100)) > 2 or
+                            min(before.get("gas", 0), row.get("gas", 0)) < 95):
+                        return None
                 catchup -= 1
             if dt > .25:
                 if offset != previous + 1:

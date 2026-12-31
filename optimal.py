@@ -56,7 +56,8 @@ def _trace(db, guide, lid, sid, lap, ms, *, details=False, partial=False):
             stamps = []
             for (value,) in sample_rows(db, "SELECT data FROM samples WHERE lid=? ORDER BY id", (lid,)):
                 point = json.loads(value)
-                stamps.append(dict(seq=point["seq"], t=point["t"]))
+                stamps.append(dict(seq=point["seq"], t=point["t"],
+                                   gas=point.get("gas", 0), brake=point.get("brake", 100)))
             recovered = bool(_packet_times(stamps, ms))
             del stamps
         if details:

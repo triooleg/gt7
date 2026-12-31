@@ -119,6 +119,54 @@ def matches(guide, trace):
     return progress >= MIN_TRACE
 
 
+def _learned(g, track, base):
+    g["trackId"] = track
+    g["lines"] = {k: v for k, v in base["lines"].items() if not k.startswith("in")}
+    for z in g["zones"]:
+        g["lines"]["in"+str(z["n"])] = variant(z)[1]
+    return g
+
+
+def faster_lap(db_path, profile, sid, lid, surface):
+    """Only promote a completed, timed lap from this race. Keep prior reports immutable."""
+    from contextlib import closing
+    from learn_track import make_guide
+    import history
+    if profile["version"] != "learned1" or profile["reference"] == lid:
+        return profile
+    with closing(sqlite3.connect(Path(db_path).resolve().as_uri()+"?mode=ro", uri=True)) as db:
+        row = db.execute("SELECT l.ms,m.config,m.direction,m.weather,old.direction " + history.JOIN +
+                         " LEFT JOIN lap_meta old ON old.lid=? WHERE l.id=? AND l.sid=? "
+                         "AND s.car=? AND " + history.VALID,
+                         (profile["reference"], lid, sid, profile["car"])).fetchone()
+        if not row:
+            return profile
+        ms, layout, direction, weather, previous_direction = row
+        track = profile.get("trackId") or profile["reference"]
+        if (ms >= profile["times"][0][1] or layout and layout != track
+                or direction and previous_direction and direction != previous_direction
+                or surface in ("dry", "damp", "wet", "heavy") and weather in ("dry", "damp", "wet", "heavy")
+                and surface != weather):
+            return profile
+        rows = [json.loads(x[0]) for x in sample_rows(db,
+            "SELECT data FROM samples WHERE lid=? ORDER BY id", (lid,))]
+    if not rows or rows[0].get("sid") != sid:
+        return profile
+    g = make_guide(rows, ms, lid)
+    if not g or g["car"] != profile["car"]:
+        return profile
+    # An uncatalogued layout has no stable identifier except the original
+    # profile. Check the direction at the line and the rest of its geometry.
+    if not layout:
+        path = g["path"]
+        if (abs(g["length"]-profile["length"]) > .04*profile["length"]
+                or not matches(profile, [p[:3] for p in path[:40]])
+                or any(not any(math.dist(p[:3], q[:3]) < 14 for q in profile["path"])
+                       for p in path[::max(1,len(path)//48)])):
+            return profile
+    return _learned(g, track, profile)
+
+
 def choose(db_path, base, car, trace, rejoin=False, fastest=False, start_trace=None):
     from learn_track import make_guide
     from track_names import identify
@@ -169,10 +217,7 @@ def choose(db_path, base, car, trace, rejoin=False, fastest=False, start_trace=N
                     continue
                 if best and track != best["trackId"]:
                     return None
-                g["trackId"] = track or live_track or lid
-                g["lines"] = {k: v for k, v in base["lines"].items() if not k.startswith("in")}
-                for z in g["zones"]:
-                    g["lines"]["in"+str(z["n"])] = variant(z)[1]
+                _learned(g, track or live_track or lid, base)
                 if live_track or not track:
                     return g
                 best = g

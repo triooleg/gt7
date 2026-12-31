@@ -1157,6 +1157,7 @@ def make_app(race=None):
         if e.frame["state"] != "running":
             raise web.HTTPConflict()
         e.choose_reference(e.candidate[1])
+        race.manual_reference_sid = e.sid
         e.profile = dict(
             e.profile, litres=req.get("litres") is True, line=req.get("line") is True
         )
@@ -1404,9 +1405,26 @@ def make_app(race=None):
                 return web.json_response({"waiting": True})
             profile = profiles.get((lid, sid, car, stable))
             if profile is None:
-                # A session has one layout. Keep the confirmed pair across
-                # pit exits but never across a new session or a car change.
+                # Freeze each lap independently. A new personal best can
+                # replace a learned guide only on the following lap.
                 profile = last_profile.get((sid, car, stable))
+                if (profile and profile["version"] == "learned1" and engine.candidate
+                        and getattr(race, "manual_reference_sid", None) != sid
+                        and engine.candidate[0] != profile["reference"]):
+                    candidate = engine.candidate[0]
+                    if engine.confirm and engine.confirm.lid == candidate:
+                        return web.json_response({"waiting": True})
+                    try:
+                        # The timing-line packet is sent before SQLite's
+                        # current batch commits. Never block telemetry on it.
+                        await asyncio.to_thread(race.db.barrier, .5)
+                        faster = await asyncio.to_thread(adaptive.faster_lap, db_path, profile,
+                                                         sid, candidate, r.query.get("surface"))
+                        if getattr(race, "manual_reference_sid", None) != sid:
+                            profile = faster
+                    except (RuntimeError, sqlite3.Error, ValueError):
+                        # Keep the known guide if the recording is unavailable.
+                        pass
                 if profile is None:
                     if len(points) < 18:
                         return web.json_response({"waiting": True})

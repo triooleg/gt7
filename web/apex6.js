@@ -36,7 +36,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
  #cueBox{padding:9px 12px;background:linear-gradient(100deg,#232f20,#172026);border:1px solid #3a5031;border-radius:14px;overflow-wrap:anywhere}#cueBox small{font-size:12px}#call{font-size:17px}#cueBox.urgent{background:#1b222c;border-color:currentColor}#cueBox.urgent #call{font-size:24px;font-weight:900}#cueBox.urgent{position:sticky;top:0;z-index:4}#target{white-space:nowrap}
  .map{background:linear-gradient(#ffffff06 1px,transparent 1px),linear-gradient(90deg,#ffffff06 1px,transparent 1px),#101720;background-size:24px 24px;padding:10px}.map>svg{display:block;width:100%;height:clamp(188px,30vh,350px)}
  .legend{font-size:11px;color:#c8d2de;text-align:center}.legend i{display:inline-block;width:12px;height:5px;border-radius:2px;margin:0 4px 2px 8px}
- .row{width:100%;min-height:52px;border-bottom:1px solid var(--b);font-size:14px}.row:last-child{border:0}.row span:first-child{flex:1}.row b{min-width:75px;text-align:right}.row i{font-style:normal;color:var(--m)}
+ .lapNote{display:block;font-size:11px;line-height:1.2;margin-top:3px;overflow-wrap:anywhere;text-transform:none;letter-spacing:0}.row{width:100%;min-height:52px;border-bottom:1px solid var(--b);font-size:14px}.row:last-child{border:0}.row span:first-child{flex:1}.row b{min-width:75px;text-align:right}.row i{font-style:normal;color:var(--m)}
  .pair,.wheels{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wheels{margin-top:8px}
  .wheel{--heat:#8493a4;display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;align-items:center;column-gap:10px;background:#10161e;border-radius:11px;padding:8px 10px}
  .wheel[data-heat=cold]{--heat:#59caff}.wheel[data-heat=ok]{--heat:#baff46}.wheel[data-heat=hot]{--heat:#ff655f;background:#291a20}
@@ -117,7 +117,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   putHTML('content',report?'<div id="review"></div>':cue+[ '<div id="course"></div>',pilot,'<div id="laps"></div>',pits][tab]);
   el('scroll').scrollTop=0;
  }
- let guideMap=null;
+ let guideMap=null,finish=null,finishTimer=null;
  function referenceMap(profile){
   const points=profile.path.filter(p=>p&&num(p[0])&&num(p[2])&&num(p[3]));
   const xy=p=>[p[0],p[2]],rows=[];
@@ -128,7 +128,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   }
   return {profile,path:points.filter((_,i)=>i%4===0).map(xy),rows};
  }
- function clean(){guideMap=null;pending++;attempt=0;retryAt=0;version++;current=null;previous=null;shape=[];shapeKey='';track='';projection=null;selected=null;error=false;lapId='';if(report){report=null;shell()}}
+ function clean(){clearTimeout(finishTimer);finish=null;guideMap=null;pending++;attempt=0;retryAt=0;version++;current=null;previous=null;shape=[];shapeKey='';track='';projection=null;selected=null;error=false;lapId='';if(report){report=null;shell()}}
  async function fetchLaps(id,before=null){
   const ticket=++pending;
   retryAt=Infinity;
@@ -137,13 +137,35 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    if(ticket!==pending||sid!==id||data.sid!==id||car&&data.car!==car)return;
    if(before&&current)data.laps=[...data.laps,...current.laps];
    current=data;error=false;version++;
-   if(!before&&attempt<3&&latest?.m.f?.lap>1&&!data.laps.some(x=>x.lap===latest.m.f.lap-1&&x.rows?.length))
+   if(!finish&&!before&&attempt<3&&latest?.m.f?.lap>1&&!data.laps.some(x=>x.lap===latest.m.f.lap-1&&x.rows?.length))
     retryAt=performance.now()+[1500,3500,8000][attempt++];
   }catch{if(ticket===pending){error=true;version++;retryAt=performance.now()+10000}}
+  // The writer and corner analysis may finish after the final live frame.
+  // No further telemetry is required to refresh the session.
+  if(ticket===pending&&finish&&finish.sid===id&&!before){
+   const row=current?.laps.find(x=>x.id===finish.lid);
+   if(attempt<5&&(error||!row?.ms||finish.ms&&row.ms!==finish.ms||
+      row.reason==='candidate'&&!row.rows?.length)){
+    finishTimer=setTimeout(()=>{if(ticket===pending&&id===sid)fetchLaps(id)},
+      [300,750,1500,3000,6000][attempt++]);
+   }
+  }
   if(ticket===pending&&!view.host.hidden)paintData();
  }
  function follow(m,model){
   const f=m.f;
+  if(m.source==='live'&&f?.finished){
+   const id=f.finishSid||sid,lid=f.finishLid||lapId;
+   if(!id||!lid||sid&&sid!==id||car&&f.car&&car!==f.car||lapId&&f.finishLid&&lapId!==f.finishLid&&
+      current?.laps.some(x=>x.id===f.finishLid))return;
+   if(!sid){sid=id;car=f.car}
+   if(!finish||finish.lid!==lid||f.finishMs>0&&finish.ms!==f.finishMs){
+    clearTimeout(finishTimer);
+    finish={sid:id,lid,ms:f.finishMs};
+    previous=true;attempt=0;fetchLaps(id);
+   }
+   return;
+  }
   if(m.source==='live'&&f?.sid&&f.car>0&&model.ok){
    if(f.sid!==sid||car!==f.car){clean();sid=f.sid;car=f.car}
    const info=identity();
@@ -169,9 +191,11 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    if(!guideMap&&model.locked&&g?.car===car&&Array.isArray(g.path)&&Array.isArray(g.zones)){
     guideMap=referenceMap(g);version++;
    }
-   if(lapId!==f.lid||f.finished&&!previous){lapId=f.lid;previous=f.finished;attempt=0;retryAt=0}
+   if(lapId!==f.lid){lapId=f.lid;previous=false;attempt=0;retryAt=0}
    if(performance.now()>=retryAt)fetchLaps(sid);
-  }else if(sid&&m.state==='menu'&&!previous){previous=true;fetchLaps(sid)}
+  }else if(sid&&m.state==='menu'&&!previous){
+   previous=true;attempt=0;finish={sid,lid:lapId};fetchLaps(sid);
+  }
  }
  function plot(path,rows,live){
   if(!path?.length)return '<div class="card"><h2>'+t('Ожидаем трассу|Очікуємо трасу|Waiting for track')+'</h2><p>'+t('Схема появится после распознавания трассы или первого полного круга.|Схема з’явиться після розпізнавання траси або першого повного кола.|The map appears when a known track is recognised or after a full lap.')+'</p></div>';
@@ -236,7 +260,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   if(!geometry.length&&!full&&latest?.model.locked&&latest.profile?.path?.length&&latest.profile?.car===car)
    geometry=latest.profile.path.filter((_,i)=>i%4===0).map(p=>[p[0],p[2]]);
   const target=full?'review':'course';
-  const noData=t('Для сравнения нужен полный круг и подходящий эталон этой машины.|Для порівняння потрібне повне коло й відповідний еталон цього авто.|Complete a lap with a matching car reference to compare zones.');
+  const noData=l&&lapNote(l)?lapNote(l)+' · '+t('Не используется как эталон|Не використовується як еталон|Not used as reference'):t('Для сравнения нужен полный круг и подходящий эталон этой машины.|Для порівняння потрібне повне коло й відповідний еталон цього авто.|Complete a lap with a matching car reference to compare zones.');
   let html='';
   if(full){
    const idx=data.laps.indexOf(l);
@@ -266,11 +290,18 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   if(full)html+=btn('return',t('К темпу|До темпу|Back to pace'),'link');
   putHTML(target,html);
  }
+ function lapNote(x){
+  if(x.reason==='candidate'&&x.ms>0)return '';
+  const note=({partial:'Неполный|Неповне|Partial lap',gap:'Разрыв данных|Розрив даних|Data gap',
+   pause:'Пауза|Пауза|Paused',pit:'Пит-лейн|Піт-лейн|Pit lane',outside:'Заезд прерван|Заїзд перервано|Run ended',
+   interrupted:'Прерван|Перервано|Interrupted'})[x.reason];
+  return t(note||(x.ms>0?'Вне зачёта|Поза заліком|Excluded':'Нет времени GT7|Немає часу GT7|No GT7 time'));
+ }
  function list(){
   const laps=histogram(),best=current?.best_ms??Math.min(...laps.filter(x=>x.reason==='candidate'&&x.ms>0).map(x=>x.ms));
   putHTML('laps','<div class="card"><div class="line"><h2>'+t('Круги заезда|Кола заїзду|Session laps')+'</h2><small>'+t('К лучшему|До найкращого|Vs best')+'</small></div>'+
    (current?.before?btn('older',t('Ранее|Раніше|Earlier'),'link'):'')+
-   (laps.length?laps.map((x,i)=>btn('lap'+i,'<span>'+lap()+' '+x.lap+'</span><b>'+time(x.ms)+'</b><b class="'+(x.ms===best?'lime':'muted')+'">'+(x.reason!=='candidate'||!num(best)?dash:x.ms===best?t('Лучший|Найкраще|Best'):diff(x.ms-best))+'</b><i>›</i>','row')).join(''):'<p>'+t('Нет завершённых кругов|Немає завершених кіл|No completed laps')+'</p>')+
+   (laps.length?laps.map((x,i)=>btn('lap'+i,'<span>'+lap()+' '+x.lap+(lapNote(x)?'<small class="lapNote">'+lapNote(x)+'</small>':'')+'</span><b>'+time(x.ms)+'</b><b class="'+(x.reason==='candidate'&&x.ms===best?'lime':'muted')+'">'+(x.reason!=='candidate'||!num(best)?dash:x.ms===best?t('Лучший|Найкраще|Best'):diff(x.ms-best))+'</b><i>›</i>','row')).join(''):'<p>'+t('Нет завершённых кругов|Немає завершених кіл|No completed laps')+'</p>')+
    '</div>'+(laps.length?'<p class=hint>'+t('Нажми на круг для разбора по зонам|Торкнися кола для розбору за зонами|Tap a lap for a corner breakdown')+'</p>':'')+btn('history',t('История и записи|Історія та записи|History and recordings')+' ›','link'));
  }
  function paintData(){
@@ -290,7 +321,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    const flash=el('flash');flash.hidden=!urgent;flash.textContent=urgent?q('cue').textContent:'';flash.style.color=q('cue').style.color;
    if(urgent&&el('sheet').open)el('sheet').close();
   }
-  if(now<nextPaint&&f.lid===lapId&&(!f.sid||sid===f.sid))return;
+  if(now<nextPaint&&(!m.f?.finished||finish?.lid===m.f.finishLid&&finish?.ms===m.f.finishMs)&&f.lid===lapId&&(!f.sid||sid===f.sid))return;
   nextPaint=now+95;follow(m,model);paintData();
   if(report)return;
   const live=model.ok;
@@ -298,8 +329,12 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   put('connection',q('link').textContent);
   put('track',live&&m.trackName&&m.trackName!=='Трасса не определена'?m.trackName:live?current?.trackId||t('Поиск трассы|Пошук траси|Finding circuit'):q('link').textContent);
   put('vehicle',[live?(m.carName||'').replace(/^Авто (?=\d+$)/,t('Авто |Авто |Car ')):'',window.apexAndroid?'Android':'',discord()?'Discord · PS5':''].filter(Boolean).join(' · '));
-  put('lap',live?lap()+' '+q('lap').textContent:'');
+  put('lap',live?(f.finished?t('Финиш|Фініш|Finish'):lap()+' '+q('lap').textContent):'');
   for(const id of ['now','delta','ref','km','gear','range','fuel','balance'])put(id,q(id).textContent||dash);
+  const refLabel=el('ref').previousElementSibling;
+  if(!model.locked&&m.remoteRefMs>0&&live)put('ref',time(m.remoteRefMs));
+  const label=model.locked||m.remoteRefMs>0&&live?t('Эталон|Еталон|Reference'):t('Лучший|Найкраще|Best');
+  if(refLabel.textContent!==label)refLabel.textContent=label;
   el('delta').style.color=tint(f.delta);
   put('speed',tab===1?t('Осталось |Залишилось |Left ')+q('lapsToFinish').textContent:speed+' · '+q('gear').textContent);
   const voice=q('raceVoice').ariaPressed==='true',coach=q('quickCoach').ariaPressed==='true';

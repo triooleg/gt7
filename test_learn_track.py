@@ -105,6 +105,22 @@ class LearnedGuideTests(unittest.TestCase):
             changed[i] = dict(rows[i], **patch)
             self.assertIsNone(make_guide(changed, 16000, "trial"))
 
+    def test_mobile_burst_only_between_pedal_events(self):
+        rows = lap()
+        for i, row in enumerate(rows):
+            row["seq"] = round(i * 1.2)
+        for i in range(100, 116):
+            rows[i]["seq"] = rows[99]["seq"] + i - 99
+            rows[i]["t"] = 2.29 + (i - 100) * .0006
+        del rows[102:105]
+        original = [dict(r) for r in rows]
+        self.assertEqual(len(make_guide(rows, 16000, "trial")["zones"]), 2)
+        self.assertEqual(rows, original)
+        for patch in (dict(brake=10), dict(gas=80), dict(t=2.31)):
+            bad = rows.copy()
+            bad[102] = dict(rows[102], **patch)
+            self.assertIsNone(make_guide(bad, 16000, "trial"))
+
     def test_invalid_lap(self):
         for bad in [dict(t=0), dict(t=math.nan), dict(pos=[1, 2]), dict(pos=[0, 5, 900]),
                     dict(pos=[math.inf, 0, 1]), dict(car=42), dict(lap=6), dict(lid="other"),

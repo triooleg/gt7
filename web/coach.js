@@ -473,6 +473,31 @@ class TrackGuide {
     this.loop=a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<=direction.offset&&g.length;
     this.reset();
   }
+  // A guide may arrive after a flying start. Reacquire the new geometry,
+  // but do not re-arm a pedal or approach already heard on this lap.
+  adoptLap(previous,f){
+    if(previous.sid!==f.sid||previous.lid!==f.lid||previous.lap!==f.lap||
+       previous.g.car!==f.car||this.g.car!==f.car||this.g.trackId!==previous.g.trackId)return;
+    this.sid=f.sid;this.lid=f.lid;this.lap=f.lap;
+    this.startCandidate=this.g.version==='learned1'&&!f.pitExit;
+    this.fromStart=previous.fromStart;
+    this.gasEnd=previous.gasEnd;
+    this.releaseEnd=previous.releaseEnd;
+    this.lastPit=previous.lastPit;
+    for(const key of ['coldUntil','lastStop','tyreSet','surface','slipUntil','spinUntil'])
+      this.driver[key]=previous.driver[key];
+    for(const z of this.g.zones){
+      const distance=o=>Math.abs(o.marks[0].s-z.marks[0].s);
+      const old=previous.g.zones.filter(o=>o.side===z.side&&distance(o)<60)
+        .sort((a,b)=>distance(a)-distance(b))[0];
+      if(!old)continue;
+      for(const stem of ['in','entryPlan','long','lift','out'])
+        if(previous.sent.has(f.lap+':'+stem+old.n))this.sent.add(f.lap+':'+stem+z.n);
+      for(let i=0;i<z.marks.length;i++)
+        if(previous.sent.has(f.lap+':'+old.n+':'+old.marks[i].key))
+          this.sent.add(f.lap+':'+z.n+':'+z.marks[i].key);
+    }
+  }
   reset(){
     this.driver?.reset();
     this.gasEnd=null;
