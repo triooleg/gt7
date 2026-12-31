@@ -14,6 +14,7 @@ from exercises import Exercises, phrase as exercise_phrase
 from race_audio import RaceAudio
 import diagnostics
 import telemetry_contract as contract
+from vehicle_dynamics import Dynamics
 from discord_control import DiscordControl
 import data_usage
 import voice_assets
@@ -179,6 +180,7 @@ class Race(asyncio.DatagramProtocol):
         self.replay = replay
         self.decoder = Decoder(env.get("GT7_FORMAT", "A") if not replay else "A")
         self.extensions = env.get("GT7_EXT") == "1"
+        self.dynamics = Dynamics()
         self.shift_analysis = contract.ShiftAnalysis() if self.extensions else None
         self.format_generation = self.decoder.generation
         self.request_due = True
@@ -517,6 +519,7 @@ class Race(asyncio.DatagramProtocol):
         self.engine.feed(f, now)
         if self.shift_analysis is not None:
             self.shift_analysis.update(f, now)
+            self.dynamics.update(f, now, self.engine.zones)
         if source == "live" and not self.replay:
             if f.get("lap") == 0 or self.grid_candidate:
                 self.prepare_grid(f, now)
@@ -589,7 +592,11 @@ class Race(asyncio.DatagramProtocol):
         if state not in ("running", "pause", "stale") or not self.frame:
             return None
         if "ext" in self.frame:
-            return dict(self.frame, ext=contract.present(self.frame["ext"], (now-self.last)*1000))
+            age = (now - self.last)*1000
+            result = dict(self.frame, ext=contract.present(self.frame["ext"], age))
+            if age > 180:
+                result.pop("dynamics", None)
+            return result
         return self.frame
 
     def snapshot(self):

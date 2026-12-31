@@ -105,6 +105,36 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   shell();
  }
  const control=k=>root.querySelector('[data-action="'+k+'"]');
+ function dynCard(){
+  return '<section class="card" id="dynamicPanel" hidden><div class="line"><h2>'+t('Перегрузки|Перевантаження|G-forces')+'</h2><small id="dynSource"></small></div>'+
+   '<div class="line"><svg viewBox="-55 -55 110 110" width="104" height="104" aria-hidden="true" style="flex:none">'+
+   '<g stroke="#536274" fill="none"><circle r="48"/><circle r="24"/><path d="M-48 0H48M0 -48V48"/></g><circle id="gDot" r="5" fill="#c0fc42"/></svg>'+
+   '<div style="flex:1"><small>'+t('Вперёд / вправо|Уперед / праворуч|Forward / right')+'</small><b id="gNow"></b><small id="peakLabel"></small><b id="gPeak"></b></div></div>'+
+   '<small>'+t('Покрытие под колёсами|Покриття під колесами|Wheel surfaces')+'</small><div class="pair">'+
+   t('ПЛ ПП ЗЛ ЗП|ПЛ ПП ЗЛ ЗП|FL FR RL RR').split(' ').map((s,i)=>'<small>'+s+' · <b id="roadWheel'+i+'"></b></small>').join('')+'</div></section>';
+ }
+ function paintDynamics(d,zoneId){
+  el('dynamicPanel').hidden=!d;
+  if(!d)return;
+  const valid=['valid','unverified'].includes(d.quality);
+  const pair=(a,b)=>valid?dec(a,2)+' / '+dec(b,2)+' g':dash;
+  put('gNow',pair(d.longG,d.rightG));put('gPeak',pair(d.peakLongG,d.peakRightG));
+  put('peakLabel',t('Пик|Пік|Peak')+(Number.isInteger(zoneId)&&zoneId>0?' · '+zone()+' '+zoneId:''));
+  put('dynSource',!valid?dash:(d.source==='derived'?t('Расчёт|Розрахунок|Derived'):'GT7')+
+   (d.quality==='unverified'?t(' · оценка| · оцінка| · estimate'):''));
+  const dot=el('gDot'),show=valid&&num(d.longG)&&num(d.rightG);
+  dot.setAttribute('visibility',show?'visible':'hidden');
+  if(show){
+   const scale=48/Math.max(2,Math.hypot(d.longG,d.rightG));
+   dot.setAttribute('cx',d.rightG*scale);dot.setAttribute('cy',-d.longG*scale);
+  }
+  const surfaces=new Map([['asphalt','Асфальт|Асфальт|Asphalt'],['kerb','Поребрик|Поребрик|Kerb'],
+   ['grass_dirt','Трава / грунт|Трава / ґрунт|Grass / dirt'],['gravel','Гравий|Гравій|Gravel']]);
+  for(let i=0;i<4;i++){
+   const code=d.surface?.[i]?.code;
+   put('roadWheel'+i,t(surfaces.get(code)||dash));
+  }
+ }
  function shell(){
   cacheKey='';projection=null;el('summary').hidden=!!report;
   label.forEach((_,i)=>control('page'+i).classList.toggle('selected',tab===i));
@@ -113,7 +143,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   const fuel='<div class="pair">'+btn('fuel','<small class="tag">'+t('Топливо|Пальне|Fuel')+' ›</small><b class="lime" id="range"></b><small id="fuel"></small>','card')+
    btn('weather','<small class="tag">'+t('Влажность|Вологість|Wetness')+' ›</small><b id="surface"></b><small>'+t('Вручную|Вручну|Manual')+'</small>','card')+'</div>';
   const pilot='<div class="card"><div class="line"><div class="meter led" id="revbar"></div><small id="rpm"></small></div><div class="line"><div><span class="speed" id="km"></span> <b class="gear" id="gear"></b><small>'+t('км/ч|км/год|km/h')+'</small></div><div class="pedals">'+meter('gas',t('Газ|Газ|Throttle'))+meter('brake',t('Тормоз|Гальмо|Brake'))+'</div></div></div>'+wheels+fuel+
-   '<details class="card" id="groupA" hidden><summary>'+t('Каналы GT7 · эксперимент|Канали GT7 · експеримент|GT7 channels · experimental')+'</summary><small id="aValues" style="white-space:pre-wrap;overflow-wrap:anywhere"></small></details>';
+   dynCard()+'<details class="card" id="groupA" hidden><summary>'+t('Каналы GT7 · эксперимент|Канали GT7 · експеримент|GT7 channels · experimental')+'</summary><small id="aValues" style="white-space:pre-wrap;overflow-wrap:anywhere"></small></details>';
   const pits=fuel+btn('fuel','<small>'+t('До финиша|До фінішу|To finish')+'</small><div class="line"><h2 id="left"></h2><b id="balance"></b></div><p id="strategy"></p>','card')+wheels+btn('plan',t('Стратегия гонки|Стратегія гонки|Race strategy')+' ›','card');
   putHTML('content',report?'<div id="review"></div>':cue+[ '<div id="course"></div>',pilot,'<div id="laps"></div>',pits][tab]);
   el('scroll').scrollTop=0;
@@ -349,12 +379,23 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   put('zone',q('zone').textContent);put('call',q('cue').textContent);
   put('target',model.z?q('entry').textContent+' '+q('units').textContent:'');
   put('distance',model.mark?[q('mark'),q('distance'),q('unit')].map(x=>x.textContent).join(' '):'');
+  const phase=!model.ok?'offline':model.pit?'pit':model.z&&model.entered?'corner':
+   model.z&&num(model.eta)&&model.eta<=5?'approach':'race';
+  el('cueBox').dataset.phase=phase;
+  if(m.f?.dynamics&&model.fresh&&!urgent){
+   if(phase==='pit'){
+    put('zone',t('Боксы|Бокси|Pits'));put('target','');put('distance','');
+    put('call',m.serviceSummary||t('Пит-стоп|Піт-стоп|Pit stop'));
+   }
+   if(phase==='approach'||phase==='corner')put('zone',(phase==='approach'?t('Подход|Підхід|Approach'):t('Поворот|Поворот|Corner'))+' '+model.z.n+' · '+q('zone').textContent);
+  }
   if(tab===0&&projection&&el('marker')){
    const pos=f.pos,marker=el('marker');const valid=model.fresh&&Array.isArray(pos)&&num(pos[0])&&num(pos[2]);
    marker.setAttribute('visibility',valid?'visible':'hidden');
    if(valid)marker.setAttribute('transform','translate('+projection([pos[0],pos[2]])+')');
   }
   if(tab===1){
+   paintDynamics(model.fresh?m.f?.dynamics:null,m.f?.zone);
    const a=model.fresh&&f.ext?.v===1?f.ext:null;
    const high=a?.rpmHigh?.value,low=a?.rpmLow?.value,gear=a?.suggestedGear?.value;
    const forward=Number(f.gear)>0&&Number(f.gear)<=10&&!f.finished&&m.state==='running';

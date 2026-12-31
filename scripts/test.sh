@@ -7,7 +7,7 @@ case "${1:-all}" in
     for test in test*.cjs test*.js; do
       [ -f "$test" ] || continue
       case "$test" in
-        test-apex6.cjs|test-portrait.cjs|test-dashboard-browser.cjs|test-en-panel.cjs|test-controls310.cjs|test-duel.cjs|test-pilot.cjs|test-profile311.cjs|test-voice-commands.cjs|test-voice-setup.cjs|test-win-press312.cjs) continue ;;
+        test-dynamics318.cjs|test-apex6.cjs|test-portrait.cjs|test-dashboard-browser.cjs|test-en-panel.cjs|test-controls310.cjs|test-duel.cjs|test-pilot.cjs|test-profile311.cjs|test-voice-commands.cjs|test-voice-setup.cjs|test-win-press312.cjs) continue ;;
         test_guide.js)
           if [ ! -f runtime/sugo107376/guide.json ]; then
             echo "SKIP $test (private replay unavailable)"
@@ -21,6 +21,7 @@ case "${1:-all}" in
   --portrait)
     node licensing/test-tour.cjs
     node test-apex6.cjs
+    node test-dynamics318.cjs
     node test-portrait.cjs
     node test-dashboard-browser.cjs
     node test-en-panel.cjs
