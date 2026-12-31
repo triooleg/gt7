@@ -1968,15 +1968,31 @@ function enqueueAdvice(key,kind,text,f,valid,life=15000,ready,meta){
  if(!keys.length)return;
  const item={ready,meta,id:keys.join('-')+'-'+Date.now(),logKind:kind,text,seq:f.seq,lap:f.lap,sid:f.sid,
    generation,query:voiceQuery(voiceRole({logKind:kind})),valid,receivedAt:performance.now(),priority:2};
+ if(!Number.isFinite(life)||life<=0)return false;
  item.deadline=item.receivedAt+life;
+ // Pedals bypass this queue. Rank is independent of Web Audio interruption priority.
+ item.urgent=key==='fuelcritical';
+ if(item.urgent)item.priority=3;
+ item.rank=item.urgent?1:kind==='corner'?2:kind==='question'?3:kind==='study'?5:4;
+ item.event_id=[generation,f.sid,f.lap,kind,keys.join('/')].join(':');
+ item.session_id=f.sid;item.zone=f.dynamics?.zone??null;
+ item.created_at=item.receivedAt;item.expires_at=item.deadline;item.source=kind;
+ for(let i=adviceQueue.length-1;i>=0;i--){
+  const old=adviceQueue[i];
+  if(old.deadline<=item.receivedAt||old.generation!==generation||old.sid!==f.sid||
+     old.lap!==f.lap||old.failed||(old.event_id===item.event_id&&!old.valid())){
+   adviceQueue.splice(i,1);logVoice(old,'skip','superseded');
+  }else if(old.event_id===item.event_id)return false;
+ }
  if(adviceQueue.length>=6){
-  const index=adviceQueue.findIndex(a=>!a.urgent);
+  let index=adviceQueue.length-1;
+  while(index>=0&&(adviceQueue[index].urgent||adviceQueue[index].rank<item.rank))index--;
   if(index<0)return false;
   const [old]=adviceQueue.splice(index,1);
   logVoice(old,'skip','superseded');
  }
- if(key==='fuelcritical'){item.urgent=true;item.priority=3;adviceQueue.unshift(item)}
- else adviceQueue.push(item);
+ adviceQueue.push(item);
+ adviceQueue.sort((a,b)=>a.rank-b.rank||a.receivedAt-b.receivedAt);
  const load=k=>meta?.load?meta.load():item.urgent&&criticalClip?.query===item.query?criticalClip.audio:
    clips[k]&&kind==='corner'?Promise.resolve(clips[k]):audioBuffer(api+'audio/cue-'+k+item.query,8000);
  const pieces=new Map();
@@ -2062,7 +2078,7 @@ function playAdvice(m,f,age){
    logVoice(a,'skip',age>180?'stale':!a.valid()?'superseded':a.failed?'missing':'expired');
   }
  }
- if(priority||testing||blocked||trainer?.quiet||f.brake>5||audioHidden()||$('historyDialog').open)return;
+ if(age>180||priority||testing||blocked||trainer?.quiet||f.brake>5||audioHidden()||$('historyDialog').open)return;
  for(const a of adviceQueue){
   const corner=a.logKind==='corner';
   if(!a.urgent&&!a.meta?.finishCall&&(corner||a.meta?.forecast||a.logKind==='strategy')&&

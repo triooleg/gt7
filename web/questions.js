@@ -1,6 +1,60 @@
 'use strict';
 // Intent parsing never sees telemetry. Answers only use a single client snapshot.
 const PilotQuestions=(()=>{
+ const registry = {
+  "fuel":{"channels":["fuelMetrics.level"],"ttlMs":4000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["топливо","сколько топлива","остаток топлива"],"uk":["пальне","скільки пального","залишок пального"],"en":["fuel","fuel left","how much fuel"]}},
+  "range":{"channels":["fuelMetrics.range"],"ttlMs":6000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["запас хода","на сколько хватит","сколько кругов на баке"],"uk":["запас ходу","на скільки вистачить","скільки кіл на баку"],"en":["fuel range","how many laps of fuel","range remaining"]}},
+  "finish":{"channels":["remaining"],"ttlMs":6000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["до финиша","сколько до финиша","осталось кругов"],"uk":["до фінішу","скільки до фінішу","залишилося кіл"],"en":["to finish","laps left","laps remaining"]}},
+  "pit":{"channels":["strategy"],"ttlMs":4000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["пит окно","когда в боксы","пит стоп"],"uk":["вікно піт стопу","коли в бокси","піт стоп"],"en":["pit window","when to pit","pit stop"]}},
+  "add":{"channels":["strategy"],"ttlMs":4000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["сколько долить","сколько добавить","долить топлива"],"uk":["скільки долити","скільки додати","долити пального"],"en":["how much to add","add fuel","how much to refuel"]}},
+  "to":{"channels":["strategy"],"ttlMs":4000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["до какого уровня","до скольки залить","заправить до"],"uk":["до якого рівня","до скількох залити","заправити до"],"en":["target level","target tank","fill to"]}},
+  "why":{"channels":["strategy"],"ttlMs":6000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["почему этот план","почему такая стратегия","зачем такой план"],"uk":["чому цей план","чому така стратегія","навіщо такий план"],"en":["why this plan","why this strategy","why this option"]}},
+  "target":{"channels":["strategy"],"ttlMs":6000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["цель экономии","лимит на круг","сколько экономить"],"uk":["ціль економії","ліміт на коло","скільки економити"],"en":["saving target","target per lap","how much to save"]}},
+  "position":{"channels":["f.gridPosition"],"ttlMs":2000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["моя позиция","какое место","каким иду"],"uk":["моя позиція","яке місце","яким їду"],"en":["position","my position","my place"]}},
+  "last":{"channels":["f.last"],"ttlMs":8000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["прошлый круг","время последнего круга","предыдущий круг"],"uk":["минуле коло","час останнього кола","попереднє коло"],"en":["last lap","previous lap","last lap time"]}},
+  "best":{"channels":["f.best"],"ttlMs":8000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["лучший круг","лучшее время","рекорд"],"uk":["найкраще коло","найкращий час","рекорд"],"en":["best lap","record time","fastest lap"]}},
+  "delta":{"channels":["f.delta"],"ttlMs":1600,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["дельта","разница","отставание"],"uk":["дельта","різниця","відставання"],"en":["delta","gap","how far behind"]}},
+  "heat":{"channels":["f.tyres"],"ttlMs":4000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["температура шин","температура резины","шины нагрелись"],"uk":["температура шин","температура гуми","нагрів шин"],"en":["tire temperatures","tyre temperature","hottest tire"]}},
+  "loss":{"channels":["lossZone"],"ttlMs":7000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["где теряю время","где проигрываю","главная потеря"],"uk":["де втрачаю час","де програю","головна втрата"],"en":["where am i losing time","main loss","weakest turn"]}},
+  "clarify":{"channels":[],"ttlMs":4000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["сколько осталось","сколько еще","сколько же осталось"],"uk":["скільки залишилось","скільки лишилося","скільки ще"],"en":["how much left","how much is left","how much remaining"]}},
+  "pace":{"channels":["stats"],"ttlMs":7000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["какой темп","темп","мой темп"],"uk":["який темп","темп","мій темп"],"en":["pace","my pace","current pace"]}},
+  "compare":{"channels":["f.last","f.best"],"ttlMs":7000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["сравни круги","сравни с лучшим","сравнение кругов"],"uk":["порівняй кола","порівняй з найкращим","порівняння кіл"],"en":["compare laps","compare with best","compare lap times"]}},
+  "forecast":{"channels":["estimatedLap"],"ttlMs":3000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["прогноз круга","прогноз времени","какой прогноз круга"],"uk":["прогноз кола","прогноз часу","який прогноз кола"],"en":["lap forecast","predicted lap","lap prediction"]}},
+  "enough":{"channels":["remaining"],"ttlMs":6000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["хватит топлива до финиша","хватит бензина до финиша","доеду на баке"],"uk":["вистачить пального до фінішу","вистачить бензину до фінішу","доїду на баку"],"en":["enough fuel to finish","enough gas to finish","can i finish on this tank"]}},
+  "trend":{"channels":["stats"],"ttlMs":7000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["динамика темпа","падает темп","теряю темп"],"uk":["динаміка темпу","падає темп","втрачаю темп"],"en":["pace trend","getting faster","slowing down"]}},
+  "fuelrate":{"channels":["strategy"],"ttlMs":7000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["расход","мой расход","расход топлива"],"uk":["витрата пального","витрати палива","витрата бензину"],"en":["fuel consumption","fuel burn","fuel rate"]}},
+  "previousLoss":{"channels":["report"],"ttlMs":7000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["а на предыдущем круге","а на прошлом круге","а кругом раньше"],"uk":["а на попередньому колі","а на минулому колі","а колом раніше"],"en":["and the previous lap","what about the last lap","and one lap earlier"]}},
+  "whyLoss":{"channels":["report"],"ttlMs":7000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["почему","почему так","как исправить"],"uk":["чому","чому так","як виправити"],"en":["why","why is that","how can i fix it"]}},
+  "repeat":{"channels":["context"],"ttlMs":4000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["повтори","еще раз","повтори ответ"],"uk":["повтори","ще раз","повтори відповідь"],"en":["repeat","say again","repeat that"]}},
+  "potential":{"channels":["guide"],"ttlMs":7000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["потенциал","какой потенциал","запас времени"],"uk":["потенціал","який потенціал","запас часу"],"en":["potential","time to gain","my potential"]}},
+  "ideal":{"channels":["guide"],"ttlMs":7000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["идеальный круг","теоретический круг","идеальное время"],"uk":["ідеальне коло","теоретичне коло","ідеальний час"],"en":["ideal lap","theoretical lap","ideal time"]}},
+  "nextBrake":{"channels":["guide"],"ttlMs":1400,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["когда тормозить","где тормозить дальше","когда на тормоз"],"uk":["коли гальмувати","де далі гальмувати","коли на гальма"],"en":["when to brake","when should i brake","next braking point"]}},
+  "nextGas":{"channels":["guide"],"ttlMs":1400,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["когда на газ","когда давать газ","когда открывать газ"],"uk":["коли на газ","коли додавати газ","коли відкривати газ"],"en":["when to accelerate","when should i accelerate","when to apply throttle"]}},
+  "nextGear":{"channels":["guide"],"ttlMs":2000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["передача в следующем повороте","какая передача дальше","следующая передача"],"uk":["передача в наступному повороті","яка передача далі","наступна передача"],"en":["gear for next turn","next gear","gear for next corner"]}},
+  "nextTurn":{"channels":["guide"],"ttlMs":2000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["следующий поворот","скорость в следующем повороте","как пройти следующий поворот"],"uk":["наступний поворот","швидкість у наступному повороті","як пройти наступний поворот"],"en":["next corner","next turn","next entry speed"]}},
+  "wear":{"channels":["f.tyreWearPct"],"ttlMs":6000,"priority":3,"fallback":"noWear","parameter":null,"aliases":{"ru":["износ шин","какой износ","износ резины"],"uk":["знос шин","який знос","знос гуми"],"en":["tire wear","tyre wear","how worn are the tires"]}},
+  "grip":{"channels":["stint.condition"],"ttlMs":6000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["сцепление","какое сцепление","оценка сцепления"],"uk":["зчеплення","яке зчеплення","оцінка зчеплення"],"en":["grip","tire grip","estimated grip"]}},
+  "gear":{"channels":["f.gear"],"ttlMs":1200,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["передача","какая передача","текущая передача"],"uk":["передача","яка передача","поточна передача"],"en":["gear","which gear","current gear"]}},
+  "sensors":{"channels":["f.tyres"],"ttlMs":5000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["датчики","какие датчики доступны","есть данные о шинах"],"uk":["датчики","які датчики доступні","є дані про шини"],"en":["sensors","available sensors","tire data"]}},
+  "tyreLife":{"channels":["stint.condition"],"ttlMs":6000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["ресурс шин","сколько осталось шин","на сколько хватит шин"],"uk":["ресурс шин","скільки залишилось шин","на скільки вистачить шин"],"en":["tyre life","tire life","how long will tires last"]}},
+  "paceWhy":{"channels":["stats"],"ttlMs":7000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["почему падает темп","почему теряю темп","почему медленнее"],"uk":["чому падає темп","чому втрачаю темп","чому повільніше"],"en":["why slower","why am i slowing down","why this pace"]}},
+  "strategy":{"channels":["strategy"],"ttlMs":6000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["какая стратегия лучше","посоветуй стратегию","рекомендуемый план"],"uk":["яка стратегія краща","порадь стратегію","рекомендований план"],"en":["recommended strategy","best strategy","suggest a plan"]}},
+  "summary":{"channels":["stats"],"ttlMs":6000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["сводка","дай сводку","полная сводка"],"uk":["зведення","дай зведення","повне зведення"],"en":["race report","summary","race update"]}},
+  "result":{"channels":["task"],"ttlMs":7000,"priority":3,"fallback":"missing","parameter":null,"aliases":{"ru":["результат задания","результат упражнения","как успехи"],"uk":["результат завдання","результат вправи","як успіхи"],"en":["exercise result","drill result","how did i do"]}},
+  "entry":{"channels":["report"],"ttlMs":6000,"priority":3,"fallback":"missing","parameter":"zone","aliases":{"ru":["скорость входа","вход в поворот","скорость в повороте"],"uk":["швидкість входу","вхід у поворот","швидкість у повороті"],"en":["entry speed","corner entry","turn speed"]}},
+  "gap":{"channels":["report"],"ttlMs":6000,"priority":3,"fallback":"missing","parameter":"zone","aliases":{"ru":["дельта поворота","разница в повороте","дельта в зоне"],"uk":["дельта повороту","різниця в повороті","дельта в зоні"],"en":["corner gap","turn delta","zone gap"]}},
+  "time":{"channels":["report"],"ttlMs":6000,"priority":3,"fallback":"missing","parameter":"zone","aliases":{"ru":["время поворота","время в повороте","время в зоне"],"uk":["час повороту","час у повороті","час у зоні"],"en":["corner time","turn time","zone time"]}},
+  "reason":{"channels":["report"],"ttlMs":6000,"priority":3,"fallback":"missing","parameter":"zone","aliases":{"ru":["причина ошибки","ошибка в повороте","почему в зоне"],"uk":["причина помилки","помилка у повороті","чому в зоні"],"en":["corner mistake","why this turn","zone mistake"]}}
+ }; // end registry
+ const exact=new Map();
+ for(const [id,spec] of Object.entries(registry)){
+  for(const phrase of Object.values(spec.aliases).flat())exact.set(phrase,id);
+ }
+ function intent(k){
+  const id=String(k).replace(/[1-9][0-9]?$/,'');
+  if(!Object.hasOwn(registry,id)||id!==k&&registry[id].parameter!=='zone')return null;
+  return {id,...registry[id]};
+ }
  const patterns={
   why:/(?=.*(?:план|стратег|варіант|вариант))(?:.*)(?:почему|чому|навіщо|зачем|причин)/,
   to:/заправ\S* до|зал\S* до|дол\S* до|до ск[іо]льк|до якого|целев\S* уровень|цільов\S* рівень/,
@@ -34,9 +88,14 @@ const PilotQuestions=(()=>{
   fuel:/\b(?:fuel|petrol|gas|tank)\b/,
   clarify:/\bhow much (?:is )?(?:left|remaining)\b/
  };
+ function exactQuestion(text){
+  if(typeof text!=='string'||text.length>160)return null;
+  return exact.get(text.toLowerCase().replace(/[^a-zа-яёіїєґ0-9]+/gu,' ').trim())||null;
+ }
  function parse(s){
   const q=s.toLowerCase().replace(/[^a-zа-яёіїєґ0-9]+/gu,' ').trim();
   if(!q||/измен|змін|включ|выключ|вимк|увімк|поменя|поставь|зміни/.test(q))return null;
+  if(exact.has(q)&&exact.get(q)!=='enough')return exact.get(q);
   if(/[a-z]/.test(q)&&!/[а-яёіїєґ]/.test(q)){
    if(/\b(?:change|switch|enable|disable|turn on|turn off|set|reset|delete)\b/.test(q))return null;
    return Object.keys(english).find(k=>english[k].test(q))||null;
@@ -51,6 +110,8 @@ const PilotQuestions=(()=>{
   const withUnit=(key,v,u)=>['l','%'].includes(u)?val(key+(u==='l'?'L':'P'),v):['missing'];
   const clean=['clean'];
   switch(k){
+   case 'gear':return /^(?:[1-9]|10)$/.test(f.gear)?['gear',Number(f.gear)]:['missing'];
+   case 'sensors':return f.tyres?.length===4&&f.tyres.every(ok)?['temperaturesReady']:['missing'];
    case 'clarify':return [k];
    case 'finish':{
     const d=typeof FinishDistance==='undefined'?null:FinishDistance.read(m);
@@ -131,7 +192,7 @@ const PilotQuestions=(()=>{
    }
   };
  }
- return {parse,answer,dialogue,controlCode,lapTime,sessionControls};
+ return {parse,exactQuestion,answer,dialogue,controlCode,lapTime,sessionControls,intent,registry};
 })();
 if(typeof module!=='undefined')module.exports=PilotQuestions;
 // One press, one result. The optional browser service requires separate consent.
@@ -173,6 +234,11 @@ function createPilotQuestions(){
   best:['Лучший круг','Найкраще коло'],delta:['Дельта','Дельта'],heat:['Температура шин','Температура шин'],
   loss:['Главная потеря','Головна втрата']
  };
+ Object.assign(labels,{
+  gear:['Текущая передача','Поточна передача','Current gear'],
+  grip:['Сцепление','Зчеплення','Grip'],wear:['Износ шин','Знос шин','Tire wear'],
+  sensors:['Датчики шин','Датчики шин','Tire sensors'],repeat:['Повтори','Повтори','Repeat']
+ });
  const uk=()=>Number(document.documentElement.lang==='uk');
  const messages={
   unsupported:['Локальная диктовка недоступна. Введите вопрос текстом.','Локальне диктування недоступне. Введіть запитання текстом.'],
@@ -300,7 +366,7 @@ function createPilotQuestions(){
  }
  function receive(text,confidence,questionsOnly=false){
   if(!active()||typeof text!=='string'||text.length>160)return;
-  const now=performance.now(),k=PilotQuestions.controlCode(text)||PilotCommands.classify(text)||parse(text,snapshot?.f.sid,now);
+  const now=performance.now(),k=PilotQuestions.controlCode(text)||PilotQuestions.exactQuestion(text)||PilotCommands.classify(text)||parse(text,snapshot?.f.sid,now);
   // Optional desktop decoders have no calibrated confidence for control commands.
   if(questionsOnly&&(controls(k)||/^(?:train|helpHere|endTask)/.test(k)))return feedback('unavailable');
   dispatch(k,confidence);
@@ -353,7 +419,15 @@ function createPilotQuestions(){
   rec.stop();
   if(!active()||!snapshot||performance.now()-at>180)return show('offline');
   const id=++revision,{f}=snapshot,plan=snapshot.strategy?.revision;
-  const calculate=()=>assistant.answer(k,snapshot,context(k))||PilotQuestions.answer(k,snapshot);
+  const calculate=()=>{
+   if(k==='wear'||k==='grip'){
+    const estimate=assistant.answer('wear',{...snapshot,f:{...snapshot.f,tyreWearPct:null}},context(k));
+    if(k==='grip')return estimate;
+    // GT7 A has no verified direct wear sensor. Never read a lab percentage aloud.
+    return estimate[0]==='grip'?['noWearGrip',estimate[1]]:['noWear'];
+   }
+   return assistant.answer(k,snapshot,context(k))||PilotQuestions.answer(k,snapshot);
+  };
   const [key,n,add,range]=calculate();
   const reach=k==='fuel'&&key!=='missing'?PilotQuestions.answer('range',snapshot)[1]:range;
   const distance=['finish','estimate','timeleft'].includes(key);
@@ -379,7 +453,8 @@ function createPilotQuestions(){
   const valid=()=>id===revision&&active()&&snapshot?.f.sid===f.sid&&snapshot.f.lid===f.lid&&
     snapshot.strategy?.revision===plan&&performance.now()-at<=180&&
     matches();
-  const deadline=pending?.until??performance.now()+12000;
+  const ttl=PilotQuestions.intent(k)?.ttlMs??12000;
+  const deadline=Math.min(pending?.until??Infinity,performance.now()+ttl);
   pending={k,valid,until:deadline,id,f,plan,retry:performance.now()+1000};
   const url=api+'audio/answer'+voiceQuery()+'&'+new URLSearchParams({sid:f.sid,code:key,n:n??0,
     ...(add==null?{}:{add}),...(reach==null?{}:{reach})});
@@ -389,12 +464,12 @@ function createPilotQuestions(){
  }
  function frame(m,age){
   if(!active()||m.source!=='live'||m.state!=='running'||!m.f?.sid||m.f.finished){
-   if(snapshot&&active()&&m.state==='pause'&&m.f?.sid===snapshot.f.sid){at=-Infinity;return}
+   if(snapshot&&active()&&m.state==='pause'&&m.f?.sid===snapshot.f.sid){at=-Infinity;pending=null;revision++;return}
    if(snapshot)clearSession();
    return;
   }
   if(snapshot&&(snapshot.f.sid!==m.f.sid||snapshot.f.car!==m.f.car))clearSession();
-  if(age>180){at=-Infinity;return}
+  if(age>180){at=-Infinity;pending=null;revision++;return}
   snapshot=m;at=performance.now()-age;session.frame(m);
   const p=pending;
   if(p){

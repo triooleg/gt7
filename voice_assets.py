@@ -1,5 +1,6 @@
 """Optional offline speech assets for paired browser clients."""
 from hashlib import sha256
+from answers import intents
 from pathlib import Path
 import platform
 import re
@@ -21,12 +22,10 @@ LIBRARY = 'https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js'
 SIZES = {'uk': 77622640, 'ru': 46236750, 'en': 41205931}
 LIBRARY_BYTES = 5804767
 MB = 1024**2
-_INTENT = re.compile(
-    r'why|to|add|loss|heat|target|pit|range|finish|position|best|last|delta|fuel|clarify|'
-    r'pace|compare|forecast|enough|trend|fuelrate|whyLoss|helpHere|repeat|result|endTask|'
-    r'potential|ideal|nextBrake|nextGear|nextGas|nextTurn|wear|tyreLife|paceWhy|strategy|summary|earlier|later|quietLap|'
-    r'pedals|restore|quieter|louder|important|all|speed|stable|(?:train|entry|time|gap|reason)(?:[1-9][0-9]?)?'
-)
+# Only known read-only IDs and the existing temporary controls may cross the relay.
+_INTENT = re.compile("|".join(re.escape(key) + (
+    r"(?:[1-9][0-9]?)?" if spec["parameter"] == "zone" else "") for key, spec in intents.items())
+    + r"|helpHere|endTask|earlier|later|quietLap|pedals|restore|quieter|louder|important|all|speed|stable|train(?:[1-9][0-9]?)?")
 
 
 def queue_intent(clients, sender, code, sid, now):

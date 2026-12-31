@@ -41,6 +41,14 @@ async function step(age=0){
   c.playAdvice(m,c.radioFrame,age);
 }
 (async()=>{
+  for(const kind of ['study','engineer','question','corner']){
+    c.enqueueAdvice(kind,kind,kind,f,()=>true,1000);
+  }
+  assert.deepEqual(adviceQueue.map(a=>a.logKind),['corner','question','engineer','study']);
+  assert.equal(c.enqueueAdvice('question','question','question',f,()=>true),false);
+  assert.equal(c.enqueueAdvice('expired','question','question',f,()=>true,0),false);
+  assert(adviceQueue.every(a=>a.expires_at===a.created_at+1000&&a.session_id===f.sid));
+  adviceQueue.length=0;
   await step(181);
   assert.equal(adviceQueue.length,0);
   f.straight=false;await step();

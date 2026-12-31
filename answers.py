@@ -7,6 +7,11 @@ phrases = json.loads((Path(__file__).parent / "web" / "answers.js").read_text(en
                      .split("const PilotAnswers = ", 1)[1].strip().removesuffix(";"))
 
 
+# One bounded vocabulary is embedded in the already shipped browser module.
+intents = json.loads((Path(__file__).parent / "web" / "questions.js").read_text(encoding="utf8")
+                     .split("const registry = ", 1)[1].split("; // end registry", 1)[0])
+
+
 def _spoken_number(n, uk):
     digits = f"{n:.1f}".removesuffix(".0").replace(".", " і " if uk else " и ")
     if not n.is_integer():
