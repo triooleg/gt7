@@ -34,6 +34,7 @@ public final class RaceService extends Service implements Telemetry.Listener {
     private final ScheduledExecutorService jobs=Executors.newScheduledThreadPool(2);
     private Telemetry receiver;
     private Coach coach;
+    private final Coach.Worker coachWorker=new Coach.Worker();
     private Voice voice;
     private License license;
     private PowerManager.WakeLock wake;
@@ -99,13 +100,15 @@ public final class RaceService extends Service implements Telemetry.Listener {
         voice=new Voice(this,prefs.getString("lang","uk"));
         coach=new Coach(getFilesDir(),(key,value)->{
             long stamp=SystemClock.elapsedRealtime();
-            Telemetry.Frame source=frame;
+            Telemetry.Frame source=coach.source();
+            long sampleNs=coach.sampleNanos();
             ui.post(()->{
                 Telemetry.Frame current=frame;
-                if(closed||panel.active()||current==null||!current.driving||current.paused||SystemClock.elapsedRealtime()-stamp>180)return;
+                if(closed||panel.active()||current==null||!current.driving||current.paused||
+                        source==null||source.carId!=current.carId||source.lap!=current.lap||
+                        System.nanoTime()-sampleNs>180_000_000L)return;
                 if("finish".equals(key)){
-                    if(source!=null && source.carId==current.carId && source.lap==current.lap &&
-                            Coach.remaining(current)==value && current.brake<=.02f && current.throttle>=.92f &&
+                    if(Coach.remaining(current)==value && current.brake<=.02f && current.throttle>=.92f &&
                             voice.cue(key,value))spokenFinish=current;
                     return;
                 }
@@ -140,7 +143,9 @@ public final class RaceService extends Service implements Telemetry.Listener {
         if(closed)return;
         address=ip;status=next;
         if(!"receiving".equals(next)){
-            frame=null;coach.accept(null,SystemClock.elapsedRealtime());driving=false;
+            frame=null;driving=false;
+            // Silence immediately, but let the next sequence decide if a short stall is recoverable.
+            if(!"stale".equals(next))offerCoach(null);
             ui.post(()->{if(!closed){voice.silence();cue="";}});
         }
         ui.post(()->{if(!closed)getSystemService(NotificationManager.class).notify(7,notification(MainActivity.status(next,lang),mic));});
@@ -153,8 +158,10 @@ public final class RaceService extends Service implements Telemetry.Listener {
         boolean moving=f.driving&&!f.paused;
         if(!moving&&driving)ui.post(()->{if(!closed){voice.silence();cue="";}});
         driving=moving;
-        coach.accept(f,SystemClock.elapsedRealtime());
-        coachState=coach.state();
+        offerCoach(f);
+    }
+    private void offerCoach(Telemetry.Frame f){
+        coachWorker.offer(coach,f,()->coachState=coach.state());
     }
     String sound(){return voice.state();}
     void test(){if(!driving)voice.cue("test",0);}
@@ -162,6 +169,7 @@ public final class RaceService extends Service implements Telemetry.Listener {
         closed=true;if(live==this)live=null;
         panel.close();
         if(receiver!=null)receiver.close();
+        coachWorker.close();
         if(mobile!=null)mobile.close();
         jobs.shutdownNow();ui.removeCallbacksAndMessages(null);
         if(voice!=null)voice.close();

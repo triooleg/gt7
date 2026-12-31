@@ -3,6 +3,8 @@ package com.apexradio.gt7;
 import java.io.*;
 import java.nio.file.Files;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /** JVM test. The optional --replay mode consumes a local test stream, never a bundled lap. */
 public class CoachTest {
@@ -39,6 +41,44 @@ public class CoachTest {
     void rectangle(Telemetry.Frame frame,int ms) {
         frame.x=.03f*(ms<9600?ms:ms<10000?9600:ms<19600?19600-ms:0);
         frame.z=.03f*(ms<9600?0:ms<10000?ms-9600:ms<19600?400:20000-ms);
+    }
+    void delayed(int stall,boolean catchUp,boolean bridge) {
+        restart();
+        for(int i=-12;i<=1200;i++){
+            int t=(int)Math.round(i*1000d/60), ms=Math.floorMod(t,20000);
+            Telemetry.Frame f=new Telemetry.Frame();
+            f.carId=3;f.lap=t<0?1:2+t/20000;f.seq=i;f.lastLapMs=20000;
+            f.speedKmh=(float)(2*Math.PI*100*3.6/20);
+            double angle=2*Math.PI*ms/20000;
+            f.x=(float)(100*Math.cos(angle));f.z=(float)(100*Math.sin(angle));
+            f.driving=true;
+            f.brake=(ms>=6000 && ms<7400)?1:0;
+            f.throttle=ms<5800 || ms>=9600 ? 1 : ms>=8000?.5f:0;
+            int delay=t<5450?0:catchUp?Math.max(0,5450+stall-t):stall;
+            f.receivedNanos=(1000L+t+(bridge?0:delay))*1_000_000L;
+            coach.accept(f,now=1000L+t+delay);
+        }
+        check(calls.stream().noneMatch(c->c.startsWith("brake:")));
+        if(catchUp && stall<=1200){
+            check(calls.stream().anyMatch(c->c.startsWith("gas:")));
+            check(calls.stream().anyMatch(c->c.startsWith("full:")));
+            check(calls.contains("lap:20000@21000"));
+        }else check(calls.isEmpty());
+    }
+    void workerTest() throws InterruptedException {
+        restart();
+        CountDownLatch entered=new CountDownLatch(1),resume=new CountDownLatch(1),drained=new CountDownLatch(60);
+        try(Coach.Worker worker=new Coach.Worker()){
+            worker.offer(coach,null,()->{
+                entered.countDown();
+                try{resume.await();}catch(InterruptedException e){Thread.currentThread().interrupt();}
+            });
+            check(entered.await(2,TimeUnit.SECONDS));
+            for(int i=0;i<60;i++)worker.offer(coach,null,drained::countDown);
+            check(drained.getCount()==60);
+            resume.countDown();
+            check(drained.await(2,TimeUnit.SECONDS));
+        }
     }
     void finishTest() {
         restart();
@@ -79,7 +119,7 @@ public class CoachTest {
         check(calls.stream().noneMatch(c->c.startsWith("finish:")));
         check(calls.stream().anyMatch(c->c.startsWith("brake:")));
     }
-    void tests() {
+    void tests() throws InterruptedException {
         run(3,0,-500,19980,-1);
         check(calls.equals(Arrays.asList("learn:0@0")));
         run(3,0,20000,32000,-1);
@@ -111,6 +151,11 @@ public class CoachTest {
         coach.accept(null,4010);
         run(3,0,4020,11000,-1);
         check(calls.isEmpty());
+        delayed(581,true,false);
+        delayed(581,true,true);
+        delayed(581,false,false);
+        delayed(1250,true,false);
+        workerTest();
         finishTest();
         System.out.println("Coach: pedal timing, persistence, car and track isolation, pause, dropout and finish distance OK");
     }

@@ -6,8 +6,11 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
-/** One instance per receiver. Invoke accept from the telemetry thread, never the UI thread. */
+/** One instance per receiver. Only the serial worker accesses reference files. */
 public final class Coach {
     public interface Listener { void onCue(String key, int value); }
     private static final int FORMAT = 0x41524331, LIMIT = 36000;
@@ -17,6 +20,10 @@ public final class Coach {
     private volatile boolean ready;
     private int car, lap;
     private long last, start;
+    private int seq;
+    private long sampleNs, burstNs;
+    private boolean fresh;
+    private Telemetry.Frame source;
     private float x, z;
     private boolean announced;
     private boolean finishCalled;
@@ -30,7 +37,23 @@ public final class Coach {
     }
 
     public String state() { return ready ? "ready" : "learning"; }
+    Telemetry.Frame source() { return source; }
+    long sampleNanos() { return sampleNs; }
     public void setLead(int ms) { lead = Math.max(0, Math.min(2000, ms)); }
+
+    // Never let reference reads, atomic saves or a slow TTS callback block UDP.
+    // Sequence continuity is rechecked after any overflow.
+    static final class Worker implements AutoCloseable {
+        private final ThreadPoolExecutor queue = new ThreadPoolExecutor(1,1,0,TimeUnit.SECONDS,
+                new ArrayBlockingQueue<Runnable>(180),new ThreadPoolExecutor.DiscardOldestPolicy());
+        void offer(Coach coach, Telemetry.Frame f, Runnable updated) {
+            queue.execute(()->{
+                coach.accept(f,System.nanoTime()/1_000_000L);
+                updated.run();
+            });
+        }
+        public void close() { queue.shutdownNow(); }
+    }
 
     private static float distance(float x, float z) {
         return (float)Math.sqrt(x*x + z*z);
@@ -154,14 +177,38 @@ public final class Coach {
         trace=null; ready=false; candidates.clear();
     }
 
+    private void announce(String key,int value) {
+        if(fresh)listener.onCue(key,value);
+    }
+
     public void accept(Telemetry.Frame f, long nowMs) {
         if(f==null || f.paused || !f.driving || f.carId<=0 || f.lap<1 ||
                 !(f.speedKmh>=0 && f.speedKmh<=1500 && Math.abs(f.x)<1000000 && Math.abs(f.z)<1000000
                 && f.brake>=0 && f.brake<=1 && f.throttle>=0 && f.throttle<=1)) {
-            clearLap(); lap=0; return;
+            clearLap(); lap=0; burstNs=0; return;
         }
+        source=f;
+        long received=f.receivedNanos==0?nowMs*1_000_000L:f.receivedNanos;
+        int steps=f.seq-seq; // Unsigned rollover is intentional.
+        seq=f.seq;
+        boolean sameStream=car==f.carId && lap>0 && f.lap>=lap;
+        boolean sequenced=f.receivedNanos!=0 && steps>=1 && steps<=13;
+        long stamp=received;
+        if(sameStream && sequenced && received>sampleNs && received-sampleNs<=1_200_000_000L)
+            stamp=Math.min(received,sampleNs+Math.round(steps*1_000_000_000d/59.94));
+        if(received-stamp<=40_000_000L)burstNs=0;
+        else if(burstNs==0)burstNs=received;
+        else if(received-burstNs>100_000_000L){
+            // A real source stall does not deliver a catch-up burst.
+            stamp=received;
+            burstNs=0;
+        }
+        sampleNs=stamp;
+        fresh=nowMs*1_000_000L-stamp<=180_000_000L;
+        nowMs=stamp/1_000_000L;
         long elapsed=nowMs-last;
-        boolean continuous=car==f.carId && lap>0 && f.gap>=0 && f.gap<=12 && elapsed>=0 && elapsed<=500 &&
+        boolean continuity=f.receivedNanos==0 ? f.gap>=0 && f.gap<=12 : sequenced;
+        boolean continuous=sameStream && continuity && elapsed>=0 && elapsed<=500 &&
                 distance(x-f.x,z-f.z)<15+elapsed*(f.speedKmh+60)/3600f;
         boolean crossing=continuous && f.lap==lap+1;
         if(!continuous || (lap!=f.lap && !crossing)) {
@@ -177,8 +224,8 @@ public final class Coach {
             finishCalled=false;
             nextFinishCheck=4500;
             load();
-            if(!completed && candidates.isEmpty() && !announced) {
-                listener.onCue("learn",0);
+            if(!completed && candidates.isEmpty() && !announced && fresh) {
+                announce("learn",0);
                 announced=true;
             }
         }
@@ -192,15 +239,16 @@ public final class Coach {
         ready=candidates.size()==1 && candidates.get(0).position>=100;
         if(ready) {
             Reference ref=candidates.get(0);
+            // Consume expired markers silently, otherwise the first fresh packet repeats them late.
             String cue=ref.cue(f,lead);
-            if(cue!=null)listener.onCue(cue,0);
-            else if(!finishCalled && ms>=nextFinishCheck){
+            if(cue!=null)announce(cue,0);
+            else if(fresh && !finishCalled && ms>=nextFinishCheck){
                 nextFinishCheck=ms+250;
                 int left=remaining(f);
                 if((left==10 || left==5 || left==3 || left==2 || left==1)
                         && ref.clearStraight(f,lead)){
                     finishCalled=true;
-                    listener.onCue("finish",left);
+                    announce("finish",left);
                 }
             }
         }
@@ -216,7 +264,7 @@ public final class Coach {
             if(Math.abs(length-end.s)<length*.05f && r.position>length*.97f && (old==null || old.time>r.time))old=r;
         }
         boolean best=old==null || ms<old.time;
-        listener.onCue(best?"best":"lap",ms);
+        announce(best?"best":"lap",ms);
         if(best)save(ms, old);
         return true;
     }
