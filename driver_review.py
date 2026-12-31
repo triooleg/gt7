@@ -2,9 +2,10 @@
 
 from itertools import islice
 import json
+import os
 from statistics import median
 
-from corner_advice import MIN_LOSS_MS, PASSES, _number, _passes, _usable
+from corner_advice import MIN_LOSS_MS, PASSES, _number, _passes, _usable, _goal, _exits
 
 
 def _report(row):
@@ -27,6 +28,7 @@ def _report(row):
             or not isinstance(data.get("rows"), list)):
         return None
     # Keep the newest condition boundary even if its telemetry is unusable.
+    data["lap"] = row["lap"]
     data["rows"] = [item for item in data["rows"] if isinstance(item, dict)]
     return data
 
@@ -98,10 +100,43 @@ def comparable(rows):
     return pace, history
 
 
+def _local_review(history, goals, pace):
+    """Cite only actual matched passes. Reuse the coach's conservative action filter."""
+    zones = []
+    exits = _exits(history) if goals else {}
+    laps = {id(r): h["lap"] for h in history for r in h["rows"]}
+    for goal in goals:
+        row = next(r for r in history[-1]["rows"] if r.get("n") == goal["n"])
+        recent = list(islice(_passes(history, row), PASSES))
+        if len(recent) != PASSES or recent[0][0] is not row:
+            continue
+        evidence = [dict(lap=laps[id(r)], loss_ms=r["loss_ms"]) for r, _ in recent]
+        try:
+            action = _goal(history, row, exits)
+        except (TypeError, AttributeError, KeyError, ValueError, OverflowError):
+            # Older or incomplete pedal observations cannot support an instruction.
+            action = None
+        zones.append(dict(zone=goal["n"], median_loss_ms=goal["loss_ms"],
+                          evidence=evidence, repeated_action=action[1] if action else None))
+    focus = next((z for z in zones if z["repeated_action"]), zones[0] if zones else None)
+    exercise = None
+    if focus:
+        goal = next(g for g in goals if g["n"] == focus["zone"])
+        exercise = dict(zone=focus["zone"], lap=focus["evidence"][0]["lap"],
+                        action=focus["repeated_action"] or "compare_zone",
+                        next_clean_passes=PASSES, max_median_loss_ms=goal["target_ms"])
+    center = median(pace) if len(pace) > 1 else None
+    mad = round(median(abs(t - center) for t in pace)) if center is not None else None
+    return dict(median_absolute_deviation_ms=mad, zones=zones, exercise=exercise)
+
+
 def session_program(rows):
     pace, history = comparable(rows)
-    return dict(count=len(pace), best_ms=min(pace, default=None),
+    result = dict(count=len(pace), best_ms=min(pace, default=None),
                 median_ms=round(median(pace)) if pace else None,
                 spread_ms=max(pace)-min(pace) if len(pace) >= 2 else None,
                 change_ms=pace[-1]-pace[0] if len(pace) >= 2 else None,
                 compared=len(history), goals=_goals(history) if len(history) >= PASSES else [])
+    if os.getenv("GT7_EXT") == "1":
+        result["local_review"] = _local_review(history, result["goals"], pace)
+    return result

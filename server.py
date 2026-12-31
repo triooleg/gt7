@@ -798,7 +798,7 @@ class Race(asyncio.DatagramProtocol):
                 snapshot = self.snapshot()
                 signature = (self.generation, snapshot["state"])
                 if self.extensions and signature != advertised:
-                    snapshot["capabilities"] = contract.capabilities()
+                    snapshot["capabilities"] = dict(contract.capabilities(), localQuestions=env.get("GT7_LOCAL_QUESTIONS") == "1")
                     advertised = signature
                 if relay and source == "live" and not self.resetting:
                     recording = self.recordings.observe(self.engine.sid, time.monotonic(),

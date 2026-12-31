@@ -113,9 +113,42 @@ globalThis.PilotCommands=(()=>{
  const reliable=row=>row&&!row.reason&&row.quality>=.6&&row.quality<=1;
  const rounded=v=>Math.round(v*10)/10;
  const delta=(ms,win,loss)=>Math.abs(ms)<50?['sameTime']:[ms<0?win:loss,rounded(Math.abs(ms)/1000)];
+ // Optional offline lexical provider. It receives only text and read-only aliases.
+ // No telemetry, URLs, filesystem, commands or answer values cross this boundary.
+ function matchLocal({text,aliases}){
+  const words=s=>s.toLowerCase().match(/[a-zа-яёіїєґ]+/gu)||[];
+  if(/(?:disable|enable|change|set |stop|delete|switch|увім|вимк|включ|выключ|измени|змін|не |don't|not )/iu.test(text))return null;
+  const q=new Set(words(text)),found=new Set();
+  for(const [id,examples] of aliases)for(const line of examples){
+   const tokens=new Set(words(line));
+   if(tokens.size>=3&&q.size<=tokens.size+3&&[...tokens].every(t=>q.has(t)))found.add(id);
+  }
+  return found.size===1?[...found][0]:null;
+ }
+ function localProvider(){
+  let cancel=null;
+  const allow=['fuel','range','finish','loss','heat','pace','delta','best','last','sensors','wear','grip'];
+  function request(text,lang,registry,resources,done){
+   if(cancel||resources.version!==1||resources.hot||resources.memoryGB<2||
+      !['ru','uk','en'].includes(lang)||typeof text!=='string'||text.length>160)return false;
+   let thread,url,timer;
+   const stop=()=>{clearTimeout(timer);thread?.terminate();if(url)URL.revokeObjectURL(url);cancel=null};
+   const finish=id=>{if(cancel!==stop)return;stop();done(allow.includes(id)?id:null)};
+   try{
+    const aliases=allow.map(id=>[id,registry[id].aliases[lang]]);
+    const js='self.onmessage=e=>self.postMessage(('+matchLocal.toString()+')(e.data))';
+    url=URL.createObjectURL(new Blob([js],{type:'text/javascript'}));
+    thread=new Worker(url);cancel=stop;
+    thread.onmessage=e=>finish(e.data);thread.onerror=()=>finish(null);
+    timer=setTimeout(()=>finish(null),120);
+    thread.postMessage({text,aliases});return true;
+   }catch{stop();return false}
+  }
+  return {request,cancel:()=>cancel?.()};
+ }
  function create(){
-  let last=null,report=null,task=null;
-  function reset(){last=report=task=null}
+  let last=null,report=null,prior=null,task=null;
+  function reset(){last=report=prior=task=null}
   function review(r,lap){
    if(!r||r.sid!==lap.sid||r.car!=null&&r.car!==lap.car||r.mode!==lap.mode||lap.end)return;
    const context=JSON.stringify([lap.sid,lap.car,r.config,r.reference,r.mode,r.input,r.surface,r.tyres]);
@@ -124,7 +157,13 @@ globalThis.PilotCommands=(()=>{
    if(reliable(r))for(const row of r.rows||[]){
     if(row.kind==='corner'&&reliable(row)&&row.ms>0&&row.ref_ms>0)rows.set(row.n,row);
    }
-   report={context,rows,lap,r};
+   if(report?.context!==context){
+    prior=null;last=null;
+   }else if(report.r.lid!==r.lid){
+    prior=report.lap.lap+1===lap.lap?report:null;
+    last=null;
+   }
+   report={context,rows,lap:{...lap},r};
    if(!task||task.done||task.seen===r.lid)return false;
    const row=rows.get(task.n);
    if(!row||task.source!==row.source)return false;
@@ -144,6 +183,19 @@ globalThis.PilotCommands=(()=>{
   function resolve(k,m,t,c){
    const f=m.f,remember=last&&last.sid===f.sid&&last.car===f.car&&last.until>t;
    if(k==='repeat')return remember?last.key:null;
+   if(k==='previousLoss'){
+    if(!remember||!last.zone||!valid(m,c)||!prior||prior.context!==report.context)return 'missing';
+    const row=prior.rows.get(last.zone);
+    if(!row||row.source!==report.rows.get(last.zone)?.source)return 'missing';
+    k='priorGap'+last.zone;
+    last={...last,key:k,prior:true,until:t+18000};
+    return k;
+   }
+   if(k==='whyLoss'&&remember&&last.prior){
+    if(!valid(m,c)||!prior||!last.zone)return 'missing';
+    last.key='priorReason'+last.zone;
+    return last.key;
+   }
    if(k==='whyLoss'&&remember&&['pit','to','add','target','why'].includes(last.key))k='why';
    if(k==='whyLoss'&&!remember)return null;
    if(k==='helpHere'&&!remember)return null;
@@ -253,9 +305,15 @@ globalThis.PilotCommands=(()=>{
     const balance=c.distance?.balance;
     return !Number.isFinite(balance)?['missing']:[balance>=0?'enoughFuel':'needFuel'];
    }
+   const earlier=/^prior(Gap|Reason)(\d+)$/.exec(k);
+   if(earlier){
+    if(!last?.prior||last.zone!==Number(earlier[2])||!prior||!valid(m,c)||
+       prior.context!==report.context)return ['missing'];
+    k=earlier[1].toLowerCase()+earlier[2];
+   }
    const match=/^(train|entry|gap|time|reason)(\d+)$/.exec(k);
    if(!match)return null;
-   const n=Number(match[2]),row=valid(m,c)&&report.rows.get(n);
+   const n=Number(match[2]),row=valid(m,c)&&(earlier?prior:report).rows.get(n);
    if(!row)return ['missing'];
    if(match[1]==='train')return task?.n===n&&!task.done?['task',n]:['missing'];
    if(match[1]==='entry')return row.ref?.entry_kmh>0?['entry',Math.round(row.ref.entry_kmh)]:['missing'];
@@ -270,6 +328,6 @@ globalThis.PilotCommands=(()=>{
   }
   return {reset,review,resolve,answer};
  }
- return {classify,controls,temporary,create};
+ return {classify,controls,temporary,create,localProvider,matchLocal};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.PilotCommands;

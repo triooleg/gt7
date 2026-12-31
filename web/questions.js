@@ -303,7 +303,10 @@ function createPilotQuestions(){
  window.addEventListener('pagehide',()=>wakeWord.stop());
  const nativeListening=()=>PilotWake.isNative?.()&&wakeWord.active();
  const active=()=>!!window.relaySink||$('queries').checked&&(!(document.hidden||window.mobileInBackground)||nativeListening());
+ const local=PilotCommands.localProvider();
+ let localEnabled=false;
  function clearSession(){
+  local.cancel();
   rec.stop();wakeWord.cancelPress();wakeWord.reset();parse=PilotQuestions.dialogue();snapshot=pending=null;revision++;
   assistant.reset();session.reset();pedals=false;previousImportant=null;lastCommand='';at=-Infinity;
   $('answer').textContent='';
@@ -369,6 +372,15 @@ function createPilotQuestions(){
   const now=performance.now(),k=PilotQuestions.controlCode(text)||PilotQuestions.exactQuestion(text)||PilotCommands.classify(text)||parse(text,snapshot?.f.sid,now);
   // Optional desktop decoders have no calibrated confidence for control commands.
   if(questionsOnly&&(controls(k)||/^(?:train|helpHere|endTask)/.test(k)))return feedback('unavailable');
+  local.cancel();
+  if(!k&&localEnabled&&snapshot&&now-at<=180){
+   const {sid,lap,car}=snapshot.f,rev=revision;
+   if(local.request(text,document.documentElement.lang,PilotQuestions.registry,
+      {version:1,memoryGB:navigator.deviceMemory??2},id=>{
+       if(rev===revision&&snapshot?.f.sid===sid&&snapshot.f.lap===lap&&snapshot.f.car===car&&
+          performance.now()-now<=180&&performance.now()-at<=180)dispatch(id,confidence);
+      }))return;
+  }
   dispatch(k,confidence);
  }
  function dispatch(k,confidence){
@@ -463,6 +475,7 @@ function createPilotQuestions(){
     {load:distance?undefined:()=>audioBuffer(url,6000),started:()=>{if(pending?.id===id)pending=null}});
  }
  function frame(m,age){
+  if(m.capabilities)localEnabled=m.capabilities.localQuestions===true;
   if(!active()||m.source!=='live'||m.state!=='running'||!m.f?.sid||m.f.finished){
    if(snapshot&&active()&&m.state==='pause'&&m.f?.sid===snapshot.f.sid){at=-Infinity;pending=null;revision++;return}
    if(snapshot)clearSession();
