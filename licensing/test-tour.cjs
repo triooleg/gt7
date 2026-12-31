@@ -19,17 +19,23 @@ const {chromium,webkit}=require('playwright-core'),fs=require('fs'),assert=requi
  await p.route('**/*',r=>{
  const path=new URL(r.request().url()).pathname;
  if(path==='/')return r.fulfill({contentType:'text/html; charset=utf-8',body:html});
+ if(path==='/icon-192.png')return r.fulfill({path:'licensing/icon-192.png'});
  if(path.startsWith('/media/')&&fs.existsSync('licensing'+path))return r.fulfill({path:'licensing'+path});
  return r.fulfill({json:{}});
  });
  await p.goto('http://localhost/#remote-tour',{waitUntil:'domcontentloaded'});
  // The fragment already scrolls to this tall section. A second scroll
  // races WebKit's anchor positioning while images above it are loading.
- await p.evaluate(async()=>{await document.fonts.ready});
+ // WebKit starts the lazy track image after DOMContentLoaded on a fragment
+ // navigation. Wait for its actual decode independently of the RAF cadence.
+ await p.waitForFunction(async()=>{
+  await Promise.all([document.fonts.ready,document.querySelector('#demo-track img').decode()]);
+  return true;
+ },null,{timeout:15000,polling:50});
  await p.waitForFunction(()=>document.querySelector('#remote-tour.entered') &&
   document.querySelector('#tourAuto')?.onclick && document.querySelector('#tourPlay')?.onclick &&
   document.querySelector('#demo-track img')?.naturalWidth>0 &&
-  !!document.querySelector('#demo-track .tourData text')?.textContent);
+  !!document.querySelector('#demo-track .tourData text')?.textContent,null,{polling:50});
  const pause=loc('#tourPlay');
  assert((await pause.innerText()).includes('▶'));
  const auto=loc('#tourAuto');
