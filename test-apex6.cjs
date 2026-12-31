@@ -17,9 +17,13 @@ async function check(engine,recording){
  await setupPortrait(p,true,true);
  const {data,frames}=recording?JSON.parse(fs.readFileSync(recording)):{data:example};
  await p.route('**/sessions/*/dashboard*',r=>r.fulfill({json:data}));
- await p.goto('http://localhost/?race=1');
+ await p.addInitScript(()=>localStorage.setItem('hc80.apex6.mode','classic'));
+ if(!recording&&engine===chromium)await p.setViewportSize({width:1280,height:800});
+ await p.goto('http://localhost/?race=0&panel=classic');
  const ui=p.locator('#apex6'),btn=k=>ui.locator('[data-action="'+k+'"]');
  await ui.waitFor();
+ await p.keyboard.press('Escape');
+ if(!await ui.isVisible()||await p.locator('#layoutV6,#panelClassic,#panelMode31,#auto31,#apex6 [data-action=exit]').count())throw Error('Legacy UI accessible');
  await p.evaluate(f=>{
   window.tick=f=>sockets.at(-1).onmessage({data:JSON.stringify({state:'running',source:'live',hz:60,age:0,stats:{},f})});
   window.pump=setInterval(()=>tick(f),60);

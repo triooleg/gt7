@@ -18,7 +18,7 @@ async function test(){
  const browser=await require('playwright-core').chromium.launch();
  try{
   const page=await browser.newPage({viewport:{width:360,height:720}});
-  await require('./test-portrait.cjs').setupPortrait(page,true);
+  await require('./test-portrait.cjs').setupPortrait(page,true,false);
   await page.goto('http://localhost/');await page.waitForSelector('#toggle');
   const result=await page.evaluate(()=>{
    openPanel('racePage');$('presetBox').open=true;

@@ -8,7 +8,7 @@ async function run(){
   const errors=[],requests=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('request',r=>{if(r.url().includes('/audio/'))requests.push(r.url())});
-  await setupPortrait(page,true);
+  await setupPortrait(page,true,false);
   let remote={enabled:false,online:true,delay:180,status:'off',settings:{}};
   await page.route('http://localhost/api/v1/discord',r=>r.fulfill({json:remote}));
   await page.goto('http://localhost/');

@@ -37,7 +37,7 @@ async function run(engine){
     await p.route('http://localhost/api/v1/discord',r=>r.fulfill({json:{enabled:false,online:true,status:'off',settings:{}}}));
     await p.goto('http://localhost/');
     await p.waitForFunction(()=>sockets.length===1);
-    await p.evaluate(()=>openPanel('racePage'));
+    await p.evaluate(()=>openPanel('systemPage','#installBtn'));
     await p.waitForSelector('#racePage #installBtn');
     await p.click('#installBtn');
     assert(await p.isVisible('#installHelp'));
@@ -52,7 +52,7 @@ async function run(engine){
     await p.click('#installBtn');
     await p.waitForSelector('#installation',{state:'hidden'});
     assert.equal(await p.evaluate(()=>window.installCount),1);
-    await p.click('#licenseCard summary');
+    assert(await p.evaluate(()=>ApexControls.reveal('#licenseCard')));
     await p.waitForSelector('#licenseCode');
     assert.match(await p.textContent('#licenseStatus'),/30 (дней|днів)/);
     assert.equal(await p.evaluate(()=>$('licenseCard').scrollWidth<=$('licenseCard').clientWidth),true);

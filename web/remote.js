@@ -54,11 +54,11 @@ window.ApexControls=(()=>{
     serviceVoice:'топливо бензин шины пальне шини fuel tyres tires',strategyEnabled:'план пит питстоп піт пітстоп pit pitstop strategy'};
    const key=el.querySelector('input,select')?.id||el.parentElement.id;
    if(!(text+' '+(aliases[key]||'')).toLowerCase().includes(term)||seen.has(text)||el.matches('#config>summary'))continue;
+   const target=mobileActive&&locate(el);
+   if(mobileActive&&(!target||tr(target.title)===text))continue;
    seen.add(text);
    const link=document.createElement('button');
    const tab=root.querySelector('[aria-controls="'+page.id+'"]');
-   const target=mobileActive&&locate(el);
-   if(target&&tr(target.title)===text)continue;
    link.textContent=(target?tr(target.title):tab.textContent)+'  ›  '+text;
    link.onclick=()=>{
     if(mobileActive)return reveal(el);
@@ -101,6 +101,19 @@ window.ApexControls=(()=>{
   systemPage:['settings','Система|Система|System']
  };
  const tr=s=>s.split('|')[({uk:1,en:2})[document.documentElement.lang]||0];
+ function displayGuide(){
+  const guide=q('displayGuide');
+  guide.replaceChildren();
+  for(const [title,tip] of [
+   ['Трасса|Траса|Track','Нажми на номер поворота. Зелёный означает выигрыш, красный — потерю относительно эталона. Без сравнения карта остаётся серой.|Торкнися номера повороту. Зелений означає виграш, червоний — втрату відносно еталона. Без порівняння мапа залишається сірою.|Tap a corner number. Green shows time gained and red shows time lost against the reference. Without a comparison the map stays grey.'],
+   ['Пилот|Пілот|Driver','Следи за скоростью, передачей и педалями. Нажми на шины, чтобы увидеть подробности. Влажность укажи вручную по шкале GT7.|Стеж за швидкістю, передачею та педалями. Торкнися шин для деталей. Вологість вкажи вручну за шкалою GT7.|Check speed, gear and pedals. Tap the tyres for details. Set wetness manually using the GT7 gauge.'],
+   ['Темп|Темп|Pace','Выбери круг для разбора. Минус означает, что ты быстрее эталона, плюс — медленнее.|Вибери коло для розбору. Мінус означає, що ти швидший за еталон, плюс — повільніший.|Select a lap for review. A negative delta means you are faster than the reference. A positive delta means you are slower.'],
+   ['Боксы|Бокси|Pits','Сравни запас топлива с дистанцией до финиша. Открой стратегию, чтобы уточнить план остановок.|Порівняй запас пального з дистанцією до фінішу. Відкрий стратегію, щоб уточнити план зупинок.|Compare fuel range with the distance to the finish. Open race strategy to review your pit stops.']
+  ]){
+   node(guide,'dt',tr(title));
+   node(guide,'dd',tr(tip));
+  }
+ }
  const entries=[];
  function group(page,icon,title,note,selector,summary){
   entries.push({page,icon,title,note,selector,summary});
@@ -156,11 +169,10 @@ window.ApexControls=(()=>{
   '.voices,#voiceHelp,#voiceHelp+[role=status],#sound29,#prep29',()=>value('speechLanguage'));
  group(sound,'radio','Discord · PS5|Discord · PS5|Discord · PS5',
   'Подключение, задержка и запись радио в MP3.|Підключення, затримка й запис радіо в MP3.|Connect, adjust delay and record race radio as MP3.','#discordControl');
- group(screen,'screen','Вид пульта|Вигляд пульта|Remote layout',
-  'Оформление, панель и автоматическое переключение.|Оформлення, панель і автоматичне перемикання.|Layout, dashboard and automatic switching.',
-  ()=>[q('panelMode31')?.closest('label'),q('layoutV6')?.closest('label'),q('auto31')?.closest('label')],()=>value('layoutV6')||value('panelMode31'));
- group(screen,'settings','Язык и карточки|Мова й картки|Language and cards',
-  'Профиль экрана и порядок карточек. Видимость карточки не меняет голосовые сводки.|Профіль екрана й порядок карток. Видимість картки не змінює голосові зведення.|Display profile and card order. Hiding a card does not mute voice updates.',part('screen'),()=>[value('uiLanguage'),value('layout29')].join(' · '));
+ // Profiles store language, volume and report preferences independently.
+ group(screen,'settings','Язык и профиль|Мова й профіль|Language and profile',
+  'Каждый профиль запоминает язык, громкость и настройки сводок.|Кожен профіль запам’ятовує мову, гучність і налаштування зведень.|Each profile remembers its language, volume and update preferences.',
+  ()=>[q('uiLanguage')?.closest('label'),q('layout29')?.closest('label'),q('view29'),q('note29')],()=>[value('uiLanguage'),value('layout29')].filter(Boolean).join(' · '));
  group(screen,'screen','Быстрые действия|Швидкі дії|Quick actions',
   'Полный экран, история, колёса и справка.|Повний екран, історія, колеса й довідка.|Full screen, history, wheels and help.','.panelActions');
  group(system,'screen','Установка|Встановлення|Installation',
@@ -306,6 +318,7 @@ window.ApexControls=(()=>{
  }
  const language=new MutationObserver(()=>{
   if(!mobileActive)return;
+  displayGuide();
   if(!search.hidden){results();return}
   if(selected){
    tabBar();
@@ -340,9 +353,19 @@ window.ApexControls=(()=>{
  return {
   mobile,reveal,
   open(){
+   // The profile editor still builds card controls for saved settings.
+   // Keep them out of direct links and searches even before navigation starts.
+   const caption=q('cards29')?.previousElementSibling;
+   for(const el of [caption?.matches('small')&&caption,q('cards29'),q('reset29'),q('demo29')]){
+    if(el)el.hidden=true;
+   }
+   displayGuide();
    decorate(root);
    observer.observe(body,{subtree:true,childList:true});
   },
-  close(){observer.disconnect();closeMobile();hide()}
+  close(){
+   observer.disconnect();closeMobile();hide();
+   q('panelHelp').closest('details').open=false;
+  }
  };
 })();

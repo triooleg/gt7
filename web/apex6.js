@@ -1,7 +1,7 @@
 'use strict';
 // The dashboard is a read-only consumer of the race model. Controls delegate
 // to the existing handlers, including native Android and Discord routing.
-window.Apex6 = function({view, get, prefs, open, identity, history, exit, discord}) {
+window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
  const $=id=>document.getElementById(id), q=view.q, parent=view.host.shadowRoot;
  const panel=document.createElement('div'), root=panel.attachShadow({mode:'open'});
  panel.id='apex6';parent.append(panel);
@@ -17,7 +17,9 @@ window.Apex6 = function({view, get, prefs, open, identity, history, exit, discor
  const icon={map:'M4 17C-1 8 11 18 9 8S24 4 20 10L15 20Q11 24 4 17Z',pilot:'M3 18a10 10 0 1 1 18 0M12 14l5-6M5 12h1M9 7l1 1M18 12h1M9 19h6',pace:'M3 4v16h18M6 15l4-5 4 3 6-8',pit:'M4 21V4h11v17M2 21h15M4 11h11M15 13h2v4a2 2 0 0 0 4 0V8l-3-3',gear:'M3 7h6m4 0h8M3 17h11m4 0h3M9 5h4v4H9ZM14 15h4v4H14Z',sound:'M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8M19 5q6 7 0 14',mute:'M3 9h4l5-5v16l-5-5H3ZM16 10l5 5m0-5-5 5',mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v4',back:'M20 12H4m7-7-7 7 7 7',bolt:'M14 2 4 14h7l-1 8 10-13h-7Z'};
  const svg=k=>'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icon[k]+'"/></svg>';
  const btn=(key,body,cl='',title='')=>'<button type="button" data-action="'+key+'" class="'+cl+'"'+(title?' aria-label="'+esc(t(title))+'" title="'+esc(t(title))+'"':'')+'>'+body+'</button>';
- const put=(id,s)=>{const x=el(id);if(x&&x.textContent!==String(s))x.textContent=s};
+ const put=(id,s)=>{const x=el(id);
+  if(lang()!=='ru'&&/[А-Яа-яЁё]/.test(s)&&window.HomecatLocale)s=HomecatLocale.translate(String(s));
+  if(x&&x.textContent!==String(s))x.textContent=s};
  const putHTML=(id,s)=>{const x=el(id);if(x)x.innerHTML=s};
  const css=`
  :host{position:absolute;inset:0;z-index:20;background:#080c11;display:flex;color:#f5f8fb;font:15px/1.3 system-ui,sans-serif;--g:#c0fc42;--m:#a9b7c8;--b:#2b3542;font-variant-numeric:tabular-nums}
@@ -44,10 +46,10 @@ window.Apex6 = function({view, get, prefs, open, identity, history, exit, discor
  @media(orientation:landscape) and (max-height:550px){#body{width:min(100%,1050px)}#scroll{display:grid;grid-template-columns:35% 1fr;gap:10px;align-items:start}#summary{position:sticky;top:0}footer{padding:3px}footer button:not(.square){display:flex;justify-content:center;min-height:34px}.map>svg{height:50vh}}
  `;
 
- const layout=$('layoutV6'),key='hc80.apex6',loadTab=+prefs.getItem(key+'.page');
+ const key='hc80.apex6',loadTab=+prefs.getItem(key+'.page');
  let tab=[0,1,2,3].includes(loadTab)?loadTab:0,report=null,selected=null,latest=null,current=null,previous=null,
   sid='',car=null,track='',lapId='',pending=0,attempt=0,retryAt=0,shape=[],shapeKey='',projection=null,
-  nextPaint=0,locale='',enabled=false,version=0,error=false,cacheKey='',viewLap=null,fromHistory=false;
+  nextPaint=0,locale='',version=0,error=false,cacheKey='',viewLap=null,fromHistory=false;
  const histogram=()=>current?.laps||[];
  const classic=parent.querySelector('main');
  const sec=()=>t('с|с|s'),lap=()=>t('Круг|Коло|Lap'),zone=()=>t('Зона|Зона|Zone');
@@ -56,7 +58,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, exit, discor
  const meter=(k,label)=>'<div class="line"><b>'+label+'</b><span id="'+k+'"></span></div><div class="meter"><i id="'+k+'Bar"></i></div>';
  function base(){
   locale=lang();cacheKey='';nextPaint=0;
-  root.innerHTML='<style>'+css+'</style><div id="body"><header>'+headerButton('back','exit','Обычная панель|Звичайна панель|Basic panel')+
+  root.innerHTML='<style>'+css+'</style><div id="body"><header>'+'<img src="/icon-192.png" width="32" height="32" alt="">'+
    '<strong>APEX <em>RADIO</em></strong><span id="connection"></span>'+headerButton('sound','voice','Звук|Звук|Sound')+
    headerButton('gear','settings','Настройки|Налаштування|Settings')+'</header><div id="scroll"><div id="summary"><div class="line head"><div><h1 id="track"></h1><small id="vehicle"></small></div><b id="lap"></b></div>'+
    tiles([[t('Сейчас|Зараз|Current'),dash,'now'],[t('Дельта|Дельта|Delta'),dash,'delta'],[t('Эталон|Еталон|Reference'),dash,'ref']])+
@@ -91,7 +93,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, exit, discor
    if(!before&&attempt<3&&latest?.m.f?.lap>1&&!data.laps.some(x=>x.lap===latest.m.f.lap-1&&x.rows?.length))
     retryAt=performance.now()+[1500,3500,8000][attempt++];
   }catch{if(ticket===pending){error=true;version++;retryAt=performance.now()+10000}}
-  if(ticket===pending&&enabled&&!view.host.hidden)paintData();
+  if(ticket===pending&&!view.host.hidden)paintData();
  }
  function follow(m,model){
   const f=m.f;
@@ -225,7 +227,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, exit, discor
  }
  function frame(m,model,profile,urgent){
   latest={m,model,profile,urgent};
-  if(!enabled||view.host.hidden)return;
+  if(view.host.hidden)return;
   if(locale!==lang())base();
   const now=performance.now(),f=model.f;
   if(urgent||!el('flash').hidden){
@@ -239,7 +241,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, exit, discor
   const speed=value(f.speed,' '+t('км/ч|км/год|km/h'));
   put('connection',q('link').textContent);
   put('track',live&&m.trackName&&m.trackName!=='Трасса не определена'?m.trackName:live?current?.trackId||t('Поиск трассы|Пошук траси|Finding circuit'):q('link').textContent);
-  put('vehicle',[live?m.carName:'',window.apexAndroid?'Android':'',discord()?'Discord · PS5':''].filter(Boolean).join(' · '));
+  put('vehicle',[live?(m.carName||'').replace(/^Авто (?=\d+$)/,t('Авто |Авто |Car ')):'',window.apexAndroid?'Android':'',discord()?'Discord · PS5':''].filter(Boolean).join(' · '));
   put('lap',live?lap()+' '+q('lap').textContent:'');
   for(const id of ['now','delta','ref','km','gear','range','fuel','balance'])put(id,q(id).textContent||dash);
   el('delta').style.color=tint(f.delta);
@@ -339,7 +341,6 @@ window.Apex6 = function({view, get, prefs, open, identity, history, exit, discor
    case 'ask':open('teamPage','#askPanel');break;
    case 'plan':open('racePage','#strategyEnabled');break;
    case 'history':history();break;
-   case 'exit':exit();break;
   }
  }
  root.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(b)act(b.dataset.action)});
@@ -358,17 +359,12 @@ window.Apex6 = function({view, get, prefs, open, identity, history, exit, discor
    if(report)act(dx>0?'next':'prev');else change(tab+Math.sign(dx));
   }
  },{passive:true});
- function setLayout(){
-  enabled=layout.value==='modern';panel.hidden=!enabled;
-  classic.inert=enabled;
-  if(enabled){base();redraw()}else if(el('sheet')?.open)el('sheet').close();
- }
- layout.value=prefs.getItem(key+'.mode')||'modern';
- layout.addEventListener('change',()=>{prefs.setItem(key+'.mode',layout.value);setLayout()});
- new MutationObserver(()=>{if(enabled){base();redraw()}}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
- setLayout();
- return {frame,enabled:()=>enabled,focus:()=>control('settings')?.focus({preventScroll:true}),
-  fallback(){layout.value='classic';setLayout()},
-  archive(data,item){if(!enabled){layout.value='modern';setLayout()}review(data,item,true)}
+ classic.inert=true;
+ classic.style.visibility='hidden';
+ new MutationObserver(()=>{base();redraw()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ base();redraw();
+ return {frame,enabled:()=>true,focus:()=>control('settings')?.focus({preventScroll:true}),
+  fallback(){nextPaint=0;cacheKey='';if(el('connection'))el('connection').textContent=t('Повтор…|Повтор…|Retrying…')},
+  archive(data,item){review(data,item,true)}
  };
 };

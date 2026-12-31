@@ -119,8 +119,11 @@
  #raceSettings .panelTabs button{min-height:39px}
  #raceSettings .apexBrand img{width:39px;height:39px}
 }
-/* V6 uses the same input elements as the classic remote. Only the active
-   branch of the original settings tree is visible in a detail view. */
+#raceSettings #panelBody #panelHelp{padding:12px 14px;background:#222c36;border-radius:12px}
+#raceSettings #displayGuide{margin:12px 14px;line-height:1.45}
+#raceSettings #displayGuide dt{color:var(--lime);font-weight:650}
+#raceSettings #displayGuide dd{margin:3px 0 12px;color:#c7d7e6}
+/* Only expose the active controls in the detail view. */
 #raceSettings.remoteMobile .panelTabs,
 #raceSettings.remoteOverview #panelBody>:not(.remoteIndex),
 #raceSettings.remoteMobile #panelBody .remoteTrail>:not(.remoteTrail):not(.remoteTarget):not(style){display:none!important}

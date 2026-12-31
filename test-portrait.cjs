@@ -13,8 +13,7 @@ const profile={
  path:[[0,0,0,3,100,188]],
  zones:[{n:1,side:'Правый',entry:5,v:103,marks:['brake','release','gas','full'].map((key,i)=>({key,s:150+i*50,t:4+i}))}]
 };
-async function setupPortrait(p,initialPair=false,modern=false){
-  if(!modern)await p.context().addInitScript(()=>{if(location.hostname==='localhost')try{localStorage.setItem('hc80.apex6.mode','classic')}catch{}});
+async function setupPortrait(p,initialPair=false,modern=true,{dashboard=false}={}){
   await p.context().addInitScript(()=>{
    window.sockets=[];window.logs=[];
    window.WebSocket=class {
@@ -30,6 +29,14 @@ async function setupPortrait(p,initialPair=false,modern=false){
   let paired=initialPair;
   await p.context().route('http://localhost/**',async route=>{
    const url=new URL(route.request().url()),file=url.pathname.slice(1)||'index.html';
+   // Isolate the underlying telemetry controls for component tests. The full
+   // remote tests (modern=true) always receive unmodified production assets.
+   if(!modern&&file==='apex6.js')return route.fulfill({contentType:'application/javascript',body:''});
+   if(!modern&&dashboard&&file==='index.html'){
+    const controls='<select hidden id="panelMode31"><option value="adaptive"></option><option value="classic" selected></option></select><input hidden type="checkbox" id="auto31" checked>';
+    const html=fs.readFileSync('web/index.html','utf8').replace('<main id="live"',controls+'<main id="live"');
+    return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
+   }
    if(file==='api/v1/status')return route.fulfill({status:paired?200:401,json:{voices:{denis:'Денис',irina:'Ирина',dmitri:'Дмитрий',
      denis_uk:'Денис',irina_uk:'Ірина',dmitri_uk:'Дмитро',mykyta:'Микита',lada:'Лада',tetiana:'Тетяна'},
      ukrainian:{denis:'denis_uk',irina:'irina_uk',dmitri:'dmitri_uk'},
@@ -84,7 +91,7 @@ async function run(engine){
    assert.equal(await p.locator('#temp').innerText(),'Δ 37°');
    if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-'+hash+'.png')});
   }
-  await setupPortrait(p);
+  await setupPortrait(p,false,false);
   await p.context().addInitScript(()=>{
    // Keep periodic relay reads synchronous with the fixture. WebKit can
    // cancel a routed fetch during reload before Playwright fulfils it.
@@ -614,9 +621,11 @@ async function run(engine){
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-analysis.png')});
   await p.locator('#historyDialog #close').click();
   if(capture)await p.screenshot({path:path.join(capture,engine.name()+'-race-menu.png')});
-  await p.click('#panelClassic');
-  assert(await p.evaluate(()=>document.activeElement.id==='openRace'&&document.body.style.overflow===''));
-  await p.click('#openRace');
+  assert.equal(await p.locator('#panelClassic,#layoutV6,#panelMode31,#auto31').count(),0);
+  await p.click('#panelHelp');
+  assert.equal(await p.locator('#displayGuide dt:visible').count(),4);
+  await p.click('#dismissPanel');
+  assert(await p.evaluate(()=>!raceView.host.hidden&&document.body.style.overflow==='hidden'));
   await p.evaluate(()=>{
    clearInterval(pump);
    window.view=(m=sample,age=0)=>{last=performance.now();raceView.frame(m,{locked:true,index:0,lid:'l'},guide,age)};
@@ -800,7 +809,10 @@ async function run(engine){
   await spectator.close();
   await p.setViewportSize({width:390,height:844});
   await p.selectOption('#layout29','training');
-  await p.uncheck('#cards29 input >> nth=2');
+  // Saved profiles still have card preferences. Their handlers should keep
+  // working even though users cannot open the previous controls or demo.
+  assert.equal(await p.locator('#cards29:visible,#reset29:visible,#demo29:visible').count(),0);
+  await p.evaluate(()=>$('cards29').querySelectorAll('input')[2].click());
   assert(!await p.isChecked('#serviceVoice'));
   assert(await p.evaluate(()=>{
    for(const e of [{kind:'fuel',priority:3},{kind:'straight',percent:0},{kind:'pit_stop'},
@@ -813,11 +825,13 @@ async function run(engine){
   assert(await p.evaluate(()=>raceUpdates.has('fuel')));
   await p.uncheck('#serviceVoice');
   assert(await p.evaluate(()=>!raceUpdates.has('fuel')));
-  await p.click('#cards29 button >> nth=1');
-  await p.click('#cards29 input >> nth=1');
-  await p.click('#reset29');
+  await p.evaluate(()=>{
+   $('cards29').querySelectorAll('button')[1].click();
+   $('cards29').querySelectorAll('input')[1].click();
+   $('reset29').click();
+  });
   const coaching=await p.evaluate(()=>logs.filter(e=>e.kind==='coach'&&e.phase==='start').length);
-  await p.click('#demo29');
+  await p.evaluate(()=>$('demo29').click());
   await p.waitForSelector('#showcase29[open]');
   assert(await p.evaluate(previous=>!enabled&&!strategyLive.active()&&sockets.filter(s=>s.readyState===1).length===1&&
      logs.filter(e=>e.kind==='coach'&&e.phase==='start').length===previous,coaching));
@@ -828,7 +842,7 @@ async function run(engine){
   await p.route('http://localhost/api/v1/guide',route=>route.fulfill({status:404,body:'missing'}));
   await p.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw Error('disabled')}}));
   await p.reload();await p.locator('#toggle').waitFor();
-  await p.evaluate(()=>{const select=document.getElementById('layoutV6');select.value='classic';select.dispatchEvent(new Event('change'))});
+  assert.equal(await p.locator('#layoutV6').count(),0);
   assert(await p.evaluate(()=>!guide&&document.getElementById('training').hidden));
   await p.click('#toggle');await p.click('#cockpit summary');
   await p.selectOption('#layout29','endurance');

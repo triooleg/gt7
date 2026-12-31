@@ -42,7 +42,7 @@ async function run(engine){
   p.setDefaultTimeout(5500);
   const writes=[],errors=[],reads=[];
   p.on('pageerror',e=>errors.push(e.message));
-  await setupPortrait(p,false);
+  await setupPortrait(p,false,false);
   let state={enabled:false,delay:180,settings:{},online:true,status:'off'},fail=false;
   await p.route('http://localhost/api/v1/discord',async r=>{
    const req=r.request();
@@ -343,7 +343,8 @@ async function run(engine){
   assert(!await p.isChecked('#coachRadio'));
   await p.addInitScript(()=>{window.homecatRelay=true});
   await p.reload();
-  await p.waitForSelector('#toggle');
+  await p.waitForFunction(()=>sockets.length===1&&ws?.readyState===1);
+  assert(await p.evaluate(()=>raceView.host.hidden));
   assert(await p.evaluate(()=>!window.discordRemote&&document.getElementById('discordControl').hidden));
   assert.equal(writes.length,workerWrites);
   assert.equal(reads.length,workerReads);

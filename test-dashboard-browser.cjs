@@ -57,7 +57,7 @@ async function run(engine){
   p.setDefaultTimeout(8000);
   const errors=[];
   p.on('pageerror',err=>errors.push(err.message));
-  await setupPortrait(p,true);
+  await setupPortrait(p,true,false,{dashboard:true});
   await p.route('http://localhost/api/v1/strategy',r=>r.fulfill({json:{unit:'l',rate:5,
    plans:[{scenario:'laps',laps:8,seconds:900,stops:[{lap:4,to:35,add:11.6,compound:'RH'}]}]}}));
   const open=async()=>{

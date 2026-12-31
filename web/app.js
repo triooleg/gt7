@@ -1093,9 +1093,7 @@ async function start(){
   configureVoices(status.voices||{denis:'Денис'},status.ukrainian,status.ukVoices,status.enVoices);loadGuide();$('pair').hidden=true;$('live').hidden=false;connect();
   if(!launched){
    launched=true;
-   const mode=new URLSearchParams(location.search).get('race');
-   const mobile=matchMedia('(display-mode: standalone), (pointer: coarse), (max-width: 700px)').matches||navigator.standalone;
-   if(mode==='1'||(mode!=='0'&&mobile))openRace.click();
+   if(!window.homecatRelay)openRace.click();
   }
  }
  catch(err){
@@ -2104,7 +2102,7 @@ function moveControl(id,target){
  control.before(slot);$(target).append(control);
  moved.push([control,slot]);
 }
-function openPanel(id){
+function openPanel(id,selector){
  if(panel.open)return;
  configOpen=$('config').open;
  // Move the live controls, keeping their listeners, voice selection and timing.
@@ -2123,9 +2121,10 @@ function openPanel(id){
  TeamPanel.mount();
  ApexControls.open();
  syncRaceVoice();
- section(id);
+ section(raceView.apex6?'racePage':id);
  panel.showModal();
  openVision();
+ if(raceView.apex6)ApexControls.mobile(id,selector);
 }
 let vision=null;
 function openVision(){
@@ -2156,8 +2155,7 @@ $('panelVoice').onclick=()=>$('voice').onclick();
 $('panelTyres').onclick=()=>raceView.q('detail').showModal();
 $('panelHistory').onclick=()=>$('history').onclick();
 $('panelFull').onclick=()=>{dismissPanel();raceView.q('full').click()};
-$('panelHelp').onclick=()=>raceView.modal.showModal();
-$('panelClassic').onclick=()=>{dismissPanel();closeRace()};
+
 raceView.q('quickCoach').onclick=startCoach;
 raceView.q('toggle').onclick=()=>openPanel('audioPage');
 raceView.q('menu').onclick=()=>openPanel('racePage');
@@ -2171,9 +2169,6 @@ raceView.q('waitAction31').onclick=()=>{
  if(raceView.q('wait31').dataset.finish==='yes')$('history').onclick();
  else openPanel('racePage');
 };
-raceView.host.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&!panel.open&&!raceView.modal.open&&!raceView.q('detail').open&&!raceView.q('fuelDetail').open&&!raceView.q('more31').open)closeRace();
-});
 openRace.onclick=()=>{
  if($('live').hidden||!raceView.host.hidden)return;
  previousFocus=$('live').contains(document.activeElement)?document.activeElement:openRace;
@@ -2227,14 +2222,14 @@ const refreshPresets=RacePresets.mount(()=>({identity,f:radioFrame,
 setInterval(()=>{if(panel.open&&$('presetBox').open)refreshPresets()},1000);
 window.addEventListener('discord-state',()=>{renderMode();syncRaceVoice();syncCoach()});
 if(window.Apex6)raceView.apex6=Apex6({
- view:raceView,get,prefs,identity:()=>identity,exit:closeRace,
+ view:raceView,get,prefs,identity:()=>identity,
  history:()=>$('history').click(),discord:()=>!!(window.discordRemote?.active()||window.mobileDelay>0),
- open:(page,selector)=>{openPanel('racePage');ApexControls.mobile(page,selector)}
+ open:(page,selector)=>openPanel(page,selector)
 });
 start();
 
 // Settings travel separately from server data. Never copy cookies or pairing.
-const prefKey=/^(hc80\.(?:apex6\.(?:mode|page)$|pairs\.v1|radioEffect|radioBeep|backgroundVoice|cockpit\.v1\.(?:active|training|engineer|endurance))|uiLanguage|engineerVoice|coachVoice|spotterVoice|engineerRole|spotterRole|(?:engineer|coach|spotter)(?:Level|Radio)|volume|rate|important|adaptive|coachProgress|autoReaction|ghostVoice|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|vision\.profile|strategy\.templates)\.v1[\w.-]*)$/;
+const prefKey=/^(hc80\.(?:apex6\.page$|pairs\.v1|radioEffect|radioBeep|backgroundVoice|cockpit\.v1\.(?:active|training|engineer|endurance))|uiLanguage|engineerVoice|coachVoice|spotterVoice|engineerRole|spotterRole|(?:engineer|coach|spotter)(?:Level|Radio)|volume|rate|important|adaptive|coachProgress|autoReaction|ghostVoice|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|vision\.profile|strategy\.templates)\.v1[\w.-]*)$/;
 $('exportPrefs').onclick=()=>{
  const items=Object.fromEntries(Object.keys(localStorage).filter(k=>prefKey.test(k)).map(k=>[k,prefs.getItem(k)]));
  const link=document.createElement('a');
