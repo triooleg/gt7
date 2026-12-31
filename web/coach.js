@@ -834,7 +834,14 @@ class TrackGuide {
         gas.t-release.t<.9&&f.speed<=g.path[this.index][5]+8;
       const compact=easing&&relay&&released&&full.t-gas.t<.3&&t>=release.t&&
         this.driver.surface==='dry'&&f.speed<=g.path[this.index][5]+8&&prev.brake-f.brake>=5;
-      const gasLead=trail?Math.max(plannedGasLead,lead.transport+1.5):
+      const slowRelay=relay&&predict&&lead.transport>=.25;
+      // A coasting car on an early exit may have less than one relay
+      // interval left when the next frame arrives. Use only released pedals.
+      const glide=slowRelay&&released&&t>=release.t&&f.brake<2&&prev.brake<2&&
+        f.gas<3&&prev.gas<3&&g.path[this.index][5]-f.speed>3&&f.t-this.driver.lastDrive>.25&&
+        full.t-gas.t<1.5&&f.mono>prev.mono&&f.mono-prev.mono<=.12;
+      const gasLead=glide?Math.max(plannedGasLead,baseGas+Math.min(.18,lead.transport*.5)):
+        trail?Math.max(plannedGasLead,lead.transport+1.5):
         compact?Math.max(plannedGasLead,Math.min(baseGas+.28,lead.transport+.97)):
         earlyExit?Math.min(plannedGasLead+.36,1.25+lead.transport):
         easing?Math.max(plannedGasLead,Math.min(baseGas+.18,(lead.transport||0)+.97)):plannedGasLead;
@@ -881,7 +888,12 @@ class TrackGuide {
       const building=squeezeExit&&t>=gas.t&&full.t-gas.t>=2&&prev.brake<2&&
         (deficit < -5||recovered)&&f.speed<=full.v&&prev.gas>=25&&
         f.gas>=30&&f.gas<40&&f.gas-prev.gas<=5&&this.driver.canAdvance(f,lead,true);
-      const reaction=squeezeExit?clamp(fullLead-lead.transport,0,.55):0;
+      // A very short reference ramp may not leave room for two clips.
+      // On a released, stable exit allow the full cue to claim its normal
+      // reaction budget, never beyond the reference speed or while busy.
+      const shortExit=slowRelay&&clearExit&&prev.brake<2&&f.gas>=prev.gas&&
+        f.speed<=full.v&&full.t-gas.t<1&&this.gasEnd?.lid===f.lid&&f.mono+age-this.gasEnd.at<=.18;
+      const reaction=squeezeExit||shortExit?clamp(fullLead-lead.transport,0,.55):0;
       const reactionRoom=reaction+(building?Math.min(.26,lead.transport+age):0);
       const boost=(predict||sustained||squeezeExit)&&free&&f.brake<2?
         clamp(eta(full.t)-fullLead,0,Math.max(learned,extra,rush?.42:0,extension,reactionRoom)):0;
@@ -984,6 +996,9 @@ class TrackGuide {
           if(relay&&!released&&this.releaseEnd.at>f.mono+age+.07){skip('short');continue}
           // When trail braking ends below entry speed, the throttle can
           // already be down by the time a relay cue arrives.
+          const lateRelease=slowRelay&&easing&&deficit>12&&f.speed<gas.v&&
+            f.brake/(prev.brake-f.brake)*dt+.1<lead.transport+age;
+          if(lateRelease){skip('gas');continue}
           if(trail&&f.speed<gas.v&&f.brake/(prev.brake-f.brake)*dt<=lead.transport){skip('gas');continue}
           if(lead.transport>0&&f.gas>=3&&projected>=10){skip('gas');continue}
           if(f.gas>=9.5||f.gas>=9&&prev.gas>=9){skip('gas');continue}
@@ -995,7 +1010,10 @@ class TrackGuide {
             key='quick';
             this.sent.add(f.lap+':'+z.n+':full');
           }else if(room<length('quick')+.05){skip('short');continue}
-          if(room<length(key)+pedalGap)key='quick';
+          // Leave room for full throttle when the gas call itself would
+          // consume the relay margin on a short acceleration.
+          const reserve=slowRelay&&full.t-gas.t<1?Math.min(.35,lead.transport):0;
+          if(room<length(key)+pedalGap+reserve)key='quick';
         }
         // Suppress a redundant call if the pedal will already be down at playback.
         if(m===full&&relay&&rising&&f.gas>=10&&projected>=95&&f.brake<2&&prev.brake<2&&
@@ -1026,8 +1044,9 @@ class TrackGuide {
         const coast=relay&&m===gas&&key==='quick'&&released&&t>=release.t&&
           f.brake<2&&prev.brake<2&&f.gas<3&&prev.gas<3&&deficit>=-2&&
           f.mono>prev.mono&&f.mono-prev.mono<=.12&&full.t-gas.t<.65;
-        const earlyFull=m===full&&opening&&f.brake<2&&boost>.15&&deficit>5;
-        const urgent=m===full&&(sustained||squeezeExit)||predict&&(earlyGas||coast||earlyFull||m===full&&rush||m===gas&&earlyExit);
+        const earlyFull=m===full&&f.brake<2&&(opening&&boost>.15&&deficit>5||
+          clearExit&&slowRelay&&f.gas>=5&&f.gas>=prev.gas&&prev.gas>0);
+        const urgent=m===full&&(sustained||squeezeExit||shortExit)||predict&&(earlyGas||coast||earlyFull||m===full&&rush||m===gas&&(earlyExit||glide));
         if(relay&&wait>0&&urgent&&(m!==full||free)){advance+=wait;wait=0}
         if(m===release)this.releaseEnd={lid:f.lid,at:f.mono+age+Math.max(0,wait)+length(key)};
         if(m===gas)this.gasEnd={lid:f.lid,at:f.mono+age+Math.max(0,wait)+length(key)};

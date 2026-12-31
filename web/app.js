@@ -302,6 +302,20 @@ function serviceMessage(e){
    e.kind==='straight'&&e.percent!=null||e.kind==='pit_entry'&&!!e.load||
    ['heat','strategy'].includes(e.logKind);
 }
+// Count only an audible start. A queued, stale or preempted download costs no slot.
+let fuelSession=null;
+const fuelLaps=new Set();
+function fuelSummary(e){
+ return e.kind==='fuel'||e.kind==='straight'&&e.percent!=null||e.fuelRange===true;
+}
+function fuelHeard(e){
+ return e.sid===fuelSession&&fuelLaps.has(e.lap);
+}
+function markFuel(e){
+ if(!fuelSummary(e)||!e.sid||!(e.lap>0))return;
+ if(e.sid!==fuelSession){fuelSession=e.sid;fuelLaps.clear()}
+ fuelLaps.add(e.lap);
+}
 function muteService(){
  for(const [kind,{event}] of raceUpdates)if(serviceMessage(event))raceUpdates.delete(kind);
  for(let i=adviceQueue.length-1;i>=0;i--)if(serviceMessage(adviceQueue[i]))adviceQueue.splice(i,1);
@@ -394,7 +408,7 @@ function playUpdate(f,onlyPit=false,onlyRank=false){
   // Never announce a rank from a delayed frame. A fresh sample can still
   // confirm it before expiry, so don't discard it solely because of age.
   const spotter=voiceRole(event)==='spotter',age=performance.now()-last;
-  const stale=(kind==='fuel'&&event.priority<3&&f.capacity>0&&event.percent!=null&&Math.abs(event.percent-100*f.fuel/f.capacity)>3)||(kind==='straight'&&(event.percent!=null&&(!(f.capacity>0)||Math.abs(event.percent-100*f.fuel/f.capacity)>1.1)||
+  const stale=(fuelSummary(event)&&fuelHeard(event))||(kind==='fuel'&&event.priority<3&&f.capacity>0&&event.percent!=null&&Math.abs(event.percent-100*f.fuel/f.capacity)>3)||(kind==='straight'&&(event.percent!=null&&(!(f.capacity>0)||Math.abs(event.percent-100*f.fuel/f.capacity)>1.1)||
      event.speed!=null&&(Math.abs(f.speed-event.speed)>10||event.gear!==f.gear)))||outdated(event)||ttl<=0||!enabled||!roleAllowed(event)||event.voice!==roleVoice(voiceRole(event))||event.sid!==f.sid||
     (kind==='pit_entry'?!f.pitActive:kind==='pit_stop'?f.lap>event.lap+1:event.lap!==f.lap&&!(event.rankOnly&&event.lap+1===f.lap))||f.finished&&!event.finishNotice||(spotter&&age<=180&&!RadioRoad.spotCurrent(event,f,age));
   if(stale||event.load&&(!event.valid()||!item.loading&&!item.buffer)){
@@ -429,7 +443,7 @@ function playUpdate(f,onlyPit=false,onlyRank=false){
   if(kind==='coach_tip'&&(!buffer||!trainer?.locked||!clearStraight(f,seconds+speechGap)))continue;
   if(kind==='notice'&&lapReport&&!event.finishNotice)continue;
   if(!event.rankOnly&&(f.pitActive||f.finished?betweenCalls():!fitsRadio(seconds)))continue;
-  const longRadio=!event.rankOnly&&event.priority<3&&(['fuel','tyre_life','straight','pit_stop'].includes(kind)||kind==='position');
+  const longRadio=fuelSummary(event)||(!event.rankOnly&&event.priority<3&&(['tyre_life','straight','pit_stop'].includes(kind)||kind==='position'));
   const studyLap=longRadio&&studying(f)?f.lid:null;
   if(studyLap&&(!buffer||seconds>4||studySince==null||performance.now()-studySince<450))continue;
   if(longRadio&&!clearStraight(f,seconds+speechGap))continue;
@@ -505,6 +519,7 @@ async function speak(e,test=false){
   logVoice(e,'skip','important');return;
  }
  if(!test&&!cockpit.serviceVoice()&&serviceMessage(e))return;
+ if(!test&&fuelSummary(e)&&(fuelHeard(e)||radioFrame?.sid!==e.sid||radioFrame.lap!==e.lap))return;
  const report=e.kind==='lap_result';
  // Priority four describes several pedals. Only an imminent brake can cut another pedal.
  const throttle=['quick','gas','full'].includes(e.cue?.key);
@@ -568,6 +583,10 @@ async function speak(e,test=false){
    cancel(!report,'late');return
   }
   const remaining=(buffer.duration-(report?lapReport.offset:e.resumeAt||0))/(+$('rate').value);
+  if(!test&&fuelSummary(e)&&(fuelHeard(e)||radioFrame?.sid!==e.sid||radioFrame.lap!==e.lap||
+     !clearStraight(radioFrame,remaining+speechGap)||!fitsRadio(remaining))){
+   cancel(true,'superseded');return
+  }
   if(e.exercise&&(!fitsRadio(remaining+.5)||!canCallBrief(radioFrame,remaining+.5))||
      e.rankOnly&&(!RadioRoad.spotCurrent(e,radioFrame,performance.now()-last)||betweenCalls()||!RadioRoad.rankWindow(e,radioFrame,trainer,remaining+speechGap))||
      e.lapTimeOnly&&!e.finished&&!pausedResult(e)&&!canCallBrief(radioFrame,remaining)||
@@ -608,6 +627,7 @@ async function speak(e,test=false){
   current.audioEnd=current.audioStart+(buffer.duration-offset)/node.playbackRate.value;
   pilotQuestions.stop();
   node.start(current.audioStart,offset);
+  if(!test&&volume.gain.value>0)markFuel(e);
   if(speech&&!e.cue&&e.priority!==4)voiceFilter?.finish(current.audioEnd);
   if(beep)voiceFilter.beep(now);
   if(e.logKind==="question")e.meta?.started();
@@ -1753,7 +1773,7 @@ function announcePlan(key,f,valid,meta){
   const label=(n?(Number(n)?'Запас кругов: '+n:'Запас меньше круга')+' · ':'')+
    (call==='fuelsoon'?'Заправка через два круга':'Заправка на следующем круге');
   return enqueueAdvice(keys,'strategy',label,f,valid,40000,undefined,
-    {...meta,options:[{keys},{keys:[call]}]});
+    {...meta,options:n?[{keys},{keys:[call],label:label.split(" · ").at(-1)}]:[{keys}]});
  }
  const label=key==='paceeco'?'По прогнозу экономить быстрее.':
    key==='pacepit'?'По прогнозу остановка быстрее.':
@@ -1798,7 +1818,7 @@ const updateRival=RaceTools.create();
 // omit the clock, never the word "approximately" or the distance itself.
 function finishCall(distance,serviceVoice,lang){
  if(!distance||![10,5,3,2,1].includes(distance.left))return null;
- const {left,timed,minutes,range,balance}=distance;
+ const {left,timed,minutes,balance}=distance;
  const tr=(ru,uk,en)=>lang==='en'?en:lang==='uk'?uk:ru;
  const token=(timed?'estimate':'finish')+left;
  const label=!timed&&left===1?tr('Последний круг','Останнє коло','Final lap'):
@@ -1808,10 +1828,8 @@ function finishCall(distance,serviceVoice,lang){
   keys.unshift('timeleft'+minutes);
   text=minutes+tr(' мин',' хв',' min')+' · '+label;
  }else if(!timed&&serviceVoice&&left>=3){
-  if(left===10&&Number.isInteger(range)&&range>=0&&range<=200){
-   keys.push('reach'+range);
-   text+=' · '+tr('Запас топлива','Запас пального','Fuel range')+' '+(range||'<1')+tr(' кр.',' к.',range===1?' lap':' laps');
-  }else if(Number.isFinite(balance)&&!distance.uncertain){
+  // Numeric range belongs to the combined fuel report.
+  if(Number.isFinite(balance)&&!distance.uncertain){
    if(balance<0&&left===3){
     keys.push('finishsave');
     text+=' · '+tr('Экономь топливо','Заощаджуй пальне','Save fuel');
@@ -2050,14 +2068,16 @@ function playAdvice(m,f,age){
   if(corner&&!trainer?.locked)continue;
   if(!a.urgent&&(f.gas<35||f.speed<35))continue;
   if(age>180||!a.valid())continue;
-  for(const {buffer,mask,label} of a.options||[]){
+  for(const {buffer,mask,label,keys} of a.options||[]){
+   const fuelRange=a.logKind==='strategy'&&keys?.some(k=>/^reach[0-9]+$/.test(k));
+   if(fuelRange&&fuelHeard(a))continue;
    const seconds=buffer.duration/(+$('rate').value);
 
    const longRadio=!a.urgent&&(corner||a.meta?.forecast||a.meta?.finishCall||a.logKind==='question'||a.logKind==='strategy'||seconds>2);
    if(!fitsRadio(seconds)||longRadio&&!clearStraight(f,seconds+speechGap))continue;
    if(a.ready&&!a.ready(seconds,mask))continue;
    adviceQueue.splice(adviceQueue.indexOf(a),1);
-   speak({...a,text:label||a.text,parts:mask,buffer,longRadio,ttl:(a.deadline-performance.now())/1000});
+   speak({...a,fuelRange,text:label||a.text,parts:mask,buffer,longRadio,ttl:(a.deadline-performance.now())/1000});
    return;
   }
  }

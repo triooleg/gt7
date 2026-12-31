@@ -138,6 +138,26 @@ async function run(){
    if(!current?.debrief)throw Error('review not started');
    stopReview(m,{...stopped,speed:1},20);
    if(current||priority||stoppedReview)throw Error('review survived movement');
+   const fuel={kind:'fuel',sid:f.sid,lap:f.lap,id:'fuel-a',voice:roleVoice({kind:'fuel'}),
+    priority:2,ttl:30,text:'Топливо. 40 процентов. Запас на 4 круга.'};
+   async function checkFuel(frame,event,expected){
+    radioFrame=frame;last=performance.now();radioFreeAt=0;
+    raceUpdates.set(event.kind,{event,buffer,expires:last+30000});
+    playUpdate(frame);
+    await new Promise(resolve=>setTimeout(resolve,15));
+    if((current?.id===event.id)!==expected)throw Error('fuel playback '+event.id+' '+current?.id);
+    cancel(false);raceUpdates.clear();
+   }
+   const learned=trainer;trainer=null;
+   await checkFuel({...f,straight:false},fuel,false);
+   trainer={...learned,radioRoom:.7};
+   await checkFuel(f,fuel,false);
+   trainer=learned;
+   await checkFuel(f,fuel,true);
+   await checkFuel(f,{...fuel,id:'fuel-b',priority:3},false);
+   await checkFuel({...f,fuel:40,capacity:100},{...fuel,kind:'straight',id:'stats',percent:40},false);
+   await checkFuel({...f,lap:3},{...fuel,id:'next',lap:3},true);
+   await checkFuel({...f,sid:'next'},{...fuel,id:'new-session',sid:'next'},true);
    return result;
   },f);
   assert.deepEqual(results,['-','rank','time','menu']);

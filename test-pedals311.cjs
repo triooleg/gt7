@@ -316,3 +316,20 @@ console.log('Exit prediction, release spacing and throttle suppression OK');
   assert(opening(true,false).i<opening(false,false).i);
   assert.equal(opening(true,true).i,opening(false,false).i);
 }
+{
+  // Long Discord transit. The short gas clip leaves the next full cue clear.
+  function run(delay,autoGas=true,speed=144){
+    const profile={...g,zones:[zone(1,2)]};
+    profile.zones[0].marks[3]={key:'full',s:192,t:4.8,v:150};
+    const {step,timing}=trial(profile,{transport:delay,autoGas,brake:.48+delay,gas:.55+delay,full:.55+delay});
+    for(let i=18;i<100;i++)step(i,{speed,gas:i>=76?30:0});
+    return timing;
+  }
+  const slow=run(.33),gas=slow.find(c=>c.key==='quick'),full=slow.find(c=>c.key==='full');
+  assert(gas&&full);
+  assert(full.i/20+full.wait>=gas.i/20+gas.wait+duration.quick+.049);
+  assert(run(.18).some(c=>c.key==='gas'));
+  assert(run(.33,false).some(c=>c.key==='gas'));
+  const coast=run(.33,true,138).find(c=>c.key==='quick'||c.key==='gas');
+  assert(coast.i/20+coast.wait<gas.i/20+gas.wait);
+}

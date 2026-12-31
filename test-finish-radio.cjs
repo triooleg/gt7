@@ -21,7 +21,7 @@ vm.runInContext(section('function finishCall(','function forecastFrame(')+
   section('function serviceMessage(','function muteService(')+section('function fitsRadio(','let studySince='),c);
 const keys=(d,on=true)=>Array.from(c.finishCall(d,on,'en')?.keys||[]);
 assert.deepEqual(keys({left:5,balance:4}),['finish5','finishok']);
-assert.deepEqual(keys({left:10,range:12}),['finish10','reach12']);
+assert.deepEqual(keys({left:10,range:12}),['finish10']);
 assert.deepEqual(keys({left:3,balance:-.5}),['finish3','finishsave']);
 assert.deepEqual(keys({left:3,balance:1}),['finish3']);
 assert.deepEqual(keys({left:5,balance:1,uncertain:true}),['finish5']);

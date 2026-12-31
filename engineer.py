@@ -190,6 +190,7 @@ class Engineer:
         self.pit = None
         self.lid = uuid4().hex
         self.lap = f["lap"]
+        self.straight_fuel_sent = False
         self.start = self.now
         self.partial = partial
         self.reason = "partial" if partial else ""
@@ -731,7 +732,11 @@ class Engineer:
             d = round(f["delta"]/100)
             parts.append("Темп эталона" if not d else
                          ("Проигрываем " if d > 0 else "Выигрываем ") + f"{abs(d)} десятых секунды")
-        if f.get("capacity", 0) > 0 and 0 <= f["fuel"] <= f["capacity"]:
+        # One fallback for clients using a custom strategy instead of the default plan.
+        with_fuel = (not self.straight_fuel_sent and not self.refuelling
+                     and f.get("capacity", 0) > 0 and 0 <= f["fuel"] <= f["capacity"])
+        if with_fuel:
+            self.straight_fuel_sent = True
             parts.append(f"Остаток в процентах: {round(100*f['fuel']/f['capacity'])}")
             reach = self.range_call(f["fuel"])
             if reach:
@@ -742,7 +747,7 @@ class Engineer:
         if not parts:
             metrics.update(speed=f["speed"], gear=f["gear"])
             parts.append(f"Скорость {round(f['speed'])}. Передача {f['gear']}")
-        if f.get("capacity", 0) > 0 and 0 <= f["fuel"] <= f["capacity"]:
+        if with_fuel:
             metrics.update(percent=round(100*f["fuel"]/f["capacity"]))
         if "percent" in metrics and len(parts) == 1:
             parts.insert(0, f"Круг {self.lap}")

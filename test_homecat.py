@@ -133,6 +133,10 @@ class LapResultTests(unittest.TestCase):
         reports = [e for e in self.events if e.get("kind")=="straight"]
         self.assertEqual(len(reports), 1)
         self.assertIn("Остаток", reports[0]["text"])
+        self.e.now += 36
+        self.e.straight_report(dict(f, delta=500))
+        self.assertNotIn("percent", self.events[-1])
+        self.assertIn("Проигрываем", self.events[-1]["text"])
         self.assertTrue(f["straight"])
         self.assertFalse(self.e.straight(dict(f,gas=35)))
         self.assertFalse(self.e.straight(dict(f,brake=5)))
