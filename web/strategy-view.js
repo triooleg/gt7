@@ -106,7 +106,19 @@ window.StrategyView=(()=>{
     if(!result)return escape(note||'Нет расчёта');
     const r=result,unit=r.unit==='l'?' л':'%',fuel=v=>amount(v,unit);
     const parts=[];
+    const stat=(ru,uk,en)=>globalThis.document?.documentElement?.lang==='en'?en:
+      globalThis.document?.documentElement?.lang==='uk'?uk:ru;
     if(note)parts.push(escape(note));
+    if(r.projection){
+      const x=r.projection;
+      parts.push(stat('Без пит-стопа','Без піт-стопу','Without a stop')+' · '+
+        stat('нужно','потрібно','required')+' '+fuel(x.required)+' · '+
+        stat('резерв','резерв','reserve')+' '+fuel(x.reserve));
+      if(x.deficit>0)parts.push(stat('Дефицит','Дефіцит','Shortfall')+' '+fuel(x.deficit)+
+        ' · '+stat('экономия','економія','saving')+' '+amount(x.savePct,'%'));
+      if(r.visit)parts.push(stat('Долив по плану / факт','Дозаправка за планом / факт','Planned / actual fuel added')+
+        ' · '+fuel(r.visit.expected)+' / '+fuel(r.visit.actual));
+    }
     const duel=globalThis.RaceTools?.pit(r,document.documentElement.lang);
     if(duel)parts.push('<strong>'+escape(duel)+'</strong>');
     if(r.action)parts.push('<strong>'+escape(r.action)+'</strong>');
@@ -133,6 +145,9 @@ window.StrategyView=(()=>{
         '<div class="line">'+compare(p,r.plans[0],r.ranked)+'</div>'+
         (scenarios[p.scenario]||'Дистанция')+' · '+amount(p.laps)+' кр. · '+(confidence[p.confidence]||'доверие неизвестно')+
         '<div class="line">'+(schedule||'Без остановок')+'</div>Время · '+amount(p.seconds,' с')+' · потери '+amount(p.loss,' с')+
+        (r.projection?'<div class="line">'+stat('Остановки','Зупинки','Stops')+' '+amount(p.stopCount)+
+          ' · '+stat('на финише','на фініші','at finish')+' '+fuel(p.fuelAtFinish)+
+          (p.timeRange?' · '+amount(p.timeRange[0])+'–'+amount(p.timeRange[1],stat(' с',' с',' s')):'')+'</div>':'')+
         costDetails(p.costs)+
         '<button type="button" data-plan="'+i+'">'+(p===selected?'Вернуть автовыбор':'Выбрать план '+'ABC'[i])+'</button></div>';
     });

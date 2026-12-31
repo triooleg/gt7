@@ -1,6 +1,7 @@
 """Bounded, side-effect-free race strategy calculation, outside the UDP loop."""
 
 from math import ceil, floor, isfinite
+import os
 from time import monotonic
 
 from stint import COMPOUNDS
@@ -81,7 +82,15 @@ class _Race:
             for key in keys:
                 if key in data and type(data[key]) is not bool:
                     raise ValueError(key)
+        self.extended = os.getenv("GT7_EXT") == "1"
         self.flow = _number(c, "flow", .001, 1000)
+        self.measured_flow = False
+        self.full_pit = False
+        if self.extended:
+            if self.flow is None and self.unit == "l":
+                self.flow = _number(live, "measuredFlow", .001, 1000)
+                self.measured_flow = self.flow is not None
+            self.full_pit = _choice(c, "pitCost", ("transit", "total"), "transit") == "total"
         if self.unit == "%":
             self.flow = None
         self.pit = _number(c, "pit", 0, 3600)
@@ -192,7 +201,9 @@ class _Race:
             refuel = amount/self.flow if self.flow else None if amount else 0
             change = self.tyres if tyre else 0
             cost = None
-            if None not in (self.pit, change, refuel):
+            if self.full_pit:
+                cost = self.pit
+            elif None not in (self.pit, change, refuel):
                 cost = self.pit + (max(change, refuel) if self.parallel else change+refuel)
             actions.append(dict(lap=stop, add=round(amount,6), to=round(fuel,6),
                                 compound=tyre, loss=cost, age=round(age,3)))
@@ -316,7 +327,8 @@ class _Race:
         if not stops and not self.replace:
             # Without a scheduled service, do not speculate on a faster new
             # compound. Require the observed loss alone to cover the visit.
-            if self.pit is None or self.tyres is None or (finish-check_by)*self.pace_loss <= self.pit+self.tyres:
+            service = 0 if self.full_pit else self.tyres
+            if self.pit is None or service is None or (finish-check_by)*self.pace_loss <= self.pit+service:
                 return
         options, feasible = [], set()
         self.solve(finish, scenario, options, feasible, check_by=check_by, stop_count=max(1, stops))
@@ -384,6 +396,27 @@ def _calculate(body):
             result["reason"] = "rules" if race.mandatory else "fuel"
         elif not result["ranked"]:
             result["reason"] = "timing"
+    if race.extended and distance > 0:
+        projection = dict(required=round(rate*distance+race.reserve, 6),
+                          deficit=max(0.,-result["balance"]), reserve=race.reserve,
+                          savePct=round(100*max(0.,rate-target)/rate, 2) if rate else 0.,
+                          rateSource="measured" if race.observed else "profile",
+                          flowSource="observed" if race.measured_flow else "manual" if race.flow else None,
+                          fullPit=race.full_pit)
+        if plans:
+            laps = [p["laps"]-race.lap+1 for p in plans]
+            projection["laps"] = [min(laps), max(laps)]
+        for p in plans:
+            n = p["laps"] - race.lap + 1 - race.frac
+            p["fuelAtFinish"] = round(race.fuel+sum(s["add"] for s in p["stops"])-n*rate, 5)
+            p["stopCount"] = len(p["stops"])
+            interval = p.get("costs", {}).get("interval")
+            if interval is None and p["seconds"] is not None and race.samples >= 3:
+                spread = _number(body.get("live",{}), "paceSpread", 0, 7200)
+                if spread is not None:
+                    interval = [max(0, p["seconds"]-n*spread), p["seconds"]+n*spread]
+            p["timeRange"] = interval
+        result["projection"] = projection
     return result
 
 

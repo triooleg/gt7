@@ -38,7 +38,7 @@ const StrategyLive=(()=>{
   }
 
   function create(view,request,announce){
-    let cleanLap,paceState,profileSource,entryPlan;
+    let cleanLap,paceState,profileSource,entryPlan,lockedVisit,actualVisit,measuredFlow;
     let revision=0,distance,serviceId,connection=0;
     let config,session,current,report,lastQuery,pending,version=0,choice;
     let clockSession,raceStart,pausedAt,elapsedPause,condition,line,lastFuel,lastTime,lastSeq;
@@ -51,7 +51,7 @@ const StrategyLive=(()=>{
     function reset(){
       invalidate();connection++;
       clockSession=session=condition=line=lastFuel=lastTime=lastSeq=pausedAt=raceStart=failedAt=null;
-      distance=serviceId=null;
+      distance=serviceId=lockedVisit=actualVisit=measuredFlow=null;
       elapsedPause=0;
       samples=[];
       services=new Map();
@@ -157,7 +157,9 @@ const StrategyLive=(()=>{
            (result.source_seq!=null&&result.source_seq!==live.source_seq)))throw Error('Пересчёт…');
         const spread=observations?.pace;
         const chosen=choose(result,view.selected(),previous,
-          spread?Math.max(1,(spread[1]-spread[0])/2):1);
+          result.projection&&result.plans[0]?.timeRange?
+            Math.max(1,(result.plans[0].timeRange[1]-result.plans[0].timeRange[0])/2):
+            spread?Math.max(1,(spread[1]-spread[0])/2):1);
         choice=chosen;
         const plan_id=chosen?'ABC'[result.plans.indexOf(chosen)]:null;
         const missing=!!view.selected()&&!chosen;
@@ -165,6 +167,7 @@ const StrategyLive=(()=>{
           lap:live.lap,plan_id,scenario:chosen?.scenario??null,pit_window:result.window??null,
           reason:missing?'selection':result.reason,validity:chosen?'valid':'unavailable',
           action:missing?'Проверь план':action(result,chosen)};
+        if(result.projection&&actualVisit)report.visit=actualVisit;
         view.update(report);
         failedAt=null;
       }catch(error){
@@ -328,6 +331,13 @@ const StrategyLive=(()=>{
         // Capture the last accepted target BEFORE invalidate() advances the
         // revision. The configured entry marker can precede the limiter.
         const service=m.pitStop;
+        if(service?.active&&service.sid===session&&report?.projection&&report.validity==='valid'&&
+           report.revision===revision&&report.chosen?.stops?.[0]?.lap===service.lap&&
+           service.id&&lockedVisit?.id!==service.id){
+          actualVisit=null;
+          lockedVisit={id:service.id,revision,plan:report.plan_id,unit:config.unit,
+            target:report.chosen.stops[0].to,capacity,car:f.car};
+        }
         if(entryPlan&&entryPlan.revision===revision&&service?.active&&service.sid===session&&
            service.lap===entryPlan.lap&&entryPlan.total===f.total&&surface===entryPlan.surface&&
            !m.reversed&&f.gear!=='R'&&f.mono-entryPlan.at<=30&&f.mono>=entryPlan.at)
@@ -361,9 +371,24 @@ const StrategyLive=(()=>{
       // replace a confirmed manual box call with a false empty-tank alarm.
       const danger=m.plan?.urgent&&(m.plan.status!=='pit'||m.plan.reason==='short');
       critical=!!danger||fuel<=0||rate>0&&fraction!==null&&fuel+1e-6<rate*(1-fraction);
+      if(lockedVisit&&lockedVisit.id!==m.pitStop?.id)lockedVisit=null;
       const served=m.pitStop?.done&&m.pitStop.id&&serviceId!==m.pitStop.id;
       if(served){
         serviceId=m.pitStop.id;
+        const done=m.pitStop;
+        actualVisit=null;
+        if(done.sid===session&&done.capacity===f.capacity&&finite(done.entryLevel)&&finite(done.finalLevel)){
+          if(lockedVisit?.id===done.id&&lockedVisit.unit===config.unit&&lockedVisit.car===f.car&&
+             lockedVisit.capacity===capacity&&finite(lockedVisit.target)){
+            const scale=capacity/f.capacity;
+            actualVisit={revision:lockedVisit.revision,plan:lockedVisit.plan,
+              expected:Math.max(0,lockedVisit.target-done.entryLevel*scale),
+              actual:Math.max(0,(done.finalLevel-done.entryLevel)*scale)};
+          }
+          if(config.unit==='l'&&done.capacity===capacity&&done.measuredFlow>=.001&&done.measuredFlow<=1000)
+            measuredFlow={rate:done.measuredFlow,car:f.car,capacity};
+        }
+        lockedVisit=null;
         view.serviced?.(m.pitStop.lap);
       }
       const state=obligations();
@@ -383,6 +408,10 @@ const StrategyLive=(()=>{
         age:finite(m.stint?.setLap)?Math.max(0,f.lap-m.stint.setLap):null,
         passed,remaining,previous:(view.selected()||choice)?.stops[0]?.lap??null};
       if(grip)liveData.condition=grip;
+      if(observations.pace&&stats.pace)liveData.paceSpread=Math.max(
+        stats.pace-observations.pace[0],observations.pace[1]-stats.pace);
+      if(measuredFlow&&measuredFlow.car===f.car&&measuredFlow.capacity===capacity&&config.unit==='l')
+        liveData.measuredFlow=measuredFlow.rate;
       const deviation=lastQuery&&lastQuery.fraction!=null&&fraction!==null&&rate>0&&
         Math.abs(lastQuery.fuel-fuel-rate*(fraction-lastQuery.fraction))>Math.max(.2,rate*.12);
       // An unconfirmed change or a replacement alert from TyreLife makes
@@ -458,6 +487,7 @@ const StrategyLive=(()=>{
         invalidate();
         choice=null;
         if(config!==next){
+          lockedVisit=actualVisit=null;
           condition=lastFuel=line=null;
           raceStart=next.remaining!=null?lastTime:null;
           elapsedPause=0;pausedAt=null;

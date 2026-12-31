@@ -1,6 +1,9 @@
 """Track-independent pit detection for GT7 A packets (no pit or compound field)."""
 
 from math import isfinite
+from statistics import median
+from collections import deque
+import os
 from uuid import uuid4
 
 
@@ -19,6 +22,7 @@ class PitStop:
     """Track a limiter transition and service, independently of recorder sessions."""
 
     def __init__(self):
+        self.extended = os.getenv("GT7_EXT") == "1"
         self.reset()
 
     def reset(self):
@@ -31,6 +35,30 @@ class PitStop:
         self.before = self.base = self.peak = self.capacity = None
         self.changed = self.stopped = False
         self.reset_count = self.fill_count = 0
+        self.flow_points = deque(maxlen=36)
+        self.flow = None
+
+    def _observe_flow(self, now, level):
+        """Estimate in native tank units per second, never infer litres."""
+        rows = self.flow_points
+        if level is None or not self.capacity:
+            rows.clear()
+            return
+        if rows:
+            dt, gain = now-rows[-1][0], level-rows[-1][1]
+            if dt <= 0 or dt > .5 or gain < -.001 or gain > .35*self.capacity*dt + .01:
+                rows.clear()
+            elif dt < .15:
+                return
+        rows.append((now, level))
+        if len(rows) >= 7:
+            a = list(rows)[-7:]
+            slopes = [(v-u)/(t-s) for (s,u),(t,v) in zip(a,a[1:])]
+            rate = median(slopes)
+            if (rate > .0005*self.capacity and
+                    all(abs(x-rate) <= .2*rate for x in slopes)):
+                self.flow = round(rate, 5)
+
 
     def _begin(self, now, lap, fuel, capacity, temps, limit=None):
         self.entry, self.entry_lap, self.limit = now, lap, limit
@@ -40,10 +68,13 @@ class PitStop:
     def _result(self, done=False, measured=True):
         if self.uid is None:
             return None
-        return dict(id=self.uid, active=not done, done=done, lap=self.entry_lap,
-                    capacity=self.capacity, finalLevel=self.peak if done and measured else None,
-                    added=None if self.base is None or not measured else round(self.peak - self.base, 3),
-                    tyres="likely" if self.changed else "unknown")
+        result = dict(id=self.uid, active=not done, done=done, lap=self.entry_lap,
+                      capacity=self.capacity, finalLevel=self.peak if done and measured else None,
+                      added=None if self.base is None or not measured else round(self.peak - self.base, 3),
+                      tyres="likely" if self.changed else "unknown")
+        if self.extended and done and measured and self.base is not None:
+            result.update(entryLevel=self.base, measuredFlow=self.flow)
+        return result
 
     def _service(self, fuel, temps):
         if fuel is not None and self.base is not None:
@@ -130,6 +161,8 @@ class PitStop:
         if not self.stopped and speed >= 2:
             self._clear()
             return None
+        if self.extended and speed < 2:
+            self._observe_flow(now, fuel)
         self._service(fuel, temps)
         filled = self.base is not None and self.peak - self.base >= .05
         if self.stopped and not self.uid and (self.changed or filled):
