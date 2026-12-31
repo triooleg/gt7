@@ -1,0 +1,48 @@
+name: Synthetic load
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  endurance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [linux, docker]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          set -eu
+          lscpu | grep 'Model name'
+          if [ "${{ matrix.target }}" = docker ]; then
+            docker build -t apex-bench .
+            bench() {
+              docker run --rm --network none --cpus=1 --memory=256m --memory-swap=256m -e HOME=/tmp -v "$PWD:/app:ro" apex-bench python -B scripts/bench_server.py "$@"
+            }
+          else
+            python -m pip install -r requirements-linux.lock
+            bench() { python -B scripts/bench_server.py "$@"; }
+          fi
+          bench --seconds 30 --hz 240 --cores 1 | tee burst.json
+          bench --seconds 3600 --hz 60 --cores 1 | tee hour.json
+          python - <<'PY'
+          import json
+          for f in ('burst.json','hour.json'):
+              report = json.load(open(f))
+              assert report['generated']==report['received']==report['storedRows']
+              assert not any(report[k] for k in ('lost','dbError','missing'))
+              assert report['workMs']['p95'] <= 50
+          PY
+        shell: bash
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.target }}
+          path: |
+            burst.json
+            hour.json
+          retention-days: 7
