@@ -4,6 +4,7 @@ from bisect import bisect_left, bisect_right
 from contextlib import closing
 from hashlib import blake2s
 import json
+import os
 from math import atan2
 from pathlib import Path
 import sqlite3
@@ -15,6 +16,11 @@ import pedals
 
 def loss_ms(entry_delta, exit_delta):
     return exit_delta - entry_delta
+
+
+def phase_losses(start, entry, minimum, end):
+    """Signed deltas in ms at shared distances. The minimum is not a geometric apex."""
+    return dict(entry=entry-start, middle=minimum-entry, exit=end-minimum, remainder=0)
 
 
 def _at(points, keys, station, field):
@@ -236,6 +242,12 @@ def _review(db, lid, guide, ideal, result):
                              start_m=round(a, 3), end_m=round(b, 3), quality=quality,
                              reason=reason, loss_ms=loss_ms(t0-r0, t1-r1),
                              actual=observed, ref=expected))
+            if (os.getenv("GT7_EXT") == "1" and n and not reason and quality >= .6
+                    and a < entry < apex < b):
+                rows[-1]["phases"] = phase_losses(
+                    t0-r0, round(actual.at(entry))-ref_ms(entry),
+                    round(actual.at(apex))-ref_ms(apex), t1-r1)
+                rows[-1]["minimumStation"] = round(apex, 2)
         elapsed += duration
     # Use exactly the same cuts as the optimiser, including acceleration
     # after the last apex. Keep the breakdown without counting it twice.

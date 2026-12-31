@@ -308,6 +308,9 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   else if(!r)html+='<p class="card">'+(error&&!full?t('Ошибка загрузки|Помилка завантаження|Loading failed'):noData)+'</p>';
   else{
    html+='<div class="card" id="zoneCard"><div class="line"><h2>'+zone()+' '+r.n+' '+side(r)+'</h2><b style="color:'+tint(r.loss_ms)+'">'+winner(r.loss_ms)+'</b></div><p>'+advice(r)+'</p>'+
+    (full&&r.phases?'<div class="line">'+['entry','middle','exit'].map((key,i)=>'<small>'+
+      [t('Вход|Вхід|Entry'),t('Середина|Середина|Middle'),t('Выход|Вихід|Exit')][i]+
+      ' <b style="color:'+tint(r.phases[key])+'">'+diff(r.phases[key])+'</b></small>').join('')+'</div>':'')+
     (full?comparison(r,l):'<small>'+t('Вход|Вхід|Entry')+' · '+value(r.actual.entry_kmh,' '+t('км/ч|км/год|km/h'))+'</small>')+'</div>';
    if(full){
     const valid=rows.filter(x=>num(x.loss_ms)),max=Math.max(1,...valid.map(x=>Math.abs(x.loss_ms)));

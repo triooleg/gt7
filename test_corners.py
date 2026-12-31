@@ -14,6 +14,30 @@ class CornerTests(unittest.TestCase):
         self.guide = fixture.profile(3)
         self.insert(fixture.lap(1, [360]*3))
 
+    def test_phase_losses(self):
+        import os
+        from unittest.mock import patch
+        from lap_dashboard import lap_forecast
+        self.assertIsNone(lap_forecast([1000]*5))
+        self.assertEqual(lap_forecast([1000,1000,1000,1100,1100,1100])["errorMs"],100)
+        from corners import phase_losses
+        self.assertEqual(phase_losses(100,280,200,510),
+                         dict(entry=180,middle=-80,exit=310,remainder=0))
+        with patch.dict(os.environ, GT7_EXT="1"):
+            self.insert(fixture.lap(2,[380,350,370]))
+            reference = fixture.lap(3,[360]*3)
+            for sample in reference:
+                sample["speed"] = 65+abs(sample["t"]%6 - 3)
+            self.insert(reference)
+            self.guide["reference"] = "lap3"
+            for point in self.guide["path"]:
+                point[5] = 65+abs(point[3]%6 - 3)
+            rows = review(self.path,"lap2",self.guide)["rows"]
+            parts = [r for r in rows if r.get("phases")]
+            self.assertTrue(parts)
+            for row in parts:
+                self.assertEqual(sum(row["phases"].values()),row["loss_ms"])
+
     def test_entry_gear_is_measured_not_interpolated(self):
         for i, gear in enumerate(["3", "N", 0, 12], 2):
             self.insert([dict(p,gear=gear) for p in fixture.lap(i,[360]*3)])

@@ -2,6 +2,8 @@
 from bisect import bisect_left
 from contextlib import closing
 import json
+import os
+from statistics import median
 from math import dist, isfinite
 
 import history
@@ -96,7 +98,11 @@ def _compact(row, path, stations, sides):
     def metrics(key):
         values = row.get(key) or {}
         return {k:values[k] for k in METRICS if ok and _numeric(values.get(k))}
-    return dict(n=row["n"],kind="corner",side=sides.get(row["n"]),
+    phases = row.get("phases")
+    if (not ok or not isinstance(phases,dict) or set(phases) != {"entry","middle","exit","remainder"}
+            or not all(map(_numeric,phases.values())) or sum(phases.values()) != row["loss_ms"]):
+        phases = None
+    return dict(n=row["n"],kind="corner",side=sides.get(row["n"]),phases=phases,
                 start_m=lo,end_m=hi,path=segment,quality=quality if ok else 0,
                 reason=None if ok else reason or "uncertain",
                 ms=row["ms"] if ok else None, ref_ms=row["ref_ms"] if ok else None,
@@ -142,6 +148,16 @@ def _report(db, lap, shape, stations, profiles, cached):
                 ref_lap=base["lap"] if not ideal and base["sid"] == lap["sid"] else None)
 
 
+def lap_forecast(times):
+    """Empirical rolling forecast. No confidence claim or extrapolated lap gain."""
+    if len(times) < 6:
+        return None
+    errors = sorted(abs(value-median(times[i-3:i])) for i,value in enumerate(times) if i>=3)
+    span = round(errors[int(.9*(len(errors)-1))])
+    centre = round(median(times[-3:]))
+    return dict(ms=centre, errorMs=span, samples=len(errors), source="rollingMedian")
+
+
 def session(path, sid, profiles=(), before=None):
     with closing(history._connect(path)) as db:
         s = db.execute("SELECT car FROM sessions WHERE id=?",(sid,)).fetchone()
@@ -167,5 +183,9 @@ def session(path, sid, profiles=(), before=None):
                     pass  # A corrupt or old report must not hide the other laps.
             laps.append(item)
         best = db.execute("SELECT MIN(ms) FROM laps WHERE sid=? AND reason='candidate' AND ms>0",(sid,)).fetchone()[0]
-        return dict(sid=sid,car=s[0],trackId=track,path=shape,laps=laps,best_ms=best,
+        extra = {}
+        if os.getenv("GT7_EXT") == "1" and anchor and not before:
+            extra["lapForecast"] = lap_forecast([r["ms"] for r in reversed(rows)
+                if r["valid"] and r["reason"] == "candidate" and r["ms"] and history.compatible(r,anchor)])
+        return dict(sid=sid,car=s[0],trackId=track,path=shape,laps=laps,best_ms=best,**extra,
                     before=laps[0]["lap"] if more else None)
