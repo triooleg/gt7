@@ -93,6 +93,30 @@ class MobileTests(unittest.IsolatedAsyncioTestCase):
     async def status(self):
         return await (await self.c.get(self.api+"status")).json()
 
+    async def test_delayed_delivery_keeps_history_but_not_freshness(self):
+        await self.pair()
+        start = time.monotonic_ns() - 700_000_000
+        self.assertTrue(host.feed(frame(1), start))
+        self.assertTrue(host.feed(frame(2), start + 581_000_000))
+        async def read():
+            race = host._active.race
+            return race.last, race.snapshot()
+        async def barrier():
+            return await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(
+                read(), host._active.loop))
+        stamp, snap = await barrier()
+        self.assertGreater(snap["age"], 600)
+        self.assertAlmostEqual(stamp, start/1e9 + 1/59.94, places=5)
+        for seq in range(3, 37):
+            self.assertTrue(host.feed(frame(seq), start + 581_000_000 + seq*130_000))
+        stamp, snap = await barrier()
+        self.assertEqual(snap["stats"]["received"], 36)
+        self.assertEqual(snap["stats"].get("missing", 0), 0)
+        self.assertAlmostEqual(stamp, start/1e9 + 35/59.94, places=5)
+        self.assertTrue(host.feed(frame(100), start + 650_000_000))
+        _, snap = await barrier()
+        self.assertEqual(snap["stats"]["missing"], 63)
+
     async def test_dashboard(self):
         self.assertEqual((await self.c.get(self.url)).status,200)
         self.assertEqual((await self.c.get(self.api+"status")).status,401)

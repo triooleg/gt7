@@ -298,22 +298,51 @@ def _application(root, data, port, bridge):
     return app, race
 
 
+def packet_time(previous, last, frame, received):
+    """Bound short Android delivery bursts by GT7 A cadence. Never invent samples."""
+    if (not previous or previous["state"] != "running" or frame["state"] != "running"
+            or previous["car"] != frame["car"] or frame["lap"] < previous["lap"]
+            or not 0 < received - last <= 1.2):
+        return received
+    steps = (frame["seq"] - previous["seq"]) & 0xffffffff
+    if not 1 <= steps <= 30:
+        return received
+    return min(received, last + steps / 59.94)
+
+
+class PacketClock:
+    burst_since = None
+
+    def advance(self, previous, last, frame, now):
+        stamp = packet_time(previous, last, frame, now)
+        if now - stamp <= .04:
+            self.burst_since = None
+        elif self.burst_since is None:
+            self.burst_since = now
+        elif now - self.burst_since > .1:
+            # No catch-up burst: the source itself may have stalled.
+            stamp = now
+            self.burst_since = None
+        return stamp
+
+
 class _Host:
     def __init__(self, data):
         self.data = data
         self.loop = asyncio.get_running_loop()
         self.exit = asyncio.Event()
         self.race = None
-        self.pending = threading.BoundedSemaphore(24)
+        self.pending = threading.BoundedSemaphore(240)
+        self.packet_clock = PacketClock()
 
-    def receive(self, raw, now):
+    def receive(self, raw, now, dropped=0):
         try:
             race = self.race
             if not race or not race.licensed() or race.resetting:
                 return
-            if time.monotonic() - now > .35:
-                race.stats["late"] += 1
-                return
+            race.stats["androidBridgeDropped"] = dropped
+            lag = max(0, round((time.monotonic() - now) * 1000))
+            race.stats["androidBridgeMaxMs"] = max(lag, race.stats["androidBridgeMaxMs"])
             try:
                 frame = race.decoder.decode(raw, now)
             except (TypeError, ValueError, OverflowError, RecursionError):
@@ -321,19 +350,27 @@ class _Host:
                 return
             if race.recorder.active:
                 race.recorder.record(raw.encode("utf-8"), now, frame["seq"])
-            race.receive(frame, now)
+            # Snapshot age uses the same monotonic epoch. Queued samples can
+            # complete a lap without becoming fresh pedal commands on replay.
+            stamp = self.packet_clock.advance(race.frame, race.last, frame, now)
+            if now - stamp > .18:
+                race.stats["androidBurstFrames"] += 1
+            race.receive(frame, stamp)
         finally:
             self.pending.release()
 
 
-def feed(json_str):
+def feed(json_str, received_ns=None, dropped=0):
     """Called on the Java receive thread. Never block UDP waiting for SQLite or HTTP."""
     host = _active
     if (not host or host.race is None or not isinstance(json_str, str) or len(json_str) > 4096
             or not host.pending.acquire(blocking=False)):
         return False
     try:
-        host.loop.call_soon_threadsafe(host.receive, json_str, time.monotonic())
+        now = time.monotonic()
+        if received_ns is not None:
+            now = min(now, received_ns / 1e9)
+        host.loop.call_soon_threadsafe(host.receive, json_str, now, dropped)
         return True
     except RuntimeError:
         host.pending.release()

@@ -24,6 +24,7 @@ public final class Telemetry implements AutoCloseable {
     }
 
     public static final class Frame {
+        public long receivedNanos; // Monotonic arrival, before decode and bridge scheduling.
         public int carId, lap, lastLapMs, bestLapMs, gear, position, totalLaps;
         public int flags,grid,totalCars;
         public float rpm,y;
@@ -141,6 +142,11 @@ public final class Telemetry implements AutoCloseable {
     }
 
     void listen(DatagramSocket socket, InetAddress target, boolean auto) throws IOException {
+        try {
+            if (socket.getReceiveBufferSize() < 256 * 1024) socket.setReceiveBufferSize(256 * 1024);
+        } catch (java.net.SocketException | SecurityException ignored) {
+            // Keep the platform default if the device refuses the larger receive buffer.
+        }
         socket.setSoTimeout(100);
         String ip = target.getHostAddress();
         listener.onStatus("waiting", ip);
@@ -165,10 +171,12 @@ public final class Telemetry implements AutoCloseable {
             packet.setLength(buf.length);
             try { socket.receive(packet); }
             catch (SocketTimeoutException retry) { continue; }
+            long receivedNanos = System.nanoTime();
             if (!target.equals(packet.getAddress()) || packet.getLength() != SIZE) continue;
-            time = now();
+            time = receivedNanos / 1_000_000L;
             Frame frame = decoder.decode(buf, time);
             if (frame == null || closed) continue;
+            frame.receivedNanos = receivedNanos;
             if (!receiving) listener.onStatus("receiving", ip);
             receiving = true;
             last = time;

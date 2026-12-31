@@ -9,14 +9,21 @@ import java.io.*;
 import java.net.*;
 import java.security.SecureRandom;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class MobileHost {
     private final RaceService service;
     private final License license;
     private final SpeechBridge speech;
     private static final ExecutorService lifecycle=Executors.newSingleThreadExecutor();
+    private final AtomicLong dropped=new AtomicLong();
+    // Preserve short stalls for lap analysis. Only the live consumer filters by age.
     private final ThreadPoolExecutor feed=new ThreadPoolExecutor(1,1,0,TimeUnit.SECONDS,
-        new ArrayBlockingQueue<Runnable>(5),new ThreadPoolExecutor.DiscardOldestPolicy());
+        new ArrayBlockingQueue<Runnable>(180),(task,pool)->{
+            if(pool.isShutdown())return;
+            if(pool.getQueue().poll()!=null)dropped.incrementAndGet();
+            if(!pool.isShutdown())pool.execute(task);
+        });
     volatile boolean closed,ready,failed;
     private volatile PyObject engine;
     MobileHost(RaceService service,License license){
@@ -88,10 +95,12 @@ public final class MobileHost {
     }
     void offer(Telemetry.Frame f){
         if(closed||!ready)return;
-        long stamp=android.os.SystemClock.elapsedRealtime();
         feed.execute(()->{
-            if(closed||!ready||android.os.SystemClock.elapsedRealtime()-stamp>100)return;
-            try{engine.callAttr("feed",payload(f));}catch(Exception ignored){}
+            if(closed||!ready)return;
+            try{
+                if(!engine.callAttr("feed",payload(f),f.receivedNanos,dropped.get()).toBoolean())
+                    dropped.incrementAndGet();
+            }catch(Exception ignored){dropped.incrementAndGet();}
         });
     }
     private void stopEngine(){
