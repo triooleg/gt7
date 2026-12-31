@@ -122,7 +122,7 @@
    prior=now;
    if(cycling&&!hovering&&(!scenes[active].contains(document.activeElement)||bar.contains(document.activeElement))){
     elapsed+=dt;
-    if(elapsed>=3){elapsed=0;show((active+1)%scenes.length,false)}
+    if(elapsed>=5){elapsed=0;show((active+1)%scenes.length,false)}
    }
    paint(Math.min(.2,dt));
   },66);

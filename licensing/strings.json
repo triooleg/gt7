@@ -8,12 +8,12 @@
     "en": "How to read your race display"
   },
   "tourAuto": {
-    "uk": "Авто · 3 с",
-    "en": "Auto · 3 s"
+    "uk": "Авто · 5 с",
+    "en": "Auto · 5 s"
   },
   "tourAutoTip": {
-    "uk": "Змінювати екран кожні 3 секунди",
-    "en": "Switch screens every 3 seconds"
+    "uk": "Змінювати екран кожні 5 секунд",
+    "en": "Switch screens every 5 seconds"
   },
   "tourPlay": {
     "uk": "Запустити",

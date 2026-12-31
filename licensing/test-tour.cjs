@@ -31,8 +31,8 @@ const {chromium,webkit}=require('playwright-core'),fs=require('fs'),assert=requi
  assert.notEqual(await loc('#demo-track .tourData').innerHTML(),moving);
  await p.mouse.move(1,1);
  const started=Date.now();
- await loc('#demo-driver').waitFor({state:'visible',timeout:5500});
- assert(Date.now()-started>=2600);
+ await loc('#demo-driver').waitFor({state:'visible',timeout:7500});
+ assert(Date.now()-started>=4700);
  await pause.click();
  await loc('.tourBar [data-view]').first().click();
  assert.equal(await auto.getAttribute('aria-pressed'),'false');
