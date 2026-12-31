@@ -13,6 +13,7 @@ from debrief import BrakeHold
 from exercises import Exercises, phrase as exercise_phrase
 from race_audio import RaceAudio
 import diagnostics
+import telemetry_contract as contract
 from discord_control import DiscordControl
 import data_usage
 import voice_assets
@@ -177,6 +178,7 @@ class Race(asyncio.DatagramProtocol):
         self.resetting = False
         self.replay = replay
         self.decoder = Decoder(env.get("GT7_FORMAT", "A") if not replay else "A")
+        self.extensions = env.get("GT7_EXT") == "1"
         self.format_generation = self.decoder.generation
         self.request_due = True
         self.recorder = Recorder(data / "captures") if not replay and source == "live" else None
@@ -495,6 +497,11 @@ class Race(asyncio.DatagramProtocol):
                 self.event = None
                 if now - self.last > stale:
                     self.stats["gaps"] += 1
+        raw_ext = f.pop("ext", None)
+        if self.extensions and raw_ext:
+            clean = contract.normalize(raw_ext)
+            if clean:
+                f["ext"] = clean
         self.frame = f
         self.last = now
         self.arrivals.append(now)
@@ -575,6 +582,13 @@ class Race(asyncio.DatagramProtocol):
                     balance=metric(p.get("balance" if litres else "balance_pct"),
                                    unit, "estimate", p.get("stamp")))
 
+    def visible_frame(self, state, now):
+        if state not in ("running", "pause", "stale") or not self.frame:
+            return None
+        if "ext" in self.frame:
+            return dict(self.frame, ext=contract.present(self.frame["ext"], (now-self.last)*1000))
+        return self.frame
+
     def snapshot(self):
         state = self.state()
         same_car = not self.foreign_pause()
@@ -591,7 +605,7 @@ class Race(asyncio.DatagramProtocol):
             state=state,
             age=round((now - self.last) * 1000) if self.frame else None,
             hz=sum(t >= cutoff for t in self.arrivals),
-            f=self.frame if state in ("running", "pause", "stale") else None,
+            f=self.visible_frame(state, now),
             generation=self.generation,
             format=self.decoder.status(),
             capture=self.recorder.status() if self.recorder else None,
@@ -769,8 +783,13 @@ class Race(asyncio.DatagramProtocol):
         self.resend_result()
 
         async def sender():
+            advertised = None
             while not ws.closed:
                 snapshot = self.snapshot()
+                signature = (self.generation, snapshot["state"])
+                if self.extensions and signature != advertised:
+                    snapshot["capabilities"] = contract.capabilities()
+                    advertised = signature
                 if relay and source == "live" and not self.resetting:
                     recording = self.recordings.observe(self.engine.sid, time.monotonic(),
                                                         self.discord.record_audio and self.discord.config["enabled"])

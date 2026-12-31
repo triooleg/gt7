@@ -298,34 +298,6 @@ def _application(root, data, port, bridge):
     return app, race
 
 
-def packet_time(previous, last, frame, received):
-    """Bound short Android delivery bursts by GT7 A cadence. Never invent samples."""
-    if (not previous or previous["state"] != "running" or frame["state"] != "running"
-            or previous["car"] != frame["car"] or frame["lap"] < previous["lap"]
-            or not 0 < received - last <= 1.2):
-        return received
-    steps = (frame["seq"] - previous["seq"]) & 0xffffffff
-    if not 1 <= steps <= 30:
-        return received
-    return min(received, last + steps / 59.94)
-
-
-class PacketClock:
-    burst_since = None
-
-    def advance(self, previous, last, frame, now):
-        stamp = packet_time(previous, last, frame, now)
-        if now - stamp <= .04:
-            self.burst_since = None
-        elif self.burst_since is None:
-            self.burst_since = now
-        elif now - self.burst_since > .1:
-            # No catch-up burst: the source itself may have stalled.
-            stamp = now
-            self.burst_since = None
-        return stamp
-
-
 class _Host:
     def __init__(self, data):
         self.data = data
@@ -333,6 +305,7 @@ class _Host:
         self.exit = asyncio.Event()
         self.race = None
         self.pending = threading.BoundedSemaphore(240)
+        from telemetry_contract import PacketClock
         self.packet_clock = PacketClock()
 
     def receive(self, raw, now, dropped=0):
@@ -355,6 +328,9 @@ class _Host:
             stamp = self.packet_clock.advance(race.frame, race.last, frame, now)
             if now - stamp > .18:
                 race.stats["androidBurstFrames"] += 1
+            if race.extensions and now - stamp > .04:
+                frame.setdefault("ext", {"v": 1})["deliveryDelay"] = dict(
+                    value=round((now - stamp) * 1000), quality="valid")
             race.receive(frame, stamp)
         finally:
             self.pending.release()
