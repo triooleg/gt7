@@ -112,7 +112,8 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   const wheels=btn('tyres','<div class="line"><h2>'+t('Шины|Шини|Tyres')+' ›</h2><small>'+t('Температура · износ|Температура · знос|Temperature · wear')+'</small></div><div class="wheels">'+t('ПЛ ПП ЗЛ ЗП|ПЛ ПП ЗЛ ЗП|FL FR RL RR').split(' ').map(tyre).join('')+'</div>','card');
   const fuel='<div class="pair">'+btn('fuel','<small class="tag">'+t('Топливо|Пальне|Fuel')+' ›</small><b class="lime" id="range"></b><small id="fuel"></small>','card')+
    btn('weather','<small class="tag">'+t('Влажность|Вологість|Wetness')+' ›</small><b id="surface"></b><small>'+t('Вручную|Вручну|Manual')+'</small>','card')+'</div>';
-  const pilot='<div class="card"><div class="line"><div class="meter led" id="revbar"></div><small id="rpm"></small></div><div class="line"><div><span class="speed" id="km"></span> <b class="gear" id="gear"></b><small>'+t('км/ч|км/год|km/h')+'</small></div><div class="pedals">'+meter('gas',t('Газ|Газ|Throttle'))+meter('brake',t('Тормоз|Гальмо|Brake'))+'</div></div></div>'+wheels+fuel;
+  const pilot='<div class="card"><div class="line"><div class="meter led" id="revbar"></div><small id="rpm"></small></div><div class="line"><div><span class="speed" id="km"></span> <b class="gear" id="gear"></b><small>'+t('км/ч|км/год|km/h')+'</small></div><div class="pedals">'+meter('gas',t('Газ|Газ|Throttle'))+meter('brake',t('Тормоз|Гальмо|Brake'))+'</div></div></div>'+wheels+fuel+
+   '<details class="card" id="groupA" hidden><summary>'+t('Каналы GT7 · эксперимент|Канали GT7 · експеримент|GT7 channels · experimental')+'</summary><small id="aValues" style="white-space:pre-wrap;overflow-wrap:anywhere"></small></details>';
   const pits=fuel+btn('fuel','<small>'+t('До финиша|До фінішу|To finish')+'</small><div class="line"><h2 id="left"></h2><b id="balance"></b></div><p id="strategy"></p>','card')+wheels+btn('plan',t('Стратегия гонки|Стратегія гонки|Race strategy')+' ›','card');
   putHTML('content',report?'<div id="review"></div>':cue+[ '<div id="course"></div>',pilot,'<div id="laps"></div>',pits][tab]);
   el('scroll').scrollTop=0;
@@ -354,8 +355,16 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    if(valid)marker.setAttribute('transform','translate('+projection([pos[0],pos[2]])+')');
   }
   if(tab===1){
-   put('rpm',value(f.rpm,' '+t('об/мин|об/хв|rpm')));
-   const percent=Math.min(100,Math.round(100*(f.rpm||0)/Math.max(1,f.rpmMax||m.maxRpm||9000)));
+   const a=model.fresh&&f.ext?.v===1?f.ext:null;
+   const high=a?.rpmHigh?.value,low=a?.rpmLow?.value,gear=a?.suggestedGear?.value;
+   const forward=Number(f.gear)>0&&Number(f.gear)<=10&&!f.finished&&m.state==='running';
+   const prompt=forward&&num(gear)&&gear!==Number(f.gear)?'GT7 '+gear+' · ':'';
+   const lamp=forward&&high>0&&f.rpm>=high?'↑ ':forward&&low>0&&f.rpm>=low?'● ':'';
+   put('rpm',prompt+lamp+value(f.rpm,' '+t('об/мин|об/хв|rpm')));
+   const diag=el('groupA');diag.hidden=!a||!a.suggestedGear;
+   if(!diag.hidden&&diag.open)put('aValues',Object.entries(a).filter(([k])=>k!=='v')
+     .map(([k,v])=>k+' · '+(Array.isArray(v?.value)?v.value.map(x=>dec(x,3)).join(' / '):dec(v?.value,3))).join('\n'));
+   const percent=Math.min(100,Math.round(100*(f.rpm||0)/Math.max(1,high||f.rpmMax||m.maxRpm||9000)));
    el('revbar').style.background='linear-gradient(90deg,#c0fc42 0%,#c0fc42 '+percent+'%,#394756 '+percent+'%)';
    for(const k of ['gas','brake']){put(k,value(f[k],'%'));el(k+'Bar').style.width=(f[k]||0)+'%'}
   }

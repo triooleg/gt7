@@ -179,6 +179,7 @@ class Race(asyncio.DatagramProtocol):
         self.replay = replay
         self.decoder = Decoder(env.get("GT7_FORMAT", "A") if not replay else "A")
         self.extensions = env.get("GT7_EXT") == "1"
+        self.shift_analysis = contract.ShiftAnalysis() if self.extensions else None
         self.format_generation = self.decoder.generation
         self.request_due = True
         self.recorder = Recorder(data / "captures") if not replay and source == "live" else None
@@ -514,6 +515,8 @@ class Race(asyncio.DatagramProtocol):
         if stop and (stop.get("active") or stop.get("done")):
             f["pitActive"] = True
         self.engine.feed(f, now)
+        if self.shift_analysis is not None:
+            self.shift_analysis.update(f, now)
         if source == "live" and not self.replay:
             if f.get("lap") == 0 or self.grid_candidate:
                 self.prepare_grid(f, now)

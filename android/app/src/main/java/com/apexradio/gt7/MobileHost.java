@@ -83,6 +83,36 @@ public final class MobileHost {
         for(float f:array)res.put(Float.isFinite(f)?(Object)f:JSONObject.NULL);
         return res;
     }
+    private static Object extValue(float n){
+        return Float.isFinite(n)?(Object)(double)n:JSONObject.NULL;
+    }
+    private static JSONArray vector(java.nio.ByteBuffer b,int offset,int count){
+        JSONArray values=new JSONArray();
+        for(int i=0;i<count;i++)values.put(extValue(b.getFloat(offset+i*4)));
+        return values;
+    }
+    private static JSONObject groupA(Telemetry.Frame f)throws JSONException{
+        java.nio.ByteBuffer b=f.groupA;
+        if(b==null)return null;
+        int suggested=(b.get(0x90)&255)>>4;
+        float boost=b.getFloat(0x50);
+        JSONObject a=new JSONObject().put("v",1)
+            .put("suggestedGear",f.gear>=1&&f.gear<=10&&suggested>=1&&suggested<=10?suggested:JSONObject.NULL)
+            .put("rpmLow",b.getShort(0x88)==0?JSONObject.NULL:b.getShort(0x88))
+            .put("rpmHigh",b.getShort(0x8a)==0?JSONObject.NULL:b.getShort(0x8a))
+            .put("boost",(f.flags&16)!=0&&boost>0?extValue(boost-1):JSONObject.NULL)
+            .put("oilPressure",extValue(b.getFloat(0x54)))
+            .put("clutch",extValue(b.getFloat(0xf4))).put("engagement",extValue(b.getFloat(0xf8)))
+            .put("transRpm",extValue(b.getFloat(0xfc))).put("gearRatios",vector(b,0x104,8))
+            .put("velocity",vector(b,0x10,3)).put("rotation",vector(b,0x1c,3))
+            .put("orientation",extValue(b.getFloat(0x28))).put("angularVelocity",vector(b,0x2c,3))
+            .put("bodyHeight",extValue(b.getFloat(0x38))).put("roadPlane",vector(b,0x94,3))
+            .put("roadDistance",extValue(b.getFloat(0xa0))).put("wheelOmega",vector(b,0xa4,4))
+            .put("wheelRadius",vector(b,0xb4,4)).put("suspension",vector(b,0xc4,4));
+        String[] bits={"turbo","limiter","handbrake","lights","highBeam","lowBeam","asmBit","tcsBit"};
+        for(int i=0;i<bits.length;i++)a.put(bits[i],(f.flags>>(i+4))&1);
+        return a;
+    }
     private String payload(Telemetry.Frame f)throws JSONException{
         return new JSONObject().put("seq",Integer.toUnsignedLong(f.seq)).put("car",f.carId).put("flags",f.flags)
             .put("lap",f.lap).put("total",f.totalLaps).put("speed",f.speedKmh).put("rpm",f.rpm)
@@ -91,7 +121,7 @@ public final class MobileHost {
             .put("gas",100*f.throttle).put("brake",100*f.brake).put("fuel",f.fuel).put("capacity",f.capacity)
             .put("pos",new JSONArray().put(f.x).put(f.y).put(f.z)).put("gridPosition",f.grid).put("totalCars",f.totalCars)
             .put("tyres",wheelData(f.tyres)).put("wheelKmh",wheelData(f.wheels)).put("last",f.lastLapMs)
-            .put("best",f.bestLapMs).toString();
+            .put("ext",groupA(f)).put("best",f.bestLapMs).toString();
     }
     void offer(Telemetry.Frame f){
         if(closed||!ready)return;

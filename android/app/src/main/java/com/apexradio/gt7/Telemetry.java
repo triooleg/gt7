@@ -29,6 +29,8 @@ public final class Telemetry implements AutoCloseable {
         public int flags,grid,totalCars;
         public float rpm,y;
         public final float[] tyres=new float[4],wheels=new float[4];
+        // A only. Preserve the old allocation cost when the lab is off.
+        ByteBuffer groupA;
         public float x, z, speedKmh, throttle, brake, fuel, capacity;
         public boolean driving, paused;
         public int seq, gap; // Unsigned sequence bits; gap=-1 when continuity is unknown.
@@ -185,6 +187,8 @@ public final class Telemetry implements AutoCloseable {
     }
 
     static final class Decoder {
+        private final boolean groupA = ("1".equals(System.getenv("GT7_EXT")) ||
+                Boolean.getBoolean("gt7.ext")) && !"0".equals(System.getenv("GT7_GROUP_A"));
         private final Salsa20Engine cipher = new Salsa20Engine();
         private final ByteBuffer nonce = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN);
         private final ByteBuffer data = ByteBuffer.allocate(SIZE).order(ByteOrder.LITTLE_ENDIAN);
@@ -233,6 +237,7 @@ public final class Telemetry implements AutoCloseable {
             f.throttle = (data.get(0x91) & 255) / 255f;
             f.brake = (data.get(0x92) & 255) / 255f;
             f.carId = data.getInt(0x124);
+            if (groupA) f.groupA = ByteBuffer.wrap(data.array().clone()).order(ByteOrder.LITTLE_ENDIAN);
             f.gap = contiguous ? advance - 1 : -1;
             f.seq = previous = seq;
             last = time;

@@ -57,10 +57,24 @@ def fixtures(folder):
     source = (ROOT / "tests/parity/ParityA.java").read_text(encoding="utf8")
     harness = folder / "ParityA.java"
     harness.write_text(source.replace("// INSERT_MOBILE_SERIALIZER", methods), encoding="utf8")
+    # Populate spare channels of the synthetic fixture only, never the decoder.
+    fixture = folder / "TelemetryTest.java"
+    template = (ROOT / "android/tests/TelemetryTest.java").read_text(encoding="utf8")
+    fixture.write_text(template.replace("int seed =", """
+        data.putFloat(16, 3.7f).putFloat(40, .12f).putFloat(44, -.57f);
+        data.putFloat(80, 1.32f).putFloat(84, 3.9f);
+        data.putShort(136, (short)4800).putShort(138, (short)6000);
+        data.putShort(142, (short)(flags|16));
+        data.putFloat(244, .123f).putFloat(248, .87f).putFloat(252, 4321f);
+        for(int i=0;i<4;i++){
+            data.putFloat(164+4*i, -40f-i).putFloat(180+4*i, .32f+i*.01f);
+            data.putFloat(196+4*i, .1f*i).putFloat(260+4*i, 3.2f-i);
+        }
+        int seed =""", 1), encoding="utf8")
     subprocess.run([tool("javac"), "-encoding", "UTF-8", "-cp", cp, "-d", folder,
-                    JAVA / "Telemetry.java", ROOT / "android/tests/TelemetryTest.java", harness],
+                    JAVA / "Telemetry.java", fixture, harness],
                    check=True, timeout=60)
-    lines = subprocess.check_output([tool("java"), "-Dfile.encoding=UTF-8", "-cp", cp,
+    lines = subprocess.check_output([tool("java"), "-Dfile.encoding=UTF-8", "-Dgt7.ext=true", "-cp", cp,
                                      "com.apexradio.gt7.ParityA"], encoding="utf8", timeout=30)
     for line in lines.splitlines():
         ms, packet, payload = line.split("\t")
@@ -88,6 +102,11 @@ def project(rows, java):
 def compare(index, desktop, mobile, path=""):
     tolerance = {"frame.speed": .0051, "frame.gas": .0501, "frame.brake": .0501,
                  "frame.rpm": .5, "frame.fuel": .00051}.get(path, 0)
+    if path.startswith("frame.wheelKmh["):
+        tolerance = .0051
+    elif path.startswith(("frame.ext.", "frame.tyres[", "frame.pos[")) or path == "frame.capacity":
+        if isinstance(desktop, float):
+            tolerance = max(1e-7, abs(desktop)*1e-7)
     if isinstance(desktop, dict) and isinstance(mobile, dict):
         if desktop.keys() == mobile.keys():
             for k in sorted(desktop):
@@ -110,13 +129,16 @@ def compare(index, desktop, mobile, path=""):
 
 class ParityA(unittest.TestCase):
     def test_pipeline(self):
-        with tempfile.TemporaryDirectory() as temp, patch.object(server, "data", Path(temp)):
+        with tempfile.TemporaryDirectory() as temp, patch.object(server, "data", Path(temp)), \
+                patch.dict(os.environ, GT7_EXT="1", GT7_GROUP_A="1"):
             rows = list(fixtures(Path(temp)))
             self.assertEqual(len(rows), 100)
             desktop, mobile = project(rows, False), project(rows, True)
             for index, (a, b) in enumerate(zip(desktop, mobile), 1):
                 compare(index, a, b)
             self.assertEqual(desktop[-1]["received"], 98)
+            self.assertEqual(mobile[0]["frame"]["ext"]["suggestedGear"]["value"], 7)
+            self.assertAlmostEqual(mobile[0]["frame"]["ext"]["boost"]["value"], .32, places=5)
             self.assertEqual(desktop[-1]["missing"], 4)
             events = [e for row in desktop for e in row["events"]]
             self.assertTrue(any(e.get("kind") == "grid" for e in events))

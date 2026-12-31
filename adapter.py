@@ -1,4 +1,4 @@
-import logging, math, time
+import logging, math, os, time
 from gt_telem import TurismoClient
 from gt_telem.net.crypto import PDEncyption
 from race_position import grid_pair
@@ -30,12 +30,39 @@ def _wheel_kmh(t, wheel):
     return round(speed, 2) if math.isfinite(speed) else None
 
 
+def group_a(t):
+    def vector(prefix):
+        return [_reading(t, prefix + axis) for axis in "xyz"]
+
+    def wheels(pattern):
+        return [_reading(t, pattern.format(w)) for w in WHEELS]
+
+    suggested = _reading(t, "suggested_gear")
+    boost = _reading(t, "boost_pressure")
+    return dict(v=1, suggestedGear=suggested if suggested in range(1, 11)
+                and t.current_gear in range(1, 11) else None,
+                rpmLow=_reading(t, "min_alert_rpm") or None,
+                rpmHigh=_reading(t, "max_alert_rpm") or None,
+                boost=boost - 1 if t.flags & 16 and boost is not None and boost > 0 else None,
+                oilPressure=_reading(t, "oil_pressure"), clutch=_reading(t, "clutch_pedal"),
+                engagement=_reading(t, "clutch_engagement"), transRpm=_reading(t, "trans_rpm"),
+                gearRatios=[_reading(t, f"gear{i}") for i in range(1, 9)],
+                velocity=vector("velocity_"), rotation=vector("rotation_"),
+                orientation=_reading(t, "orientation"), angularVelocity=vector("ang_vel_"),
+                bodyHeight=_reading(t, "body_height"), roadPlane=vector("road_plane_"),
+                roadDistance=_reading(t, "road_plane_dist"), wheelOmega=wheels("wheel_{}_rps"),
+                wheelRadius=wheels("tire_{}_radius"), suspension=wheels("tire_{}_sus_height"),
+                **{name: (t.flags >> bit) & 1 for bit, name in enumerate(
+                    ("turbo", "limiter", "handbrake", "lights", "highBeam", "lowBeam", "asmBit", "tcsBit"), 4)})
+
+
 class Decoder(TurismoClient):
     """Use the pinned library parser only. No discovery or callback pool."""
 
     telemetry = None
 
     def __init__(self, mode="A"):
+        self.group_a = os.getenv("GT7_EXT") == "1" and os.getenv("GT7_GROUP_A", "1") == "1"
         self.logger = logging.getLogger("GT7")
         mode = mode.strip().upper()
         self.requested = "Auto" if mode == "AUTO" else mode
@@ -106,6 +133,8 @@ class Decoder(TurismoClient):
             if self.telemetry is None:
                 raise ValueError("packet")
             f = self._base(self.telemetry)
+            if self.group_a:
+                f["ext"] = group_a(self.telemetry)
         except ValueError as exc:
             self.telemetry = None
             self._streak = 0
