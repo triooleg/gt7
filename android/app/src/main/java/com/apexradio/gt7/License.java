@@ -63,28 +63,27 @@ public final class License {
         return s.now < s.end && s.failed < 3;
     }
 
-    public String panel(String code,boolean en) throws Exception {
+    public String panel(String code,UiLanguage lang) throws Exception {
         boolean success=code.isEmpty()||check(code);
         State s=new State();
         String state=s.now>=s.end?"expired":s.failed>=3?"unconfirmed":s.failed>0?"warning":s.paid?"active":"trial";
         return new JSONObject().put("allowed",allowed()).put("status",state).put("expires_at",s.end)
-            .put("success",success).put("failures",s.failed).put("message",success?summary(en):
-                (en?"Check your license code":"Перевір код ліцензії")).toString();
+            .put("success",success).put("failures",s.failed).put("message",success?summary(lang):
+                (lang.text("Перевір код ліцензії","Check your license code","Проверь код лицензии"))).toString();
     }
 
-    public String summary(boolean english) {
+    public String summary(UiLanguage lang) {
         State s = new State();
         if (s.now >= s.end) {
-            if (s.paid) return english ? "License expired" : "Строк ліцензії минув";
-            return english ? "Trial ended. Enter a license code." : "Пробний період завершено. Введіть код ліцензії.";
+            if (s.paid) return lang.text("Строк ліцензії минув","License expired","Срок лицензии истёк");
+            return lang.text("Пробний період завершено. Введіть код ліцензії.","Trial ended. Enter a license code.","Пробный период завершён. Введи код лицензии.");
         }
-        if (s.failed >= 3) return english ? "Three checks failed. Verify your license."
-                : "Три невдалі перевірки. Перевірте ліцензію.";
-        if (s.failed > 0) return (english ? "License check failed " : "Не вдалося перевірити ліцензію ")
+        if (s.failed >= 3) return lang.text("Три невдалі перевірки. Перевірте ліцензію.","Three checks failed. Verify your license.","Три неудачные проверки. Проверь лицензию.");
+        if (s.failed > 0) return (lang.text("Не вдалося перевірити ліцензію ","License check failed ","Не удалось проверить лицензию "))
                 + "(" + s.failed + "/3)";
-        String text = s.paid ? (english ? "License until " : "Ліцензія до ")
-                : (english ? "Trial until " : "Пробний період до ");
-        return text + new SimpleDateFormat(english ? "yyyy-MM-dd HH:mm" : "dd.MM.yyyy HH:mm",
+        String text = s.paid ? (lang.text("Ліцензія до ","License until ","Лицензия до "))
+                : (lang.text("Пробний період до ","Trial until ","Пробный период до "));
+        return text + new SimpleDateFormat(lang==UiLanguage.EN ? "yyyy-MM-dd HH:mm" : "dd.MM.yyyy HH:mm",
                 Locale.ROOT).format(new Date(s.end * 1000L));
     }
 

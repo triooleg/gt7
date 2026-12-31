@@ -1458,6 +1458,34 @@ def make_app(race=None):
                                       variants=variants, pending=pending, ideal=ideal),
                                  headers={"Cache-Control": "no-store"})
 
+    dashboard_lock = asyncio.Lock()
+
+    async def dashboard(r):
+        import lap_dashboard
+        sid = r.match_info.get("id")
+        track = r.query.get("trackId", "").strip()
+        before = r.query.get("before", "")
+        if (not 1 <= len(sid or track) <= 180
+                or before and (not re.fullmatch("[1-9][0-9]{0,8}",before))):
+            raise web.HTTPBadRequest()
+        if dashboard_lock.locked():
+            raise web.HTTPTooManyRequests(headers={"Retry-After":"1"})
+        snapshots = [p[0] for p in pins.values() if p[2] == sid]
+
+        def read_dashboard():
+            value = (lap_dashboard.session(db_path,sid,snapshots,int(before) if before else None)
+                     if sid else lap_dashboard.track_map(db_path,track))
+            return None if value is None else json.dumps(value,allow_nan=False,separators=(",",":"))
+
+        async with dashboard_lock:
+            try:
+                body = await asyncio.to_thread(read_dashboard)
+            except (sqlite3.Error,ValueError):
+                raise web.HTTPServiceUnavailable(headers={"Retry-After":"1"})
+        if body is None:
+            raise web.HTTPNotFound()
+        return web.Response(text=body,content_type="application/json",headers={"Cache-Control":"no-store"})
+
     pilot_lock = asyncio.Lock()
 
     async def pilot_review(r):
@@ -1817,7 +1845,7 @@ def make_app(race=None):
     app.add_routes(
         [
             web.get("/", static),
-            web.get(r"/{file:(?:app|plan|race-recorder|recordings|mp3-worker|lame|pcm-worklet|presets|panel|remote|discord|radio|data-usage|questions|voice-commands|call-pattern|voice-setup|answers|wake|wake-input|road|approach|locale|uk|en|vision|analysis|cockpit|strategy-view|driver-profile|pilot|pace-radio|race-director|race-tools|finish-distance|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|plan|recordings|remote|bootstrap|data-usage|discord)\.css|LAME-NOTICE\.txt|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
+            web.get(r"/{file:(?:app|apex6|plan|race-recorder|recordings|mp3-worker|lame|pcm-worklet|presets|panel|remote|discord|radio|data-usage|questions|voice-commands|call-pattern|voice-setup|answers|wake|wake-input|road|approach|locale|uk|en|vision|analysis|cockpit|strategy-view|driver-profile|pilot|pace-radio|race-director|race-tools|finish-distance|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|plan|recordings|remote|bootstrap|data-usage|discord)\.css|LAME-NOTICE\.txt|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/voice-profile", voice_profile),
             web.get("/api/v1/wake/status", wake_assets),
             web.post("/api/v1/wake/install", wake_assets),
@@ -1850,6 +1878,8 @@ def make_app(race=None):
             web.get("/api/v1/sessions/{id}/audio", race.recordings.file),
             web.delete("/api/v1/sessions/{id}/audio", race.recordings.file),
             web.get("/api/v1/sessions", race.history),
+            web.get("/api/v1/sessions/{id}/dashboard", dashboard),
+            web.get("/api/v1/track-map", dashboard),
             web.get("/api/v1/sessions/{id}/pilot", pilot_review),
             web.get("/api/v1/garage", pilot_review),
             web.get("/api/v1/sessions/{id}/laps", race.history),

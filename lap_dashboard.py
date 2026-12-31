@@ -1,0 +1,171 @@
+"""Compact views of *stored* lap reports. Never run a new analysis from the dashboard."""
+from bisect import bisect_left
+from contextlib import closing
+import json
+from math import dist, isfinite
+
+import history
+import sample_codec
+
+METRICS = ("entry_kmh", "min_kmh", "exit_kmh", "entry_gear", "brake_m", "gas_m")
+PAGE = 64
+
+
+def _numeric(v):
+    return type(v) in (int, float) and isfinite(v)
+
+
+def _shape(db, lid):
+    # Read at most ~600 positions, including both sides of the timing gate.
+    start, end, count = db.execute(
+        "SELECT min(id),max(id),count(*) FROM samples WHERE lid=?", (lid,)).fetchone()
+    if not 20 <= count <= 108010:
+        return []
+    read = sample_codec.reader(db)
+    path = []
+    seq = None
+    step = max(1, (end-start)//600)
+    for row_id, number, blob in db.execute(
+            "SELECT id,seq,data FROM samples WHERE lid=? AND ((id-?)%?=0 OR id=?) ORDER BY id",
+            (lid, start, step, end)):
+        if seq is not None and not 0 < (number-seq) % (2**32) <= 12*step:
+            return []
+        seq = number
+        frame = json.loads(read(blob, lid, row_id))
+        if frame.get("lid", lid) != lid or frame.get("state", "running") != "running":
+            return []
+        x, _, z = frame["pos"]
+        if not all(_numeric(k) for k in (x,z)):
+            return []
+        path.append([round(x, 2),round(z, 2)])
+    if len(path) < 20 or dist(path[0],path[-1]) > 25:
+        return []
+    return path
+
+
+def _outline(db, track, direction=None, preferred=None):
+    if not track or track == "unknown":
+        return []
+    query = ("SELECT l.id,m.direction" + history.JOIN + " WHERE m.config=? AND " + history.VALID +
+             " AND m.direction IS NOT NULL AND m.direction NOT IN ('','unknown')")
+    args = [track]
+    if direction:
+        query += " AND m.direction=?"
+        args.append(direction)
+    elif len(db.execute("SELECT DISTINCT direction FROM ("+query+") LIMIT 2",args).fetchall()) != 1:
+        return []
+    for row in db.execute(query+" ORDER BY (l.id=?) DESC,m.started DESC LIMIT 3", (*args,preferred)):
+        try:
+            path = _shape(db,row[0])
+            if path:
+                return path
+        except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
+            continue
+    return []
+
+
+def track_map(path, track):
+    # The shared layout has deliberately no telemetry, time, reference, or car ID.
+    with closing(history._connect(path)) as db:
+        return dict(trackId=track, path=_outline(db,track))
+
+
+def _curve(path):
+    stations = [0.]
+    for a,b in zip(path,path[1:]):
+        stations.append(stations[-1]+dist(a,b))
+    return stations
+
+
+def _segment(path, stations, lo, hi):
+    if not path or not all(_numeric(x) for x in (lo,hi)) or not 0 <= lo < hi <= stations[-1]*1.05:
+        return []
+    start = max(0,bisect_left(stations,lo)-1)
+    stop = min(len(path),bisect_left(stations,hi)+1)
+    return path[start:stop:max(1,(stop-start)//30)]
+
+
+def _compact(row, path, stations, sides):
+    lo,hi = row["start_m"],row["end_m"]
+    segment = _segment(path,stations,lo,hi)
+    reason = row.get("reason")
+    quality = row.get("quality")
+    ok = (not reason and _numeric(quality) and .6 <= quality <= 1
+          and all(_numeric(row.get(k)) for k in ("ms","ref_ms","loss_ms"))
+          and row["ms"] - row["ref_ms"] == row["loss_ms"])
+    def metrics(key):
+        values = row.get(key) or {}
+        return {k:values[k] for k in METRICS if ok and _numeric(values.get(k))}
+    return dict(n=row["n"],kind="corner",side=sides.get(row["n"]),
+                start_m=lo,end_m=hi,path=segment,quality=quality if ok else 0,
+                reason=None if ok else reason or "uncertain",
+                ms=row["ms"] if ok else None, ref_ms=row["ref_ms"] if ok else None,
+                loss_ms=row["loss_ms"] if ok else None,actual=metrics("actual"),ref=metrics("ref"))
+
+
+def _report(db, lap, shape, stations, profiles, cached):
+    if not lap["valid"] or not history.compatible(lap,lap):
+        return {}
+    raw = db.execute("SELECT data FROM lap_reviews WHERE lid=? AND length(data)<=2000000",
+                     (lap["lid"],)).fetchone()
+    if not raw:
+        return {}
+    report = json.loads(raw[0])
+    if (report.get("reason") or report.get("lid") != lap["lid"] or report.get("sid") != lap["sid"]
+            or report.get("actual_ms") != lap["ms"] or report.get("car") != lap["car"]
+            or report.get("trackId") != lap["config"] or not report.get("rows")):
+        return {}
+    ref = report["reference"]
+    sources = {r["source"] for r in report["rows"]}
+    if len(sources) > 100:
+        return {}
+    for key in sources | {ref}:
+        if key not in cached:
+            item = db.execute("SELECT "+history.COLUMNS+history.JOIN+" WHERE l.id=? AND "+
+                              history.VALID,(key,)).fetchone()
+            cached[key] = dict(item) if item else {}
+        if not history.compatible(lap,cached[key]):
+            return {}
+    base = cached[ref]
+    ideal = sources != {ref}
+    if not ideal and report["total_ms"] != base["ms"]:
+        return {}
+    sides = {}
+    for g in profiles:
+        if (g.get("car")==lap["car"] and g.get("reference")==ref
+                and g.get("trackId",lap["config"]) == lap["config"]):
+            sides = {z["n"]:{"Левый":"left","Правый":"right"}.get(z.get("side"))
+                     for z in g.get("zones",[])}
+            break
+    rows = [_compact(r,shape,stations,sides) for r in report["rows"] if r["kind"]=="corner"]
+    return dict(rows=rows, reference=ref, ref_ms=report["total_ms"],ideal=ideal,
+                ref_lap=base["lap"] if not ideal and base["sid"] == lap["sid"] else None)
+
+
+def session(path, sid, profiles=(), before=None):
+    with closing(history._connect(path)) as db:
+        s = db.execute("SELECT car FROM sessions WHERE id=?",(sid,)).fetchone()
+        if not s:
+            return None
+        rows = [dict(r) for r in db.execute(
+            "SELECT "+history.COLUMNS+history.JOIN+" WHERE l.sid=? AND l.reason!='open' "
+            "AND l.lap<? ORDER BY l.lap DESC LIMIT ?",(sid,before or 2147483647,PAGE+1))]
+        more = len(rows)>PAGE
+        rows = rows[:PAGE]
+        anchor = next((r for r in rows if r["valid"] and history.compatible(r,r)),None)
+        track = anchor["config"] if anchor else None
+        shape = _outline(db,track,anchor["direction"],anchor["lid"]) if anchor else []
+        stations = _curve(shape)
+        cached, laps = {}, []
+        for r in reversed(rows):
+            item = dict(id=r["lid"],lap=r["lap"],ms=r["ms"],reason=r["reason"],rows=[],
+                        reference=None,ref_ms=None,ref_lap=None,ideal=False)
+            if anchor and history.compatible(r,anchor):
+                try:
+                    item.update(_report(db,r,shape,stations,profiles,cached))
+                except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+                    pass  # A corrupt or old report must not hide the other laps.
+            laps.append(item)
+        best = db.execute("SELECT MIN(ms) FROM laps WHERE sid=? AND reason='candidate' AND ms>0",(sid,)).fetchone()[0]
+        return dict(sid=sid,car=s[0],trackId=track,path=shape,laps=laps,best_ms=best,
+                    before=laps[0]["lap"] if more else None)

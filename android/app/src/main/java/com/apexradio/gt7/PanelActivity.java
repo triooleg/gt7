@@ -31,7 +31,8 @@ public final class PanelActivity extends Activity {
     private static final int MIC=41, OPEN=42, SAVE=43, COMMANDS=44;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService io=Executors.newSingleThreadExecutor();
-    private boolean local,en,resumed;
+    private UiLanguage lang;
+    private boolean local,resumed;
     private volatile int generation;
     private String origin;
     private WebView panel;
@@ -45,7 +46,7 @@ public final class PanelActivity extends Activity {
     private WebMessagePort blobPort;
     private long lastConnect;
 
-    private String t(String uk,String english){return en?english:uk;}
+
 
     // Canonical decimal IPv4 only. No credentials, query, PIN, path, ambiguous host or DNS lookup.
     static String serverOrigin(String text) {
@@ -72,7 +73,7 @@ public final class PanelActivity extends Activity {
 
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
-        en=getSharedPreferences("radio",0).getBoolean("en",!"ru".equals(java.util.Locale.getDefault().getLanguage()));
+        lang=UiLanguage.read(this);
         local=!getIntent().hasExtra("remote");
         if(local){
             RaceService service=RaceService.live;
@@ -82,7 +83,7 @@ public final class PanelActivity extends Activity {
         }
         origin=local?LOCAL:serverOrigin(getIntent().getStringExtra("remote"));
         if(origin==null){
-            notice(t("Введи локальну IPv4-адресу та порт сервера","Enter a local IPv4 address and port"));
+            notice(lang.text("Введи локальну IPv4-адресу та порт сервера","Enter a local IPv4 address and port","Введи локальный IPv4-адрес и порт сервера"));
             finish();return;
         }
         LinearLayout shell=new LinearLayout(this);
@@ -92,7 +93,7 @@ public final class PanelActivity extends Activity {
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
                     i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
         });
-        ModeBar bar=new ModeBar(this,en,true,v->finish(),action("↻",t("Оновити","Reload"),v->connect()));
+        ModeBar bar=new ModeBar(this,lang,true,v->finish(),action("↻",lang.text("Оновити","Reload","Обновить"),v->connect()));
         status=bar.status;
         shell.addView(bar,-1,-2);
         boolean reuse=local&&session.active();
@@ -101,6 +102,8 @@ public final class PanelActivity extends Activity {
         setContentView(shell);
         panel.setBackgroundColor(0xff0b0f14);
         WebSettings settings=panel.getSettings();
+        if(!reuse && !settings.getUserAgentString().contains("ApexRadioAndroid/"))
+            settings.setUserAgentString(settings.getUserAgentString()+" ApexRadioAndroid/1");
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
@@ -116,7 +119,7 @@ public final class PanelActivity extends Activity {
         else connect();
     }
     private void showSource(){
-        status.setText(local?t("Пульт · сервер на цьому телефоні","Remote · server on this phone"):t("Пульт · ПК / Linux · ","Remote · PC / Linux · ")+origin);
+        status.setText(local?lang.text("Пульт · сервер на цьому телефоні","Remote · server on this phone","Пульт · сервер на этом телефоне"):lang.text("Пульт · ПК / Linux · ","Remote · PC / Linux · ","Пульт · ПК / Linux · ")+origin);
     }
     private TextView action(String text,String label,View.OnClickListener click){
         TextView v=new TextView(this);v.setTextSize(23);v.setTextColor(0xffc0fc32);
@@ -129,7 +132,7 @@ public final class PanelActivity extends Activity {
         int current=++generation;
         panel.stopLoading();
         lastConnect=SystemClock.elapsedRealtime();
-        status.setText(t("Підключення…","Connecting…"));
+        status.setText(lang.text("Підключення…","Connecting…","Подключение…"));
         if(!local){panel.loadUrl(origin+"/");return;}
         String session=cookie();
         io.execute(()->{
@@ -161,7 +164,7 @@ public final class PanelActivity extends Activity {
     }
     private void failure(int current){
         if(current==generation&&panel!=null)
-            status.setText(t("Перевір локальний сервер і натисни ↻","Check the local server and tap ↻"));
+            status.setText(lang.text("Перевір локальний сервер і натисни ↻","Check the local server and tap ↻","Проверь локальный сервер и нажми ↻"));
     }
     private void load(int current){if(current==generation&&panel!=null)panel.loadUrl(origin+"/");}
     private String cookie(){
@@ -217,10 +220,10 @@ public final class PanelActivity extends Activity {
         Client(){super(PanelActivity.this.origin);}
         @Override public void onReceivedSslError(WebView view,SslErrorHandler h,SslError error){
             h.cancel();
-            status.setText(t("Сертифікат не підтверджено","Certificate not trusted"));
+            status.setText(lang.text("Сертифікат не підтверджено","Certificate not trusted","Сертификат не подтверждён"));
         }
         @Override public void onReceivedError(WebView view,WebResourceRequest r,WebResourceError error){
-            if(r.isForMainFrame())status.setText(t("Немає зв’язку · повторити ↻","Offline · retry ↻"));
+            if(r.isForMainFrame())status.setText(lang.text("Немає зв’язку · повторити ↻","Offline · retry ↻","Нет связи · повторить ↻"));
         }
         @Override public void onReceivedHttpError(WebView view,WebResourceRequest r,WebResourceResponse response){
             if(local&&same(r.getUrl())&&"/api/v1/status".equals(r.getUrl().getPath())
@@ -233,10 +236,10 @@ public final class PanelActivity extends Activity {
         @Override public void onPageFinished(WebView view,String url){
             if(!same(Uri.parse(url))||!url.equals(view.getUrl()))return;
             showSource();
-            String lang=en?"en":"uk";
+            String defaultLanguage=lang.code;
             view.evaluateJavascript("(()=>{const b=document.getElementById('installation');if(b)b.style.display='none';"
                     +"const p=document.getElementById('uiLanguage');if(p&&!localStorage.getItem('uiLanguage')){"
-                    +"p.value='"+lang+"';p.dispatchEvent(new Event('change',{bubbles:true}));}})()",null);
+                    +"p.value='"+defaultLanguage+"';p.dispatchEvent(new Event('change',{bubbles:true}));}})()",null);
             if(session!=null&&url.equals(LOCAL+"/"))session.commands.connect(view);
             if(local&&!resumed)visibility(false);
         }
@@ -250,7 +253,7 @@ public final class PanelActivity extends Activity {
             microphone=req;
             if(local)allowMic();
             else new AlertDialog.Builder(PanelActivity.this)
-                    .setMessage(origin+t("\nДозволити доступ до мікрофона?","\nAllow microphone access?"))
+                    .setMessage(origin+lang.text("\nДозволити доступ до мікрофона?","\nAllow microphone access?","\nРазрешить доступ к микрофону?"))
                     .setPositiveButton(android.R.string.ok,(d,w)->allowMic())
                     .setNegativeButton(android.R.string.cancel,(d,w)->finishMic(false))
                     .setOnCancelListener(d->finishMic(false)).show();
@@ -363,12 +366,12 @@ public final class PanelActivity extends Activity {
             catch(ActivityNotFoundException e){pending=null;saveError();}
             return;
         }
-        new AlertDialog.Builder(this).setTitle(t("Зберегти в «Завантаження»?","Save to Downloads?"))
+        new AlertDialog.Builder(this).setTitle(lang.text("Зберегти в «Завантаження»?","Save to Downloads?","Сохранить в «Загрузки»?"))
                 .setMessage(file.name).setPositiveButton(android.R.string.ok,(d,w)->save(null))
                 .setNegativeButton(android.R.string.cancel,(d,w)->pending=null)
                 .setOnCancelListener(d->pending=null).show();
     }
-    private void saveError(){notice(t("Не вдалося зберегти файл","Could not save the file"));}
+    private void saveError(){notice(lang.text("Не вдалося зберегти файл","Could not save the file","Не удалось сохранить файл"));}
     private void save(Uri chosen){
         Export file=pending;pending=null;
         if(file==null)return;
@@ -403,7 +406,7 @@ public final class PanelActivity extends Activity {
                     values.put(MediaStore.MediaColumns.IS_PENDING,0);
                     resolver.update(dest,values,null,null);
                 }
-                ui.post(()->notice(t("Файл збережено","File saved")));
+                ui.post(()->notice(lang.text("Файл збережено","File saved","Файл сохранён")));
             }catch(Exception failure){
                 if(chosen==null&&dest!=null)try{resolver.delete(dest,null,null);}catch(Exception ignored){}
                 ui.post(this::saveError);

@@ -11,33 +11,38 @@ import android.widget.*;
 import java.util.*;
 
 public final class MainActivity extends Activity {
-    static final int BG=0xff0b0f14,CARD=0xff191f28,GREEN=0xffc0fc32,WHITE=0xfff4f7fa,GREY=0xffafbdcd,SOFT=0xff28323e;
+    static final int BG=0xff0d1117,CARD=0xff171e27,GREEN=0xffc0fc42,WHITE=0xfff4f7fa,GREY=0xffafbdcd,SOFT=0xff28323e;
     private SharedPreferences prefs;
     private License license;
-    private boolean en;
+    private UiLanguage lang;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private TextView state,detail,speed,lap,coach,lead,sound,plan,stats;
     private EditText ip;
-    private Button power,test,activate;
+    private Button power,test,activate,networkRow,voiceRow,botRow;
+    private TextView rate,fuelLevel;
+    private long sampleAt,sampleFrames;
+    private RaceService sampleOwner;
     private ModeBar modes;
     private long openUntil;
     private SeekBar slider;
     private final Button[] languages=new Button[3];
     private String language;
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
-    private String t(String uk,String english){return en?english:uk;}
-    static String status(String s,boolean en){
+
+    static String status(String s,UiLanguage lang){
         switch(s){
-            case "searching":return en?"Looking for PS5":"Пошук PS5";
-            case "waiting":return en?"Waiting for GT7":"Очікування GT7";
-            case "receiving":return en?"GT7 connected":"GT7 підключено";
-            case "stale":return en?"Restoring connection":"Відновлення зв’язку";
-            case "error":return en?"Check Wi-Fi and PS5 IP":"Перевір Wi-Fi та IP PS5";
-            default:return en?"Server stopped":"Сервер зупинено";
+            case "searching":return lang.text("Пошук PS5","Looking for PS5","Поиск PS5");
+            case "waiting":return lang.text("Очікування GT7","Waiting for GT7","Ожидание GT7");
+            case "receiving":return lang.text("GT7 підключено","GT7 connected","GT7 подключена");
+            case "stale":return lang.text("Відновлення зв’язку","Restoring connection","Восстановление связи");
+            case "error":return lang.text("Перевір Wi-Fi та IP PS5","Check Wi-Fi and PS5 IP","Проверь Wi-Fi и IP PS5");
+            default:return lang.text("Сервер зупинено","Server stopped","Сервер остановлен");
         }
     }
     GradientDrawable shape(int color,int radius){
-        GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;
+        GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));
+        if(color==CARD)g.setStroke(dp(1),0xff29323e);
+        return g;
     }
     LinearLayout box(LinearLayout parent,boolean row){
         LinearLayout b=new LinearLayout(this);
@@ -65,43 +70,101 @@ public final class MainActivity extends Activity {
         v.setTextColor(WHITE);v.setMinHeight(dp(48));v.setPadding(dp(6),dp(8),dp(6),dp(8));
         v.setBackground(shape(SOFT,12));v.setOnClickListener(action);add(b,v);return v;
     }
+    private Button row(LinearLayout parent,String label,View.OnClickListener click){
+        Button action=btn(parent,label,click);
+        action.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        action.setPadding(dp(15),dp(13),dp(13),dp(13));
+        action.setBackground(shape(CARD,15));
+        return action;
+    }
+    private Button fold(LinearLayout parent,LinearLayout contents,String label){
+        contents.setVisibility(View.GONE);
+        parent.removeView(contents);
+        Button action=row(parent,label,v->{
+            boolean expand=contents.getVisibility()!=View.VISIBLE;
+            contents.setVisibility(expand?View.VISIBLE:View.GONE);
+            v.setSelected(expand);
+        });
+        parent.addView(contents);
+        return action;
+    }
+    private void chooseLanguage(){
+        UiLanguage[] options=UiLanguage.values();
+        new AlertDialog.Builder(this)
+            .setTitle(lang.text("Мова сервера","Server language","Язык сервера"))
+            .setSingleChoiceItems(new String[]{"Українська","English","Русский"},lang.ordinal(),(d,index)->{
+                d.dismiss();
+                if(options[index]==lang)return;
+                prefs.edit().putString("shellLanguage",options[index].code).apply();
+                if(RaceService.live!=null)RaceService.live.refreshLanguage();
+                recreate();
+            }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+    private void background(){
+        new AlertDialog.Builder(this)
+            .setTitle(lang.text("Фонова робота","Background operation","Фоновая работа"))
+            .setMessage(lang.text("Залиш сервер увімкненим. У пульті ввімкни фоновий звук і перевір Discord до блокування. Дозволь сповіщення та роботу без обмежень батареї в налаштуваннях Android.",
+                "Leave the server running. In the remote enable background audio and check Discord before locking the phone. Allow notifications and unrestricted battery usage in Android settings.",
+                "Оставь сервер включённым. В пульте включи фоновый звук и проверь Discord до блокировки. Разреши уведомления и фоновую работу без ограничений батареи в настройках Android."))
+            .setPositiveButton(lang.text("Налаштування Android","Android settings","Настройки Android"),(d,i)->{
+                Intent settings=new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package",getPackageName(),null));
+                if(settings.resolveActivity(getPackageManager())!=null)startActivity(settings);
+            }).setNegativeButton(android.R.string.cancel,null).show();
+    }
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
         prefs=getSharedPreferences("radio",0);license=new License(this);
-        en=prefs.getBoolean("en",!"ru".equals(java.util.Locale.getDefault().getLanguage()));language=prefs.getString("lang","uk");
+        lang=UiLanguage.read(this);language=prefs.getString("lang","uk");
         ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(BG);
         LinearLayout shell=box(null,false);shell.setBackgroundColor(BG);
         shell.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
         });
         LinearLayout page=box(null,false);page.setPadding(dp(16),dp(10),dp(16),dp(24));scroll.addView(page);
-        modes=new ModeBar(this,en,false,v->openRemote(),null);
+        Button locale=new Button(this);
+        locale.setText(lang.label);locale.setTextSize(14);locale.setTextColor(GREEN);
+        locale.setPadding(0,0,0,0);locale.setBackgroundColor(BG);
+        locale.setContentDescription(lang.text("Мова сервера","Server language","Язык сервера")+" · "+lang.label);
+        locale.setOnClickListener(v->chooseLanguage());
+        modes=new ModeBar(this,lang,false,v->openRemote(),locale);
         shell.addView(modes,-1,-2);
         shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        if(getResources().getConfiguration().screenHeightDp>=480){
+            Button remote=btn(shell,lang.text("Відкрити пульт","Open remote","Открыть пульт"),v->openRemote());
+            remote.setBackground(shape(GREEN,14));remote.setTextColor(BG);
+            remote.setTypeface(Typeface.DEFAULT_BOLD);
+            ((LinearLayout.LayoutParams)remote.getLayoutParams()).setMargins(dp(16),dp(8),dp(16),dp(10));
+        }
         setContentView(shell);
-        LinearLayout header=box(page,true);
-        ImageView logo=new ImageView(this);logo.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
-        header.addView(logo,dp(48),dp(48));
-        TextView brand=text(header,"APEX RADIO",21,GREEN);brand.setTypeface(Typeface.DEFAULT,Typeface.BOLD_ITALIC);
-        Button toggle=btn(header,en?"UA":"EN",v->{prefs.edit().putBoolean("en",!en).apply();recreate();});
-        toggle.setLayoutParams(new LinearLayout.LayoutParams(dp(56),dp(48)));
+        text(page,lang.text("Сервер на телефоні","Phone server","Сервер на телефоне"),23,WHITE);
         LinearLayout dash=box(page,false);
-        state=text(dash,"",20,WHITE);detail=text(dash,"",14,GREY);
+        LinearLayout title=box(dash,true);
+        state=text(title,"",19,WHITE);
+        rate=text(title,"—",14,GREEN);rate.setGravity(Gravity.END);
+        rate.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
+        detail=text(dash,"",14,GREY);
         LinearLayout live=box(dash,true);
-        speed=text(live,"",26,WHITE);lap=text(live,"",16,GREY);lap.setGravity(Gravity.END);
+        text(live,lang.text("Швидкість","Speed","Скорость"),12,GREY);
+        text(live,lang.text("Коло","Lap","Круг"),12,GREY).setGravity(Gravity.CENTER);
+        text(live,lang.text("Пальне","Fuel","Топливо"),12,GREY).setGravity(Gravity.END);
+        LinearLayout values=box(dash,true);
+        speed=text(values,"",17,WHITE);
+        lap=text(values,"",17,WHITE);lap.setGravity(Gravity.CENTER);
+        fuelLevel=text(values,"",17,WHITE);fuelLevel.setGravity(Gravity.END);
         coach=text(dash,"",16,GREEN);
         stats=text(dash,"",14,GREY);
         power=btn(page,"",v->toggleServer());
-        LinearLayout links=box(page,true);
-        btn(links,t("Пульт ПК / Linux","PC / Linux remote"),v->remote());
-        btn(links,"Discord · PS5",v->BotService.settings(this,en));
+        text(page,lang.text("Підключення й голос","Connection and voice","Подключение и голос"),14,GREY);
+        botRow=row(page,"Discord · PS5  ›",v->BotService.settings(this,lang));
         LinearLayout net=box(page,false);
-        text(net,t("Підключення PS5","PS5 connection"),18,WHITE);
-        text(net,t("Телефон і PS5 мають бути в одній мережі. Вимкни інший сервер Apex Radio перед стартом.","Use the same network as your PS5. Stop any other Apex Radio server before starting."),14,GREY);
+        text(net,lang.text("Підключення PS5","PS5 connection","Подключение PS5"),18,WHITE);
+        text(net,lang.text("Телефон і PS5 мають бути в одній мережі. Вимкни інший сервер Apex Radio перед стартом.","Use the same network as your PS5. Stop any other Apex Radio server before starting.","Телефон и PS5 должны быть в одной сети. Перед стартом останови другой сервер Apex Radio."),14,GREY);
         ip=new EditText(this);ip.setTextColor(WHITE);ip.setHintTextColor(GREY);ip.setSingleLine(true);
-        ip.setInputType(InputType.TYPE_CLASS_PHONE);ip.setText(prefs.getString("ip",""));
-        ip.setHint(t("Автопошук або введи IP","Auto search or enter IP"));add(net,ip);
-        LinearLayout audio=box(page,false);text(audio,t("Голос тренера","Coach voice"),18,WHITE);
+        ip.setInputType(InputType.TYPE_CLASS_PHONE);ip.setText(saved!=null?saved.getString("pendingIp",prefs.getString("ip","")):prefs.getString("ip",""));
+        ip.setHint(lang.text("Автопошук або введи IP","Auto search or enter IP","Автопоиск или введи IP"));add(net,ip);
+        networkRow=fold(page,net,"PS5");
+        LinearLayout audio=box(page,false);text(audio,lang.text("Голос тренера","Coach voice","Голос тренера"),18,WHITE);
         LinearLayout choices=box(audio,true);
         String[] labels={"UA","EN","RU"},codes={"uk","en","ru"};
         for(int i=0;i<3;i++){
@@ -110,7 +173,7 @@ public final class MainActivity extends Activity {
             languages[i].setTag(code);
         }
         select();sound=text(audio,"",14,GREY);
-        test=btn(audio,t("Перевірити звук","Test sound"),v->{if(RaceService.live!=null)RaceService.live.test();});
+        test=btn(audio,lang.text("Перевірити звук","Test sound","Проверить звук"),v->{if(RaceService.live!=null)RaceService.live.test();});
         lead=text(audio,"",16,WHITE);slider=new SeekBar(this);slider.setMax(30);slider.setProgress(prefs.getInt("lead",550)/50);
         slider.setMinimumHeight(dp(44));slider.setProgressTintList(android.content.res.ColorStateList.valueOf(GREEN));
         slider.setThumbTintList(android.content.res.ColorStateList.valueOf(GREEN));add(audio,slider);
@@ -119,10 +182,15 @@ public final class MainActivity extends Activity {
             public void onStartTrackingTouch(SeekBar b){}
             public void onStopTrackingTouch(SeekBar b){}
         });updateLead();
-        text(audio,t("Більше значення — раніші команди. Налаштовуй до запуску сервера.","Higher values give earlier cues. Adjust before starting the server."),14,GREY);
+        text(audio,lang.text("Більше значення — раніші команди. Налаштовуй до запуску сервера.","Higher values give earlier cues. Adjust before starting the server.","Чем больше значение, тем раньше команды. Настрой до запуска сервера."),14,GREY);
+        voiceRow=fold(page,audio,"Android");
+        row(page,lang.text("Фонова робота","Background operation","Фоновая работа")+"  ›",v->background());
+        text(page,lang.text("Застосунок","Application","Приложение"),14,GREY);
+        row(page,lang.text("Пульт ПК / Linux","PC / Linux remote","Пульт ПК / Linux")+"  ›",v->remote());
         LinearLayout info=box(page,false);
-        plan=text(info,license.summary(en),15,WHITE);
-        activate=btn(info,t("Ввести код ліцензії","Enter license code"),v->activate());
+        plan=text(info,license.summary(lang),15,WHITE);
+        activate=btn(info,lang.text("Ввести код ліцензії","Enter license code","Ввести код лицензии"),v->activate());
+        row(page,lang.text("Мова сервера","Server language","Язык сервера")+"  ·  "+lang.label+"  ›",v->chooseLanguage());
         String version="";
         try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
         catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
@@ -131,7 +199,7 @@ public final class MainActivity extends Activity {
     }
     private void updateLead(){
         int value=slider.getProgress()*50;prefs.edit().putInt("lead",value).apply();
-        lead.setText(t("Випередження  ·  ","Cue lead  ·  ")+value+t(" мс"," ms"));
+        lead.setText(lang.text("Випередження  ·  ","Cue lead  ·  ","Опережение  ·  ")+value+lang.text(" мс"," ms"," мс"));
     }
     private void select(){
         for(Button b:languages){
@@ -142,13 +210,16 @@ public final class MainActivity extends Activity {
     private void remote(){
         EditText field=new EditText(this);field.setSingleLine(true);field.setHint("http://…:8787");
         field.setText(prefs.getString("remote",""));
-        new AlertDialog.Builder(this).setTitle(t("Адреса пульта на ПК","Remote URL on PC"))
-            .setMessage(t("Введи локальну адресу з вікна сервера без коду прив’язки. Для мікрофона потрібен HTTPS.",
-                "Enter the local URL shown by the server without the pairing code. Microphone requires HTTPS."))
+        new AlertDialog.Builder(this).setTitle(lang.text("Адреса пульта на ПК","Remote URL on PC","Адрес пульта на ПК"))
+            .setMessage(lang.text("Введи локальну адресу з вікна сервера без коду прив’язки. Для мікрофона потрібен HTTPS.","Enter the local URL shown by the server without the pairing code. Microphone requires HTTPS.","Введи локальный адрес из окна сервера без кода привязки. Для микрофона нужен HTTPS."))
             .setView(field).setNegativeButton(android.R.string.cancel,null)
-            .setPositiveButton(t("Відкрити","Open"),(d,b)->{
+            .setPositiveButton(lang.text("Відкрити","Open","Открыть"),(d,b)->{
                 String url=field.getText().toString().trim();
-                if(url.isEmpty()||url.contains("@")||url.contains("?")||url.contains("#"))return;
+                String valid=PanelActivity.serverOrigin(url);
+                if(valid==null){
+                    Toast.makeText(this,lang.text("Введи локальну IPv4-адресу та порт","Enter a local IPv4 address and port","Введи локальный IPv4-адрес и порт"),Toast.LENGTH_LONG).show();
+                    return;
+                }
                 prefs.edit().putString("remote",url).apply();
                 startActivity(new Intent(this,PanelActivity.class).putExtra("remote",url));
             }).show();
@@ -156,15 +227,15 @@ public final class MainActivity extends Activity {
     private void activate(){
         EditText input=new EditText(this);input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        new AlertDialog.Builder(this).setTitle(t("Ліцензія","License")).setView(input)
-            .setNegativeButton(android.R.string.cancel,null).setPositiveButton(t("Активувати","Activate"),(d,w)->{
+        new AlertDialog.Builder(this).setTitle(lang.text("Ліцензія","License","Лицензия")).setView(input)
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton(lang.text("Активувати","Activate","Активировать"),(d,w)->{
                 String code=input.getText().toString().trim();activate.setEnabled(false);
                 new Thread(()->{
                     boolean ok=license.check(code);
                     runOnUiThread(()->{
                         if(isDestroyed())return;
                         activate.setEnabled(true);
-                        Toast.makeText(this,ok?license.summary(en):t("Перевір код та з’єднання","Check code and connection"),Toast.LENGTH_LONG).show();
+                        Toast.makeText(this,ok?license.summary(lang):lang.text("Перевір код та з’єднання","Check code and connection","Проверь код и подключение"),Toast.LENGTH_LONG).show();
                     });
                 }).start();
             }).show();
@@ -175,14 +246,13 @@ public final class MainActivity extends Activity {
             openUntil=SystemClock.elapsedRealtime()+45000;
             return;
         }
-        new AlertDialog.Builder(this).setTitle(t("Де працюватиме сервер?","Choose a server"))
-            .setMessage(t("На телефоні сервер зупинено. Запусти його або підключися до сервера на ПК.",
-                          "The phone server is off. Start it or connect to a computer."))
-            .setPositiveButton(t("Цей телефон","This phone"),(d,w)->{
-                if(!license.allowed()){Toast.makeText(this,license.summary(en),Toast.LENGTH_LONG).show();return;}
+        new AlertDialog.Builder(this).setTitle(lang.text("Де працюватиме сервер?","Choose a server","Где запустить сервер?"))
+            .setMessage(lang.text("На телефоні сервер зупинено. Запусти його або підключися до сервера на ПК.","The phone server is off. Start it or connect to a computer.","Сервер на телефоне остановлен. Запусти его или подключись к серверу на ПК."))
+            .setPositiveButton(lang.text("Цей телефон","This phone","Этот телефон"),(d,w)->{
+                if(!license.allowed()){Toast.makeText(this,license.summary(lang),Toast.LENGTH_LONG).show();return;}
                 if(RaceService.live==null)startLocal();
                 else openRemote();
-            }).setNeutralButton(t("ПК / Linux","PC / Linux"),(d,w)->remote())
+            }).setNeutralButton(lang.text("ПК / Linux","PC / Linux","ПК / Linux"),(d,w)->remote())
             .setNegativeButton(android.R.string.cancel,null).show();
     }
     private void startLocal(){
@@ -190,14 +260,28 @@ public final class MainActivity extends Activity {
     }
     private void toggleServer(){
         openUntil=0;
-        if(RaceService.live!=null){stopService(new Intent(this,RaceService.class));return;}
+        if(RaceService.live!=null){
+            RaceService active=RaceService.live;
+            new AlertDialog.Builder(this)
+                .setTitle(lang.text("Зупинити сервер?","Stop server?","Остановить сервер?"))
+                .setMessage(lang.text("Запис заїзду завершиться. Підказки та ефір Discord припиняться.",
+                    "The run will end. Coaching and Discord audio will stop.",
+                    "Запись заезда завершится. Подсказки и эфир Discord прекратятся."))
+                .setPositiveButton(lang.text("Зупинити","Stop","Остановить"),(d,i)->{
+                    if(active==RaceService.live)stopService(new Intent(this,RaceService.class));
+                }).setNegativeButton(android.R.string.cancel,null).show();
+            return;
+        }
         startReceiver();
     }
     private boolean startReceiver(){
         Intent i=new Intent(this,RaceService.class);
 
         String value=ip.getText().toString().trim();
-        if(!value.isEmpty())try{Telemetry.privateAddress(value);}catch(Exception e){ip.setError(t("Введи локальну IPv4-адресу","Enter a local IPv4 address"));return false;}
+        if(!value.isEmpty())try{Telemetry.privateAddress(value);}catch(Exception e){
+            if(!networkRow.isSelected())networkRow.performClick();
+            ip.requestFocus();
+            ip.setError(lang.text("Введи локальну IPv4-адресу","Enter a local IPv4 address","Введи локальный IPv4-адрес"));return false;}
         prefs.edit().putString("ip",value).apply();
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0)
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},1);
@@ -213,11 +297,11 @@ public final class MainActivity extends Activity {
         public void run(){
             RaceService s=RaceService.live;boolean running=s!=null;
             long now=SystemClock.elapsedRealtime();
-            if(nextLicense<=now){set(plan,license.summary(en));nextLicense=now+1000;}
+            if(nextLicense<=now){set(plan,license.summary(lang));nextLicense=now+1000;}
             if(wasRunning!=running||power.length()==0){
                 wasRunning=running;
-                power.setText(running?t("Зупинити сервер","Stop server"):t("Запустити сервер","Start server"));
-                power.setBackground(shape(running?SOFT:GREEN,14));power.setTextColor(running?WHITE:BG);
+                power.setText(running?lang.text("Зупинити сервер","Stop server","Остановить сервер"):lang.text("Запустити сервер","Start server","Запустить сервер"));
+                power.setBackground(shape(running?0xff341f25:GREEN,14));power.setTextColor(running?0xffffa29c:BG);
                 ip.setEnabled(!running);slider.setEnabled(!running);for(Button b:languages)b.setEnabled(!running);
             }
             boolean ready=running&&s.mobile!=null&&s.mobile.ready;
@@ -225,52 +309,70 @@ public final class MainActivity extends Activity {
             if(openUntil!=0){
                 if(failed||now>=openUntil){
                     openUntil=0;
-                    Toast.makeText(MainActivity.this,t("Перезапусти сервер","Restart the server"),Toast.LENGTH_LONG).show();
+                    Toast.makeText(MainActivity.this,lang.text("Перезапусти сервер","Restart the server","Перезапусти сервер"),Toast.LENGTH_LONG).show();
                 }else if(ready){
                     openUntil=0;
                     startActivity(new Intent(MainActivity.this,PanelActivity.class));
                 }
             }
-            set(modes.status,openUntil!=0?t("Відкриваю пульт… Натисни ще раз, щоб скасувати","Opening remote… Tap again to cancel"):
-                failed?t("Помилка пульта · перезапусти сервер","Remote error · restart server"):
-                running&&!ready?t("Android · Підготовка пульта…","Android · Preparing remote…"):
-                t("Сервер на телефоні · ","Phone server · ")+(running?t("працює","running"):t("зупинено","stopped")));
+            set(modes.status,openUntil!=0?lang.text("Відкриваю пульт… Натисни ще раз, щоб скасувати","Opening remote… Tap again to cancel","Открываю пульт… Нажми ещё раз для отмены"):
+                failed?lang.text("Помилка пульта · перезапусти сервер","Remote error · restart server","Ошибка пульта · перезапусти сервер"):
+                running&&!ready?lang.text("Android · Підготовка пульта…","Android · Preparing remote…","Android · Подготовка пульта…"):
+                lang.text("Сервер на телефоні · ","Phone server · ","Сервер на телефоне · ")+(running?lang.text("працює","running","работает"):lang.text("зупинено","stopped","остановлен")));
             power.setEnabled(running||license.allowed());power.setAlpha(power.isEnabled()?1f:.5f);
             Telemetry.Frame f=running?s.frame:null;
-            set(state,status(running?s.status:"",en));
-            set(detail,running&&!s.address.isEmpty()?"PS5   /   "+s.address:t("Локальний сервер  ·  Android","Local server  ·  Android"));
-            set(speed,(f==null?"—":Math.round(f.speedKmh))+t(" км/год"," km/h"));
-            set(lap,t("Коло  ","Lap  ")+(f==null||f.lap<1?"—":f.lap));
+            set(state,status(running?s.status:"",lang));
+            if(s!=sampleOwner || f==null){
+                sampleOwner=s;sampleAt=now;sampleFrames=running?s.frames:0;
+                set(rate,"—");
+            }else if(now-sampleAt>=1000){
+                long count=s.frames;
+                set(rate,Math.round((count-sampleFrames)*1000.0/(now-sampleAt))+lang.text(" Гц"," Hz"," Гц"));
+                sampleFrames=count;sampleAt=now;
+            }
+            String locked=running?lang.text(" · лише перегляд"," · view only"," · просмотр"):"";
+            set(networkRow,lang.text("Підключення PS5","PS5 connection","Подключение PS5")+locked+(networkRow.isSelected()?"  ⌃":"  ›"));
+            set(voiceRow,lang.text("Вбудований голос","Built-in voice","Встроенный голос")+" · "+
+                ("uk".equals(language)?"UA":language.toUpperCase(Locale.ROOT))+" · "+slider.getProgress()*50+lang.text(" мс"," ms"," мс")+(voiceRow.isSelected()?"  ⌃":"  ›"));
+            set(botRow,"Discord · PS5  ·  "+(BotService.configured(MainActivity.this)?
+                lang.text("Бот налаштований","Bot configured","Бот настроен"):lang.text("Налаштувати","Set up","Настроить"))+"  ›");
+            set(detail,running&&!s.address.isEmpty()?"PS5   /   "+s.address:lang.text("Локальний сервер  ·  Android","Local server  ·  Android","Локальный сервер  ·  Android"));
+            set(speed,f==null?"—":Math.round(f.speedKmh)+lang.text(" км/год"," km/h"," км/ч"));
+            set(lap,f==null||f.lap<1?"—":f.lap+(f.totalLaps>0?" / "+f.totalLaps:""));
+            set(fuelLevel,f!=null&&f.capacity>0?Math.round(100*f.fuel/f.capacity)+"%":"—");
             stats.setVisibility(f==null?View.GONE:View.VISIBLE);
             if(f!=null){
-                String fuel=f.capacity>0?"  ·  "+t("Пальне ","Fuel ")+Math.round(100*f.fuel/f.capacity)+"%":"";
                 int left=Coach.remaining(f);
-                String finish=left==1?t("\nОстаннє коло","\nFinal lap"):
-                    left>1?t("\nКіл до фінішу: ","\nLaps to go: ")+left:"";
-                set(stats,t("Газ ","Throttle ")+Math.round(f.throttle*100)+"%  ·  "+t("Гальмо ","Brake ")+Math.round(f.brake*100)+"%"+fuel
-                    +"\n"+t("Останнє ","Last ")+time(f.lastLapMs)+"  ·  "+t("Найкраще ","Best ")+time(f.bestLapMs)+finish);
+                String finish=left==1?lang.text("\nОстаннє коло","\nFinal lap","\nПоследний круг"):
+                    left>1?lang.text("\nКіл до фінішу: ","\nLaps to go: ","\nКругов до финиша: ")+left:"";
+                set(stats,lang.text("Газ ","Throttle ","Газ ")+Math.round(f.throttle*100)+"%  ·  "+lang.text("Гальмо ","Brake ","Тормоз ")+Math.round(f.brake*100)+"%"
+                    +"\n"+lang.text("Останнє ","Last ","Последний ")+time(f.lastLapMs)+"  ·  "+lang.text("Найкраще ","Best ","Лучший ")+time(f.bestLapMs)+finish);
             }
-            String tip=t("Очікування заїзду","Waiting for a run");
-            if(f!=null&&f.paused)tip=t("Пауза","Paused");
+            String tip=lang.text("Очікування заїзду","Waiting for a run","Ожидание заезда");
+            if(f!=null&&f.paused)tip=lang.text("Пауза","Paused","Пауза");
             else if(f!=null&&f.driving){
-                tip="ready".equals(s.coachState)?t("Тренер активний","Coach active"):t("Навчання · проїдь повне коло","Learning · complete a full lap");
+                tip="ready".equals(s.coachState)?lang.text("Тренер активний","Coach active","Тренер активен"):lang.text("Навчання · проїдь повне коло","Learning · complete a full lap","Обучение · проедь полный круг");
                 if(now-s.cueTime<1000)switch(s.cue){
-                    case "brake":tip=t("ГАЛЬМУЙ","BRAKE");break;
-                    case "gas":tip=t("ГАЗ","THROTTLE");break;
-                    case "full":tip=t("ПОВНИЙ ГАЗ","FULL THROTTLE");break;
+                    case "brake":tip=lang.text("ГАЛЬМУЙ","BRAKE","ТОРМОЗИ");break;
+                    case "gas":tip=lang.text("ГАЗ","THROTTLE","ГАЗ");break;
+                    case "full":tip=lang.text("ПОВНИЙ ГАЗ","FULL THROTTLE","ПОЛНЫЙ ГАЗ");break;
                 }
             }
             set(coach,tip);
             String mode=running?s.sound():"";
-            set(sound,!running?t("Вибери голос Android до старту.","Choose the Android voice language before starting."):
-                "bundled".equals(mode)?t("Вбудований голос для команд. Для часу кіл встанови голос Android.","Built-in voice for cues. Install an Android voice for lap times."):
-                "tones".equals(mode)?t("Немає локального голосу. Сигнали: низький — гальмо, високий — газ, подвійний — повний газ.","No local voice. Low tone for brake, high for throttle, double for full throttle."):
-                "ready".equals(mode)?t("Голос готовий","Voice ready"):t("Підготовка голосу…","Preparing voice…"));
+            set(sound,!running?lang.text("Вибери голос Android до старту.","Choose the Android voice language before starting.","Выбери голос Android до старта."):
+                "bundled".equals(mode)?lang.text("Вбудований голос для команд. Для часу кіл встанови голос Android.","Built-in voice for cues. Install an Android voice for lap times.","Встроенный голос для команд. Для времени кругов установи голос Android."):
+                "tones".equals(mode)?lang.text("Немає локального голосу. Сигнали: низький — гальмо, високий — газ, подвійний — повний газ.","No local voice. Low tone for brake, high for throttle, double for full throttle.","Нет локального голоса. Низкий сигнал — тормоз, высокий — газ, двойной — полный газ."):
+                "ready".equals(mode)?lang.text("Голос готовий","Voice ready","Голос готов"):lang.text("Підготовка голосу…","Preparing voice…","Подготовка голоса…"));
             test.setVisibility(running?View.VISIBLE:View.GONE);
             test.setEnabled(!"loading".equals(mode)&&(f==null||!f.driving||f.paused));
             handler.postDelayed(this,running?150:500);
         }
     };
-    protected void onResume(){super.onResume();handler.post(refresh);}
+    @Override protected void onSaveInstanceState(Bundle out){
+        super.onSaveInstanceState(out);
+        out.putString("pendingIp",ip.getText().toString());
+    }
+    protected void onResume(){super.onResume();sampleOwner=null;handler.post(refresh);}
     protected void onPause(){handler.removeCallbacks(refresh);super.onPause();}
 }

@@ -119,3 +119,57 @@
  #raceSettings .panelTabs button{min-height:39px}
  #raceSettings .apexBrand img{width:39px;height:39px}
 }
+/* V6 uses the same input elements as the classic remote. Only the active
+   branch of the original settings tree is visible in a detail view. */
+#raceSettings.remoteMobile .panelTabs,
+#raceSettings.remoteOverview #panelBody>:not(.remoteIndex),
+#raceSettings.remoteMobile #panelBody .remoteTrail>:not(.remoteTrail):not(.remoteTarget):not(style){display:none!important}
+#raceSettings.remoteMobile #panelBody .remoteTarget:not(#config)>summary{display:none}
+#raceSettings.remoteMobile #panelBody .remoteTrail{border:none;padding:0;background:none;margin:0}
+#raceSettings.remoteMobile{background:#0d1117;--card:#171e27;--lime:#c0fc42;--line:#29323e}
+#raceSettings.remoteMobile .panelHead{padding-bottom:9px}
+#raceSettings .remoteNav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0 14px 4px;flex:none}
+#raceSettings .remoteNav button{display:flex;align-items:center;justify-content:center;gap:6px;background:#19202a;color:#cdd6e1;min-height:46px;padding:5px 3px;border:1px solid #303947;font-size:14px;font-weight:620}
+#raceSettings .remoteNav button[aria-pressed=true]{background:var(--lime);border-color:var(--lime);color:#121a08}
+#raceSettings .remoteTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 3px 6px;color:#bdc9d7}
+#raceSettings #panelBody .remoteIndex .remoteHelp{background:transparent;border:1px solid var(--line);min-height:37px;min-width:40px;padding:4px;font-size:17px;color:#b8c9d7}
+#raceSettings #panelBody .remoteIndex .remoteHelp[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
+#raceSettings .remoteItems{border:1px solid var(--line);background:var(--card);border-radius:18px;overflow:hidden;padding:0 14px}
+#raceSettings #panelBody .remoteItems button{display:grid;grid-template-columns:36px minmax(0,1fr) 10px;align-items:center;gap:11px;width:100%;background:transparent;text-align:left;border-radius:0;padding:10px 0;min-height:67px;font-size:15px}
+#raceSettings.remoteMobile #panelBody{flex:1}
+#raceSettings .remoteNav svg,#raceSettings .remoteItems span{color:inherit}
+#raceSettings .remoteIndex b{font-size:15px;letter-spacing:normal;font-weight:650}
+#raceSettings .remoteIndex small{letter-spacing:normal}
+#raceSettings #panelBody .remoteIndex .remoteHelp{flex:none;width:40px}
+#raceSettings #panelBody .remoteIndex .remoteItems button,#raceSettings #panelBody .remoteIndex .remoteBack{border:0}
+#raceSettings #panelBody .remoteIndex .remoteItems button+button{border-top:1px solid var(--line)}
+#raceSettings .remoteItems button svg{background:#26342a;width:36px;height:36px;padding:8px;color:var(--lime);border-radius:12px}
+#raceSettings .remoteItems button:after,#raceSettings #panelBody .remoteBack:before{content:"";display:inline-block;width:8px;height:8px;border:solid #99aaba;border-width:0 2px 2px 0;transform:rotate(-45deg)}
+#raceSettings .remoteItems small{display:block;font-size:12.5px;font-weight:400;color:#aab9c9;line-height:1.42;margin-top:4px}
+#raceSettings .remoteItems:not(.remoteTips) .remoteNote{display:none}
+#raceSettings #panelBody .remoteBack{display:flex;align-items:center;gap:13px;width:100%;font-size:18px;text-align:left;min-height:44px;padding:4px 6px;background:none}
+#raceSettings #panelBody .remoteBack:before{transform:rotate(135deg);border-color:var(--lime);width:10px;height:10px;flex:none}
+#raceSettings #panelBody .remoteHint{padding:12px;margin:4px 0 12px;background:#1b2733;border-radius:13px;color:#c7d7e6}
+#raceSettings.remoteMobile #panelBody .remoteTarget:not(.teamCard,#config,#training,#discordControl,details){margin-bottom:9px}
+#raceSettings.remoteMobile #panelBody .remoteTarget.teamRole{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+#raceSettings.remoteMobile #panelBody .remoteFocus{outline:2px solid var(--lime);outline-offset:-2px}
+#raceSettings.remoteMobile #panelBody .teamCard.remoteTarget>h3:first-of-type{font-size:15px}
+#raceSettings.remoteMobile #panelBody .remoteTarget:is(#pitPanel,#strategyView){margin:0;padding:12px}
+#raceSettings.remoteMobile #panelBody :is(label,button,select){overflow-wrap:anywhere}
+#raceSettings.remoteMobile #panelBody :is(#racePage,#audioPage,#coachPage)>details{overflow-wrap:anywhere}
+#raceSettings.remoteMobile #panelBody>.remoteIndex{margin:0}
+@media(max-width:369px){
+ #raceSettings .remoteNav{gap:4px;padding-inline:9px}
+ #raceSettings .remoteNav button{font-size:12px;gap:4px}
+ #raceSettings .remoteNav svg{width:16px}
+ #raceSettings .remoteItems{padding:0 10px}
+ #raceSettings #panelBody .remoteItems button{font-size:14px;gap:8px}
+}
+@media(max-height:520px){
+ #raceSettings .remoteNav{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;padding-inline:6px}
+ #raceSettings .remoteNav button{font-size:12px;min-height:36px}
+ #raceSettings .remoteNav svg{display:none}
+ #raceSettings.remoteMobile .apexBrand img{width:34px;height:34px}
+ #raceSettings.remoteMobile #searchSettings{max-height:32dvh}
+ #raceSettings.remoteMobile .panelFoot button{min-height:39px}
+}

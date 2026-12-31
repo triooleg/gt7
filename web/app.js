@@ -1200,8 +1200,27 @@ $('history').onclick=async()=>{
      }
     };
    }
+   let summary6;
    for(const lap of laps){if(lap.reason==='postfinish')continue;
     const p=document.createElement('button');p.onclick=()=>replayLap(lap.id);p.textContent='Круг '+lap.lap+' · '+(lap.ms?fmt(lap.ms):'≈ '+fmt(lap.estimate))+' · '+({candidate:'Не проверено игрой',partial:'Неполный',open:'На трассе',postfinish:'После финиша',outside:'Выезд завершён',gap:'Разрыв',pause:'Пауза',pit:'Пит-лейн',interrupted:'Прерван'}[lap.reason]||lap.reason);div.append(p);
+    if(raceView.apex6&&lap.ms&&lap.reason!=='open'){
+     const show=document.createElement('button');
+     show.textContent=HomecatLocale.choose('Разбор круга','Розбір кола')+' '+lap.lap+' ›';
+     show.onclick=async()=>{
+      show.disabled=true;
+      try{
+       if(!summary6)summary6=await get('sessions/'+encodeURIComponent(s.id)+'/dashboard');
+       let data=summary6;
+       while(data.before&&lap.lap<data.before)data=await get('sessions/'+encodeURIComponent(s.id)+'/dashboard?before='+data.before);
+       const item=data.laps.find(x=>x.id===lap.id);
+       if(!item||!show.isConnected||!$('historyDialog').open)throw Error();
+       $('historyDialog').close();if(raceView.host.hidden)openRace.click();
+       raceView.apex6.archive(data,item);
+      }catch{show.textContent=HomecatLocale.choose('Повторить разбор','Повторити розбір')}
+      finally{show.disabled=false}
+     };
+     div.append(show);
+    }
     for(const c of lap.chains||[]){
      const note=document.createElement('p');
      note.textContent='Связка '+c.first+'–'+c.last+' · '+fmt(c.actual_ms)+' · Цель '+fmt(c.ms);
@@ -2165,7 +2184,7 @@ openRace.onclick=()=>{
  for(const el of document.querySelectorAll('body > header,body > main,body > #installation'))el.inert=true;
  raceView.host.hidden=false;
  raceView.refresh();
- raceView.q('toggle').focus({preventScroll:true});
+ if(raceView.apex6?.enabled())raceView.apex6.focus();else raceView.q('toggle').focus({preventScroll:true});
 };
 
 function syncRaceVoice(){
@@ -2193,6 +2212,8 @@ const versionLabel=document.createElement('small');
 versionLabel.textContent='Apex Radio · v'+document.querySelector('meta[name="app-version"]').content;
 raceView.q('tools').appendChild(versionLabel);
 $('diagnostics').appendChild(versionLabel.cloneNode(true));
+HomecatLocale.add('Вид пульта|Вигляд пульта\nПрежний вид|Попередній вигляд');
+HomecatLocale.addEnglish('Вид пульта|Remote layout\nПрежний вид|Legacy view');
 HomecatLocale.start(raceView.host.shadowRoot);
 cockpit=Cockpit.create({
  view:raceView,telemetry,muteService,reasonNames:reasons,test:check,
@@ -2205,10 +2226,15 @@ const refreshPresets=RacePresets.mount(()=>({identity,f:radioFrame,
  locked:['running','stale'].includes(state)&&!radioFrame?.finished}),prefs);
 setInterval(()=>{if(panel.open&&$('presetBox').open)refreshPresets()},1000);
 window.addEventListener('discord-state',()=>{renderMode();syncRaceVoice();syncCoach()});
+if(window.Apex6)raceView.apex6=Apex6({
+ view:raceView,get,prefs,identity:()=>identity,exit:closeRace,
+ history:()=>$('history').click(),discord:()=>!!(window.discordRemote?.active()||window.mobileDelay>0),
+ open:(page,selector)=>{openPanel('racePage');ApexControls.mobile(page,selector)}
+});
 start();
 
 // Settings travel separately from server data. Never copy cookies or pairing.
-const prefKey=/^(hc80\.(?:pairs\.v1|radioEffect|radioBeep|backgroundVoice|cockpit\.v1\.(?:active|training|engineer|endurance))|uiLanguage|engineerVoice|coachVoice|spotterVoice|engineerRole|spotterRole|(?:engineer|coach|spotter)(?:Level|Radio)|volume|rate|important|adaptive|coachProgress|autoReaction|ghostVoice|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|vision\.profile|strategy\.templates)\.v1[\w.-]*)$/;
+const prefKey=/^(hc80\.(?:apex6\.(?:mode|page)$|pairs\.v1|radioEffect|radioBeep|backgroundVoice|cockpit\.v1\.(?:active|training|engineer|endurance))|uiLanguage|engineerVoice|coachVoice|spotterVoice|engineerRole|spotterRole|(?:engineer|coach|spotter)(?:Level|Radio)|volume|rate|important|adaptive|coachProgress|autoReaction|ghostVoice|trimBrake|trimGas|car-\d+|track-[a-f0-9]+|hc80\.(?:tyre|heatVoice|showSlip|corners|vision\.profile|strategy\.templates)\.v1[\w.-]*)$/;
 $('exportPrefs').onclick=()=>{
  const items=Object.fromEntries(Object.keys(localStorage).filter(k=>prefKey.test(k)).map(k=>[k,prefs.getItem(k)]));
  const link=document.createElement('a');

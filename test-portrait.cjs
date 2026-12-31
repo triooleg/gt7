@@ -13,7 +13,8 @@ const profile={
  path:[[0,0,0,3,100,188]],
  zones:[{n:1,side:'Правый',entry:5,v:103,marks:['brake','release','gas','full'].map((key,i)=>({key,s:150+i*50,t:4+i}))}]
 };
-async function setupPortrait(p,initialPair=false){
+async function setupPortrait(p,initialPair=false,modern=false){
+  if(!modern)await p.context().addInitScript(()=>{if(location.hostname==='localhost')try{localStorage.setItem('hc80.apex6.mode','classic')}catch{}});
   await p.context().addInitScript(()=>{
    window.sockets=[];window.logs=[];
    window.WebSocket=class {
@@ -827,6 +828,7 @@ async function run(engine){
   await p.route('http://localhost/api/v1/guide',route=>route.fulfill({status:404,body:'missing'}));
   await p.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw Error('disabled')}}));
   await p.reload();await p.locator('#toggle').waitFor();
+  await p.evaluate(()=>{const select=document.getElementById('layoutV6');select.value='classic';select.dispatchEvent(new Event('change'))});
   assert(await p.evaluate(()=>!guide&&document.getElementById('training').hidden));
   await p.click('#toggle');await p.click('#cockpit summary');
   await p.selectOption('#layout29','endurance');

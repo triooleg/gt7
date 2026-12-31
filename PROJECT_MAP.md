@@ -1,5 +1,11 @@
 # Карта проекта Homecat 80
 
+## 3.13.0 · Данные пульта
+
+- `web/apex6.js` читает модель из `web/race.js`, а управление передаёт существующим обработчикам. `web/remote.js` и `web/remote.css` группируют настройки. `UiLanguage.java` отвечает за выбор языка оболочки Android.
+- `lap_dashboard.py` читает геометрию и сохранённые отчёты. В `server.py` зарегистрированы защищённые маршруты `/api/v1/sessions/{id}/dashboard` и `/api/v1/track-map`.
+- Проверки выполняют `python -m unittest test_lap_dashboard` и `node test-apex6.cjs` (Chromium и WebKit).
+
 ## 3.12.0 · Локальные движки Windows
 
 - windows/ai/ — проверка пакетов, установка и отдельный процесс. windows/ai_http.py — запросы с локального пульта через 127.0.0.1. web/wake.js и web/questions.js — вопросы по удержанию кнопки.

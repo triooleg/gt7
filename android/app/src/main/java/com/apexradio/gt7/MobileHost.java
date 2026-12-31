@@ -13,15 +13,14 @@ import java.util.concurrent.*;
 public final class MobileHost {
     private final RaceService service;
     private final License license;
-    private final boolean en;
     private final SpeechBridge speech;
     private static final ExecutorService lifecycle=Executors.newSingleThreadExecutor();
     private final ThreadPoolExecutor feed=new ThreadPoolExecutor(1,1,0,TimeUnit.SECONDS,
         new ArrayBlockingQueue<Runnable>(5),new ThreadPoolExecutor.DiscardOldestPolicy());
     volatile boolean closed,ready,failed;
     private volatile PyObject engine;
-    MobileHost(RaceService service,License license,boolean en){
-        this.service=service;this.license=license;this.en=en;speech=new SpeechBridge(service);
+    MobileHost(RaceService service,License license){
+        this.service=service;this.license=license;speech=new SpeechBridge(service);
     }
     static synchronized Python python(Context c){
         if(!Python.isStarted())Python.start(new AndroidPlatform(c.getApplicationContext()));
@@ -60,7 +59,7 @@ public final class MobileHost {
         try{return host.callAttr("pair").toString();}catch(Exception e){return "";}
     }
     public String speak(String lang,String text){return closed?"":speech.speak(lang,text);}
-    public String license(String code)throws Exception{return license.panel(code,en);}
+    public String license(String code)throws Exception{return license.panel(code,UiLanguage.read(service));}
     private BotService.Link bot;
     public String relay()throws Exception{
         BotService.Link link;

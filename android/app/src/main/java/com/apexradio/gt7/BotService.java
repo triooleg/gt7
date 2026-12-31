@@ -24,36 +24,39 @@ public final class BotService extends Service {
     private static boolean supported(Context c){
         return new File(c.getApplicationInfo().nativeLibraryDir,"libdavey.so").isFile();
     }
-    static void settings(Activity a,boolean en){
+    static boolean configured(Context context){
+        SharedPreferences prefs=context.getSharedPreferences(CONFIG,0);
+        return prefs.contains("sealed")&&prefs.contains("channel");
+    }
+    static void settings(Activity a,UiLanguage lang){
         SharedPreferences prefs=a.getSharedPreferences(CONFIG,0);
         LinearLayout layout=new LinearLayout(a);layout.setOrientation(LinearLayout.VERTICAL);
         int pad=(int)(20*a.getResources().getDisplayMetrics().density);layout.setPadding(pad,0,pad,0);
         TextView help=new TextView(a);
-        help.setText(!supported(a)?(en?"Local Discord requires an ARM phone. Use a PC remote on this device.":"Локальний Discord потребує ARM. На цьому пристрої використовуй пульт ПК."):
-            (en?"Use your own bot. Join the voice channel as its owner. Stop any other copy of this bot. Turn Discord on in the race panel.":"Використовуй свого бота. Зайди до голосового каналу як власник бота. Зупини інші копії бота. Увімкни Discord у пульті заїзду."));
+        help.setText(!supported(a)?(lang.text("Локальний Discord потребує ARM. На цьому пристрої використовуй пульт ПК.","Local Discord requires an ARM phone. Use a PC remote on this device.","Локальный Discord требует ARM. На этом устройстве используй пульт ПК.")):
+            (lang.text("Використовуй свого бота. Зайди до голосового каналу як власник бота. Зупини інші копії бота. Увімкни Discord у пульті заїзду.","Use your own bot. Join the voice channel as its owner. Stop any other copy of this bot. Turn Discord on in the race panel.","Используй своего бота. Войди в голосовой канал как владелец. Останови другие копии бота. Включи Discord на пульте заезда.")));
         layout.addView(help);
         TextView hints=new TextView(a);
-        hints.setText(en?"Bot token: Developer Portal → your app → Bot. Channel ID: enable Developer Mode in Discord, then press and hold the voice channel → Copy Channel ID.":
-            "Токен бота: Developer Portal → твій застосунок → Bot. ID каналу: увімкни режим розробника в Discord, затисни голосовий канал → Копіювати ID каналу.");
+        hints.setText(lang.text("Токен бота: Developer Portal → твій застосунок → Bot. ID каналу: увімкни режим розробника в Discord, затисни голосовий канал → Копіювати ID каналу.","Bot token: Developer Portal → your app → Bot. Channel ID: enable Developer Mode in Discord, then press and hold the voice channel → Copy Channel ID.","Токен бота в Developer Portal → приложение → Bot. Для ID канала включи режим разработчика Discord, удерживай голосовой канал → Скопировать ID канала."));
         hints.setPadding(0,pad/2,0,pad/2);
         layout.addView(hints);
         EditText token=new EditText(a), channel=new EditText(a);
-        token.setHint(prefs.contains("sealed")?(en?"New token (optional)":"Новий токен (за потреби)"):(en?"Bot token":"Токен бота"));
+        token.setHint(prefs.contains("sealed")?(lang.text("Новий токен (за потреби)","New token (optional)","Новый токен (необязательно)")):(lang.text("Токен бота","Bot token","Токен бота")));
         token.setSingleLine(true);token.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         token.setSaveEnabled(false);token.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
-        channel.setHint(en?"Voice channel ID":"ID голосового каналу");channel.setInputType(InputType.TYPE_CLASS_NUMBER);
+        channel.setHint(lang.text("ID голосового каналу","Voice channel ID","ID голосового канала"));channel.setInputType(InputType.TYPE_CLASS_NUMBER);
         channel.setText(prefs.getString("channel",""));layout.addView(token);layout.addView(channel);
-        Button test=new Button(a);test.setText(en?"Check audio engine (offline)":"Перевірити аудіомодуль (офлайн)");
+        Button test=new Button(a);test.setText(lang.text("Перевірити аудіомодуль (офлайн)","Check audio engine (offline)","Проверить аудиомодуль офлайн"));
         layout.addView(test);
         test.setOnClickListener(v->{
-            if(RaceService.live!=null){help.setText(en?"Stop the local server before this test":"Зупини сервер перед тестом");return;}
-            test.setEnabled(false);help.setText(en?"Testing…":"Перевірка…");
+            if(RaceService.live!=null){help.setText(lang.text("Зупини сервер перед тестом","Stop the local server before this test","Останови сервер перед тестом"));return;}
+            test.setEnabled(false);help.setText(lang.text("Перевірка…","Testing…","Проверка…"));
             ResultReceiver callback=new ResultReceiver(new Handler(Looper.getMainLooper())){
                 protected void onReceiveResult(int result,Bundle data){
                     if(a.isDestroyed()||test.isEnabled())return;
                     test.setEnabled(true);
                     help.setText(result==1?(supported(a)?"Discord · Opus + DAVE OK":"Discord · Opus OK · DAVE — ARM"):
-                        (en?"Offline test failed":"Помилка перевірки"));
+                        (lang.text("Помилка перевірки","Offline test failed","Ошибка проверки")));
                 }
             };
             test.postDelayed(()->{if(!test.isEnabled())callback.send(0,null);},25000);
@@ -61,8 +64,8 @@ public final class BotService extends Service {
         });
         ScrollView scroll=new ScrollView(a);scroll.addView(layout);
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Discord · PS5").setView(scroll)
-            .setPositiveButton(en?"Save":"Зберегти",null)
-            .setNeutralButton(en?"Forget":"Видалити",(d,w)->{
+            .setPositiveButton(lang.text("Зберегти","Save","Сохранить"),null)
+            .setNeutralButton(lang.text("Видалити","Forget","Забыть"),(d,w)->{
                 prefs.edit().clear().apply();
                 RaceService race=RaceService.live;
                 if(race!=null&&race.mobile!=null)race.mobile.stopRelay();
@@ -80,7 +83,7 @@ public final class BotService extends Service {
                 SharedPreferences.Editor edit=prefs.edit().putString("channel",id);
                 if(!value.isEmpty())edit.putString("sealed",License.encrypt(value));
                 if(!edit.commit())throw new IOException();token.setText("");dialog.dismiss();
-            }catch(Exception failure){help.setText(en?"Could not save token":"Не вдалося зберегти токен");}
+            }catch(Exception failure){help.setText(lang.text("Не вдалося зберегти токен","Could not save token","Не удалось сохранить токен"));}
         });
     }
     // The foreground receiver owns the separate voice process via this binding.

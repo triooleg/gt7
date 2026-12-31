@@ -677,6 +677,10 @@ main header>.row#lapGroup{display:grid;grid-template-columns:auto auto;gap:2px 4
    try{dashboard.paint(m,model,context,{line,plan,title,coachOn,coachMessage,status,active})}
    catch{dashboard.fallback()}
  }
+ if(view.apex6?.enabled()){
+   try{view.apex6.frame(m,model,profile,urgent)}
+   catch(error){console.error('Apex Radio UI',error);view.apex6.fallback()}
+ }
  q('progress').style.width=pt&&profile.length>0?Math.min(100,pt[4]/profile.length*100)+'%':'0%';
  }
  if(!demo)setInterval(()=>{

@@ -127,6 +127,10 @@
     "uk": "З кожним колом тренер краще знає твій темп",
     "en": "Your coach learns your pace lap by lap"
   },
+  "lapReviewInfo": {
+    "uk": "На пульті відкрий «Темп» і торкнися кола. На мапі червоним позначено втрати часу, зеленим — виграш. Обери поворот, щоб порівняти швидкість входу й виходу з еталоном для цього авто.",
+    "en": "Open Pace on the remote and tap a lap. Red sections show where you lost time, green sections where you gained it. Select a corner to compare entry and exit speeds with the reference for this car."
+  },
   "progressInfo": {
     "uk": "Увімкни «Прогрес» у налаштуваннях тренера. З кожним чистим колом тренер порівнює, як ти проходиш повороти на цьому авто й трасі, та уточнює, коли гальмувати й додавати газ. Навіть трохи швидший вихід із повороту перед довгою прямою може помітно покращити час кола.",
     "en": "Turn on “Progress” in the coach settings. With each clean lap, the coach compares how you take corners in this car on this track and refines when to call for braking and throttle. Even a small gain in exit speed before a long straight can make a noticeable difference to your lap time."
