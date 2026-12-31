@@ -1,11 +1,17 @@
 """TEL-03, synthetic parser inputs. No console, secrets or personal packets."""
 import math
+import os
+from pathlib import Path
 import struct
+import subprocess
+import sys
 import unittest
+from unittest.mock import patch
 
 from gt_telem.turismo_client import SpanReader
 
 from adapter import Decoder, AUTO_FORMATS
+from format_selector import FormatSelector, PREFERENCE
 
 
 def parser(mode="A"):
@@ -25,6 +31,70 @@ def sample(seq, size=296):
 
 
 class Formats(unittest.TestCase):
+    @unittest.skipUnless((Path(__file__).parent / "android/app/src/main/python/mobile_engine.py").is_file(),
+                         "Android bridge is not bundled in desktop runtime")
+    def test_mobile_import_before_engine_path(self):
+        source = Path(__file__).parent / "android/app/src/main/python/mobile_engine.py"
+        subprocess.run([sys.executable, "-I", "-S", "-B", "-c",
+                        "import runpy,sys; runpy.run_path(sys.argv[1]); "
+                        "assert 'format_selector' not in sys.modules", str(source.resolve())],
+                       check=True, timeout=15)
+
+    def test_auto_uses_only_platform_verified_modes_and_never_cycles(self):
+        # Simulated platform support is injected here only, not enabled for live use.
+        d = FormatSelector("Auto", PREFERENCE, PREFERENCE)
+        for i, mode in enumerate(("C", "~", "B")):
+            d.tick(i * 2)
+            self.assertEqual(d.heartbeat_type, mode)
+            d.tick(i * 2 + 2)
+        self.assertEqual(d.heartbeat_type, "A")
+        self.assertEqual(d.generation, 3)
+        d.tick(100)
+        self.assertEqual(d.generation, 3)
+        d = FormatSelector("Auto", ("A", "B", "~"), ("A", "B", "C"))
+        self.assertEqual(d.heartbeat_type, "B")
+        d.tick(0)
+        d.tick(2, racing=True)
+        self.assertEqual(d.heartbeat_type, "A")
+
+    def test_configured_timeout_and_late_old_format(self):
+        for setting, expected in [("1.25", 1.25), ("nan", 2), ("-1", 2), ("bad", 2)]:
+            with patch.dict(os.environ, GT7_PROBE_SECONDS=setting):
+                d = parser("B")
+            d.tick(0)
+            d.tick(expected - .01)
+            self.assertEqual(d.status()["selected"], "B")
+            d.tick(expected)
+            self.assertEqual(d.status()["selected"], "A")
+            with self.assertRaisesRegex(ValueError, "size"):
+                d.decode(sample(99, 316), expected + .01)
+            self.assertIsNone(d.status()["actual"])
+            d.decode(sample(100), expected + .02)
+            self.assertEqual(d.status()["actual"], "A")
+            self.assertEqual(d.status()["requested"], "B")
+
+    @unittest.skipUnless((Path(__file__).parent / "android/app/src/main/python/mobile_engine.py").is_file(),
+                         "Android bridge is not bundled in desktop runtime")
+    def test_bridge_reports_same_a_stream_and_fallback(self):
+        from android.app.src.main.python.mobile_engine import _Decoder
+        import json
+        for mode in ("A", "Auto", "C"):
+            desk, mobile = parser(mode), _Decoder(mode)
+            for index, seq in enumerate([0xffffffff, 0, 1, 1, 0] + list(range(2, 15))):
+                now = index / 60
+                frame = desk.decode(sample(seq), now)
+                mobile.decode(json.dumps(frame), now)
+                self.assertEqual(desk.status(), mobile.status())
+            for d in (desk, mobile):
+                d.tick(2)
+                self.assertEqual(d.status()["status"], "lost")
+                self.assertIsNone(d.status()["actual"])
+            self.assertEqual(desk.status(), mobile.status())
+        for mode in ("B", "~"):
+            d = _Decoder(mode)
+            self.assertEqual(d.status()["status"], "unsupported")
+            self.assertEqual(d.status()["selected"], "A")
+
     def test_default_and_unknown_size(self):
         self.assertEqual(Decoder().heartbeat, b"A")
         d = parser()
@@ -81,12 +151,12 @@ class Formats(unittest.TestCase):
     def test_timeout_and_no_cycles(self):
         d = parser("~")
         d.tick(10)
-        d.tick(12.999)
+        d.tick(11.999)
         self.assertEqual(d.heartbeat, b"~")
-        d.tick(13)
+        d.tick(12)
         self.assertEqual(d.heartbeat, b"A")
         self.assertEqual(d.status()["reason"], "timeout")
-        d.decode(sample(55), 13.1)
+        d.decode(sample(55), 12.1)
         self.assertEqual(d.status()["status"], "fallback")
         self.assertEqual(d.status()["actual"], "A")
         d.tick(500)

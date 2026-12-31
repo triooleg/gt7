@@ -58,30 +58,23 @@ def _frame(raw):
 
 class _Decoder:
     """Java receives A. Private diagnostic segments contain decoded JSON, not datagrams."""
-    heartbeat_type = "A"
-    generation = 0
-
     def __init__(self, mode="A"):
-        self.requested = mode
-        self.last = None
-        self.streak = 0
+        # MobileHost imports this module before mobile_boot adds the engine directory.
+        from format_selector import FormatSelector
+        self.selector = FormatSelector(mode, ("A",))
+
+    def __getattr__(self, name):
+        return getattr(self.selector, name)
 
     def decode(self, packet, now):
-        frame = _frame(packet)
-        if self.last is not None and now - self.last > .75:
-            self.streak = 0
-        self.last = now
-        self.streak = min(self.streak + 1, 10)
+        self.tick(now)
+        try:
+            frame = _frame(packet)
+        except (ValueError, TypeError, OverflowError, RecursionError):
+            self.invalid("packet")
+            raise
+        self.observe(frame["seq"], now)
         return frame
-
-    def status(self):
-        state = ("waiting" if self.last is None else
-                 "lost" if time.monotonic() - self.last > .75 else "ready")
-        if self.requested not in ("A", "Auto"):
-            state = "unsupported"
-        return dict(requested=self.requested, selected="A", actual="A" if self.last else None,
-                    status=state, reason=state if state in ("lost", "unsupported") else None,
-                    streak=self.streak)
 
 
 def _install_relay(app, bridge, race, origin):
@@ -273,6 +266,8 @@ def _application(root, data, port, bridge):
                     self.engine.finish("idle")
 
         def snapshot(self):
+            self.decoder.tick(time.monotonic(), racing=bool(self.engine.sid))
+            self.sync_format()
             snap = super().snapshot()
             snap["androidLocal"] = True
             if not self.resetting and self.discord:
@@ -321,6 +316,8 @@ class _Host:
             except (TypeError, ValueError, OverflowError, RecursionError):
                 race.stats["invalid"] += 1
                 return
+            finally:
+                race.sync_format()
             if race.recorder.active:
                 race.recorder.record(raw.encode("utf-8"), now, frame["seq"])
             # Snapshot age uses the same monotonic epoch. Queued samples can
