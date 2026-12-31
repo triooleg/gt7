@@ -13,7 +13,8 @@ const {chromium,webkit}=require('playwright-core'),fs=require('fs'),assert=requi
  try{
  const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,80))});
  p.on('pageerror',e=>events.push(['pageerror',e.message]));
- p.setDefaultTimeout(4000);
+ // Allow WebKit its initial layout on Linux. Keep the explicit 5s rotation budget below.
+ p.setDefaultTimeout(15000);
  const loc=x=>p.locator(x),txt=JSON.parse(fs.readFileSync('licensing/strings.json'));
  const html=fs.readFileSync('licensing/public.html','utf8').replace('<!--PHOTO_VIEW-->',fs.readFileSync('licensing/lightbox.html','utf8')).replace(/\{\{(\w+)\}\}/g,(_,k)=>txt[k][lang]);
  await p.route('**/*',r=>{
