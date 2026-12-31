@@ -378,15 +378,28 @@ footer{padding:36px 0;gap:22px}
 #remote-tour .tourDevice .demoLap{position:absolute;top:72%;height:6.4%;left:6%;width:88%;min-height:0;padding:0;border:0}
 #remote-tour .tourDevice .demoLap:focus-visible{outline:3px solid #c2ff40}
 #remote-tour .tourData text{letter-spacing:0}
-#remote-tour{scroll-margin-top:94px}
+#remote-tour{padding-block:clamp(36px,4vw,64px)}
+#remote-tour .eyebrow{display:flex;align-items:center;gap:6px}
+#remote-tour h2{margin-bottom:0}
+#remote-tour .tourActions{background:none;border:0;padding:0;gap:8px}
+#remote-tour .tourActions button{white-space:nowrap;border-color:var(--edge);background:#151d27}
+#remote-tour #tourAuto[aria-pressed=true]{color:#c2ff40;background:#1c2820;border-color:#475c36}
+#tourAuto:before{content:"";display:inline-block;vertical-align:2px;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:8px}
+#remote-tour button:focus-visible{outline:2px solid #c2ff40;outline-offset:3px}
+#remote-tour button:focus:not(:focus-visible){outline:none}
+@media(prefers-reduced-motion:no-preference){
+ .tourScene:not([hidden]){animation:tourEnter .38s ease-out}
+ #remote-tour .tourBar button{transition:background-color .24s,color .24s}
+ @keyframes tourEnter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+}
 .tourBar,.tourBar>div,.tourLine strong,.tourLine{display:flex;align-items:center;gap:10px}
-.tourBar{justify-content:space-between;flex-wrap:wrap;margin:26px 0 12px}
+.tourBar{justify-content:space-between;flex-wrap:wrap;margin:clamp(20px,2.2vw,32px) 0 12px}
 .tourBar>div{padding:5px;border-radius:17px;background:#151d27;border:1px solid #2b3744;gap:4px}
 #remote-tour button{font:inherit;font-weight:650;cursor:pointer;border-radius:12px;padding:12px 20px;background:transparent;color:#bfcbd8;border:1px solid transparent;min-height:44px}
 #remote-tour .tourBar [aria-pressed=true]{background:#c2ff40;color:#0a1016}
 #remote-tour #tourPlay,#remote-tour .openReview{color:#c2ff40;border-color:#344639}
 #remote-tour .tourHint{font-size:14px;color:#aab7c6;margin-bottom:26px}
-.tourScene{display:grid;grid-template-columns:46% 1fr;align-items:center;gap:5%;background:radial-gradient(ellipse at 20% 40%,#233229,transparent 55%),#10161e;border:1px solid #2c3743;border-radius:28px;padding:clamp(16px,3vw,46px)}
+.tourScene{display:grid;grid-template-columns:46% 1fr;align-items:center;gap:5%;background:radial-gradient(ellipse at 20% 40%,#233229,transparent 55%),#10161e;border:1px solid var(--edge);border-radius:24px;padding:var(--pad);box-shadow:0 16px 40px #0002}
 .tourScene[hidden]{display:none}
 .tourScene figure{position:relative;margin:auto;width:100%;max-width:438px}
 .tourDevice{width:71.956%;margin:auto;position:relative;box-shadow:0 0 0 4px #36414b,0 0 0 8px #080b10,0 20px 40px #0006;border-radius:22px;overflow:hidden}
@@ -406,7 +419,12 @@ footer{padding:36px 0;gap:22px}
 #remote-tour .tourLine[aria-pressed=true],#remote-tour .tourLine:hover{background:#1b2730;border-color:#384a4e}
 #remote-tour .tourLine[aria-pressed=true] b{color:#10161e;background:#c2ff40}
 #remote-tour .openReview{margin-top:12px}
+@media(max-width:980px){
+ #remote-tour .tourActions{width:auto;display:flex}
+ .tourBar{gap:14px}
+}
 @media(max-width:830px){
+ #remote-tour .tourActions{width:100%;display:grid}
  .tourScene{display:block;padding:24px 8px}.tourScene figure{max-width:375px}.tourNotes h3{margin:38px 12px 16px}
  .tourBar>div{display:grid;width:100%;grid-template-columns:1fr 1fr}
  #remote-tour .tourBar button{padding:8px 10px;font-size:15px}
@@ -456,11 +474,11 @@ footer{padding:36px 0;gap:22px}
 </div>
 <p class="notice">{{oneServer}} <a href="#remote-tour">{{tourLabel}} ↓</a></p>
 </div>
-<section id="remote-tour" class="block" aria-labelledby="tour-title">
+<div role="region" id="remote-tour" class="block" aria-labelledby="tour-title">
 <div class="eyebrow"><u aria-hidden="true"></u>{{tourLabel}} &nbsp; / &nbsp; DEMO</div>
 <h2 id="tour-title">{{tourTitle}}</h2>
 <div class="tourBar"><div role="group" aria-label="{{tourLabel}}"><button type="button" data-view="0" aria-pressed="true" aria-controls="demo-track">{{tourtrack}}</button><button type="button" data-view="1" aria-pressed="false" aria-controls="demo-driver">{{tourdriver}}</button><button type="button" data-view="2" aria-pressed="false" aria-controls="demo-pace">{{tourpace}}</button><button type="button" data-view="3" aria-pressed="false" aria-controls="demo-review">{{tourreview}}</button></div>
-<button id="tourPlay" data-start="{{tourPlay}}" data-stop="{{tourStop}}">▶ {{tourPlay}}</button></div>
+<div class="tourActions"><button type="button" id="tourAuto" aria-pressed="false" title="{{tourAutoTip}}">{{tourAuto}}</button><button type="button" id="tourPlay" data-start="{{tourPlay}}" data-stop="{{tourStop}}">▶ {{tourPlay}}</button></div></div>
 <p class="tourHint">{{tourHint}}</p>
 <div id="demo-track" class="tourScene">
 <figure><div class="tourDevice"><img loading="lazy" width="780" height="1688" alt="{{tourtrack}} · Apex Radio" src="/media/tour-track{{imageSuffix}}.png">
@@ -499,7 +517,7 @@ footer{padding:36px 0;gap:22px}
 <button class="tourLine" data-ref="4" aria-pressed="false"><b>4</b><span><strong><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 10h16M10 10v10"/></svg>{{tourreview4}}</strong>{{tourreviewNote4}}</span></button>
 <button data-view="2" class="openReview">{{tourReturn}}</button></div></div>
 
-</section>
+</div>
 <div id="team" class="block">
 <div class="eyebrow">{{voiceLabel}}</div>
 <h2>{{roles}}</h2>
@@ -723,4 +741,4 @@ if('IntersectionObserver' in window){
 </script><script nonce="__NONCE__">
 function keepSection(){document.getElementById('locale').hash=location.hash}
 keepSection();window.addEventListener('hashchange',keepSection);
-</script><!--PHOTO_VIEW--><script nonce="__NONCE__" defer src="/media/tour.js"></script></body></html>
+</script><!--PHOTO_VIEW--><script nonce="__NONCE__" defer src="/media/tour.js?v=2"></script></body></html>

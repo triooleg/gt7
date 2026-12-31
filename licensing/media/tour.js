@@ -93,25 +93,47 @@
   distance+=dt*speed*.078;
   if(distance>=total){distance=0;seconds=0}
  }
+ const auto=tour.querySelector('#tourAuto');
+ let cycling=!!auto&&!reduced.matches, elapsed=0;
+ function setCycling(value){
+  cycling=value;elapsed=0;
+  auto?.setAttribute('aria-pressed',String(value));
+ }
+ function show(index){
+  active=index;
+  scenes.forEach((s,i)=>{s.hidden=i!==active;tabs[i].setAttribute('aria-pressed',active===i)});
+ }
+ setCycling(cycling);
  function sync(){
   clearInterval(timer);prior=performance.now();paint(0);
   play.textContent=playing?'Ⅱ '+play.dataset.stop:'▶ '+play.dataset.start;
   if(visible&&playing&&!document.hidden&&!document.querySelector("#photo-view[open]"))timer=setInterval(()=>{
-   const now=performance.now();paint(Math.min(.2,(now-prior)/1000));prior=now;
+   const now=performance.now(),dt=Math.min(.2,(now-prior)/1000);
+   prior=now;
+   if(cycling&&!scenes[active].contains(document.activeElement)){
+    elapsed+=dt;
+    if(elapsed>=12){elapsed=0;show((active+1)%scenes.length)}
+   }
+   paint(dt);
   },66);
  }
  tour.addEventListener('click',e=>{
+  if(e.target.closest('.tourLine'))setCycling(false);
   const target=e.target.closest('[data-view]');if(!target)return;
-  active=Number(target.dataset.view);
-  scenes.forEach((s,i)=>{s.hidden=i!==active;tabs[i].setAttribute('aria-pressed',active===i)});
+  setCycling(false);show(Number(target.dataset.view));
   if(!target.closest('.tourBar')){tabs[active].focus({preventScroll:true});tour.scrollIntoView({block:'start'})}
   sync();
  });
+ if(auto)auto.onclick=()=>{
+  setCycling(!cycling);
+  if(cycling)playing=true;
+  sync();
+ };
  play.onclick=()=>{playing=!playing;sync()};
  document.addEventListener('visibilitychange',sync);
  const zoom=document.getElementById('photo-view');
  if(zoom)new MutationObserver(sync).observe(zoom,{attributes:true,attributeFilter:['open']});
- reduced.addEventListener?.('change',()=>{playing=!reduced.matches;sync()});
+ reduced.addEventListener?.('change',()=>{playing=!reduced.matches;setCycling(!!auto&&playing);sync()});
  if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()}).observe(tour);
  else visible=true;
  sync();

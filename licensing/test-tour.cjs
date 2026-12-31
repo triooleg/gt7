@@ -20,6 +20,16 @@ const {chromium,webkit}=require('playwright-core'),fs=require('fs'),assert=requi
  const pause=loc('#tourPlay');
  await p.waitForFunction(()=>document.querySelector('.tourData text')?.textContent);
  assert((await pause.innerText()).includes('▶'));
+ const auto=loc('#tourAuto');
+ assert.equal(await auto.getAttribute('aria-pressed'),'false');
+ assert(await p.evaluate(()=>getComputedStyle(document.querySelector('#tour-title')).fontSize===
+  getComputedStyle(document.querySelector('#team h2')).fontSize));
+ await auto.click();
+ assert.equal(await auto.getAttribute('aria-pressed'),'true');
+ await loc('#demo-driver').waitFor({state:'visible',timeout:19000});
+ await pause.click();
+ await loc('.tourBar [data-view]').first().click();
+ assert.equal(await auto.getAttribute('aria-pressed'),'false');
  for(let i=0;i<4;i++){
   await loc('.tourBar [data-view]').nth(i).click();
   await p.waitForFunction(()=>document.querySelector('.tourScene:not([hidden]) img').naturalWidth>0);

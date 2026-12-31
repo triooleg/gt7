@@ -7,6 +7,14 @@
     "uk": "Як читати пульт під час заїзду",
     "en": "How to read your race display"
   },
+  "tourAuto": {
+    "uk": "Авто · 12 с",
+    "en": "Auto · 12 s"
+  },
+  "tourAutoTip": {
+    "uk": "Змінювати екран кожні 12 секунд",
+    "en": "Switch screens every 12 seconds"
+  },
   "tourPlay": {
     "uk": "Запустити",
     "en": "Play"
