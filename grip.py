@@ -1,7 +1,8 @@
 """Straight-line longitudinal slip estimate, FL/FR/RL/RR. No drive-axle inference."""
 
 from collections import deque
-from math import atan2, dist, isfinite
+from math import atan2, dist, isfinite, tan
+import os
 from statistics import median
 
 
@@ -22,14 +23,93 @@ def _number(value):
     return type(value) in (int, float) and isfinite(value)
 
 
+# Diagnostic thresholds only. No change to the existing flags or the radio.
+SLIP_LIMITS = {"spin": (SPIN_PCT, 4.), "lock": (-LOCK_PCT, 10.)}
+REPEAT_SECONDS = 3.
+WHEELS = ("FL", "FR", "RL", "RR")
+
+
+def yaw_balance(speed, measured, sideslip, *, steer=None, wheelbase=None, reference=None):
+    """m/s, rad/s, radians. Caller must supply aligned, verified axes and geometry."""
+    if not all(map(_number, (speed, measured, sideslip))) or speed < 10 or abs(sideslip) > .08:
+        return None
+    if _number(steer) and _number(wheelbase) and 1.4 <= wheelbase <= 5 and abs(steer) <= .35:
+        target = speed*tan(steer)/wheelbase
+        source = "geometry"
+    elif _number(reference):
+        target, source = reference, "reference"
+    else:
+        return None
+    if abs(target) < .08 or target*measured <= 0 or max(abs(measured), abs(target))*speed > 19.6:
+        return None
+    ratio = measured/target
+    return dict(expected=round(target, 4), measured=round(measured, 4), source=source,
+                candidate="under" if ratio < .75 else "over" if ratio > 1.25 else "neutral")
+
+
+class _Events:
+    """Per-profile hysteresis. A bounded history is only exposed in diagnostics."""
+    def __init__(self):
+        self.active = [None]*4
+        self.offsets = [deque(maxlen=90) for _ in WHEELS]
+        self.recent = deque(maxlen=4)
+        self.emitted = {}
+
+    def update(self, frame, now, slip, straight):
+        gas, brake = frame.get("gas"), frame.get("brake")
+        kind = None
+        if straight and _number(gas) and _number(brake):
+            if gas >= PEDAL_PCT and brake <= 5:
+                kind = "spin"
+            elif brake >= PEDAL_PCT and gas <= 5:
+                kind = "lock"
+        for i, value in enumerate(slip):
+            buf = self.offsets[i]
+            if kind is None or value is None:
+                if (straight and value is not None and abs(value) <= 3
+                        and _number(gas) and gas < 10 and _number(brake) and brake < 1):
+                    buf.append(value)
+                self.active[i] = None
+                continue
+            offset = median(buf) if len(buf) >= 30 else 0
+            signed = value-offset
+            magnitude = signed if kind == "spin" else -signed
+            entry, release = SLIP_LIMITS[kind]
+            current = self.active[i]
+            if not current or current["kind"] != kind:
+                self.active[i] = None
+                if magnitude < entry:
+                    continue
+                current = self.active[i] = dict(kind=kind, start=now, peakPct=value, sent=False,
+                                                 wheel=WHEELS[i], axis="front" if i<2 else "rear",
+                                                 phase="drive" if kind=="spin" else "braking",
+                                                 zone=frame.get("zone"), lap=frame.get("lap"),
+                                                 baselinePct=round(offset, 2), version=1)
+            if magnitude < release:
+                self.active[i] = None
+                continue
+            if abs(value) > abs(current["peakPct"]):
+                current["peakPct"] = value
+            current["durationMs"] = round((now-current["start"])*1000)
+            if (not current["sent"] and now-current["start"] >= HOLD_SECONDS and
+                    now-self.emitted.get((kind,i), -1e9) >= REPEAT_SECONDS):
+                self.emitted[kind,i] = now
+                current["sent"] = True
+                self.recent.append(current)
+        return [dict(event) for event in self.recent]
+
+
 class Grip:
     def __init__(self):
         self.key = None
+        self.events = _Events() if os.getenv("GT7_EXT") == "1" else None
         self.path = deque(maxlen=64)
         self.samples = [deque(maxlen=16) for _ in range(4)]
         self.pending = [None]*4
 
     def reset(self):
+        if self.events is not None:
+            self.events = _Events()
         self.path.clear()
         self._clear_wheels()
 
@@ -99,12 +179,20 @@ class Grip:
     def update(self, f, service=None, stint=None):
         stint = stint or {}
         key = (f.get("sid"), f.get("car"), stint.get("setId"), stint.get("surface"))
+        if self.events is not None:
+            key += (stint.get("revision"), f.get("track"), f.get("config"),
+                    f.get("drive"), f.get("controller"))
         if self.key != key:
             self.reset()
             self.key = key
         now = f.get("mono", f.get("t"))
         pit = f.get("pitActive") or (service and service.get("active"))
         reason = self._straight(f, pit, now)
+        if self.events is not None:
+            if f.get("airborne") or f.get("grounded") is False:
+                reason = "airborne"
+            elif f.get("ext", {}).get("handbrake", {}).get("value") or stint.get("confirm"):
+                reason = "unverified"
         slip, flags = [None]*4, ["unknown"]*4
         if reason == "straight":
             wheels = f.get("wheelKmh")
@@ -124,6 +212,20 @@ class Grip:
             report["reason"] = "pit" if pit else "service"
         elif stint.get("assessment"):
             report.update(stint["assessment"])
+        if self.events is not None:
+            # Only an independently aligned source can supply a signed yaw rate and
+            # lateral slip. The raw packet-A angular velocity has no such guarantee.
+            balance = None
+            aligned = f.get("alignedYaw")
+            if (reason == "turn" and isinstance(aligned, dict) and aligned.get("verified") is True
+                    and aligned.get("seq") == f.get("seq") and f.get("seq") is not None):
+                reference = (aligned.get("reference") if f.get("car") and f.get("projectionOK")
+                             and aligned.get("referenceCar") == f["car"] else None)
+                balance = yaw_balance(f["speed"]/3.6, aligned.get("rate"), aligned.get("sideslip"),
+                                      steer=aligned.get("steer"), wheelbase=aligned.get("wheelbase"),
+                                      reference=reference)
+            report["balance"] = balance
+            report["wheelEvents"] = self.events.update(f, now, slip, reason == "straight")
         return dict(report, slip=slip, flags=flags, slipReason=reason, confirm=confirm,
                     source="estimate", unit="%", state="experimental", age_ms=0,
                     sid=f.get("sid"), lap=f.get("lap"), seq=f.get("seq"))

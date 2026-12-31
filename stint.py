@@ -1,5 +1,6 @@
 """One service history per live session. Compound is always driver-confirmed."""
 from math import floor
+import os
 from tyre_life import TyreLife
 from pace_trend import pace_loss
 
@@ -17,6 +18,7 @@ class Stint:
         self.provisional = False
         self.surface = "dry"
         self.life = TyreLife()
+        self.extended = os.getenv("GT7_EXT") == "1"
         self.revision = 0
         self.clear()
 
@@ -67,6 +69,7 @@ class Stint:
                     surface=self.surface, revision=self.revision,
                     condition=dict(self.life.condition, sid=self.sid, lap=self.lap,
                                    surface=self.surface, setId=self.set_id),
+                    **(dict(brakeEfficiency=self.life.brake_index) if self.extended else {}),
                     **self.estimate)
 
     def update(self, f, service):

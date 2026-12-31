@@ -230,6 +230,8 @@ class TyreLife:
 
     def reset(self):
         self.pace_times = []
+        self.brake_index = None
+        self.brake_baseline = None
         self.axles = _AxleTrend()
         self.sid = self.lap = self.ref = self.car = None
         self.count = 0
@@ -241,6 +243,8 @@ class TyreLife:
     def service(self, f):
         """Discard the pit lap but retain a baseline for a confirmed fuel-only stop."""
         self.pace_times = []
+        self.brake_index = None
+        self.brake_baseline = None
         self.axles = _AxleTrend()
         self.sid = f["sid"]
         self._start(f["lap"], True)
@@ -365,6 +369,7 @@ class TyreLife:
                                recheck=1 if braking or slower else 2)
 
     def _finish(self):
+        self.brake_index = None
         self.result = dict(laps=self.count, loss=None, remaining=None)
         self.assessment = dict(reason="quality" if self.count else "insufficient")
         if self.history and self.lap - self.history[-1][0] > 1:
@@ -375,6 +380,7 @@ class TyreLife:
         if self.ref is None:
             self.ref = self.zones, self.time, self.distance
             self.reference_level = self.level
+            self.brake_baseline = 100.
             self.count = 1
             self.history = [(self.lap, 0.)]
             self.result["laps"] = 1
@@ -388,6 +394,7 @@ class TyreLife:
         unused = list(self.zones)
         losses = []
         distances = []
+        flat = []
         for xyz, speed, brake, slip, decel, trace, direction in zones:
             if not unused:
                 break
@@ -404,6 +411,8 @@ class TyreLife:
             base, measured = _braking_distance(trace, upper), _braking_distance(samples, upper)
             if base and measured:
                 distances.append(100*(measured/base-1))
+                if all(abs(v[1]) <= .03*hypot(v[0],v[2]) for v in (direction,heading)):
+                    flat.append(100*base/measured)
         if len(losses) < 3 or len(losses) < len(zones)*.6:
             return
         loss = median(losses)
@@ -413,6 +422,14 @@ class TyreLife:
         self.history = (self.history + [(self.lap, loss)])[-6:]
         self.result["laps"] = self.count
         self._compare(distances, 100*(self.time/duration-1))
+        if len(flat) >= 2 and "brake_pct" in self.assessment:
+            if self.brake_baseline is None:
+                # Service keeps the original trend for fuel-only stops, while the
+                # separate index needs a new baseline on the first complete lap.
+                self.brake_baseline = median(flat)
+                flat = []
+            if flat:
+                self._brake_index(flat)
         if self.count < 3:
             return
         self.result["loss"] = round(max(0., loss), 1)
@@ -427,3 +444,10 @@ class TyreLife:
         estimate = max(0., (10-loss)/slope)
         if estimate <= 10:
             self.result["remaining"] = round(estimate, 1)
+
+    def _brake_index(self, flat):
+        flat = [100*v/self.brake_baseline for v in flat]
+        centre = median(flat)
+        scatter = median(abs(v-centre) for v in flat)
+        self.brake_index = dict(index=round(centre,1), zones=len(flat), lap=self.lap,
+                                mad=round(scatter,1), confidence="experimental")
