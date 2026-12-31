@@ -5,7 +5,14 @@ const {chromium,webkit}=require('playwright-core'),fs=require('fs'),assert=requi
  try{
  for(const lang of ['uk','en']){
  const p=await b.newPage({viewport:{width:1360,height:960},reducedMotion:'reduce'});
+ const trace=p.context().tracing,events=[];
+ await trace.start({screenshots:true,snapshots:true});
+ p.on('console',msg=>events.push([msg.type(),msg.text()]));
+ p.on('requestfailed',req=>events.push(['failed',new URL(req.url()).pathname,req.failure()?.errorText]));
+ p.on('response',res=>{if(res.status()>=400)events.push(['http',new URL(res.url()).pathname,res.status()])});
+ try{
  const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,80))});
+ p.on('pageerror',e=>events.push(['pageerror',e.message]));
  p.setDefaultTimeout(4000);
  const loc=x=>p.locator(x),txt=JSON.parse(fs.readFileSync('licensing/strings.json'));
  const html=fs.readFileSync('licensing/public.html','utf8').replace('<!--PHOTO_VIEW-->',fs.readFileSync('licensing/lightbox.html','utf8')).replace(/\{\{(\w+)\}\}/g,(_,k)=>txt[k][lang]);
@@ -15,10 +22,15 @@ const {chromium,webkit}=require('playwright-core'),fs=require('fs'),assert=requi
  if(path.startsWith('/media/')&&fs.existsSync('licensing'+path))return r.fulfill({path:'licensing'+path});
  return r.fulfill({json:{}});
  });
- await p.goto('http://localhost/#remote-tour');
- await loc('#remote-tour').scrollIntoViewIfNeeded();
+ await p.goto('http://localhost/#remote-tour',{waitUntil:'domcontentloaded'});
+ // The fragment already scrolls to this tall section. A second scroll
+ // races WebKit's anchor positioning while images above it are loading.
+ await p.evaluate(async()=>{await document.fonts.ready});
+ await p.waitForFunction(()=>document.querySelector('#remote-tour.entered') &&
+  document.querySelector('#tourAuto')?.onclick && document.querySelector('#tourPlay')?.onclick &&
+  document.querySelector('#demo-track img')?.naturalWidth>0 &&
+  !!document.querySelector('#demo-track .tourData text')?.textContent);
  const pause=loc('#tourPlay');
- await p.waitForFunction(()=>document.querySelector('.tourData text')?.textContent);
  assert((await pause.innerText()).includes('▶'));
  const auto=loc('#tourAuto');
  assert.equal(await auto.getAttribute('aria-pressed'),'false');
@@ -27,7 +39,7 @@ const {chromium,webkit}=require('playwright-core'),fs=require('fs'),assert=requi
  await auto.click();
  assert.equal(await auto.getAttribute('aria-pressed'),'true');
  const moving=await loc('#demo-track .tourData').innerHTML();
- await p.waitForTimeout(250);
+ await p.waitForFunction(previous=>document.querySelector('#demo-track .tourData').innerHTML!==previous,moving);
  assert.notEqual(await loc('#demo-track .tourData').innerHTML(),moving);
  await p.mouse.move(1,1);
  const started=Date.now();
@@ -47,7 +59,17 @@ const {chromium,webkit}=require('playwright-core'),fs=require('fs'),assert=requi
  await loc('.tourBar [data-view]').nth(1).click();
  await pause.click();await p.mouse.move(1,1);const hud=loc('.tourScene:visible .tourData');
  const start=await hud.innerHTML();await p.waitForFunction(initial=>document.querySelector('#demo-driver .tourData').innerHTML!==initial,start);
- await pause.click();const end=await hud.innerHTML();await p.waitForTimeout(200);assert.equal(await hud.innerHTML(),end);
+ await pause.click();const end=await hud.innerHTML();
+ // Observe the paused HUD over three 66 ms update periods, including transient mutations.
+ assert(await hud.evaluate(async el=>{
+  let changed=false;
+  const observer=new MutationObserver(()=>{changed=true});
+  observer.observe(el,{subtree:true,attributes:true,childList:true,characterData:true});
+  const start=performance.now();
+  while(performance.now()-start<200&&!changed)await new Promise(requestAnimationFrame);
+  observer.disconnect();return !changed;
+ }));
+ assert.equal(await hud.innerHTML(),end);
  await loc('.tourScene:visible img').click();await loc('#photo-view[open]').waitFor();await p.keyboard.press('Escape');
  for(const width of [320,390,820]){
  await p.setViewportSize({width,height:844});
@@ -79,6 +101,16 @@ const {chromium,webkit}=require('playwright-core'),fs=require('fs'),assert=requi
  await swipe(100,5);assert(await loc('#demo-review').isVisible());
  assert(!await loc('#photo-view').isVisible());
  assert.deepEqual(errors,[]);console.log(engine.name(),lang,'OK');
+ await trace.stop();
+ }catch(error){
+  const dir='runtime/portrait-failure/tour-'+engine.name()+'-'+lang;
+  fs.mkdirSync(dir,{recursive:true});
+  await p.screenshot({path:dir+'/viewport.png',timeout:4000}).catch(e=>events.push(['screenshot',e.message]));
+  await trace.stop({path:dir+'/trace.zip'}).catch(e=>events.push(['trace',e.message]));
+  fs.writeFileSync(dir+'/failure.json',JSON.stringify({engine:engine.name(),browser:b.version(),
+   node:process.version,lang,viewport:p.viewportSize(),error:error.stack,events},null,2));
+  throw error;
+ }finally{await p.close()}
  }
  }finally{await b.close()}
  }

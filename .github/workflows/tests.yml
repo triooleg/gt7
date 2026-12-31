@@ -1,5 +1,5 @@
 name: GT7
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,10 @@ jobs:
           node-version: '24'
       - run: sh scripts/test.sh --node
   portrait:
+    strategy:
+      fail-fast: false
+      matrix:
+        run_id: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[1,2,3,4,5,6,7,8,9,10]' || '[1]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -31,3 +35,10 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright-core@1.63.0
       - run: node node_modules/playwright-core/cli.js install --with-deps chromium webkit
       - run: sh scripts/test.sh --portrait
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: portrait-failure-${{ matrix.run_id }}
+          path: runtime/portrait-failure/
+          retention-days: 3
+          if-no-files-found: warn
