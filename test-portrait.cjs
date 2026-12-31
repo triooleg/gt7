@@ -1,12 +1,11 @@
 // Run from the repository root with playwright-core and its Chromium/WebKit binaries.
 const { chromium, webkit }=require('playwright-core');
-const {pathToFileURL}=require('node:url');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const sizes=[[360,740],[360,720],[390,844],[430,932],[360,560],[844,390]];
 const capture=process.env.PORTRAIT_SHOTS;
-const demo=pathToFileURL(path.resolve('portrait.html')).href;
+const demo='http://fixture.invalid/';
 const profile={
  version:'sugo107376',reference:'personal',car:3659,times:[[4,107376]],length:3551,duration:107,
  name:'SUGO · Prius',lines:{brake:'Тормози',gas:'Плавно газ'},
@@ -84,6 +83,12 @@ async function run(engine){
   p.setDefaultTimeout(4000);
   const errors=[];
   p.on('pageerror',err=>errors.push(err.message));
+  await p.route(demo+'**',route=>{
+   const file=new URL(route.request().url()).pathname;
+   if(file==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:fs.readFileSync('tests/fixtures/race-model.txt')});
+   if(/^\/web\/[a-z-]+\.js$/.test(file))return route.fulfill({path:file.slice(1)});
+   return route.abort();
+  });
   for(const hash of ['brake','battle']){
    await p.goto(demo+'#'+hash);await p.reload();
    assert.equal(await p.locator('#wheels').isVisible(),true);
