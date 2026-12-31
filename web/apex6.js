@@ -117,7 +117,18 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   putHTML('content',report?'<div id="review"></div>':cue+[ '<div id="course"></div>',pilot,'<div id="laps"></div>',pits][tab]);
   el('scroll').scrollTop=0;
  }
- function clean(){pending++;attempt=0;retryAt=0;version++;current=null;previous=null;shape=[];shapeKey='';track='';projection=null;selected=null;error=false;lapId='';if(report){report=null;shell()}}
+ let guideMap=null;
+ function referenceMap(profile){
+  const points=profile.path.filter(p=>p&&num(p[0])&&num(p[2])&&num(p[3]));
+  const xy=p=>[p[0],p[2]],rows=[];
+  for(const z of profile.zones){
+   if(!Number.isInteger(z?.n)||z.n<1||!num(z.start)||!num(z.end))continue;
+   const path=points.filter(p=>p[3]>=z.start&&p[3]<=z.end).filter((_,i,a)=>i%3===0||i===a.length-1).map(xy);
+   if(path.length>1)rows.push({n:z.n,path,loss_ms:null});
+  }
+  return {profile,path:points.filter((_,i)=>i%4===0).map(xy),rows};
+ }
+ function clean(){guideMap=null;pending++;attempt=0;retryAt=0;version++;current=null;previous=null;shape=[];shapeKey='';track='';projection=null;selected=null;error=false;lapId='';if(report){report=null;shell()}}
  async function fetchLaps(id,before=null){
   const ticket=++pending;
   retryAt=Infinity;
@@ -138,6 +149,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    const info=identity();
    const name=info?.id===sid&&info.car===car?info.trackName:null;
    if(name&&track!==name){
+    if(track)guideMap=null;
     track=name;shapeKey=sid+name;const tag=shapeKey;
     shape=[];version++;
     let retries=0;
@@ -151,6 +163,11 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
      });
     };
     requestShape();
+   }
+   const g=latest.profile;
+   if(guideMap&&guideMap.profile!==g){guideMap=null;version++}
+   if(!guideMap&&model.locked&&g?.car===car&&Array.isArray(g.path)&&Array.isArray(g.zones)){
+    guideMap=referenceMap(g);version++;
    }
    if(lapId!==f.lid||f.finished&&!previous){lapId=f.lid;previous=f.finished;attempt=0;retryAt=0}
    if(performance.now()>=retryAt)fetchLaps(sid);
@@ -167,7 +184,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   let lines=line(path,'#05080a',14)+line(path,'#536271',7),pins='';
   for(const r of rows){
    if(!r.path?.length)continue;
-   let chosen=r.n===selected,col=tint(r.loss_ms);
+   let chosen=r.n===selected,col=r.loss_ms==null?'#b7c5d4':tint(r.loss_ms);
    lines+=line(r.path,col,chosen?11:7,'data-action="zone'+r.n+'" class="zone"'+(r.loss_ms==null?' stroke-dasharray="5 6"':''));
    const [x,y]=project(r.path[Math.floor(r.path.length/2)]);
    let best=-Infinity,px=x,py=y;
@@ -214,6 +231,8 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   let r=rows.find(x=>x.n===selected)||best;
   if(r)selected=r.n;
   let geometry=data?.path?.length?data.path:full?[]:shape;
+  const neutral=!full&&!rows.length&&guideMap?.rows.length?guideMap:null;
+  if(neutral)geometry=neutral.path;
   if(!geometry.length&&!full&&latest?.model.locked&&latest.profile?.path?.length&&latest.profile?.car===car)
    geometry=latest.profile.path.filter((_,i)=>i%4===0).map(p=>[p[0],p[2]]);
   const target=full?'review':'course';
@@ -228,9 +247,10 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   }
   if(!full)projection=null;
   html+='<div class="map"><div class="line"><b>'+(r?lap()+' '+l.lap+' · '+t('к эталону|до еталона|vs reference'):t('Карта трассы|Мапа траси|Circuit map'))+'</b>'+
-   (r?btn(full?'all':'detail',full?t('Все зоны ↓|Усі зони ↓|All zones ↓'):t('Разбор ›|Розбір ›|Review ›'),'lime'):'')+'</div>'+plot(geometry,rows,!full)+
+   (r?btn(full?'all':'detail',full?t('Все зоны ↓|Усі зони ↓|All zones ↓'):t('Разбор ›|Розбір ›|Review ›'),'lime'):'')+'</div>'+plot(geometry,neutral?.rows||rows,!full)+
    (r?'<div class="legend"><i style="background:var(--g)"></i>'+t('Выигрыш|Виграш|Gain')+'<i style="background:#ff756b"></i>'+t('Потеря|Втрата|Loss')+'<i style="background:#becada"></i>±0.03 '+sec()+'</div>':'')+'</div>';
-  if(!r)html+='<p class="card">'+(error&&!full?t('Ошибка загрузки|Помилка завантаження|Loading failed'):noData)+'</p>';
+  if(neutral)html+='<p class="card">'+t('Зоны эталона. Для сравнения проедь полный круг без пауз.|Зони еталона. Для порівняння проїдь повне коло без пауз.|Reference zones. Complete a lap without pauses to compare.')+'</p>';
+  else if(!r)html+='<p class="card">'+(error&&!full?t('Ошибка загрузки|Помилка завантаження|Loading failed'):noData)+'</p>';
   else{
    html+='<div class="card" id="zoneCard"><div class="line"><h2>'+zone()+' '+r.n+' '+side(r)+'</h2><b style="color:'+tint(r.loss_ms)+'">'+winner(r.loss_ms)+'</b></div><p>'+advice(r)+'</p>'+
     (full?comparison(r,l):'<small>'+t('Вход|Вхід|Entry')+' · '+value(r.actual.entry_kmh,' '+t('км/ч|км/год|km/h'))+'</small>')+'</div>';

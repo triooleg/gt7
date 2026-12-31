@@ -6,6 +6,19 @@ const path=Array.from({length:90},(_,i)=>[Math.sin(i/14),Math.cos(i/14)]);
 const example={sid:'s',car:3659,trackId:'SUGO',path,laps:[1,2].map(lap=>({
  id:'lap'+lap,lap,ms:107376+lap,ref_ms:107376,rows:[{n:1,ms:4000,ref_ms:3900,loss_ms:100,
  path:path.slice(5,20),actual:{entry_kmh:108},ref:{entry_kmh:103},side:'right'}]}))};
+async function zoneChecks(p,ui){
+ const counts=await p.evaluate(path=>{
+  const root=raceView.host.shadowRoot.querySelector('#apex6').shadowRoot;
+  const g={car:3659,path:path.map(([x,z],i)=>[x,0,z,i]),zones:[{n:1,start:2,end:9},{n:2,start:33,end:45}]};
+  const draw=(locked,lid,car=g.car,sid='neutral')=>{
+   const f={car,lid,sid,lap:1,pos:[0,0,0],tyres:[]};
+   raceView.apex6.frame({f,source:'live',state:'running'},{f,ok:true,locked},g,false);
+   return root.querySelectorAll('#course polyline.zone[stroke-dasharray]').length;
+  };
+  return [draw(false,'a'),draw(true,'b'),draw(false,'c'),draw(true,'d',123),draw(false,'e',3659,'new')];
+ },path);
+ assert.deepEqual(counts,[0,2,2,0,0]);
+}
 async function tyreChecks(p,ui,btn){
  const allUnknown=['','','',''];
  const frame=async(tyreWearPct,age=0)=>p.evaluate(({tyreWearPct,age})=>{
@@ -84,6 +97,7 @@ async function check(engine,recording){
  await p.goto('http://localhost/?race=0&panel=classic');
  const ui=p.locator('#apex6'),btn=k=>ui.locator('[data-action="'+k+'"]');
  await ui.waitFor();
+ if(!recording)await zoneChecks(p,ui);
  await p.keyboard.press('Escape');
  if(!await ui.isVisible()||await p.locator('#layoutV6,#panelClassic,#panelMode31,#auto31,#apex6 [data-action=exit]').count())throw Error('Legacy UI accessible');
  await p.evaluate(f=>{
