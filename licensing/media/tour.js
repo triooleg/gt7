@@ -99,7 +99,10 @@
   cycling=value;elapsed=0;
   auto?.setAttribute('aria-pressed',String(value));
  }
- function show(index){
+ const mobile=matchMedia('(max-width:830px)');
+ let hovering=false,gesture=null,ignoreTapUntil=0;
+ function show(index,back=index<active){
+  tour.classList.toggle('reverse',back);
   active=index;
   scenes.forEach((s,i)=>{s.hidden=i!==active;tabs[i].setAttribute('aria-pressed',active===i)});
  }
@@ -107,17 +110,65 @@
  function sync(){
   clearInterval(timer);prior=performance.now();paint(0);
   play.textContent=playing?'Ⅱ '+play.dataset.stop:'▶ '+play.dataset.start;
-  if(visible&&playing&&!document.hidden&&!document.querySelector("#photo-view[open]"))timer=setInterval(()=>{
-   const now=performance.now(),dt=Math.min(.2,(now-prior)/1000);
+  if(visible&&playing&&!hovering&&!document.hidden&&!document.querySelector("#photo-view[open]"))timer=setInterval(()=>{
+   const now=performance.now(),dt=(now-prior)/1000;
    prior=now;
    if(cycling&&!scenes[active].contains(document.activeElement)){
     elapsed+=dt;
-    if(elapsed>=12){elapsed=0;show((active+1)%scenes.length)}
+    if(elapsed>=3){elapsed=0;show((active+1)%scenes.length,false)}
    }
-   paint(dt);
+   paint(Math.min(.2,dt));
   },66);
  }
+ function hover(on){
+  if(hovering===on)return;
+  hovering=on;elapsed=0;sync();
+ }
+ tour.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')hover(true)});
+ tour.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hover(false)});
+ function chooseDot(index,wasPlaying){
+  playing=index===active&&!wasPlaying;
+  setCycling(playing);
+  show(index);sync();
+ }
+ tour.addEventListener('touchstart',e=>{
+  gesture=null;ignoreTapUntil=0;
+  if(e.target.closest('.tourActions'))return;
+  const wasPlaying=playing;
+  hovering=false;playing=false;elapsed=0;sync();
+  if(!mobile.matches||e.touches.length!==1)return;
+  const dot=e.target.closest('.tourBar [data-view]');
+  if(dot||e.target.closest('.tourScene')){
+   const {clientX:x,clientY:y}=e.touches[0];
+   gesture={x,y,dot,wasPlaying};
+  }
+ },{passive:true});
+ tour.addEventListener('touchcancel',()=>{gesture=null},{passive:true});
+ tour.addEventListener('touchend',e=>{
+  if(!gesture)return;
+  const {x,y,dot,wasPlaying}=gesture;
+  gesture=null;
+  const dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;
+  if(dot){
+   if(Math.hypot(dx,dy)<12){
+    ignoreTapUntil=performance.now()+450;
+    chooseDot(Number(dot.dataset.view),wasPlaying);
+   }
+   return;
+  }
+  if(Math.abs(dx)<42||Math.abs(dx)<1.5*Math.abs(dy))return;
+  ignoreTapUntil=performance.now()+450;
+  show((active+(dx<0?1:-1)+scenes.length)%scenes.length,dx>0);sync();
+ },{passive:true});
  tour.addEventListener('click',e=>{
+  if(e.detail&&performance.now()<ignoreTapUntil){e.preventDefault();e.stopPropagation()}
+ },true);
+ tour.addEventListener('click',e=>{
+  if(mobile.matches){
+   const dot=e.target.closest('.tourBar [data-view]');
+   if(dot)return chooseDot(Number(dot.dataset.view),playing);
+   playing=false;sync();
+  }
   if(e.target.closest('.tourLine'))setCycling(false);
   const target=e.target.closest('[data-view]');if(!target)return;
   setCycling(false);show(Number(target.dataset.view));

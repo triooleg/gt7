@@ -26,7 +26,13 @@ const {chromium,webkit}=require('playwright-core'),fs=require('fs'),assert=requi
   getComputedStyle(document.querySelector('#team h2')).fontSize));
  await auto.click();
  assert.equal(await auto.getAttribute('aria-pressed'),'true');
- await loc('#demo-driver').waitFor({state:'visible',timeout:19000});
+ const frozen=await loc('#demo-track .tourData').innerHTML();
+ await p.waitForTimeout(250);
+ assert.equal(await loc('#demo-track .tourData').innerHTML(),frozen);
+ await p.mouse.move(1,1);
+ const started=Date.now();
+ await loc('#demo-driver').waitFor({state:'visible',timeout:5500});
+ assert(Date.now()-started>=2600);
  await pause.click();
  await loc('.tourBar [data-view]').first().click();
  assert.equal(await auto.getAttribute('aria-pressed'),'false');
@@ -39,17 +45,31 @@ const {chromium,webkit}=require('playwright-core'),fs=require('fs'),assert=requi
 
  }
  await loc('.tourBar [data-view]').nth(1).click();
- await pause.click();const hud=loc('.tourScene:visible .tourData');
+ await pause.click();await p.mouse.move(1,1);const hud=loc('.tourScene:visible .tourData');
  const start=await hud.innerHTML();await p.waitForFunction(initial=>document.querySelector('#demo-driver .tourData').innerHTML!==initial,start);
  await pause.click();const end=await hud.innerHTML();await p.waitForTimeout(200);assert.equal(await hud.innerHTML(),end);
  await loc('.tourScene:visible img').click();await loc('#photo-view[open]').waitFor();await p.keyboard.press('Escape');
  for(const width of [320,390,820]){
  await p.setViewportSize({width,height:844});
+ assert(!await pause.isVisible());
+ assert.equal(await loc('.tourBar [data-view]').first().evaluate(e=>getComputedStyle(e).fontSize),'0px');
  await loc('.tourBar [data-view]').nth(2).click();
  await loc('.demoLap').click();await loc('#demo-review').waitFor();
  assert(await loc('#remote-tour').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
 
  }
+ const swipe=async(dx,dy)=>loc('.tourScene:visible').evaluate((el,[dx,dy])=>{
+  for(const type of ['touchstart','touchend']){
+   const event=new Event(type,{bubbles:true});
+   event.touches=[{clientX:150,clientY:200}];
+   event.changedTouches=[{clientX:150+dx,clientY:200+dy}];
+   el.dispatchEvent(event);
+  }
+ },[dx,dy]);
+ await swipe(-100,8);assert(await loc('#demo-track').isVisible());
+ await swipe(-20,120);assert(await loc('#demo-track').isVisible());
+ await swipe(100,5);assert(await loc('#demo-review').isVisible());
+ assert(!await loc('#photo-view').isVisible());
  assert.deepEqual(errors,[]);console.log(engine.name(),lang,'OK');
  }
  }finally{await b.close()}

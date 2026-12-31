@@ -8,12 +8,12 @@
     "en": "How to read your race display"
   },
   "tourAuto": {
-    "uk": "Авто · 12 с",
-    "en": "Auto · 12 s"
+    "uk": "Авто · 3 с",
+    "en": "Auto · 3 s"
   },
   "tourAutoTip": {
-    "uk": "Змінювати екран кожні 12 секунд",
-    "en": "Switch screens every 12 seconds"
+    "uk": "Змінювати екран кожні 3 секунди",
+    "en": "Switch screens every 3 seconds"
   },
   "tourPlay": {
     "uk": "Запустити",
@@ -22,6 +22,10 @@
   "tourStop": {
     "uk": "Пауза",
     "en": "Pause"
+  },
+  "tourSwipe": {
+    "uk": "Демо · гортай ліворуч або праворуч. Дотик зупиняє показ, активна точка відновлює його.",
+    "en": "Demo · swipe left or right. Touch to pause, tap the active dot to resume."
   },
   "tourHint": {
     "uk": "Демонстраційні дані · натисни на зображення, щоб збільшити.",

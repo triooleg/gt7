@@ -423,11 +423,25 @@ footer{padding:36px 0;gap:22px}
  #remote-tour .tourActions{width:auto;display:flex}
  .tourBar{gap:14px}
 }
+.tourHint span+span{display:none}
 @media(max-width:830px){
- #remote-tour .tourActions{width:100%;display:grid}
+ #remote-tour .tourActions,.tourHint span:first-child{display:none}
+ .tourHint span+span{display:block}
+ #remote-tour .tourHint{margin:0 auto 18px;text-align:center;max-width:44ch}
+ #remote-tour .tourBar{margin:10px 0 4px;justify-content:center}
+ #remote-tour .tourBar [role=group]{display:flex;gap:0;width:auto;border:0;padding:0;background:none}
+ #remote-tour .tourBar [data-view]{display:grid;place-items:center;min-width:44px;height:44px;font-size:0;padding:0;background:transparent;border:0}
+ #remote-tour .tourBar [data-view]:before{content:"";width:9px;height:9px;border-radius:8px;background:#647488}
+ #remote-tour .tourBar [aria-pressed=true]:before{width:24px;background:#c2ff40}
+ #remote-tour .tourScene{touch-action:pan-y pinch-zoom}
+ @media(prefers-reduced-motion:no-preference){
+  #remote-tour .tourBar [data-view]:before{transition:width .25s,background .25s}
+  .tourScene:not([hidden]){animation:tourSlide .32s ease-out}
+  #remote-tour.reverse .tourScene:not([hidden]){animation-name:tourSlideBack}
+  @keyframes tourSlide{from{opacity:.35;transform:translateX(4%)}}
+  @keyframes tourSlideBack{from{opacity:.35;transform:translateX(-4%)}}
+ }
  .tourScene{display:block;padding:24px 8px}.tourScene figure{max-width:375px}.tourNotes h3{margin:38px 12px 16px}
- .tourBar>div{display:grid;width:100%;grid-template-columns:1fr 1fr}
- #remote-tour .tourBar button{padding:8px 10px;font-size:15px}
  #remote-tour .tourLine{padding:12px 8px;gap:10px}
  #remote-tour .tourArrows text{font-size:27px}
 }
@@ -479,7 +493,7 @@ footer{padding:36px 0;gap:22px}
 <h2 id="tour-title">{{tourTitle}}</h2>
 <div class="tourBar"><div role="group" aria-label="{{tourLabel}}"><button type="button" data-view="0" aria-pressed="true" aria-controls="demo-track">{{tourtrack}}</button><button type="button" data-view="1" aria-pressed="false" aria-controls="demo-driver">{{tourdriver}}</button><button type="button" data-view="2" aria-pressed="false" aria-controls="demo-pace">{{tourpace}}</button><button type="button" data-view="3" aria-pressed="false" aria-controls="demo-review">{{tourreview}}</button></div>
 <div class="tourActions"><button type="button" id="tourAuto" aria-pressed="false" title="{{tourAutoTip}}">{{tourAuto}}</button><button type="button" id="tourPlay" data-start="{{tourPlay}}" data-stop="{{tourStop}}">▶ {{tourPlay}}</button></div></div>
-<p class="tourHint">{{tourHint}}</p>
+<p class="tourHint"><span>{{tourHint}}</span><span>{{tourSwipe}}</span></p>
 <div id="demo-track" class="tourScene">
 <figure><div class="tourDevice"><img loading="lazy" width="780" height="1688" alt="{{tourtrack}} · Apex Radio" src="/media/tour-track{{imageSuffix}}.png">
 <svg class="tourData" aria-hidden="true" viewBox="0 0 390 844"></svg></div>
@@ -741,4 +755,4 @@ if('IntersectionObserver' in window){
 </script><script nonce="__NONCE__">
 function keepSection(){document.getElementById('locale').hash=location.hash}
 keepSection();window.addEventListener('hashchange',keepSection);
-</script><!--PHOTO_VIEW--><script nonce="__NONCE__" defer src="/media/tour.js?v=2"></script></body></html>
+</script><!--PHOTO_VIEW--><script nonce="__NONCE__" defer src="/media/tour.js?v=3"></script></body></html>
