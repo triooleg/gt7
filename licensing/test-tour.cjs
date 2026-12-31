@@ -26,9 +26,9 @@ const {chromium,webkit}=require('playwright-core'),fs=require('fs'),assert=requi
   getComputedStyle(document.querySelector('#team h2')).fontSize));
  await auto.click();
  assert.equal(await auto.getAttribute('aria-pressed'),'true');
- const frozen=await loc('#demo-track .tourData').innerHTML();
+ const moving=await loc('#demo-track .tourData').innerHTML();
  await p.waitForTimeout(250);
- assert.equal(await loc('#demo-track .tourData').innerHTML(),frozen);
+ assert.notEqual(await loc('#demo-track .tourData').innerHTML(),moving);
  await p.mouse.move(1,1);
  const started=Date.now();
  await loc('#demo-driver').waitFor({state:'visible',timeout:5500});
@@ -66,7 +66,15 @@ const {chromium,webkit}=require('playwright-core'),fs=require('fs'),assert=requi
    el.dispatchEvent(event);
   }
  },[dx,dy]);
+ await p.emulateMedia({reducedMotion:'no-preference'});
+ await p.waitForFunction(()=>document.querySelector('#tourAuto').getAttribute('aria-pressed')==='true');
  await swipe(-100,8);assert(await loc('#demo-track').isVisible());
+ const track=loc('#demo-track .tourData');
+ const first=await track.innerHTML();
+ await p.waitForFunction(previous=>document.querySelector('#demo-track .tourData').innerHTML!==previous,first);
+ assert.equal(await auto.getAttribute('aria-pressed'),'false');
+ assert(await loc('#demo-track .tourScreen svg').isVisible());
+ assert(await loc('#demo-track figure + .tourBar').isVisible());
  await swipe(-20,120);assert(await loc('#demo-track').isVisible());
  await swipe(100,5);assert(await loc('#demo-review').isVisible());
  assert(!await loc('#photo-view').isVisible());

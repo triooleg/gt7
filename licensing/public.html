@@ -423,11 +423,16 @@ footer{padding:36px 0;gap:22px}
  #remote-tour .tourActions{width:auto;display:flex}
  .tourBar{gap:14px}
 }
-.tourHint span+span{display:none}
+.tourScreen,.tourHint span+span{display:none}
 @media(max-width:830px){
- #remote-tour .tourActions,.tourHint span:first-child{display:none}
+ #remote-tour>.eyebrow,#remote-tour .tourActions,.tourHint span:first-child{display:none}
+ #tour-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ #remote-tour .tourScreen{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 24px;
+  font-size:clamp(21px,5.6vw,28px);font-weight:800;letter-spacing:-.035em;line-height:1.15;color:#f5f8ff}
+ .tourScreen svg{width:1.35em;height:1.35em;stroke:#c2ff40;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;fill:none}
+ #remote-tour .tourNotes h3{margin-top:22px}
  .tourHint span+span{display:block}
- #remote-tour .tourHint{margin:0 auto 18px;text-align:center;max-width:44ch}
+ #remote-tour .tourHint{margin:0 auto;text-align:center;max-width:38ch;padding-inline:12px;font-size:13px}
  #remote-tour .tourBar{margin:10px 0 4px;justify-content:center}
  #remote-tour .tourBar [role=group]{display:flex;gap:0;width:auto;border:0;padding:0;background:none}
  #remote-tour .tourBar [data-view]{display:grid;place-items:center;min-width:44px;height:44px;font-size:0;padding:0;background:transparent;border:0}
@@ -495,6 +500,7 @@ footer{padding:36px 0;gap:22px}
 <div class="tourActions"><button type="button" id="tourAuto" aria-pressed="false" title="{{tourAutoTip}}">{{tourAuto}}</button><button type="button" id="tourPlay" data-start="{{tourPlay}}" data-stop="{{tourStop}}">▶ {{tourPlay}}</button></div></div>
 <p class="tourHint"><span>{{tourHint}}</span><span>{{tourSwipe}}</span></p>
 <div id="demo-track" class="tourScene">
+<h3 class="tourScreen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>{{tourtrack}}</h3>
 <figure><div class="tourDevice"><img loading="lazy" width="780" height="1688" alt="{{tourtrack}} · Apex Radio" src="/media/tour-track{{imageSuffix}}.png">
 <svg class="tourData" aria-hidden="true" viewBox="0 0 390 844"></svg></div>
 <svg class="tourArrows" aria-hidden="true" viewBox="0 0 542 844"><g data-point="1"><path d="M32 161H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="161" r="24"/><text x="32" y="169">1</text></g><g data-point="2"><path d="M510 217H450m10 -8  -10 8 10 8"/><circle cx="510" cy="217" r="24"/><text x="510" y="225">2</text></g><g data-point="3"><path d="M32 466H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="466" r="24"/><text x="32" y="474">3</text></g><g data-point="4"><path d="M510 678H450m10 -8  -10 8 10 8"/><circle cx="510" cy="678" r="24"/><text x="510" y="686">4</text></g></svg></figure>
@@ -504,6 +510,7 @@ footer{padding:36px 0;gap:22px}
 <button class="tourLine" data-ref="4" aria-pressed="false"><b>4</b><span><strong><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18l6-6 4 4 8-11m-7 0h7v7"/></svg>{{tourtrack4}}</strong>{{tourtrackNote4}}</span></button>
 </div></div>
 <div id="demo-driver" class="tourScene" hidden>
+<h3 class="tourScreen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0zM12 15l5-6M7 12l-1-1m6-3V6"/></svg>{{tourdriver}}</h3>
 <figure><div class="tourDevice"><img loading="lazy" width="780" height="1688" alt="{{tourdriver}} · Apex Radio" src="/media/tour-driver{{imageSuffix}}.png">
 <svg class="tourData" aria-hidden="true" viewBox="0 0 390 844"></svg></div>
 <svg class="tourArrows" aria-hidden="true" viewBox="0 0 542 844"><g data-point="1"><path d="M32 375H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="375" r="24"/><text x="32" y="383">1</text></g><g data-point="2"><path d="M510 394H450m10 -8  -10 8 10 8"/><circle cx="510" cy="394" r="24"/><text x="510" y="402">2</text></g><g data-point="3"><path d="M32 551H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="551" r="24"/><text x="32" y="559">3</text></g><g data-point="4"><path d="M510 682H450m10 -8  -10 8 10 8"/><circle cx="510" cy="682" r="24"/><text x="510" y="690">4</text></g></svg></figure>
@@ -513,6 +520,7 @@ footer{padding:36px 0;gap:22px}
 <button class="tourLine" data-ref="4" aria-pressed="false"><b>4</b><span><strong><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h8v18H6zM6 10h8m0 4h2q2 0 2 2v2a2 2 0 0 0 4 0V8l-3-3M4 21h12"/></svg>{{tourdriver4}}</strong>{{tourdriverNote4}}</span></button>
 </div></div>
 <div id="demo-pace" class="tourScene" hidden>
+<h3 class="tourScreen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v16h18M6 15l4-5 4 3 7-9m-5 0h5v5"/></svg>{{tourpace}}</h3>
 <figure><div class="tourDevice"><img loading="lazy" width="780" height="1688" alt="{{tourpace}} · Apex Radio" src="/media/tour-pace{{imageSuffix}}.png">
 <svg class="tourData" aria-hidden="true" viewBox="0 0 390 844"></svg></div>
 <svg class="tourArrows" aria-hidden="true" viewBox="0 0 542 844"><g data-point="1"><path d="M32 161H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="161" r="24"/><text x="32" y="169">1</text></g><g data-point="2"><path d="M510 582H450m10 -8  -10 8 10 8"/><circle cx="510" cy="582" r="24"/><text x="510" y="590">2</text></g><g data-point="3"><path d="M32 634H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="634" r="24"/><text x="32" y="642">3</text></g><g data-point="4"><path d="M510 719H450m10 -8  -10 8 10 8"/><circle cx="510" cy="719" r="24"/><text x="510" y="727">4</text></g></svg></figure>
@@ -522,6 +530,7 @@ footer{padding:36px 0;gap:22px}
 <button class="tourLine" data-ref="4" aria-pressed="false"><b>4</b><span><strong><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6m2-4v5l3 2"/></svg>{{tourpace4}}</strong>{{tourpaceNote4}}</span></button>
 <button data-view="3" class="openReview">{{tourOpen}}</button></div></div>
 <div id="demo-review" class="tourScene" hidden>
+<h3 class="tourScreen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 15l6 6M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M6 11l3-3 2 3 3-3"/></svg>{{tourreview}}</h3>
 <figure><div class="tourDevice"><img loading="lazy" width="780" height="1688" alt="{{tourreview}} · Apex Radio" src="/media/tour-review{{imageSuffix}}.png">
 <svg class="tourData" aria-hidden="true" viewBox="0 0 390 844"></svg></div>
 <svg class="tourArrows" aria-hidden="true" viewBox="0 0 542 844"><g data-point="1"><path d="M32 155H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="155" r="24"/><text x="32" y="163">1</text></g><g data-point="2"><path d="M510 370H450m10 -8  -10 8 10 8"/><circle cx="510" cy="370" r="24"/><text x="510" y="378">2</text></g><g data-point="3"><path d="M32 558H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="558" r="24"/><text x="32" y="566">3</text></g><g data-point="4"><path d="M510 701H450m10 -8  -10 8 10 8"/><circle cx="510" cy="701" r="24"/><text x="510" y="709">4</text></g></svg></figure>
@@ -755,4 +764,4 @@ if('IntersectionObserver' in window){
 </script><script nonce="__NONCE__">
 function keepSection(){document.getElementById('locale').hash=location.hash}
 keepSection();window.addEventListener('hashchange',keepSection);
-</script><!--PHOTO_VIEW--><script nonce="__NONCE__" defer src="/media/tour.js?v=3"></script></body></html>
+</script><!--PHOTO_VIEW--><script nonce="__NONCE__" defer src="/media/tour.js?v=4"></script></body></html>
