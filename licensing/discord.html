@@ -84,6 +84,11 @@ footer{padding:32px 0 52px}
  nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
  nav a{display:flex;align-items:center;justify-content:center;text-align:center;padding:12px 6px;font-size:14px}
 }
+#gaNotice{position:fixed;bottom:12px;left:12px;right:12px;z-index:90;max-width:520px;margin-left:auto;border:1px solid #405044;border-radius:16px;background:#141c25;color:#f1f6fc;padding:16px;box-shadow:0 8px 36px #0008;font:15px/1.42 Arial,sans-serif}
+#gaNotice[hidden]{display:none}
+#gaNotice div{display:flex;gap:10px;margin-top:12px}
+#gaNotice button{flex:1;min-height:44px;border:1px solid #607080;border-radius:10px;background:#202d39;color:white;cursor:pointer;font:bold 15px Arial}
+#gaNotice button:hover,#gaNotice button:focus-visible{border-color:#c2ff40;color:#c2ff40}
 </style></head><body>
 <header><div><a class="brand" href="/{{query}}"><img width="40" height="40" src="/icon-192.png" alt="">APEX <em>RADIO</em></a><a href="/{{query}}">{{discordHome}}</a><a id="locale" hreflang="{{switchLang}}" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchLabel}}" title="{{switchLabel}}">{{switchText}}</a></div></header>
 <main><div class="intro"><div class="hero">
@@ -194,7 +199,10 @@ docker compose ps engineer</pre>
 <details><summary>{{discordWhereCanIReportA}}</summary><p>{{discordIn}} <a href="https://github.com/triooleg/gt7/issues">GitHub Issues</a> {{discordIncludeYourApexRadioVersion}}</p></details></section>
 </main><footer><a href="/{{query}}">Apex Radio</a><a href="https://docs.discord.com/developers/quick-start/getting-started">{{discordCreateABot}}</a><a href="https://support.discord.com/hc/en-us/articles/206346498-Where-can-I-find-my-User-Server-Message-ID">{{discordChannelId}}</a><a href="https://www.playstation.com/en-us/support/games/discord-voice-chat/">{{discordPlaystationSupport}}</a><a href="https://t.me/ApexRadioGT7">Telegram</a>{{discordGuide}}</footer>
 <label class="trafficChoice"><input id="tracking" type="checkbox"> {{trafficConsent}}</label>
-<script defer nonce="__NONCE__" src="/media/traffic.js"></script>
+<label class="trafficChoice"><input id="gaChoice" type="checkbox"> {{gaChoice}}</label>
+<aside hidden id="gaNotice" aria-label="Google Analytics">{{gaPrompt}}
+<div><button id="gaNo" type="button">{{gaNo}}</button><button id="gaYes" type="button">{{gaYes}}</button></div></aside>
+<script defer nonce="__NONCE__" src="/media/traffic.js?v=3"></script>
 <script nonce="__NONCE__">
 function keepSection(){document.getElementById('locale').hash=location.hash}
 keepSection();window.addEventListener('hashchange',keepSection);

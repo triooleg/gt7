@@ -752,6 +752,10 @@ def applications(data):
             policy += "; img-src 'self'; media-src 'self'"
         if name == "discord":
             policy = policy.replace("img-src 'self'", "img-src 'self' https://support.discord.com")
+        if name in ("public", "discord"):
+            collect = " https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com"
+            for directive in ("connect-src 'self'", "img-src 'self'"):
+                policy = policy.replace(directive, directive + collect)
         response = web.Response(text=template.replace("__NONCE__", nonce), content_type="text/html",
                                 headers={"Content-Security-Policy": policy, "Content-Language": lang,
                                          "Vary": "Cookie, Accept-Language"})

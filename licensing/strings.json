@@ -4,8 +4,8 @@
     "en": "Remote in action"
   },
   "tourTitle": {
-    "uk": "Як читати пульт під час заїзду",
-    "en": "How to read your race display"
+    "uk": "Телеметрія GT7 на пульті під час заїзду",
+    "en": "How to read the GT7 telemetry dashboard"
   },
   "tourAuto": {
     "uk": "Авто · 5 с",
@@ -232,11 +232,11 @@
     "en": "Android stores short acoustic patterns and name variants locally, without recording your speech. You can erase the examples. They do not identify a speaker. For Windows and Linux use the HTTPS remote in a visible browser tab. The browser learns text variants. Pedal cues take priority and stale replies are dropped."
   },
   "personalTitle": {
-    "uk": "Як знайти втрати часу за допомогою тренера 3.0?",
-    "en": "How do I find lost time with the 3.0 coach?"
+    "uk": "Як порівняти кола й знайти втрати часу в поворотах?",
+    "en": "GT7 lap comparison — where am I losing time?"
   },
   "personalInfo": {
-    "uk": "Відкрий історію кіл і розділ «Мій пілотаж». Обери два чисті кола на тому самому авто й трасі. Пересувай позначку на мапі, порівнюй швидкість, відпускання гальма та вихід на газ. Коли втрати повторюються, тренер пропонує завдання на наступні кола. Після фінішу інженер може озвучити одну пораду. Під час руху пріоритет мають команди педалей.",
+    "uk": "Для порівняння кіл відкрий історію заїздів і розділ «Мій пілотаж». Обери два чисті кола на тому самому авто й трасі. Пересувай позначку на мапі, порівнюй швидкість, відпускання гальма та вихід на газ. Коли втрати повторюються, тренер пропонує завдання на наступні кола. Після фінішу інженер може озвучити одну пораду. Під час руху пріоритет мають команди педалей.",
     "en": "Open lap history and your driving report. Pick two clean laps with the same car and track. Move along the map to compare speed, brake release and acceleration. Repeated losses lead to practice goals. After the finish the engineer can read out one tip. Pedal calls take priority while driving."
   },
   "rivalTitle": {
@@ -376,8 +376,8 @@
     "en": "01 &nbsp; / &nbsp; RADIO CALLS"
   },
   "roles": {
-    "uk": "Три голоси в одній команді",
-    "en": "Meet your race team"
+    "uk": "Тренер, гоночний інженер і спотер для симрейсингу",
+    "en": "Your sim racing team — coach, race engineer and spotter"
   },
   "voiceInfo": {
     "uk": "Вмикай кожну роль окремо й вибирай голос. Натисни на приклад, щоб послухати підказку.",
@@ -444,8 +444,8 @@
     "en": "How to review your corners"
   },
   "coachInfo": {
-    "uk": "Допомагає пройти поворот. Запам’ятовує орієнтири для кожного авто на кожній трасі, враховує твою реакцію та затримку звуку.",
-    "en": "Learn each corner with braking and acceleration cues tailored to the car and track. The coach factors in audio delay and your reaction time."
+    "uk": "Допомагає знайти точки гальмування й момент виходу на газ. Враховує автомобіль, трасу, твою реакцію та затримку звуку.",
+    "en": "Learn the braking points for each corner and when to get back on the throttle. The coach adjusts for your car, track, audio delay and reaction time."
   },
   "coachSay": {
     "uk": "Правий, дев’яносто. Гальмуй!",
@@ -972,8 +972,8 @@
     "en": "Chat and feedback"
   },
   "discordHowToSetUpA": {
-    "uk": "Як створити бота Discord і чути Apex Radio на PS5",
-    "en": "How to set up a Discord bot and hear Apex Radio on PS5"
+    "uk": "Discord для GT7 на PS5 — як налаштувати бота Apex Radio",
+    "en": "Discord for GT7 on PS5 — how to set up the Apex Radio bot"
   },
   "discordHome": {
     "uk": "← На головну",
@@ -1740,8 +1740,8 @@
     "en": "For phone audio, turn off Discord streaming, tap “Enable voice” and check media volume and connected headphones. If the preview works but you hear no driving cues, enable Coach and complete an uninterrupted lap in this car on this track."
   },
   "trafficConsent": {
-    "uk": "Дозволити статистику сайту на цьому пристрої. Рахуємо перегляди й натискання за випадковим ідентифікатором браузера, який змінюється щодня. Враховуємо налаштування Do Not Track.",
-    "en": "Allow site analytics on this device. We count views and clicks using a random browser ID that changes daily. We respect Do Not Track."
+    "uk": "Дозволити власну статистику Apex Radio на цьому пристрої. Рахуємо перегляди й натискання за випадковим ідентифікатором браузера, який змінюється щодня. Враховуємо налаштування Do Not Track.",
+    "en": "Allow Apex Radio’s own analytics on this device. We count views and clicks using a random browser ID that changes daily. We respect Do Not Track."
   },
   "trafficUpdated": {
     "uk": "Оновлено",
@@ -1840,8 +1840,8 @@
     "en": "PRACTICE · GT7"
   },
   "reviewTitle": {
-    "uk": "Розбір заїзду на зупинці",
-    "en": "Listen to a lap review while stopped"
+    "uk": "Голосовий аналіз кола на зупинці",
+    "en": "Spoken lap analysis while stopped"
   },
   "reviewIntro": {
     "uk": "На тренуванні розбери повороти, поки ще пам’ятаєш останнє коло. Вибери одну підказку й одразу перевір її на трасі.",
@@ -2750,5 +2750,21 @@
   "betaAuto": {
     "uk": "Номер підставлено із сервера. Перевір його перед надсиланням.",
     "en": "Filled in by your server. Check the number before submitting."
+  },
+  "gaPrompt": {
+    "uk": "Дозволити Google Analytics для статистики переглядів і натискань? Google використовує файли cookie. Змінити вибір можна внизу сторінки.",
+    "en": "Allow Google Analytics to measure page views and clicks using cookies? Change your choice at the bottom of the page."
+  },
+  "gaYes": {
+    "uk": "Дозволити",
+    "en": "Allow"
+  },
+  "gaNo": {
+    "uk": "Відхилити",
+    "en": "Decline"
+  },
+  "gaChoice": {
+    "uk": "Дозволити Google Analytics на цьому сайті. Google використовує файли cookie для статистики переглядів і натискань.",
+    "en": "Allow Google Analytics on this site. Google uses cookies to measure page views and clicks."
   }
 }

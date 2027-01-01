@@ -19,6 +19,7 @@ case "${1:-all}" in
     done
     exit 0 ;;
   --portrait)
+    node licensing/test-site-analytics.cjs
     node licensing/test-tour.cjs
     node test-apex6.cjs
     node test-dynamics318.cjs

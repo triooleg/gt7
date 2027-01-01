@@ -56,7 +56,10 @@ if ($path==='/' || $path==='/discord' || $path==='/beta') {
     if (time()>=BetaCampaign::END) $html=str_replace('data-end="2027-03-01T22:00:00Z"','data-end="1970-01-01T00:00:00Z"',$html);
     $nonce=strtr(base64_encode(random_bytes(24)),'+/','-_');
     $img=$path==='/discord'?' https://support.discord.com':'';
-    header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; img-src 'self'$img; media-src 'self'");
+    $ga=!ADMIN && ($path==='/' || $path==='/discord');
+    $collect=$ga?' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com':'';
+    $img.=$collect;
+    header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; connect-src 'self'$collect; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; img-src 'self'$img; media-src 'self'");
     header("Content-Language: $lang");
     header('Vary: Cookie, Accept-Language');
     header('Content-Type: text/html; charset=utf-8');
