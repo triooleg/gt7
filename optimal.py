@@ -70,8 +70,14 @@ def _trace(db, guide, lid, sid, lap, ms, *, details=False, partial=False):
             if previous is not None and ((seq-previous["seq"]) % 2**32 > 10
                                          or (not recovered and t-previous["t"] > .3)):
                 raise ExcludedLap("gap")
+        # Type C marks two wheels on a loose surface before the lap is
+        # disqualified. In a diagnostic comparison mask just that section.
+        loose = bool(f.get("offTrack"))
+        if loose and not (details and
+                          (f.get("tech") or {}).get("review", {}).get("off") is False):
+            return None
         if (f["car"] != guide["car"] or f.get("state", "running") != "running"
-                or f.get("pitActive") or f.get("offTrack") or f.get("gear") == "R"
+                or f.get("pitActive") or f.get("gear") == "R"
                 or f.get("trafficConfirmed") is True
                 or f.get("lap") != lap or f.get("sid") != sid or f.get("lid") != lid
                 or f["seq"] != seq or f.get("finished") or not 0 <= speed < 1500
@@ -123,7 +129,7 @@ def _trace(db, guide, lid, sid, lap, ms, *, details=False, partial=False):
         if details:
             wheels = grip.update(f) if f.get("wheelKmh") else None
             slip = (None if not wheels or "unknown" in wheels["flags"] else "spin" in wheels["flags"])
-            trace[-1].update(index=index, gear=f.get("gear"), gap=frames > 1 or outside, error=error, slip=slip,
+            trace[-1].update(index=index, gear=f.get("gear"), gap=frames > 1 or outside or loose, error=error, slip=slip,
                              offset=(dx*(z-a[2])-dz*(x-a[0]))/max(.01, (dx*dx+dz*dz)**.5))
     if (len(trace) < 2 or min(abs(index+1 - ms * hz) for hz in (.06, .05994)) > 3
             or abs(previous["t"] - ms / 1000) > .4

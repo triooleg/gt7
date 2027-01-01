@@ -14,6 +14,22 @@ class CornerTests(unittest.TestCase):
         self.guide = fixture.profile(3)
         self.insert(fixture.lap(1, [360]*3))
 
+    def test_loose_contact_masks_one_corner_but_not_the_lap(self):
+        rows = fixture.lap(2, [360]*3)
+        rows[145].update(offTrack=True, tech={"review":{"off":False}})
+        self.insert(rows)
+        for current, reference in ((2,1),(1,2)):
+            guide = dict(self.guide, reference=f"lap{reference}")
+            result = review(self.path, f"lap{current}", guide)
+            self.assertIsNone(result["reason"])
+            turns = [r for r in result["rows"] if r["kind"] == "corner"]
+            self.assertEqual([r["reason"] for r in turns], ["gap", None, None])
+        for n, tech in ((3, {}), (4, {"review":{"off":True}})):
+            rows = fixture.lap(n, [360]*3)
+            rows[145].update(offTrack=True, tech=tech)
+            self.insert(rows)
+            self.assertEqual(review(self.path, f"lap{n}", self.guide)["reason"], "projection")
+
     def test_phase_losses(self):
         import os
         from unittest.mock import patch

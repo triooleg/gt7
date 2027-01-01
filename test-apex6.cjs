@@ -43,6 +43,13 @@ async function finishChecks(p,ui,btn){
  assert.match(await btn('lap1').textContent(),/Лучший/);
  assert.match(await btn('lap2').textContent(),/Разрыв/);
  assert.equal(await ui.locator('#ref').textContent(),'2:18.814');
+ for(const [t,gameMs,expected] of [[32,42116,'0:42.116'],[32.2,null,'0:42.316']]){
+  await p.waitForFunction(({t,gameMs,expected})=>{
+   mountFrame({sid:'mount',lid:'finish3',t,gameMs});
+   return raceView.host.shadowRoot.querySelector('#apex6').shadowRoot.querySelector('#now').textContent===expected;
+  },{t,gameMs,expected},{polling:50,timeout:3000});
+  assert.equal(await ui.locator('#now').textContent(),expected);
+ }
  await p.evaluate(()=>mountFrame({sid:null,lid:null,lap:5,finished:true,finishSid:'mount',
   finishLid:'finish3',finishLap:4,finishMs:140503}));
  // Database flush is later than the last frame. No extra frame or click.
@@ -50,6 +57,11 @@ async function finishChecks(p,ui,btn){
  assert.match(await btn('lap3').textContent(),/2:20.503/);
  assert.match(await btn('lap3').textContent(),/1[.,]689/);
  assert.equal(reads,3);
+ await p.route('**/sessions/mount/pilot?review=finish3',r=>r.fulfill({json:{
+  id:'finish3',retrospective:true,rows:example.laps[0].rows,ref_lap:2,ref_ms:138814}}));
+ await btn('lap3').click();
+ await ui.getByText(/Сравнение после заезда/).waitFor();
+ await btn('return').first().click();
 }
 async function tyreChecks(p,ui,btn){
  const allUnknown=['','','',''];

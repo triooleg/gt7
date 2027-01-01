@@ -1227,7 +1227,9 @@ function driverSummary(r){
  line(t('План тренировки','План тренування'),'h4');
  if(!r.goals.length){
   line(r.compared<3?t('Сопоставимых разборов','Зіставних розборів')+' '+r.compared+'/3. '+
-   t('Проедь ещё чистые круги в тех же условиях.','Проїдь ще чисті кола за тих самих умов.'):
+   (document.documentElement.lang==='en'?'For the plan, complete three clean laps with the coach enabled and the same reference. You can review saved laps separately.':
+    t('Для плана нужны три чистых круга с тренером и одним эталоном. Сохранённые круги можно разобрать отдельно.',
+      'Для плану потрібні три чисті кола з тренером і одним еталоном. Збережені кола можна розібрати окремо.')):
    t('Повторяющихся потерь не выявлено. Попробуй сократить разброс за три круга.','Повторюваних втрат не виявлено. Спробуй зменшити розкид за три кола.'));
  }else{
   line(t('По одной цели за раз. Сравни медиану потерь к эталону за следующие три чистых круга.',
@@ -1284,7 +1286,7 @@ $('history').onclick=async()=>{
    }
    let summary6;
    for(const lap of laps){if(lap.reason==='postfinish')continue;
-    const p=document.createElement('button');p.onclick=()=>replayLap(lap.id);p.textContent='Круг '+lap.lap+' · '+(lap.ms?fmt(lap.ms):'≈ '+fmt(lap.estimate))+' · '+({candidate:'Не проверено игрой',partial:'Неполный',open:'На трассе',postfinish:'После финиша',outside:'Выезд завершён',gap:'Разрыв',pause:'Пауза',pit:'Пит-лейн',interrupted:'Прерван'}[lap.reason]||lap.reason);div.append(p);
+    const p=document.createElement('button');p.onclick=()=>replayLap(lap.id);p.textContent='Круг '+lap.lap+' · '+(lap.ms?fmt(lap.ms):'≈ '+fmt(lap.estimate))+' · '+({candidate:'Не проверено игрой',surface:'Выезд с трассы',partial:'Неполный',open:'На трассе',postfinish:'После финиша',outside:'Выезд завершён',gap:'Разрыв',pause:'Пауза',pit:'Пит-лейн',interrupted:'Прерван'}[lap.reason]||lap.reason);div.append(p);
     if(raceView.apex6&&lap.ms&&lap.reason!=='open'){
      const show=document.createElement('button');
      show.textContent=HomecatLocale.choose('Разбор круга','Розбір кола')+' '+lap.lap+' ›';

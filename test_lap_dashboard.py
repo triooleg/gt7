@@ -52,6 +52,31 @@ class DashboardTest(unittest.TestCase):
         self.db.commit()
         return row
 
+    def test_reconstruct_only_on_request_without_changing_history(self):
+        import test_optimal as fixture
+        self.assertIsNone(lap_dashboard.archived(self.path, "race", "c"))
+        self.db.execute("UPDATE sessions SET ended=CURRENT_TIMESTAMP WHERE id='race'")
+        self.db.execute("UPDATE sessions SET car=3659 WHERE id='race'")
+        self.db.execute("UPDATE laps SET ms=18000 WHERE sid='race'")
+        for key, lap in (("b",2),("c",3)):
+            self.db.execute("DELETE FROM samples WHERE lid=?", (key,))
+            samples = [dict(f, sid="race", lid=key) for f in fixture.lap(lap, [360]*3)]
+            for offset in range(0, len(samples), 100):
+                sample_codec.insert_frames(self.db, samples[offset:offset+100])
+        self.db.commit()
+        guide = dict(fixture.profile(3), reference="b")
+        with patch("learn_track.make_guide", return_value=guide):
+            result = lap_dashboard.archived(self.path, "race", "c")
+            self.assertTrue(result["retrospective"])
+            self.assertEqual(result["ref_lap"], 2)
+            self.assertEqual(len(result["rows"]), 3)
+            self.assertIsNone(lap_dashboard.archived(self.path, "race", "a"))
+            self.assertIsNone(lap_dashboard.archived(self.path, "race", "z"))
+            self.assertEqual(self.db.execute("SELECT COUNT(*) FROM lap_reviews").fetchone()[0], 0)
+            storage.write_meta(self.db, dict(lid="b", config="Other"))
+            self.db.commit()
+            self.assertIsNone(lap_dashboard.archived(self.path, "race", "c"))
+
     def test_report_and_separate_map(self):
         self.review()
         guide = dict(car=11,reference="b",trackId="Layout",zones=[dict(n=1,side="Левый")])

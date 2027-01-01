@@ -1,4 +1,4 @@
-"""Compact views of *stored* lap reports. Never run a new analysis from the dashboard."""
+"""Compact views of *stored* lap reports. Only explicit post-race requests may reconstruct a comparison."""
 from bisect import bisect_left
 from contextlib import closing
 import json
@@ -109,14 +109,15 @@ def _compact(row, path, stations, sides):
                 loss_ms=row["loss_ms"] if ok else None,actual=metrics("actual"),ref=metrics("ref"))
 
 
-def _report(db, lap, shape, stations, profiles, cached):
+def _report(db, lap, shape, stations, profiles, cached, report=None):
     if not lap["valid"] or not history.compatible(lap,lap):
         return {}
-    raw = db.execute("SELECT data FROM lap_reviews WHERE lid=? AND length(data)<=2000000",
-                     (lap["lid"],)).fetchone()
-    if not raw:
-        return {}
-    report = json.loads(raw[0])
+    if report is None:
+        raw = db.execute("SELECT data FROM lap_reviews WHERE lid=? AND length(data)<=2000000",
+                         (lap["lid"],)).fetchone()
+        if not raw:
+            return {}
+        report = json.loads(raw[0])
     if (report.get("reason") or report.get("lid") != lap["lid"] or report.get("sid") != lap["sid"]
             or report.get("actual_ms") != lap["ms"] or report.get("car") != lap["car"]
             or report.get("trackId") != lap["config"] or not report.get("rows")):
@@ -203,3 +204,43 @@ def session(path, sid, profiles=(), before=None):
                 if r["valid"] and r["reason"] == "candidate" and r["ms"] and history.compatible(r,anchor)])
         return dict(sid=sid,car=s[0],trackId=track,path=shape,laps=laps,best_ms=best,**extra,
                     before=laps[0]["lap"] if more else None)
+
+
+def archived(path, sid, lid):
+    """One historical comparison, only after the race. Never persist it as coaching evidence."""
+    import corners
+    import learn_track
+    import pilot_history
+    with closing(history._connect(path)) as db:
+        if not db.execute("SELECT 1 FROM sessions WHERE id=? AND ended IS NOT NULL", (sid,)).fetchone():
+            return None
+        candidates = pilot_history.candidates(db, sid)
+        lap = next((x for x in candidates if x["lid"] == lid), None)
+        if not lap or not history.compatible(lap, lap):
+            return None
+        raw = db.execute("SELECT data FROM lap_reviews WHERE lid=?", (lid,)).fetchone()
+        target = None
+        if raw:
+            old = json.loads(raw[0])
+            if (old.get("reason") not in ("projection", "reference") or old.get("sid") != sid
+                    or old.get("car") != lap["car"] or old.get("trackId") != lap["config"]
+                    or not old.get("reference")):
+                return None
+            target = old["reference"]
+        pool = [x for x in candidates if x["lid"] != lid and pilot_history.matches(lap, x)
+                and (not target or x["lid"] == target)]
+        if not pool:
+            return None
+        ref = min(pool, key=lambda x: (x["ms"], x["lap"]))
+        frames = sample_codec.samples(db, "SELECT data FROM samples WHERE lid=? ORDER BY id LIMIT 108010", (ref["lid"],))
+        guide = learn_track.make_guide((json.loads(row[0]) for row in frames), ref["ms"], ref["lid"])
+        if not guide or guide["car"] != lap["car"]:
+            return None
+        guide["trackId"] = lap["config"]
+        report = corners.review(path, lid, guide)
+        if report.get("reason") or not report.get("rows"):
+            return None
+        report.update(sid=sid, car=lap["car"], trackId=lap["config"])
+        shape = _outline(db, lap["config"], lap["direction"], lid)
+        result = _report(db, lap, shape, _curve(shape), [guide], {}, report)
+        return dict(result, id=lid, retrospective=True) if result.get("rows") else None

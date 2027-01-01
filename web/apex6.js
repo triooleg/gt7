@@ -67,7 +67,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   sid='',car=null,track='',lapId='',pending=0,attempt=0,retryAt=0,shape=[],shapeKey='',projection=null,
   nextPaint=0,locale='',version=0,error=false,cacheKey='',viewLap=null,fromHistory=false;
  const histogram=()=>current?.laps||[];
- let pitKey='',pitReturn=null;
+ let pitKey='',pitReturn=null,clock=null;
  const classic=parent.querySelector('main');
  const sec=()=>t('с|с|s'),lap=()=>t('Круг|Коло|Lap'),zone=()=>t('Зона|Зона|Zone');
  const headerButton=(k,action,title)=>btn(action,svg(k),'square',title);
@@ -352,14 +352,14 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   if(!geometry.length&&!full&&latest?.model.locked&&latest.profile?.path?.length&&latest.profile?.car===car)
    geometry=latest.profile.path.filter((_,i)=>i%4===0).map(p=>[p[0],p[2]]);
   const target=full?'review':'course';
-  const noData=l&&lapNote(l)?lapNote(l)+' · '+t('Не используется как эталон|Не використовується як еталон|Not used as reference'):t('Для сравнения нужен полный круг и подходящий эталон этой машины.|Для порівняння потрібне повне коло й відповідний еталон цього авто.|Complete a lap with a matching car reference to compare zones.');
+  const noData=full&&report.loading?t('Сравниваю повороты…|Порівнюю повороти…|Comparing corners…'):l&&lapNote(l)?lapNote(l)+' · '+t('Не используется как эталон|Не використовується як еталон|Not used as reference'):t('Для сравнения нужен полный круг и подходящий эталон этой машины.|Для порівняння потрібне повне коло й відповідний еталон цього авто.|Complete a lap with a matching car reference to compare zones.');
   let html='';
   if(full){
    const idx=data.laps.indexOf(l);
    html='<div class="line head">'+headerButton('back','return','К темпу|До темпу|Back to pace')+'<h2>'+t('Разбор|Розбір|Review')+' · '+lap()+' '+l.lap+'</h2><div class="line">'+
     (idx>0?btn('prev','‹','square',t('Предыдущий|Попередній|Previous')):'')+(idx<data.laps.length-1?btn('next','›','square',t('Следующий|Наступний|Next')):'')+'</div></div>'+
     tiles([[lap()+' '+l.lap,time(l.ms)],[l.ideal?t('Сборный|Збірний|Composite'):l.ref_lap?lap()+' '+l.ref_lap:t('Эталон|Еталон|Reference'),time(l.ref_ms)],[t('Разница|Різниця|Difference'),l.ref_ms?diff(l.ms-l.ref_ms):dash]])+
-    '<small>'+esc(data.trackId)+'</small>';
+    '<small>'+esc(data.trackId)+(l.retrospective?' · '+t('Сравнение после заезда|Порівняння після заїзду|Post-race comparison'):'')+'</small>';
   }
   if(!full)projection=null;
   html+='<div class="map"><div class="line"><b>'+(r?lap()+' '+l.lap+' · '+t('к эталону|до еталона|vs reference'):t('Карта трассы|Мапа траси|Circuit map'))+'</b>'+
@@ -467,7 +467,18 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   put('vehicle',[live?(m.carName||'').replace(/^Авто (?=\d+$)/,t('Авто |Авто |Car ')):'',window.apexAndroid?'Android':'',discord()?'Discord · PS5':''].filter(Boolean).join(' · '));
   put('lap',live?(f.finished?t('Финиш|Фініш|Finish'):lap()+' '+q('lap').textContent):'');
   for(const id of ['now','delta','ref','km','gear','range','fuel','balance'])put(id,q(id).textContent||dash);
-  if(live&&model.fresh&&!f.finished&&num(f.gameMs))put('now',time(f.gameMs));
+  // First-lap GT7 time includes the rolling start. Retain its offset across
+  // short gaps in clock validation, without changing pedal deadlines.
+  if(!live||f.finished||!f.lid||!num(f.t))clock=null;
+  else{
+   const ms=Math.round(f.t*1000);
+   if(!clock||clock.lid!==f.lid||clock.sid!==f.sid||ms<clock.ms)
+    clock={lid:f.lid,sid:f.sid,offset:0,last:0};
+   clock.ms=ms;
+   if(model.fresh&&num(f.gameMs))clock.offset=f.gameMs-ms;
+   clock.last=Math.max(clock.last,ms+clock.offset);
+   if(clock.offset)put('now',time(clock.last));
+  }
   const refLabel=el('ref').previousElementSibling;
   if(!model.locked&&m.remoteRefMs>0&&live)put('ref',time(m.remoteRefMs));
   const label=model.locked||m.remoteRefMs>0&&live?t('Эталон|Еталон|Reference'):t('Лучший|Найкраще|Best');
@@ -559,7 +570,20 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
  function review(data,item,archive=false){
   if(!item)return;
   pitReturn=null;
-  tab=2;report={data,item};fromHistory=archive;selected=null;shell();paintData();
+  tab=2;report={data,item};fromHistory=archive;selected=null;
+  if(data.sid&&item.reason==='candidate'&&item.ms&&!item.rows?.length&&
+     (archive||previous)&&(!latest||latest.m.state!=='running'||latest.m.f?.finished)){
+   const request=report;
+   request.loading=true;
+   get('sessions/'+encodeURIComponent(data.sid)+'/pilot?review='+encodeURIComponent(item.id))
+    .then(result=>{
+     if(result?.id===item.id&&result.retrospective&&result.rows?.length)Object.assign(item,result);
+    }).catch(()=>{}).finally(()=>{
+     if(report!==request)return;
+     request.loading=false;cacheKey='';paintData();
+    });
+  }
+  shell();paintData();
  }
  function act(a){
   if(a.startsWith('copy')){const x=$(a.slice(4));if(x&&!x.disabled)x.click();toggleQuick();return}

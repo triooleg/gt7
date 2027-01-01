@@ -885,6 +885,7 @@ C — третий вариант, если он возможен. Сравни�
 Повторите через минуту|Try again in a minute
 Неверный или просроченный код|Incorrect or expired code
 Записанных заездов пока нет|No sessions recorded yet
+Выезд с трассы|Off track
 Не проверено игрой|Not verified by game
 Круг чистый, трасса, шины и условия совпадают?|Clean lap with matching track, tyres and conditions?
 Эталон недоступен. Дождитесь следующего полного круга.|Reference unavailable. Wait for the next full lap.

@@ -1024,7 +1024,12 @@ class Race(asyncio.DatagramProtocol):
                 chunk = buf.getvalue()
             else:
                 chunk = ("," if start else "") + ",".join(x["data"] for x in batch)
-            await out.write(chunk.encode())
+            try:
+                await out.write(chunk.encode())
+            except ConnectionResetError:
+                # Android WebView hands a download to the native file saver,
+                # which opens its own request and closes the first stream.
+                return out
             start = batch[-1]["id"]
         if not is_csv:
             await out.write(b"]}")
@@ -1640,6 +1645,14 @@ def make_app(race=None, *, linux_serial=False):
         async with pilot_lock:
             if "id" not in r.match_info:
                 result = await asyncio.to_thread(pilot_history.garage, db_path)
+            elif "review" in r.query:
+                import lap_dashboard
+                lid = r.query["review"]
+                if not re.fullmatch("[a-zA-Z0-9_-]{1,128}", lid):
+                    raise web.HTTPBadRequest()
+                if race.engine.sid:
+                    raise web.HTTPConflict()
+                result = await asyncio.to_thread(lap_dashboard.archived, db_path, r.match_info["id"], lid)
             elif "a" in r.query or "b" in r.query:
                 a,b = r.query.get("a"),r.query.get("b")
                 if not a or not b or a==b or max(len(a),len(b))>128:
