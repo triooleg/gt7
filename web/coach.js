@@ -7,6 +7,7 @@ class CornerHabits {
   constructor(){
     this.runs=new Map();this.history=new Map();this.completed=new Map();
     this.goal=null;
+    this.coasts=new Map();
   }
   sample(z,f,a,b,d){
     if(b.time<z.start||a.time>=z.end)return;
@@ -20,9 +21,18 @@ class CornerHabits {
     }
     const at=(t,k)=>a[k]+(b[k]-a[k])*(t-a.time)/(b.time-a.time);
     if(a.time<z.start&&Math.abs(at(z.start,'speed')-d.interpolate(z.start,3,5))<=8)
-      this.runs.set(z.n,{lap:f.lap,start:at(z.start,'elapsed'),high:0,lifts:0});
+      this.runs.set(z.n,{lap:f.lap,start:at(z.start,'elapsed'),high:0,lifts:0,
+        approach:at(z.start,'speed'),power:a.gas,braked:a.brake>=3});
     const r=this.runs.get(z.n);
     if(!r||r.lap!==f.lap)return;
+    // A zero brake reading alone can also mean a missed pedal. Require a
+    // deliberate throttle drop into the turn and a clean drive out of it.
+    if(b.brake>=3||d.slip||b.elapsed<d.slipUntil||f.tech?.noFull)r.braked=true;
+    if(b.time<=z.entry)r.power=Math.max(r.power,b.gas);
+    if(b.time<=gas.t&&r.power>=60&&b.gas<=r.power-35&&b.gas<=40){
+      r.coastingSince??=b.elapsed;
+      if(b.elapsed-r.coastingSince>=.20)r.lifted=true;
+    }else r.coastingSince=null;
     if(b.time<z.entry&&a.brake<10&&b.brake>=10&&r.press==null)r.press=b.s-br.s;
     if(a.time<z.entry&&b.time>=z.entry)r.entry=at(z.entry,'speed')-z.v;
     if(b.time>=release.t&&b.brake<5){
@@ -48,6 +58,11 @@ class CornerHabits {
     this.runs.delete(z.n);
     r.loss=at(z.end,'elapsed')-r.start-(z.end-z.start);
     r.exit=at(z.end,'speed')-d.interpolate(z.end,3,5);
+    const prior=this.coasts.get(z.n);
+    if(r.lifted&&!r.braked&&!r.spin&&!r.lock&&b.gas>=55&&r.exit>=-2&&r.loss<=.03){
+      if(prior?.lap!==f.lap)this.coasts.set(z.n,{lap:f.lap,
+        confirmed:prior?.lap===f.lap-1,approach:r.approach});
+    }else this.coasts.delete(z.n);
     this.record(z.n,r);
   }
   record(n,r){
@@ -249,6 +264,11 @@ class Driver {
     return this.enabled&&this.progress&&lead.autoGas!==false&&this.surface==='dry'&&
       !(this.gripLoss>=4||this.rearLoss>=4||this.coldUntil>f.mono||f.t<this.slipUntil&&!rolling||this.slip||
         f.offTrack||f.trafficConfirmed||f.pitActive||f.pitExit);
+  }
+  liftOnly(z,f,lap,ref){
+    const trial=this.habits.coasts.get(z.n);
+    return trial?.confirmed&&trial.lap===lap-1&&f.brake<3&&this.canAdvance(f,{})&&
+      !f.tech?.noFull&&f.speed<=ref+4&&f.speed<=trial.approach+5;
   }
   gasLead(z,f,prev,t,ratio,lead){
     const [,release,gas,full]=z.marks;
@@ -476,6 +496,21 @@ class TrackGuide {
   // A guide may arrive after a flying start. Reacquire the new geometry,
   // but do not re-arm a pedal or approach already heard on this lap.
   adoptLap(previous,f){
+    // A replacement guide may arrive before the first lock on the new lap.
+    // Carry only unambiguous braking sites, never a zone number on its own.
+    if(this.driver&&previous.driver&&f.sid&&previous.sid===f.sid&&
+       (previous.lap===f.lap-1||previous.lid===f.lid&&previous.lap===f.lap)&&
+       this.g.car===f.car&&previous.g.car===f.car&&this.g.trackId&&
+       this.g.trackId!=='unknown'&&this.g.trackId===previous.g.trackId){
+      const near=(a,b)=>a.side&&a.side===b.side&&Math.abs(a.marks[0].s-b.marks[0].s)<=30;
+      for(const z of this.g.zones){
+        const hits=previous.g.zones.filter(old=>near(old,z));
+        if(hits.length!==1||this.g.zones.filter(other=>near(other,hits[0])).length!==1)continue;
+        const trial=previous.driver.habits.coasts.get(hits[0].n);
+        if(trial)this.driver.habits.coasts.set(z.n,{...trial});
+      }
+      this.driver.tyreSet=previous.driver.tyreSet;
+    }
     if(previous.sid!==f.sid||previous.lid!==f.lid||previous.lap!==f.lap||
        previous.g.car!==f.car||this.g.car!==f.car||this.g.trackId!==previous.g.trackId)return;
     this.sid=f.sid;this.lid=f.lid;this.lap=f.lap;
@@ -773,7 +808,8 @@ class TrackGuide {
       const brakeLead=brakeAdvance(br,z.n);
       const releaseLead=lead.release??lead.brake;
       const lap=f.lap+Number(wrap),left=eta(br.t+(wrap?g.duration:0))-brakeLead;
-      if(!wrap&&practice)this.nextPulse??=this.pulse(practice,f,z.n,left,age);
+      const liftOnly=!this.wide&&!this.exiting&&this.driver?.liftOnly(z,f,lap,g.path[this.index][5]);
+      if(!wrap&&practice&&!liftOnly)this.nextPulse??=this.pulse(practice,f,z.n,left,age);
       const intro='in'+z.n,id=lap+':'+intro;
       const primary=g.version==='learned1'?(z.side==='Правый'?'r':'l')+original.v:intro;
       const audio=z.audio===undefined||z.audio===intro?primary:z.audio;
@@ -785,7 +821,7 @@ class TrackGuide {
       // Work backwards from the spoken brake deadline, not the physical brake point.
       const previousLead=previous&&predict?baseFull+this.driver.turnAdjustment(previous.n,'full'):baseFull;
       const roomForIntro=!previous||t>previous.marks[3].t-previousLead+length('full')+.08;
-      const longBrake=br.key==='brake'&&release.t-br.t>=1.7;
+      const longBrake=!liftOnly&&br.key==='brake'&&release.t-br.t>=1.7;
       const spoken=length('tiplong'), entry=length(audio);
       const tones=practice?.n===z.n&&practice.mode==='tones';
       const reserve=tones?1.2:longBrake&&spoken>0?Math.min(2.8,spoken+1):0;
@@ -963,6 +999,7 @@ class TrackGuide {
         if(wait>.09||this.sent.has(tag))continue;
         this.sent.add(tag);
         const skip=reason=>this.onSkip?.({key:m.key,id:tag,lap:f.lap,zone:z.n,target:m.t,lead:advance},reason,f,age);
+        if(liftOnly&&(m===br||m===release)){skip('lift');continue}
         // Confirmed surface / traction restriction from the current frame only.
         // Consume this station so a clear frame cannot replay an expired cue.
         if(m===full&&f.tech?.noFull===true){this.held.delete(tag);skip('slip');continue}

@@ -213,7 +213,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   put('pitTrend',num(stop.paceLossMs)?diff(stop.paceLossMs)+' '+sec():dash);
   el('pitTrend').style.color=tint(stop.paceLossMs);
  }
- let guideMap=null,finish=null,finishTimer=null;
+ let guideMap=null,finish=null,finishTimer=null,trackTurns=[];
  function referenceMap(profile){
   const points=profile.path.filter(p=>p&&num(p[0])&&num(p[2])&&num(p[3]));
   const xy=p=>[p[0],p[2]],rows=[];
@@ -224,7 +224,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   }
   return {profile,path:points.filter((_,i)=>i%4===0).map(xy),rows};
  }
- function clean(){clearTimeout(finishTimer);finish=null;guideMap=null;pending++;attempt=0;retryAt=0;version++;current=null;previous=null;shape=[];shapeKey='';track='';projection=null;selected=null;error=false;lapId='';if(report){report=null;shell()}}
+ function clean(){clearTimeout(finishTimer);finish=null;guideMap=null;pending++;attempt=0;retryAt=0;version++;current=null;previous=null;shape=[];trackTurns=[];shapeKey='';track='';projection=null;selected=null;error=false;lapId='';if(report){report=null;shell()}}
  async function fetchLaps(id,before=null){
   const ticket=++pending;
   retryAt=Infinity;
@@ -274,13 +274,13 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    if(name&&track!==name){
     if(track)guideMap=null;
     track=name;shapeKey=sid+name;const tag=shapeKey;
-    shape=[];version++;
+    shape=[];trackTurns=[];version++;
     let retries=0;
     const requestShape=()=>{
      if(tag!==shapeKey||current?.path?.length)return;
      get('track-map?trackId='+encodeURIComponent(track)).then(data=>{
      if(tag!==shapeKey||data.trackId!==name)return;
-     shape=data.path||[];version++;
+     shape=data.path||[];trackTurns=data.turns||[];version++;
      }).catch(()=>{
       if(tag===shapeKey&&retries<3)setTimeout(requestShape,700*++retries);
      });
@@ -343,19 +343,23 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
  }
  function comparison(r,l){
   const row=(s,a,b)=>'<div class="compare"><span>'+s+'</span><b>'+a+'</b><b>'+b+'</b></div>';
-  if(!num(r.loss_ms))return '';
+  if(!num(r.loss_ms)&&!num(r.actual?.entry_kmh))return '';
   const fields=[
    ['entry_kmh','Вход|Вхід|Entry'],['min_kmh','Минимум|Мінімум|Minimum'],['exit_kmh','Выход|Вихід|Exit'],['entry_gear','Передача|Передача|Gear'],['brake_m','Торможение|Гальмування|Braking'],['gas_m','Разгон|Розгін|Throttle']];
+  if(num(r.actual?.lift_m)||num(r.ref?.lift_m))fields.push(['lift_m',t('Сброс газа|Скидання газу|Lift')]);
   return '<div class="matrix">'+row(t('Показатель|Показник|Metric'),lap()+' '+l.lap,t('Эталон|Еталон|Reference'))+
    row(t('Время|Час|Time')+', '+sec(),dec(r.ms/1000,3),dec(r.ref_ms/1000,3))+
    fields.map(([k,title],i)=>{const show=n=>i<3?dec(n):value(n,i>3?' '+t('м|м|m'):'');return row(t(title),show(r.actual[k]),show(r.ref[k]))}).join('')+
    '<p>'+t('Скорости в км/ч. Расстояния от старта по эталону.|Швидкості у км/год. Відстані від старту за еталоном.|Speeds in km/h. Distances from the reference start line.')+'</p></div>';
  }
  function paintMap(l,full){
-  const data=full?report.data:current,rows=l?.rows||[],best=rows.reduce((a,b)=>(b.loss_ms??-Infinity)>(a?.loss_ms??-Infinity)?b:a,rows[0]);
+  const data=full?report.data:current;
+  const turns=data?.turns?.length?data.turns:!full&&shape.length?trackTurns:[];
+  const rows=turns.length?turns.map((z,i)=>({actual:{},ref:{},loss_ms:null,...z,...l?.fixed?.[i]})):l?.rows||[];
+  const best=rows.reduce((a,b)=>(b.loss_ms??-Infinity)>(a?.loss_ms??-Infinity)?b:a,rows[0]);
   let r=rows.find(x=>x.n===selected)||best;
   if(r)selected=r.n;
-  let geometry=l?.trace?.length?l.trace:data?.path?.length?data.path:full?[]:shape;
+  let geometry=!turns.length&&l?.trace?.length?l.trace:data?.path?.length?data.path:full?[]:shape;
   const measured=!rows.length&&l?.brakingZones?.length?l.brakingZones:null;
   const neutral=!measured&&!full&&!rows.length&&guideMap?.rows.length?guideMap:null;
   if(neutral)geometry=neutral.path;
@@ -372,9 +376,10 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
     '<small>'+esc(data.trackId)+(l.retrospective?' · '+t('Сравнение после заезда|Порівняння після заїзду|Post-race comparison'):'')+'</small>';
   }
   if(!full)projection=null;
-  html+='<div class="map"><div class="line"><b>'+(r?lap()+' '+l.lap+' · '+t('к эталону|до еталона|vs reference'):t('Карта трассы|Мапа траси|Circuit map'))+'</b>'+
-   (r||measured&&!full?btn(full?'all':'detail',full?t('Все зоны ↓|Усі зони ↓|All zones ↓'):t('Разбор ›|Розбір ›|Review ›'),'lime'):'')+'</div>'+plot(geometry,measured||neutral?.rows||rows,!full)+
-   (r?'<div class="legend"><i style="background:var(--g)"></i>'+t('Выигрыш|Виграш|Gain')+'<i style="background:#ff756b"></i>'+t('Потеря|Втрата|Loss')+'<i style="background:#becada"></i>±0.03 '+sec()+'</div>':'')+'</div>';
+  const compared=rows.some(x=>num(x.loss_ms));
+  html+='<div class="map"><div class="line"><b>'+(compared?lap()+' '+l.lap+' · '+t('к эталону|до еталона|vs reference'):t('Карта трассы|Мапа траси|Circuit map'))+'</b>'+
+   (l&&(r||measured&&!full)?btn(full?'all':'detail',full?t('Все зоны ↓|Усі зони ↓|All zones ↓'):t('Разбор ›|Розбір ›|Review ›'),'lime'):'')+'</div>'+plot(geometry,measured||neutral?.rows||rows,!full)+
+   (compared?'<div class="legend"><i style="background:var(--g)"></i>'+t('Выигрыш|Виграш|Gain')+'<i style="background:#ff756b"></i>'+t('Потеря|Втрата|Loss')+'<i style="background:#becada"></i>±0.03 '+sec()+'</div>':'')+'</div>';
   if(measured){
    const z=measured.find(x=>x.n===selected)||measured[0];
    html+='<div class="card" id="zoneCard"><h2>'+lap()+' '+l.lap+' · '+t('Торможение|Гальмування|Braking')+' '+z.n+'</h2><p>'+
@@ -384,7 +389,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   else if(neutral)html+='<p class="card">'+t('Зоны эталона. Для сравнения проедь полный круг без пауз.|Зони еталона. Для порівняння проїдь повне коло без пауз.|Reference zones. Complete a lap without pauses to compare.')+'</p>';
   else if(!r)html+='<p class="card">'+(error&&!full?t('Ошибка загрузки|Помилка завантаження|Loading failed'):noData)+'</p>';
   else{
-   html+='<div class="card" id="zoneCard"><div class="line"><h2>'+zone()+' '+r.n+' '+side(r)+'</h2><b style="color:'+tint(r.loss_ms)+'">'+winner(r.loss_ms)+'</b></div><p>'+advice(r)+'</p>'+
+   html+='<div class="card" id="zoneCard"><div class="line"><h2>'+zone()+' '+r.n+' '+side(r)+'</h2><b style="color:'+tint(r.loss_ms)+'">'+winner(r.loss_ms)+'</b></div><p>'+(full&&report.loading?noData:turns.length&&!num(r.loss_ms)?t('Поворот трассы · без сравнения времени|Поворот траси · без порівняння часу|Circuit turn · no time comparison'):advice(r))+'</p>'+
     (full&&r.phases?'<div class="line">'+['entry','middle','exit'].map((key,i)=>'<small>'+
       [t('Вход|Вхід|Entry'),t('Середина|Середина|Middle'),t('Выход|Вихід|Exit')][i]+
       ' <b style="color:'+tint(r.phases[key])+'">'+diff(r.phases[key])+'</b></small>').join('')+'</div>':'')+
@@ -394,7 +399,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
     const gain=valid.reduce((s,x)=>s+Math.min(0,x.loss_ms),0),loss=valid.reduce((s,x)=>s+Math.max(0,x.loss_ms),0),total=l.ms-l.ref_ms;
     html+='<div class="card" id="all"><div class="line"><h2>'+t('Все зоны|Усі зони|All zones')+'</h2><small>'+valid.length+' / '+rows.length+'</small></div>'+
      rows.map(x=>btn('select'+x.n,'<span>'+x.n+' '+side(x)+'</span><span class="bar"><i style="width:'+Math.abs(x.loss_ms||0)/max*100+'%;background:'+tint(x.loss_ms)+'"></i></span><b style="color:'+tint(x.loss_ms)+'">'+diff(x.loss_ms)+'</b>','row'+(x.n===selected?' chosen':''))).join('')+
-     [['Выиграно|Виграно|Gained',gain],['Потеряно|Втрачено|Lost',loss],['Другие участки|Інші ділянки|Other sections',total-gain-loss],['Итого|Разом|Total',total]].map(([s,n])=>'<div class="row">'+t(s)+'<b>'+diff(n)+' '+sec()+'</b></div>').join('')+
+     (compared?[['Выиграно|Виграно|Gained',gain],['Потеряно|Втрачено|Lost',loss],['Другие участки|Інші ділянки|Other sections',total-gain-loss],['Итого|Разом|Total',total]]:[]).map(([s,n])=>'<div class="row">'+t(s)+'<b>'+diff(n)+' '+sec()+'</b></div>').join('')+
      '<small>'+t('Другие участки включают прямые и пропуски.|Інші ділянки включають прямі та пропуски.|Other sections include straights and gaps.')+'</small></div>';
    }
   }
@@ -587,14 +592,14 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   if(!item)return;
   pitReturn=null;
   tab=2;report={data,item};fromHistory=archive;selected=null;
-  if(data.sid&&['candidate','partial','surface'].includes(item.reason)&&(item.ms||item.reason==='partial')&&!item.rows?.length&&
+  if(data.sid&&['candidate','partial','surface'].includes(item.reason)&&(item.ms||item.reason==='partial')&&(!item.rows?.length||data.turns?.length&&!item.fixed)&&
      (archive||previous)&&(!latest||latest.m.state!=='running'||latest.m.f?.finished)){
    const request=report;
    request.loading=true;
    get('sessions/'+encodeURIComponent(data.sid)+'/pilot?review='+encodeURIComponent(item.id))
     .then(result=>{
      if(result?.id===item.id&&result.retrospective&&result.rows?.length)Object.assign(item,result);
-     else if(result?.id===item.id&&result.brakingZones?.length)Object.assign(item,result);
+     else if(result?.id===item.id&&(result.brakingZones?.length||result.fixed?.length))Object.assign(item,result);
     }).catch(()=>{}).finally(()=>{
      if(report!==request)return;
      request.loading=false;cacheKey='';paintData();

@@ -13,7 +13,7 @@
       ],
       [
         "Знайди втрату на мапі",
-        "Торкнися номера повороту або відкрий «Усі зони». Червоним позначено втрату, зеленим — виграш. Почни з найбільшої втрати, яка повторюється на кількох колах."
+        "Торкнися номера повороту або відкрий «Усі зони». На одній конфігурації траси номери зберігаються, навіть якщо ти змінив авто або пройшов поворот без гальмування. Червоним позначено втрату, зеленим — виграш."
       ],
       [
         "Перевір вихід із повороту",
@@ -50,7 +50,7 @@
       ],
       [
         "Locate the loss on the map",
-        "Tap a corner number or open All zones. Red marks time lost and green marks time gained. Start with the biggest loss that repeats across several laps."
+        "Tap a corner number or open All zones. The numbers stay the same on a given layout even when you switch cars or take a turn without braking. Red marks time lost and green marks time gained."
       ],
       [
         "Check your corner exit",

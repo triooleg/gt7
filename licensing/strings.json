@@ -408,12 +408,12 @@
     "en": "Open Pace on the remote and tap a lap. Red sections show where you lost time, green sections where you gained it. Select a corner to compare entry and exit speeds with the reference for this car."
   },
   "telemetry340": {
-    "uk": "У бета-версії 3.40 Auto спершу перевіряє розширену телеметрію GT7 (C), потім за потреби повертається до A. З потоком C на екрані «Пілот» видно покриття під кожним колесом. У розборі кола шукай ділянки з ознаками втручання ABS або TCS, недостатньої чи надмірної повертальності. Зміна ефективності гальмування — оцінка, а не відсоток зносу шин.",
-    "en": "In beta 3.40, Auto tries extended GT7 telemetry (C) and falls back to A if needed. With C, the Driver screen shows the surface under each wheel. Lap review highlights possible ABS or TCS intervention, understeer and oversteer. Braking performance is an estimate and does not measure tyre wear."
+    "uk": "Режим Auto спершу перевіряє розширену телеметрію GT7 (C), потім за потреби повертається до A. З потоком C на екрані «Пілот» видно покриття під кожним колесом. У розборі кола шукай ділянки з ознаками втручання ABS або TCS, недостатньої чи надмірної повертальності. За зміною ефективності гальмування можна лише приблизно оцінити стан шин.",
+    "en": "Auto tries extended GT7 telemetry (C) and falls back to A if needed. With C, the Driver screen shows the surface under each wheel. Lap review highlights possible ABS or TCS intervention, understeer and oversteer. Changes in braking performance can only give a rough indication of tyre condition."
   },
   "progressInfo": {
-    "uk": "Увімкни «Прогрес» у налаштуваннях тренера. З кожним чистим колом тренер порівнює, як ти проходиш повороти на цьому авто й трасі, та уточнює, коли гальмувати й додавати газ. Навіть трохи швидший вихід із повороту перед довгою прямою може помітно покращити час кола.",
-    "en": "Turn on “Progress” in the coach settings. With each clean lap, the coach compares how you take corners in this car on this track and refines when to call for braking and throttle. Even a small gain in exit speed before a long straight can make a noticeable difference to your lap time."
+    "uk": "На одній конфігурації траси повороти зберігають свої номери. Точки гальмування й розгону тренер підбирає для кожного авто окремо. Увімкни «Прогрес». Якщо на сухій трасі ти двічі поспіль чисто пройдеш поворот, лише відпустивши газ, і збережеш темп та швидкість на виході, тренер може пропустити команду гальмувати на наступному колі. Ця зміна діє лише в межах заїзду.",
+    "en": "Corner numbers stay the same on a given track layout. The coach adapts braking and acceleration points to each car. Turn on “Progress” in the coach settings. Take a corner cleanly twice in a row in the dry by lifting off the throttle alone. If you maintain your pace and exit speed, the coach can skip the brake call on the next lap. This adjustment lasts only for the current session."
   },
   "rookieLabel": {
     "uk": "Для новачків",
@@ -504,8 +504,8 @@
     "en": "Install the server"
   },
   "getInstaller": {
-    "uk": "Завантажити ApexRadioSetup-3.40.2-beta.exe",
-    "en": "Download ApexRadioSetup-3.40.2-beta.exe"
+    "uk": "Завантажити ApexRadioSetup-3.41.0-beta.exe",
+    "en": "Download ApexRadioSetup-3.41.0-beta.exe"
   },
   "requirements": {
     "uk": "і запусти його на ПК. Docker і WSL не потрібні. Під час першого запуску автоматично завантажаться голоси, близько 330 МіБ.",
@@ -2012,12 +2012,12 @@
     "en": "For a home server. Run Apex Radio in Docker and open the remote on your phone over your home network."
   },
   "downloadAndroid": {
-    "uk": "Завантажити APK · 3.40.2 beta",
-    "en": "Download APK · 3.40.2 beta"
+    "uk": "Завантажити APK · 3.41.0 beta",
+    "en": "Download APK · 3.41.0 beta"
   },
   "downloadWindows": {
-    "uk": "Завантажити EXE · 3.40.2 beta",
-    "en": "Download EXE · 3.40.2 beta"
+    "uk": "Завантажити EXE · 3.41.0 beta",
+    "en": "Download EXE · 3.41.0 beta"
   },
   "androidSteps": {
     "uk": "Налаштування Android",
@@ -2476,8 +2476,8 @@
     "en": " · Extended until "
   },
   "betaBuild": {
-    "uk": "Тестова збірка 3.40.2 · для отримання серійного номера. Онови поверх попередньої версії після заїзду.",
-    "en": "Beta build 3.40.2 · for obtaining your serial number. Install over your previous version after your session."
+    "uk": "Тестова збірка 3.41.0 · для отримання серійного номера. Онови поверх попередньої версії після заїзду.",
+    "en": "Beta build 3.41.0 · for obtaining your serial number. Install over your previous version after your session."
   },
   "betaReport": {
     "uk": "Зведений звіт",

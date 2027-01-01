@@ -95,6 +95,37 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(lap_dashboard.track_map(self.path,"Missing")["path"],[])
         self.assertIsNone(lap_dashboard.session(self.path,"missing"))
 
+    def test_fixed_turns_different_cars_rolling_start_and_lift(self):
+        self.db.execute("UPDATE sessions SET ended=CURRENT_TIMESTAMP")
+        self.db.execute("UPDATE lap_meta SET config=NULL,direction=NULL WHERE lid='a'")
+        for lid, radius in (("a",110),("b",100),("c",101),("z",102)):
+            self.db.execute("DELETE FROM samples WHERE lid=?", (lid,))
+            frames = []
+            for i in range(401):
+                theta = math.tau*i/400
+                x, z = math.cos(theta), math.sin(theta)
+                scale = radius/max(abs(x),abs(z))
+                pressed = 20 <= i%100 <= 45
+                frames.append(dict(lid=lid, seq=i,state="running",pos=[x*scale,1,z*scale],
+                    speed=95, t=i*.1, brake=55 if pressed and lid=="b" else 0,
+                    gas=0 if pressed else 100,gear=3))
+            for offset in range(0,len(frames),100):
+                sample_codec.insert_frames(self.db,frames[offset:offset+100])
+        self.review()
+        data=lap_dashboard.session(self.path,"race")
+        self.assertEqual(len(data["turns"]),4)
+        self.assertEqual(data["turns"],lap_dashboard.session(self.path,"other")["turns"])
+        self.assertEqual(data["turns"],lap_dashboard.track_map(self.path,"Layout")["turns"])
+        self.assertEqual(data["turns"],lap_dashboard.session(self.path,"race",before=2)["turns"])
+        for lid,sid in (("a","race"),("b","race"),("c","race"),("z","other")):
+            result=lap_dashboard.review_or_trace(self.path,sid,lid)
+            self.assertEqual([z["n"] for z in result["fixed"]],[1,2,3,4])
+            if lid=="c":
+                self.assertTrue(any(z["actual"].get("lift_m") and z["ref"].get("brake_m")
+                                    for z in result["fixed"]))
+            if lid=="z":
+                self.assertFalse(any(z["ref"] or z["loss_ms"] is not None for z in result["fixed"]))
+
     def test_first_closed_trace_needs_no_reference(self):
         self.db.execute("UPDATE laps SET reason='open' WHERE sid='race' AND lap>1")
         self.db.execute("UPDATE lap_meta SET config=NULL,direction=NULL WHERE lid='a'")

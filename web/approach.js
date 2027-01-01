@@ -155,6 +155,8 @@ const Approach = (() => {
           (d.surface!=='dry'||d.gripLoss>=4||d.rearLoss>=4||f.t<d.slipUntil||f.mono<d.coldUntil||f.trafficConfirmed||f.offTrack||
            f.speed>referenceSpeed+1||planned?.shift>0))tip='';
       if(!tip&&!goal)tip=referenceTip(z.marks);
+      if((tip==='soft'||tip==='short'||tip.startsWith('brake_')||tip.startsWith('release_'))&&
+          d?.liftOnly?.(z,f,f.lap,referenceSpeed))tip='';
       const text=tips[tip]||'';
       const caption=left<=15.5&&left>5.4?text:'';
       if(left<=7.5||trainer.quiet||!tip)return caption;

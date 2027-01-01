@@ -56,7 +56,7 @@ VOICE_FIELDS = {
     "reason": frozenset((
         "stale late busy off hidden history important duplicate quiet expired superseded "
         "pause disconnect device suspended blocked network decode missing timeout car "
-        "finish profile loading brake slip gas speed short sync locked lost reverse start rate change "
+        "finish profile loading brake lift slip gas speed short sync locked lost reverse start rate change "
         "muted test disabled session error complete retry"
     ).split()),
     "key": frozenset(
@@ -249,8 +249,9 @@ class Race(asyncio.DatagramProtocol):
             self.db.save(k, v)
             if k == "confirm":
                 self.exercises.confirm(self.db, v[1])
-            if k == "close" and v[2] == "candidate":
-                self.exercises.finish(self, v[3], v[0])
+            if k == "close" and v[2] in ("candidate", "partial"):
+                if v[2] == "candidate":
+                    self.exercises.finish(self, v[3], v[0])
                 # One pass over every tenth position, once per full lap.
                 layout = overlay.identity(self.engine.points)
                 if layout:

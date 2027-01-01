@@ -8,6 +8,7 @@ from math import dist, isfinite
 
 import history
 import sample_codec
+import turn_layout
 
 METRICS = ("entry_kmh", "min_kmh", "exit_kmh", "entry_gear", "brake_m", "gas_m")
 PAGE = 64
@@ -41,16 +42,18 @@ def _shape(db, lid, readings=None):
             return []
         path.append([round(x, 2),round(z, 2)])
         if readings is not None:
-            readings.append((frame.get("speed"), frame.get("brake")))
+            readings.append((frame.get("speed"), frame.get("brake"), frame.get("t"),
+                             frame.get("gas"), frame.get("gear")))
     if len(path) < 20 or dist(path[0],path[-1]) > 25:
         return []
     return path
 
 
-def _outline(db, track, direction=None, preferred=None):
+def _outline(db, track, direction=None):
     if not track or track == "unknown":
         return []
-    query = ("SELECT l.id,m.direction" + history.JOIN + " WHERE m.config=? AND " + history.VALID +
+    query = ("SELECT l.id,m.direction" + history.JOIN + " WHERE m.config=? AND (" + history.VALID +
+             " OR (l.reason='partial' AND l.lap=1 AND m.source='live' AND coalesce(m.kind,'') NOT IN ('demo','replay')))" +
              " AND m.direction IS NOT NULL AND m.direction NOT IN ('','unknown')")
     args = [track]
     if direction:
@@ -58,7 +61,8 @@ def _outline(db, track, direction=None, preferred=None):
         args.append(direction)
     elif len(db.execute("SELECT DISTINCT direction FROM ("+query+") LIMIT 2",args).fetchall()) != 1:
         return []
-    for row in db.execute(query+" ORDER BY (l.id=?) DESC,m.started DESC LIMIT 3", (*args,preferred)):
+    # Freeze the first usable trace across sessions, cars and reference changes.
+    for row in db.execute(query+" ORDER BY l.rowid LIMIT 8", args):
         try:
             path = _shape(db,row[0])
             if path:
@@ -70,7 +74,7 @@ def _outline(db, track, direction=None, preferred=None):
 
 def _braking_zones(path, readings):
     """Approximate braking runs on the selected trace, independent of coaching."""
-    if not path or not all(_numeric(v) and _numeric(b) for v,b in readings):
+    if not path or not all(_numeric(r[0]) and _numeric(r[1]) for r in readings):
         return []
     zones = []
     i = 0
@@ -82,7 +86,7 @@ def _braking_zones(path, readings):
         while i < len(path) and readings[i][1] >= 8:
             i += 1
         end = min(len(path)-1, i+2)
-        speeds = [v for v,_ in readings[start:end+1]]
+        speeds = [r[0] for r in readings[start:end+1]]
         if i-start >= 2 and speeds[0]-min(speeds) >= 12:
             zones.append(dict(n=len(zones)+1,path=path[start:end+1],
                               braking=round(speeds[0]),minimum=round(min(speeds))))
@@ -117,7 +121,36 @@ def _session_outline(db, rows):
 def track_map(path, track):
     # The shared layout has deliberately no telemetry, time, reference, or car ID.
     with closing(history._connect(path)) as db:
-        return dict(trackId=track, path=_outline(db,track))
+        shape = _outline(db,track)
+        turns = turn_layout.layout(shape)
+        return dict(trackId=track, path=shape, **({"turns":turns} if turns else {}))
+
+
+def _fixed(db, shape, turns, item):
+    if not turns or item.get("reason") not in ("candidate", "partial", "surface"):
+        return
+    length = _curve(shape)[-1]
+    def measure(lid):
+        samples = []
+        try:
+            trace = _shape(db, lid, samples)
+            return turn_layout.measure(turns, trace, samples, length)
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError):
+            return {}
+    actual = measure(item["id"])
+    # _report already validated all reference IDs, car and configuration.
+    ref = measure(item["reference"]) if item.get("rows") and not item.get("ideal") and item.get("reference") else {}
+    fixed = []
+    for zone in turns:
+        n = zone["n"]
+        ms, a = actual.get(n,(None,{}))
+        base, b = ref.get(n,(None,{}))
+        uncertain = any(r.get("loss_ms") is None and r["start_m"] < zone["end_m"]
+                        and r["end_m"] > zone["start_m"] for r in item.get("rows",[]))
+        loss = ms-base if ms and base and not uncertain else None
+        fixed.append(dict(n=n,actual=a,ref=b if loss is not None else {},
+                          ms=ms,ref_ms=base if loss is not None else None,loss_ms=loss))
+    item["fixed"] = fixed
 
 
 def _curve(path):
@@ -207,6 +240,22 @@ def lap_forecast(times):
     return dict(ms=centre, errorMs=span, samples=len(errors), source="rollingMedian")
 
 
+def _session_shape(db, sid):
+    # Page boundaries and a rolling start must not change the anchor.
+    anchor = db.execute("SELECT m.config,m.direction"+history.JOIN+
+        " WHERE l.sid=? AND (("+history.VALID+") OR (l.lap=1 AND l.reason='partial' AND m.source='live'))"
+        " AND m.config NOT IN ('','unknown') AND m.direction NOT IN ('','unknown')"
+        " ORDER BY l.rowid LIMIT 1",(sid,)).fetchone()
+    if anchor:
+        shape = _outline(db,anchor[0],anchor[1])
+        if shape:
+            return anchor[0],shape
+    first = db.execute("SELECT "+history.COLUMNS+history.JOIN+
+                       " WHERE l.sid=? AND l.reason IN ('partial','candidate','surface') "
+                       "ORDER BY l.rowid LIMIT 4",(sid,)).fetchall()
+    return (anchor[0] if anchor else None), _session_outline(db, first)[0]
+
+
 def session(path, sid, profiles=(), before=None):
     with closing(history._connect(path)) as db:
         s = db.execute("SELECT car FROM sessions WHERE id=?",(sid,)).fetchone()
@@ -218,8 +267,7 @@ def session(path, sid, profiles=(), before=None):
         more = len(rows)>PAGE
         rows = rows[:PAGE]
         anchor = next((r for r in rows if r["valid"] and history.compatible(r,r)),None)
-        track = anchor["config"] if anchor else None
-        shape = _outline(db,track,anchor["direction"],anchor["lid"]) if anchor else []
+        track,shape = _session_shape(db,sid)
         stations = _curve(shape)
         cached, laps = {}, []
         for r in reversed(rows):
@@ -250,7 +298,12 @@ def session(path, sid, profiles=(), before=None):
         if os.getenv("GT7_EXT") == "1" and anchor and not before:
             extra["lapForecast"] = lap_forecast([r["ms"] for r in reversed(rows)
                 if r["valid"] and r["reason"] == "candidate" and r["ms"] and history.compatible(r,anchor)])
-        if rows and not laps[-1]["rows"]:
+        turns = turn_layout.layout(shape)
+        if turns:
+            extra["turns"] = turns
+            if laps:
+                _fixed(db,shape,turns,laps[-1])
+        elif rows and not laps[-1]["rows"]:
             trace, zones = _session_outline(db, rows[:1])
             if zones:
                 laps[-1]["brakingZones"] = zones
@@ -262,13 +315,26 @@ def session(path, sid, profiles=(), before=None):
 
 
 def review_or_trace(path, sid, lid):
-    result = archived(path, sid, lid)
-    if result:
-        return result
     with closing(history._connect(path)) as db:
         lap = db.execute("SELECT "+history.COLUMNS+history.JOIN+
                          " WHERE l.sid=? AND l.id=? AND s.ended IS NOT NULL", (sid,lid)).fetchone()
         if lap:
+            _,shape = _session_shape(db,sid)
+            turns = turn_layout.layout(shape)
+            # Keep the reference of a valid stored report. Reconstruct only
+            # when no comparable report was recorded during the session.
+            result = _report(db,dict(lap),shape,_curve(shape),[],{})
+            if result.get("rows"):
+                result["id"] = lid
+            else:
+                result = archived(path, sid, lid)
+            if turns:
+                item = result or dict(id=lid)
+                item["reason"] = lap["reason"]
+                _fixed(db, shape, turns, item)
+                return item
+            if result:
+                return result
             trace, zones = _session_outline(db, [lap])
             if zones:
                 return dict(id=lid, brakingZones=zones, trace=trace)
@@ -314,6 +380,6 @@ def archived(path, sid, lid):
         if report.get("reason") or not report.get("rows"):
             return None
         report.update(sid=sid, car=lap["car"], trackId=lap["config"])
-        shape = _outline(db, lap["config"], lap["direction"], lid)
+        shape = _outline(db, lap["config"], lap["direction"])
         result = _report(db, lap, shape, _curve(shape), [guide], {}, report)
         return dict(result, id=lid, retrospective=True) if result.get("rows") else None
