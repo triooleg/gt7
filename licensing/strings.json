@@ -500,8 +500,8 @@
     "en": "Install the server"
   },
   "getInstaller": {
-    "uk": "Завантажити ApexRadioSetup-3.27.0-beta.exe",
-    "en": "Download ApexRadioSetup-3.27.0-beta.exe"
+    "uk": "Завантажити ApexRadioSetup-3.28.0-beta.exe",
+    "en": "Download ApexRadioSetup-3.28.0-beta.exe"
   },
   "requirements": {
     "uk": "і запусти його на ПК. Docker і WSL не потрібні. Під час першого запуску автоматично завантажаться голоси, близько 330 МіБ.",
@@ -896,16 +896,16 @@
     "en": "Add the icon"
   },
   "publicInTheRaceTabTap": {
-    "uk": "Відкрий у пульті «Система» → «Встановлення» і натисни «Додати пульт на головний екран» або «Встановити Apex Radio». Коли браузер дозволяє встановлення, пульт автоматично показує відповідну кнопку. Підтвердь дію на телефоні.",
-    "en": "In System → Installation, tap “Add remote to Home screen” or “Install Apex Radio”. The install button appears automatically when your browser supports it. Confirm on your phone."
+    "uk": "Відкрий «Швидко» → «Встановити пульт на головний екран». Ця кнопка є також у розділі «Система» → «Встановлення».",
+    "en": "Open Quick → Install remote on home screen. The same option is available in System → Installation."
   },
   "publicAndroidWithoutACertificateChrome": {
-    "uk": "Android без сертифіката · ярлик у Chrome",
-    "en": "Android without a certificate · Chrome shortcut"
+    "uk": "Android без сертифіката · застосунок Apex Radio",
+    "en": "Android without a certificate · Apex Radio app"
   },
   "publicOpenTheRemoteInA": {
-    "uk": "Відкрий адресу пульта в повній вкладці Chrome, натисни ⋮ → «Додати на головний екран» → «Створити ярлик» → «Додати». Ярлик відкриває пульт у браузері. HTTP працює без шифрування, тому користуйся ним лише у власній довіреній мережі. Не відкривай порти пульта в інтернет.",
-    "en": "Open the remote in a full Chrome tab and tap ⋮ → Add to Home screen → Create shortcut → Add. This opens the remote in your browser. HTTP is unencrypted, so use it only on your trusted home network. Keep remote ports closed to the internet."
+    "uk": "Встанови APK Apex Radio 3.28.0 або новіший. Повернись у Chrome до пульта Windows чи Linux і натисни «Відкрити в Apex Radio». Звір адресу, підтвердь підключення та введи код сервера, якщо потрібно. Закріпи пульт кнопкою над ним і підтвердь дію в Android. Іконка відкриває цей сервер без вкладки Chrome. Якщо перехід заблоковано, введи адресу в застосунку через «Пульт ПК / Linux». HTTP не шифрується, користуйся лише довіреною мережею Wi-Fi.",
+    "en": "Install Apex Radio APK 3.28.0 or later. Return to your Windows or Linux remote in Chrome and tap Open in Apex Radio. Check the server address, confirm and enter the server pairing code if prompted. Pin the remote using the button above it and confirm in Android. The icon opens this server without a Chrome tab. If the link is blocked, enter the address in PC / Linux remote in the app. HTTP is unencrypted. Use it only on trusted Wi-Fi."
   },
   "publicAndroidStandaloneAppOverHttps": {
     "uk": "Android · вебпульт через HTTPS",
@@ -2008,12 +2008,12 @@
     "en": "For a home server. Run Apex Radio in Docker and open the remote on your phone over your home network."
   },
   "downloadAndroid": {
-    "uk": "Завантажити APK · 3.27.0 beta",
-    "en": "Download APK · 3.27.0 beta"
+    "uk": "Завантажити APK · 3.28.0 beta",
+    "en": "Download APK · 3.28.0 beta"
   },
   "downloadWindows": {
-    "uk": "Завантажити EXE · 3.27.0 beta",
-    "en": "Download EXE · 3.27.0 beta"
+    "uk": "Завантажити EXE · 3.28.0 beta",
+    "en": "Download EXE · 3.28.0 beta"
   },
   "androidSteps": {
     "uk": "Налаштування Android",
@@ -2472,8 +2472,8 @@
     "en": " · Extended until "
   },
   "betaBuild": {
-    "uk": "Тестова збірка 3.27.0 · для отримання серійного номера. Онови поверх попередньої версії після заїзду.",
-    "en": "Beta build 3.27.0 · for obtaining your serial number. Install over your previous version after your session."
+    "uk": "Тестова збірка 3.28.0 · для отримання серійного номера. Онови поверх попередньої версії після заїзду.",
+    "en": "Beta build 3.28.0 · for obtaining your serial number. Install over your previous version after your session."
   },
   "betaReport": {
     "uk": "Зведений звіт",

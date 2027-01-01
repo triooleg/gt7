@@ -93,9 +93,14 @@ public final class PanelActivity extends Activity {
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
                     i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
         });
-        ModeBar bar=new ModeBar(this,lang,true,v->finish(),action("↻",lang.text("Оновити","Reload","Обновить"),v->connect()));
+        ModeBar bar=new ModeBar(this,lang,true,v->{
+            if(!local&&getIntent().getBooleanExtra("direct",false))
+                startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            finish();
+        },action("↻",lang.text("Оновити","Reload","Обновить"),v->connect()));
         status=bar.status;
         shell.addView(bar,-1,-2);
+        if(!local)shell.addView(new RemoteShortcut(this,lang,origin,getIntent().getStringExtra("remote")),-1,-2);
         boolean reuse=local&&session.active();
         panel=local?session.attach(this):new WebView(this);
         shell.addView(panel,new LinearLayout.LayoutParams(-1,0,1));
@@ -104,6 +109,8 @@ public final class PanelActivity extends Activity {
         WebSettings settings=panel.getSettings();
         if(!reuse && !settings.getUserAgentString().contains("ApexRadioAndroid/"))
             settings.setUserAgentString(settings.getUserAgentString()+" ApexRadioAndroid/1");
+        if(!local&&!settings.getUserAgentString().contains("ApexRadioRemote/"))
+            settings.setUserAgentString(settings.getUserAgentString()+" ApexRadioRemote/1");
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
@@ -237,7 +244,7 @@ public final class PanelActivity extends Activity {
             if(!same(Uri.parse(url))||!url.equals(view.getUrl()))return;
             showSource();
             String defaultLanguage=lang.code;
-            view.evaluateJavascript("(()=>{const b=document.getElementById('installation');if(b)b.style.display='none';"
+            view.evaluateJavascript("(()=>{"
                     +"const p=document.getElementById('uiLanguage');if(p&&!localStorage.getItem('uiLanguage')){"
                     +"p.value='"+defaultLanguage+"';p.dispatchEvent(new Event('change',{bubbles:true}));}})()",null);
             if(session!=null&&url.equals(LOCAL+"/"))session.commands.connect(view);

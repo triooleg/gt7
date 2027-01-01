@@ -1,5 +1,11 @@
 # Карта проекта Homecat 80
 
+## 3.28.0 · Установка пульта
+
+- `web/install.js`, `web/apex6.js` и `web/manifest.webmanifest` управляют подсказкой установки, проверкой состояния PWA и переходом с локального адреса в APK. `test-install-remote.cjs` проверяет переходы в Chromium и WebKit.
+- `RemoteLinkActivity.java` проверяет адрес через `RemoteLink.java`, запрашивает подтверждение и открывает закрытую `PanelActivity.java`. `RemoteShortcut.java` закрепляет отдельную иконку для сервера. Тест адресов в `android/tests/RemoteLinkTest.java`.
+- `server.py` проверяет TLS в памяти и отдаёт только публичный DER сопряжённому пульту. Проверка в `test_installation_ca.py`.
+
 ## 3.27.0 · Пит-стопы и команды
 
 - `pitstop.py` (PitDisplay), `server.py`, `web/apex6.js` — показатели обслуживания, автоматический переход и возврат на предыдущий экран. Проверки в `test_pit_display.py` и `test-apex6-pit.cjs`.

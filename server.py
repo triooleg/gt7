@@ -6,6 +6,7 @@ import asyncio, collections, contextlib, csv, io, ipaddress, json, logging, os, 
 from hashlib import blake2s
 from pathlib import Path
 import re
+import ssl, stat, sys
 from aiohttp import web, WSMsgType
 from adapter import Decoder
 from capture import Recorder
@@ -1030,6 +1031,50 @@ class Race(asyncio.DatagramProtocol):
         return out
 
 
+def _installation_ca():
+    """Only export an exact public DER root for this machine's LAN certificate."""
+    if (source != "live" or sys.platform not in ("linux", "win32")
+            or hasattr(sys, "getandroidapilevel") or "ANDROID_ROOT" in os.environ):
+        return None
+    folder = data / "tls"
+    ca, cert, key = (folder / name for name in ("Homecat80.crt", "server.pem", "server.key"))
+    try:
+        address = ipaddress.IPv4Address(bind)
+        if not address.is_private or address.is_unspecified:
+            return None
+        for path in (folder, ca, cert, key):
+            info = path.lstat()
+            if getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                return None
+            if path == folder:
+                if not stat.S_ISDIR(info.st_mode):
+                    return None
+            elif not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not 0 < info.st_size <= 8192:
+                return None
+        der = ca.read_bytes()
+        client = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        client.load_verify_locations(cadata=der)
+        if client.get_ca_certs(binary_form=True) != [der]:
+            return None  # Reject a leaf, a bundle, trailing bytes or any non-certificate.
+        # Verify the chain, expiry, key and bound IP in memory. Never contact a
+        # network host or return a file path which might later point elsewhere.
+        endpoint = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        endpoint.load_cert_chain(cert, key, password=b"")
+        upstream, downstream = ssl.MemoryBIO(), ssl.MemoryBIO()
+        phone = client.wrap_bio(downstream, upstream, server_hostname=str(address))
+        local = endpoint.wrap_bio(upstream, downstream, server_side=True)
+        for _ in range(5):
+            try:
+                phone.do_handshake()
+                return der
+            except ssl.SSLWantReadError:
+                with contextlib.suppress(ssl.SSLWantReadError):
+                    local.do_handshake()
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def make_app(race=None, *, linux_serial=False):
     # Embedded Android, fixture runs and desktop helpers never use this client.
     linux_serial = linux_serial and source == "live" and apex_license.linux_installation()
@@ -1871,6 +1916,17 @@ def make_app(race=None, *, linux_serial=False):
             return web.json_response(adaptive.starter(), headers={"Cache-Control": "no-store"})
         return web.json_response(adaptive.read_guide(path), headers={"Cache-Control": "no-store"})
 
+    async def installation_ca(r):
+        if race.replay or r.get("relay") or r.query_string:
+            raise web.HTTPNotFound()
+        der = await asyncio.to_thread(_installation_ca)
+        if der is None:
+            raise web.HTTPNotFound()
+        return web.Response(body=der, content_type="application/x-x509-ca-cert", headers={
+            "Content-Disposition": 'attachment; filename="Homecat80.crt"',
+            "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+        })
+
     async def static(r):
         name = r.match_info.get("file", "index.html")
         headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
@@ -1878,6 +1934,8 @@ def make_app(race=None, *, linux_serial=False):
             headers["Content-Type"] = "application/manifest+json"
             if source == "live" and (data / "tls/server.pem").is_file():
                 headers["X-Apex-Https-Port"] = str(port + 1)
+                if r.method == "HEAD" and not race.replay and await asyncio.to_thread(_installation_ca):
+                    headers["X-Apex-CA-Available"] = "1"
         if name == "index.html":
             headers["Content-Security-Policy"] = "frame-ancestors 'none'"
             headers["X-Frame-Options"] = "DENY"
@@ -1946,6 +2004,7 @@ def make_app(race=None, *, linux_serial=False):
             web.get("/", static),
             web.get(r"/{file:(?:app|apex6|plan|race-recorder|recordings|mp3-worker|lame|pcm-worklet|presets|panel|remote|discord|radio|data-usage|questions|voice-commands|call-pattern|voice-setup|answers|wake|wake-input|road|approach|locale|uk|en|vision|analysis|cockpit|strategy-view|driver-profile|pilot|pace-radio|race-director|race-tools|finish-distance|strategy-live|corner-view|heat|coach|install|sw|race|race-model|race-context|dashboard|weather|pit|telemetry)\.js|(?:style|plan|recordings|remote|bootstrap|data-usage|discord)\.css|LAME-NOTICE\.txt|manifest\.webmanifest|icon-(?:180|192|512)\.png}", static),
             web.get("/api/v1/voice-profile", voice_profile),
+            web.get("/api/v1/installation/ca.crt", installation_ca, allow_head=False),
             web.get("/api/v1/wake/status", wake_assets),
             web.post("/api/v1/wake/install", wake_assets),
             web.get("/api/v1/discord", discord.control),

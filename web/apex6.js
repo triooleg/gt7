@@ -483,7 +483,9 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   dialog.innerHTML='<div class="line"><h2>'+t('Быстрые настройки|Швидкі налаштування|Quick controls')+'</h2>'+btn('dismiss','×','square')+'</div>'+
    (discord()&&$(android+'Earlier')?'<p>'+t('Задержка Discord|Затримка Discord|Discord delay')+'</p><div class="pair">'+['Later','Earlier'].map(k=>btn('copy'+android+k,esc($(android+k).textContent||k),'chip')).join('')+'</div>':'')+
    controls.filter(([id])=>$(id)).map(([id,name])=>btn('copy'+id,'<span>'+t(name)+'</span><span class="switch"></span>','row')).join('')+
-   btn('weather',t('Покрытие|Покриття|Surface')+' ›','row')+btn('settings',t('Все настройки|Усі налаштування|All settings')+' ›','link');
+   btn('weather',t('Покрытие|Покриття|Surface')+' ›','row')+
+   btn('install',esc($('installBtn').textContent),'row')+btn('settings',t('Все настройки|Усі налаштування|All settings')+' ›','link');
+  control('install').disabled=$('installBtn').disabled;
   for(const x of dialog.querySelectorAll('[data-action^=copy]')){
    const target=$(x.dataset.action.slice(4));x.disabled=target.disabled;
    if(target.type==='checkbox')x.setAttribute('aria-pressed',target.checked);
@@ -531,6 +533,10 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    case 'detail':review(current,viewLap);break;
    case 'all':el('all')?.scrollIntoView({block:'start'});break;
    case 'quick':toggleQuick();break;
+   case 'install':
+    open('racePage','#installBtn');
+    if($('installHelp').hidden)$('installBtn').click();
+    break;
    case 'weather':weather();break;
    case 'voice':q('raceVoice').click();break;
    case 'coach':q('quickCoach').click();break;

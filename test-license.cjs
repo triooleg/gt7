@@ -53,7 +53,8 @@ async function run(engine){
     });
     assert.equal(await p.evaluate(()=>window.installCount),undefined);
     await p.click('#installBtn');
-    await p.waitForSelector('#installation',{state:'hidden'});
+    await p.evaluate(()=>dispatchEvent(new Event('appinstalled')));
+    await p.waitForSelector('#installation #installBtn:disabled');
     assert.equal(await p.evaluate(()=>window.installCount),1);
     assert(await p.evaluate(()=>ApexControls.reveal('#licenseCard')));
     await p.waitForSelector('#licenseCode');

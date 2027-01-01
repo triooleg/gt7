@@ -11,8 +11,8 @@ android {
         applicationId 'com.apexradio.gt7'
         minSdk 26
         targetSdk 35
-        versionCode 32700
-        versionName '3.27.0'
+        versionCode 32800
+        versionName '3.28.0'
         ndk { abiFilters 'arm64-v8a','x86_64','armeabi-v7a' }
     }
     signingConfigs {

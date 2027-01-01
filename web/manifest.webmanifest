@@ -6,6 +6,7 @@
   "lang": "uk",
   "start_url": "/",
   "scope": "/",
+  "related_applications": [{"platform":"webapp","url":"/manifest.webmanifest","id":"/"}],
   "display": "standalone",
   "theme_color": "#101216",
   "background_color": "#101216",

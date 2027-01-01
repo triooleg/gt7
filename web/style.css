@@ -7,8 +7,10 @@
 
 #installation{margin:14px auto 6px;text-align:center;max-width:530px}
 #installBtn{color:var(--lime);padding:10px 18px;border:1px solid #4b5936;background:#1c2319}
-#installHelp{font-size:15px;line-height:1.5}
-@media(display-mode:standalone){#installation{display:none}}
+#installBtn:disabled{opacity:.76;cursor:default}
+#installHelp{font-size:15px;line-height:1.5;overflow-wrap:anywhere;text-align:left}
+#installHelp a{display:block;color:var(--lime);padding:12px 4px}
+#installHelp .installPrimary{border-radius:12px;color:#101216;background:var(--lime);font-weight:700;text-align:center;text-decoration:none}
 
 .voices{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px}
 .voices label{grid-column:1/-1;font-weight:600}
