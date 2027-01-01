@@ -1243,7 +1243,7 @@ $('history').onclick=async()=>{
  const rows=await get('sessions');if(!rows.length)box.textContent='Записанных заездов пока нет';
  for(const s of rows){
   const b=document.createElement('button'),div=document.createElement('div');
-  const title=()=>{const {car,track}=displayNames(s);b.textContent=s.started+' UTC · '+car+' · '+track};
+  const title=()=>{const {car,track}=displayNames(s);b.textContent=DriverProfile.localStart(s.started)+' · '+car+' · '+track};
   title();box.append(b,div);
   const observer=new IntersectionObserver(entries=>{
    if(!entries.some(e=>e.isIntersecting))return;

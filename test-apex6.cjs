@@ -130,7 +130,7 @@ async function tyreChecks(p,ui,btn){
 async function check(engine,recording){
  const browser=await engine.launch();
  try{
- const p=await browser.newPage({viewport:{width:360,height:740}});
+ const p=await browser.newPage({viewport:{width:360,height:740},timezoneId:'Europe/Kiev'});
  p.setDefaultTimeout(4000);
  const errors=[];
  p.on('pageerror',e=>{console.log(e);errors.push(e)});
@@ -143,6 +143,18 @@ async function check(engine,recording){
  await p.goto('http://localhost/?race=0&panel=classic');
  const ui=p.locator('#apex6'),btn=k=>ui.locator('[data-action="'+k+'"]');
  await ui.waitFor();
+ if(!recording){
+  await p.route('**/api/v1/sessions',r=>r.fulfill({json:[{id:'s',started:'2027-01-01 22:19:55'}]}));
+  await p.evaluate(()=>document.getElementById('history').click());
+  const title=await p.locator('#list button').first().textContent();
+  assert.match(title,/02[./]01[./]2027.*00:19:55/);
+  assert.doesNotMatch(title,/UTC/);
+  await p.evaluate(()=>document.getElementById('historyDialog').close());
+  const times=await p.evaluate(()=>['2026-07-01 21:10:20','2026-07-01T21:10:20Z','2026-07-02T00:10:20+03:00',null].map(DriverProfile.localStart));
+  assert.match(times[0],/02[./]07[./]2026.*00:10:20/);
+  assert.deepEqual(times,[times[0],times[0],times[0],'—']);
+  await p.unroute('**/api/v1/sessions');
+ }
  if(!recording){
   // Android 11's original WebView ignores the inset shorthand.
   const size=p.viewportSize();

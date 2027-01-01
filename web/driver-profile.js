@@ -1,5 +1,14 @@
 'use strict';
 const DriverProfile=(()=>{
+ function localStart(value){
+  // SQLite CURRENT_TIMESTAMP is UTC without a suffix. Keep explicit ISO offsets.
+  const stamp=String(value??'').trim().replace(' ','T');
+  const date=new Date(/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(stamp)?stamp+'Z':stamp);
+  if(!Number.isFinite(date.getTime()))return '—';
+  const lang=document.documentElement.lang;
+  return date.toLocaleString(lang==='en'?'en-GB':lang==='uk'?'uk-UA':'ru-RU',
+   {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+ }
  function detector(){
   let last=null,heard=false;
   return (f,target,top,delay)=>{
@@ -143,7 +152,7 @@ const DriverProfile=(()=>{
    for(const row of data.sources){
     const button=document.createElement('button');
     button.type='button';
-    button.textContent=(row.excluded?'Включить круг':'Исключить')+' · '+row.lap+' · '+row.pace+' с · '+row.started;
+    button.textContent=(row.excluded?'Включить круг':'Исключить')+' · '+row.lap+' · '+row.pace+' с · '+localStart(row.started);
     button.onclick=()=>run(row.excluded?'include':'exclude',row.lid);
     list.append(button);
    }
@@ -218,6 +227,6 @@ const DriverProfile=(()=>{
   }
   return {frame};
  }
- return {create,detector};
+ return {create,detector,localStart};
 })();
 if(typeof module!=='undefined')module.exports=DriverProfile;
