@@ -139,12 +139,21 @@ def _fixed(db, shape, turns, item):
             return {}
     actual = measure(item["id"])
     # _report already validated all reference IDs, car and configuration.
-    ref = measure(item["reference"]) if item.get("rows") and not item.get("ideal") and item.get("reference") else {}
+    refs = {}
     fixed = []
     for zone in turns:
         n = zone["n"]
         ms, a = actual.get(n,(None,{}))
-        base, b = ref.get(n,(None,{}))
+        source = item.get("reference") if item.get("rows") else None
+        if item.get("ideal"):
+            # A composite switches source laps between sectors. Do not invent
+            # a time when the new gates straddle two different source laps.
+            contributors = {lid for start,end,lid in item.get("sections",())
+                            if start < zone["end_m"] and end > zone["start_m"]}
+            source = next(iter(contributors)) if len(contributors)==1 else None
+        if source and source not in refs and len(refs)<6:
+            refs[source] = actual if source==item["id"] else measure(source)
+        base, b = refs.get(source,{}).get(n,(None,{}))
         uncertain = any(r.get("loss_ms") is None and r["start_m"] < zone["end_m"]
                         and r["end_m"] > zone["start_m"] for r in item.get("rows",[]))
         loss = ms-base if ms and base and not uncertain else None
@@ -226,7 +235,8 @@ def _report(db, lap, shape, stations, profiles, cached, report=None):
                      for z in g.get("zones",[])}
             break
     rows = [_compact(r,shape,stations,sides) for r in report["rows"] if r["kind"]=="corner"]
-    return dict(rows=rows, reference=ref, ref_ms=report["total_ms"],ideal=ideal,
+    sections = [(r["start_m"],r["end_m"],r["source"]) for r in report["rows"]] if ideal else []
+    return dict(rows=rows, reference=ref, ref_ms=report["total_ms"],ideal=ideal,sections=sections,
                 ref_lap=base["lap"] if not ideal and base["sid"] == lap["sid"] else None)
 
 

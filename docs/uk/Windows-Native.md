@@ -1,6 +1,6 @@
 # Apex Radio для Windows x64
 
-[Завантажити ApexRadioSetup-3.41.0-beta.exe](https://ap-radio.yoleotard.com/ApexRadioSetup-3.41.0-beta.exe) · [Перевірки та обмеження](../Windows-QA.md) · [Телефон і гонка](Drive.md)
+[Завантажити ApexRadioSetup-3.41.1-beta.exe](https://ap-radio.yoleotard.com/ApexRadioSetup-3.41.1-beta.exe) · [Перевірки та обмеження](../Windows-QA.md) · [Телефон і гонка](Drive.md)
 
 Це локальний сервер. Docker, WSL, окремі Python та Node.js не потрібні. Установку перевірено в окремій папці Windows 10 Pro x64. На Windows 11 x64 повний цикл ще не перевірено. Для роботи потрібні .NET Framework 4.8 та бібліотеки Microsoft Visual C++ x64. Якщо перевірка модуля під час установки не проходить, встановіть [пакет Microsoft](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) і повторіть спробу.
 
@@ -10,8 +10,8 @@
 
 Якщо на мінісервері вже працює приймач GT7, другий запускати не потрібно. Відкрийте пульт мінісервера на ПК. Для переходу на Windows спочатку завершіть заїзд і зупиніть приймач на мінісервері. Історія залишається на попередньому сервері.
 
-1. Завантажте [ApexRadioSetup-3.41.0-beta.exe](https://ap-radio.yoleotard.com/ApexRadioSetup-3.41.0-beta.exe).
-2. Установник не має цифрового підпису Authenticode. Звірте [контрольну суму](https://ap-radio.yoleotard.com/ApexRadioSetup-3.41.0-beta.exe.sha256) за командою внизу сторінки. Не вимикайте захист Windows.
+1. Завантажте [ApexRadioSetup-3.41.1-beta.exe](https://ap-radio.yoleotard.com/ApexRadioSetup-3.41.1-beta.exe).
+2. Установник не має цифрового підпису Authenticode. Звірте [контрольну суму](https://ap-radio.yoleotard.com/ApexRadioSetup-3.41.1-beta.exe.sha256) за командою внизу сторінки. Не вимикайте захист Windows.
 3. Двічі клацніть файл. Якщо хочете, щоб сервер запускався при вході в систему, позначте **«Запускати під час входу у Windows»**. Натисніть **«Встановити»**.
 
 ![Вікно інсталятора з вибором автозапуску](../windows/setup.png)
@@ -96,7 +96,7 @@ QR містить лише адресу. Код діє 15 хвилин і спр
 Перевірка файла у PowerShell з папки завантаження
 
 ~~~powershell
-Get-FileHash .\ApexRadioSetup-3.41.0-beta.exe -Algorithm SHA256
+Get-FileHash .\ApexRadioSetup-3.41.1-beta.exe -Algorithm SHA256
 ~~~
 
 Установка розташована в %LOCALAPPDATA%\Programs\ApexRadio. Дані, моделі та налаштування зберігаються в %LOCALAPPDATA%\ApexRadio. Перед копіюванням даних завершіть програму через трей. Видалення через список програм Windows залишає ці дані на ПК.

@@ -348,7 +348,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    ['entry_kmh','Вход|Вхід|Entry'],['min_kmh','Минимум|Мінімум|Minimum'],['exit_kmh','Выход|Вихід|Exit'],['entry_gear','Передача|Передача|Gear'],['brake_m','Торможение|Гальмування|Braking'],['gas_m','Разгон|Розгін|Throttle']];
   if(num(r.actual?.lift_m)||num(r.ref?.lift_m))fields.push(['lift_m',t('Сброс газа|Скидання газу|Lift')]);
   return '<div class="matrix">'+row(t('Показатель|Показник|Metric'),lap()+' '+l.lap,t('Эталон|Еталон|Reference'))+
-   row(t('Время|Час|Time')+', '+sec(),dec(r.ms/1000,3),dec(r.ref_ms/1000,3))+
+   row(t('Время|Час|Time')+', '+sec(),num(r.ms)?dec(r.ms/1000,3):dash,num(r.ref_ms)?dec(r.ref_ms/1000,3):dash)+
    fields.map(([k,title],i)=>{const show=n=>i<3?dec(n):value(n,i>3?' '+t('м|м|m'):'');return row(t(title),show(r.actual[k]),show(r.ref[k]))}).join('')+
    '<p>'+t('Скорости в км/ч. Расстояния от старта по эталону.|Швидкості у км/год. Відстані від старту за еталоном.|Speeds in km/h. Distances from the reference start line.')+'</p></div>';
  }

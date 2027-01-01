@@ -21,14 +21,14 @@ async function zoneChecks(p,ui){
  assert.deepEqual(counts,[0,2,2,0,0]);
 }
 async function finishChecks(p,ui,btn){
- let reads=0;
+ let finished=false,afterFinish=0;
  const laps=[155873,138814,142052,140503].map((ms,i)=>({
   id:'finish'+i,lap:i+1,ms,reason:['partial','candidate','gap','candidate'][i],rows:[]
  }));
  await p.route('**/sessions/mount/dashboard*',r=>{
-  reads++;
+  if(finished)afterFinish++;
   return r.fulfill({json:{sid:'mount',car:3256,best_ms:138814,path,
-   laps:reads<3?laps.slice(0,3):laps}});
+   laps:afterFinish<2?laps.slice(0,3):laps}});
  });
  await p.evaluate(()=>{
   clearInterval(pump);
@@ -50,13 +50,15 @@ async function finishChecks(p,ui,btn){
   },{t,gameMs,expected},{polling:50,timeout:3000});
   assert.equal(await ui.locator('#now').textContent(),expected);
  }
+ // Live polling before the finish depends on machine load and cannot flush the final lap.
+ finished=true;
  await p.evaluate(()=>mountFrame({sid:null,lid:null,lap:5,finished:true,finishSid:'mount',
   finishLid:'finish3',finishLap:4,finishMs:140503}));
  // Database flush is later than the last frame. No extra frame or click.
  await btn('lap3').waitFor({timeout:3500});
  assert.match(await btn('lap3').textContent(),/2:20.503/);
  assert.match(await btn('lap3').textContent(),/1[.,]689/);
- assert.equal(reads,3);
+ assert.equal(afterFinish,2);
  await p.route('**/sessions/mount/pilot?review=finish3',r=>r.fulfill({json:{
   id:'finish3',retrospective:true,rows:example.laps[0].rows,ref_lap:2,ref_ms:138814}}));
  await btn('lap3').click();

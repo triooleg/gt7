@@ -125,6 +125,16 @@ class DashboardTest(unittest.TestCase):
                                     for z in result["fixed"]))
             if lid=="z":
                 self.assertFalse(any(z["ref"] or z["loss_ms"] is not None for z in result["fixed"]))
+        # A composite uses the referenced source at both gates, and refuses
+        # to attribute a whole corner across a change of source.
+        self.add("prior",1,sid="old")
+        row = self.review()
+        self.review(rows=[dict(row,source="b",start_m=0,end_m=300),
+                          dict(row,source="prior",start_m=300,end_m=800,n=2)],total_ms=59000)
+        result=lap_dashboard.review_or_trace(self.path,"race","c")
+        self.assertTrue(result["ideal"])
+        self.assertIsNotNone(result["fixed"][0]["loss_ms"])
+        self.assertIsNone(result["fixed"][1]["loss_ms"])
 
     def test_first_closed_trace_needs_no_reference(self):
         self.db.execute("UPDATE laps SET reason='open' WHERE sid='race' AND lap>1")
