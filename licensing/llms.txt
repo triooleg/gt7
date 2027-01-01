@@ -1,0 +1,13 @@
+# Apex Radio
+
+> Independent Gran Turismo 7 voice coach for PS5. Run the server on Android, Windows or Linux. Listen on a phone or via Discord voice chat on PS5.
+
+## Official guides
+
+- [Українська](https://ap-radio.yoleotard.com/?lang=uk): встановлення, підказки тренера й аналіз кіл.
+- [English](https://ap-radio.yoleotard.com/?lang=en): installation, voice coaching and lap review.
+- [Піт-стоп](https://ap-radio.yoleotard.com/?lang=uk#pit-stop): пальне, темп і шини.
+- [Pit stops](https://ap-radio.yoleotard.com/?lang=en#pit-stop): the tyre compound is manual and exact wear is unavailable in the telemetry used here.
+- [Discord на PS5](https://ap-radio.yoleotard.com/discord?lang=uk)
+- [Discord on PS5](https://ap-radio.yoleotard.com/discord?lang=en)
+- [Project documentation](https://github.com/triooleg/gt7/blob/main/README.en.md)

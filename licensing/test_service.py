@@ -1,5 +1,7 @@
 """Offline tests for the two independent Apex Radio listeners."""
 import asyncio
+import json
+import xml.etree.ElementTree as ET
 from contextlib import closing
 import re
 from pathlib import Path
@@ -46,6 +48,34 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         response = await self.public.post("/v1/check", json={"code": code, "device": device or self.device})
         self.assertEqual(response.status, 200)
         return await response.json()
+
+    async def test_public_discovery(self):
+        base = 'https://ap-radio.yoleotard.com'
+        xml = ET.fromstring(await (await self.public.get('/sitemap.xml')).text())
+        urls = {node.text for node in xml.findall('.//{*}loc')}
+        self.assertEqual(len(urls), 6)
+        self.assertIn('Sitemap: ' + base + '/sitemap.xml', await (await self.public.get('/robots.txt')).text())
+        self.assertIn('#pit-stop', await (await self.public.get('/llms.txt')).text())
+        for path in ('/', '/discord', '/beta'):
+            if path != '/':
+                redirect = await self.public.get(path + '/?lang=uk', allow_redirects=False)
+                self.assertEqual(redirect.status, 301)
+                self.assertEqual(redirect.headers['Location'], path + '?lang=uk')
+            for lang in ('en', 'uk'):
+                suffix = path + '?lang=' + lang
+                page = await self.public.get(suffix)
+                html = await page.text()
+                self.assertIn(base + suffix, urls)
+                self.assertIn(f'rel="canonical" href="{base}{suffix}"', html)
+                self.assertEqual(html.split('</head>', 1)[0].count('hreflang='), 3)
+                self.assertEqual(html.count('<meta name="description"'), 1)
+                self.assertEqual(len(re.findall(r'<h1\b', html)), 1)
+                schema = re.search(r'<script nonce="([^"]+)" type="application/ld\+json">(.*?)</script>', html)
+                self.assertIn('nonce-' + schema[1], page.headers['Content-Security-Policy'])
+                self.assertEqual(json.loads(schema[2])['@graph'][1]['url'], base + suffix)
+                if path == '/':
+                    self.assertIn('id="pit-stop"', html)
+        self.assertEqual((await self.admin.get('/')).headers['X-Robots-Tag'], 'noindex')
 
     async def test_hosted_frontend_routes(self):
         for path in ("/healthz", "/v1/stats"):

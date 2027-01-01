@@ -1,5 +1,10 @@
 # Карта проекта Homecat 80
 
+## Поиск и описание пит-стопа на сайте
+
+- `licensing/site_search.py` формирует метаданные и карту шести языковых адресов для PHP и aiohttp. `licensing/hosting/build.py` включает также `robots.txt` и `llms.txt`. После публикации сверять итоговый robots.txt, хостинг дополняет его своими правилами.
+- Раздел `#pit-stop` в `licensing/public.html`. Тексты в `licensing/strings.json` сверять с `pitstop.py`, `web/pace-radio.js`, `web/pit.js`, `web/apex6.js`. Контроль через `python -m unittest licensing.test_service` и `node test-pit.cjs`.
+
 ## Бета-тестирование
 
 - `licensing/beta.html` и `strings.json` — форма /beta. `admin.html` загружает все страницы /api/beta с авторизацией и строит отчёт. Первая редакция анкеты отделена от новой, у которой в сохранённом массиве после восьми ответов стоит служебная метка v2.

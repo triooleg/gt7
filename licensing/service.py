@@ -15,6 +15,11 @@ import time
 
 from aiohttp import web
 
+if __package__:
+    from . import site_search
+else:
+    import site_search
+
 
 DAY = 86400
 SESSION_SECONDS = 1800
@@ -527,6 +532,8 @@ async def body(request):
 async def no_cache(request, handler):
     headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
                "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer"}
+    if request.path not in ("/", "/discord", "/beta", "/robots.txt", "/sitemap.xml", "/llms.txt") and not request.path.startswith("/media/") and request.path != "/icon-192.png":
+        headers["X-Robots-Tag"] = "noindex"
     try:
         response = await handler(request)
     except web.HTTPException as exc:
@@ -678,7 +685,8 @@ def applications(data):
         if "<!--PHOTO_VIEW-->" in template:
             template = template.replace("<!--PHOTO_VIEW-->", Path(__file__).with_name("lightbox.html").read_text("utf-8"))
         for lang in ("uk", "en"):
-            pages[name, lang] = re.sub(r"\{\{(\w+)\}\}", lambda m: strings[m[1]][lang], template)
+            localized = re.sub(r"\{\{(\w+)\}\}", lambda m: strings[m[1]][lang], template)
+            pages[name, lang] = site_search.enrich(localized, name, lang)
 
     def language(request):
         for choice in (request.query.get("lang"), request.cookies.get("apex_lang")):
@@ -747,6 +755,8 @@ def applications(data):
         response = web.Response(text=template.replace("__NONCE__", nonce), content_type="text/html",
                                 headers={"Content-Security-Policy": policy, "Content-Language": lang,
                                          "Vary": "Cookie, Accept-Language"})
+        if name == "admin" or (name == "beta" and time.time() >= BETA_END):
+            response.headers["X-Robots-Tag"] = "noindex"
         if request.query.get("lang") in ("uk", "en"):
             # Host-only display preference, independent of in-memory admin authentication.
             response.set_cookie("apex_lang", lang, max_age=31536000, httponly=True,
@@ -873,6 +883,16 @@ def applications(data):
         return web.json_response({"ok": True})
 
     public = web.Application(client_max_size=2048, middlewares=[no_cache])
+    async def discovery(request):
+        if request.path == "/sitemap.xml":
+            return web.Response(text=site_search.sitemap(), content_type="application/xml")
+        return web.Response(text=Path(__file__).with_name(request.path[1:]).read_text("utf8"))
+
+    async def unslash(request):
+        raise web.HTTPMovedPermanently(location=request.rel_url.with_path(request.path[:-1], keep_query=True))
+
+    public.add_routes([web.get(path, discovery) for path in ("/robots.txt", "/llms.txt", "/sitemap.xml")])
+    public.add_routes([web.get("/discord/", unslash), web.get("/beta/", unslash)])
     public.add_routes([web.get("/", landing), web.get("/discord", discord), web.get("/beta", beta),
                        web.get("/media/{name}", media), web.get("/icon-192.png", icon)])
     admin = web.Application(client_max_size=2048, middlewares=[no_cache, auth])

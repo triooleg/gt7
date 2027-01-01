@@ -255,13 +255,65 @@
     "uk": "Після заїзду відкрий історію кіл, вибери заїзд і натисни «Мій пілотаж». Порівняй роботу педалей і швидкість на виході. За наявності зіставних кіл вибери ділянку на карті, щоб побачити виграний або втрачений час. Потенційний час поєднує найкращі сумісні ділянки. Після трьох кіл з’явиться ціль тренування. Перевір свій рейтинг, переглянь графік прогресу для цієї машини й траси та вибери вправу. Картку результату можна зберегти у PNG.",
     "en": "After driving, open lap history, select a session and tap My driving. Check pedal use and exit speed. With comparable laps, select a map segment to see time gained or lost. Potential lap time combines your best compatible segments. A training target appears after three comparable laps. Check your rating, review progress for this car and track and choose a drill. Save your result as a PNG card."
   },
-  "paceTitle": {
-    "uk": "Що говорить інженер у боксах?",
-    "en": "What will I hear in the pits?"
+  "pitTag": {
+    "uk": "СТРАТЕГІЯ ГОНКИ · GT7",
+    "en": "RACE STRATEGY · GT7"
   },
-  "paceInfo": {
-    "uk": "Під час зупинки інженер назве загальний темп заїзду, якщо є хоча б три зіставні кола. Це медіана часу кола без стартового кола й кіл із заїздом у бокси. Щойно авто рушить, зведення припиниться. Команди гальмування та газу мають пріоритет.",
-    "en": "When the car stops for service, the engineer reports your median race pace if at least three comparable laps are available. The opening lap and pit laps are excluded. The message stops when the car moves. Brake and throttle cues take priority."
+  "pitTitle": {
+    "uk": "Піт-стоп у GT7 — пальне, темп і шини",
+    "en": "GT7 pit stops — fuel, pace and tyres"
+  },
+  "pitIntro": {
+    "uk": "Відкрий «Бокси» на пульті Apex Radio. Тут видно запас пального, прогноз до фінішу й температуру шин. Інженер розпізнає зупинку за телеметрією. Заправку та шини в грі обираєш ти.",
+    "en": "Open Pits on the Apex Radio remote to check fuel, the estimate to the finish and tyre temperatures. The engineer uses telemetry to detect a stop. You choose the fuel and tyres in the game."
+  },
+  "pitBefore": {
+    "uk": "Перед в’їздом",
+    "en": "Before pit entry"
+  },
+  "pitBeforeText": {
+    "uk": "Увімкни голос. У меню «Швидко» увімкни «Інженер» і «Пальне та шини». Щоб почути загальний темп, вимкни «Тільки важливе». У «Боксах» відкрий «Стратегія гонки» й перевір план.",
+    "en": "Enable voice. In Quick, turn on Engineer and Fuel and tyres. Turn off Important only to hear your race pace. Open Pits → Race strategy and check your plan."
+  },
+  "pitDuring": {
+    "uk": "Під час зупинки",
+    "en": "During the stop"
+  },
+  "pitDuringText": {
+    "uk": "Коли зупинку розпізнано, на пульті з’являється статус піт-стопу. Поки авто стоїть і ефір вільний, інженер може назвати темп заїзду. Це медіана часу щонайменше трьох зіставних кіл без стартового кола та кіл із піт-стопом. Щойно рушиш, зведення припиниться.",
+    "en": "The remote shows pit status once the stop is detected. While the car is stationary and the radio is clear, the engineer can report your race pace. It’s the median time of at least three comparable laps, excluding the opening lap and pit laps. The report stops when you move."
+  },
+  "pitAfter": {
+    "uk": "Після виїзду",
+    "en": "After pit exit"
+  },
+  "pitAfterText": {
+    "uk": "Інженер може повідомити, скільки пального додано та чи ймовірна заміна шин. Відкрий картку пального, щоб звірити фактичну дозаправку з планом, якщо є замір. У «Бокси» → «Шини» → «Вказати шини вручну» вибери склад для обох осей і натисни «Застосувати комплект».",
+    "en": "The engineer may report the amount added and a possible tyre change. Open the fuel card to compare the measured refill with your plan, if available. Go to Pits → Tyres → Enter tyres manually, select the front and rear compounds and tap Apply set."
+  },
+  "pitPlan": {
+    "uk": "Як почути, скільки пального долити?",
+    "en": "How do I hear how much fuel to add?"
+  },
+  "pitPlanText": {
+    "uk": "У стратегії увімкни «Дозаправку дозволено» та «Підказати рівень та обсяг на в’їзді». Якщо для цього кола є чинний план A, B або C і свіжі дані, інженер може назвати цільовий рівень та обсяг доливання. Наприклад, за наявності 12 л і цілі 30 л потрібно долити 18 л. Зупини заправку в грі самостійно.",
+    "en": "In Race strategy, enable Allow refuelling and Announce fuel level and amount to add on pit entry. With a valid plan A, B or C for this lap and fresh telemetry, the engineer can call out the target level and amount to add. For example, with 12 L left and a 30 L target, add 18 L. Stop refuelling yourself in the game."
+  },
+  "pitTyres": {
+    "uk": "Як перевірити, чи змінили шини?",
+    "en": "How do I confirm a tyre change?"
+  },
+  "pitTyresText": {
+    "uk": "За зміною температури інженер може припустити заміну всіх чотирьох шин. Перевір комплект у GT7 і познач на пульті «Встановлено новий комплект» або «Залишили попередні шини». Склад вказує пілот. Прогноз ресурсу в колах не показує точного відсотка зносу.",
+    "en": "A temperature change can suggest that all four tyres were replaced. Check the set in GT7 and choose New set fitted or Previous tyres kept on the remote. You enter the compound yourself. Estimated tyre life in laps cannot tell you the exact wear percentage."
+  },
+  "pitDebrief": {
+    "uk": "Чи потрібно тримати гальмо 5 секунд у боксах?",
+    "en": "Do I need to hold the brake for five seconds in the pits?"
+  },
+  "pitDebriefText": {
+    "uk": "Ні. Утримання гальма запускає окремий розбір поворотів на тренуванні за межами боксів. Типовий час очікування — 5 секунд.",
+    "en": "No. Holding the brake starts a separate corner review during practice outside the pits. The default delay is five seconds."
   },
   "title": {
     "uk": "Apex Radio — голосовий тренер для Gran Turismo 7 на PS5",
@@ -296,8 +348,8 @@
     "en": "Ears on the radio."
   },
   "intro": {
-    "uk": "Apex Radio підказує, де гальмувати й коли додавати газ у Gran Turismo 7. Порівнюй проходження поворотів зі своїм найкращим колом прямо під час заїзду.",
-    "en": "Hear when to brake and when to get back on the throttle in Gran Turismo 7. Compare each corner with your best lap while you drive."
+    "uk": "Apex Radio — голосовий тренер для Gran Turismo 7 на PS5. За телеметрією гри він підказує, де гальмувати й коли додавати газ. На карті траси видно, у яких поворотах ти втрачаєш час порівняно з еталонним колом.",
+    "en": "Apex Radio is a voice coach for Gran Turismo 7 on PS5. It uses GT7 telemetry to tell you when to brake and get back on the throttle. The track map shows where you lose time against your reference lap."
   },
   "download": {
     "uk": "Завантажити для Windows",
@@ -492,8 +544,44 @@
     "en": "03 &nbsp; / &nbsp; FAQ"
   },
   "before": {
-    "uk": "Перед стартом",
-    "en": "Before you start"
+    "uk": "Apex Radio для GT7 — запитання перед стартом",
+    "en": "Apex Radio for GT7 — frequently asked questions"
+  },
+  "overviewQuestion": {
+    "uk": "Коли тренер почне підказувати точки гальмування?",
+    "en": "When will I hear braking cues in Gran Turismo 7?"
+  },
+  "overviewAnswer": {
+    "uk": "Увімкни голос і тренера. Якщо для цієї машини й траси ще немає еталона, перетни стартову лінію та проїдь повне чисте коло без пауз. Коли сервер збере достатньо даних, на наступному колі почуєш підказки. Карта траси з попереднього заїзду на іншому авто може з’явитися раніше.",
+    "en": "Enable voice and the coach. If you have no reference for this car and track, cross the start line and complete a clean lap without pausing. Once the server has enough data, cues start on the next lap. A track map saved with another car may appear sooner."
+  },
+  "setupQuestion": {
+    "uk": "Чи можна користуватися Apex Radio без комп’ютера?",
+    "en": "Can I use Apex Radio without a PC?"
+  },
+  "setupAnswer": {
+    "uk": "Так. На Android 8 або новішій версії сервер і пульт працюють в одному застосунку. Під’єднай телефон і PS5 до однієї домашньої мережі. На iPhone доступний вебпульт у Safari, а для приймання телеметрії потрібен окремий сервер на Windows або Linux.",
+    "en": "Yes. On Android 8 or later, one app runs both the server and the remote. Connect your phone and PS5 to the same home network. On iPhone, use Safari as the remote with a separate Windows or Linux server receiving telemetry."
+  },
+  "discordQuestion": {
+    "uk": "Чи потрібен Discord для голосових підказок?",
+    "en": "Do I need Discord to hear the coach?"
+  },
+  "discordAnswer": {
+    "uk": "Підказки можна слухати через динамік телефона або навушники без Discord. Щоб чути тренера разом зі звуком гри на PS5, налаштуй власного бота й приєднайся до голосового каналу з консолі. Для бота на Android потрібен телефон із процесором ARM.",
+    "en": "You can listen through your phone or headphones without Discord. To mix coaching with game audio on PS5, set up your own Discord bot and join its voice channel from the console. Running the bot on Android requires an ARM phone."
+  },
+  "tyreQuestion": {
+    "uk": "Чому в розділі «Пілот» видно температуру шин, а замість зносу стоїть риска?",
+    "en": "Why does the driver display show tyre temperatures but no wear percentage?"
+  },
+  "tyreAnswer": {
+    "uk": "Потік телеметрії GT7, який використовує Apex Radio, містить температуру кожної шини, але не передає точного відсотка зносу чи складу гуми. Риска означає, що даних немає. Перевір знос і тип шин на панелі самої гри. За температурою неможливо визначити, скільки гуми залишилося.",
+    "en": "The GT7 telemetry stream used by Apex Radio reports each tyre’s temperature but omits the exact wear percentage and compound. A dash means the value is unavailable. Check wear and compound on the in-game display. Temperature alone cannot tell you how much tread is left."
+  },
+  "licenceCheckQuestion": {
+    "uk": "Що станеться, якщо сервер не зможе перевірити ліцензію?",
+    "en": "What happens if the server cannot verify my licence?"
   },
   "modes": {
     "uk": "Як вибрати режим тренування?",
@@ -524,8 +612,8 @@
     "en": "How can I get a free year during the beta?"
   },
   "activate": {
-    "uk": "До 1 березня 2027 року включно заповни анкету з персональним номером сервера, поки твоя ліцензія або пробний період активні. До залишку додамо 365 днів один раз. Перевір дату завершення в розділі «Ліцензія» свого сервера.",
-    "en": "Complete the survey with your server serial number by 1 March 2027 inclusive, while your licence or trial is active. We will add 365 days once, preserving your remaining days. Check your expiry date under License on your server."
+    "uk": "Заповни анкету з 8 запитань до 1 березня 2027 року включно за київським часом, поки твій пробний період або ліцензія ще діють. Якщо відкрити анкету із сервера, персональний номер заповниться автоматично. В останній відповіді опиши свій досвід щонайменше 150 символами. За відгук, навіть критичний, один раз додамо 365 днів до поточного строку.",
+    "en": "Complete the eight-question survey by the end of 1 March 2027, Kyiv time, while your trial or licence is active. Open the survey from your server to fill in its serial number automatically. Use at least 150 characters to describe your experience in the last answer. Honest feedback, including criticism, earns a one-time extension of 365 days on top of your remaining time."
   },
   "expiry": {
     "uk": "Сервер перевіряє ліцензію кожні три години. Після трьох невдалих перевірок приймання телеметрії та голосові підказки призупиняються. Перевір інтернет і повтори активацію. Історія та налаштування збережуться.",
@@ -616,8 +704,8 @@
     "en": "Updates every minute"
   },
   "meta": {
-    "uk": "Голосовий тренер GT7 на PS5. Підказки на телефоні або в Discord. Android, Windows і Linux. Бета-тестування до 1 березня 2027 включно.",
-    "en": "GT7 voice coach on PS5. Hear cues on your phone or Discord. Android, Windows and Linux. Beta testing through 1 March 2027."
+    "uk": "Apex Radio підказує, де гальмувати й додавати газ у Gran Turismo 7 на PS5. Порівнюй повороти з еталоном, стеж за темпом і плануй дозаправку.",
+    "en": "Hear when to brake and accelerate in Gran Turismo 7 on PS5. Apex Radio compares corners with your reference lap, tracks race pace and helps you plan fuel stops."
   },
   "alt": {
     "uk": "Пульт Apex Radio з тестовою телеметрією GT7",
@@ -2260,8 +2348,8 @@
     "en": "A free year of Apex Radio for your feedback"
   },
   "betaBanner": {
-    "uk": "Протестуй Apex Radio на Android, Windows або Linux. Скопіюй персональний номер сервера й дай відповіді на 8 запитань.",
-    "en": "Try Apex Radio on Android, Windows or Linux. Copy your server serial number and answer eight questions."
+    "uk": "Дай відповіді на 8 запитань, поки діє пробний період або ліцензія. Відкрий анкету із сервера, щоб номер заповнився автоматично.",
+    "en": "Answer eight questions while your trial or licence is active. Open the survey from your server to fill in its serial number automatically."
   },
   "betaJoin": {
     "uk": "Залишити відгук",

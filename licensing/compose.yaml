@@ -11,6 +11,9 @@ services:
     cpus: 0.75
     entrypoint: ["python", "-B", "/app/service.py"]
     volumes:
+      - ./site_search.py:/app/site_search.py:ro
+      - ./robots.txt:/app/robots.txt:ro
+      - ./llms.txt:/app/llms.txt:ro
       - ./service.py:/app/service.py:ro
       - ./admin.html:/app/admin.html:ro
       - ./public.html:/app/public.html:ro

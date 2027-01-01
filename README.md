@@ -63,7 +63,7 @@ Android фільтрує низький гул. На Windows для запита
 
 На Windows 10 перевірено встановлення в окрему папку. Windows 11 ще потребує перевірки. Для Ubuntu всередині Windows доступний [альтернативний запуск через WSL 2 або віртуальну машину](docs/uk/Windows.md).
 
-[Перевірка EXE](docs/Windows-QA.md) · [Перевірка Ubuntu](docs/uk/Local-QA.md) · [Випуск Windows і SHA-256](https://github.com/triooleg/gt7/releases/latest) · [Випуск Android і SHA-256](https://ap-radio.yoleotard.com/beta)
+[Перевірка EXE](docs/Windows-QA.md) · [Перевірка Ubuntu](docs/uk/Local-QA.md) · [SHA-256 Windows](https://ap-radio.yoleotard.com/ApexRadioSetup-3.24.1-beta.exe.sha256) · [SHA-256 Android](https://ap-radio.yoleotard.com/ApexRadio-3.24.1-beta.apk.sha256)
 
 ## Що показує панель
 

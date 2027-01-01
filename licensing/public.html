@@ -130,24 +130,24 @@ body{overflow-x:clip}
   #start figure{margin:0;padding:0}
  }
 }
-#review{position:relative;isolation:isolate;overflow:hidden;margin:0 0 44px;padding:clamp(22px,3.5vw,42px);border:1px solid #364639;background:linear-gradient(115deg,#1e2d22,#141c25 65%)}
-#review .eyebrow{display:flex;align-items:center;gap:6px}
-#review h2{font-size:clamp(30px,3.6vw,44px);margin:14px 0}
-#review>p{margin-bottom:28px;color:#c5d0da}
-#review .signal{position:absolute;z-index:-1;top:36px;right:3%;width:26%;opacity:.72;color:#c2ff40}
-#review ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0}
-#review li{padding:22px;border-radius:16px;border:1px solid #303b48;background:#10171fcc;line-height:1.55}
-#review li:before{display:block;position:static;margin-bottom:14px}
-#review li h3{font-size:21px;line-height:1.22;text-wrap:balance}
-#review li p{margin:0}
-#review details{margin-top:24px;border-top:1px solid #3a484a;border-bottom:0}
-#review summary{padding:18px 0 0;line-height:1.35}
-#review details p{margin:14px 0 0}
+.block.raceGuide{position:relative;isolation:isolate;overflow:hidden;margin:0 0 44px;padding:clamp(22px,3.5vw,42px);border:1px solid #364639;background:linear-gradient(115deg,#1e2d22,#141c25 65%)}
+.block.raceGuide .eyebrow{display:flex;align-items:center;gap:6px}
+.block.raceGuide h2{font-size:clamp(30px,3.6vw,44px);margin:14px 0}
+.block.raceGuide>p{margin-bottom:28px;color:#c5d0da}
+.block.raceGuide .signal{position:absolute;z-index:-1;top:36px;right:3%;width:26%;opacity:.72;color:#c2ff40}
+.block.raceGuide ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0}
+.block.raceGuide li{padding:22px;border-radius:16px;border:1px solid #303b48;background:#10171fcc;line-height:1.55}
+.block.raceGuide li:before{display:block;position:static;margin-bottom:14px}
+.block.raceGuide li h3{font-size:21px;line-height:1.22;text-wrap:balance}
+.block.raceGuide li p{margin:0}
+.block.raceGuide details{margin-top:24px;border-top:1px solid #3a484a;border-bottom:0}
+.block.raceGuide summary{padding:18px 0 0;line-height:1.35}
+.block.raceGuide details p{margin:14px 0 0}
 @media(max-width:1060px){
- #review .signal{display:none}
- #review ol{grid-template-columns:1fr}
- #review li{padding:18px 18px 18px 76px}
- #review li:before{position:absolute;left:16px;top:18px}
+ .block.raceGuide .signal{display:none}
+ .block.raceGuide ol{grid-template-columns:1fr}
+ .block.raceGuide li{padding:18px 18px 18px 76px}
+ .block.raceGuide li:before{position:absolute;left:16px;top:18px}
 }
 @media(max-width:740px){
  #start .intro,#start ol{grid-template-columns:1fr;gap:22px}
@@ -155,12 +155,12 @@ body{overflow-x:clip}
  #start figure img{height:auto;max-height:410px}
  #start .audioShot img{width:min(205px,100%)}
  #start li h3{font-size:21px;line-height:1.25}
- #review{padding:18px;margin:0 0 32px}
- #review li{padding:16px}
- #review li:before{position:static;float:left;margin:0 12px 8px 0}
- #review li h3{display:flex;align-items:center;min-height:42px;font-size:19px}
- #review li p{clear:both}
- #review summary{font-size:16px}
+ .block.raceGuide{padding:18px;margin:0 0 32px}
+ .block.raceGuide li{padding:16px}
+ .block.raceGuide li:before{position:static;float:left;margin:0 12px 8px 0}
+ .block.raceGuide li h3{display:flex;align-items:center;min-height:42px;font-size:19px}
+ .block.raceGuide li p{clear:both}
+ .block.raceGuide summary{font-size:16px}
 }
 .trafficChoice{display:block;font:14px/1.55 Arial;color:#b7c6d7;max-width:850px;margin:14px auto 28px;cursor:pointer}.trafficChoice input{accent-color:#bffc39;width:17px;height:17px;vertical-align:middle}
 #platforms .choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:26px 0 18px}
@@ -266,7 +266,7 @@ h3{margin-bottom:14px;line-height:1.25}
 .paddock small{margin-top:8px}
 .block{padding:var(--section) 0;border-color:var(--edge)}
 #platforms .choices,.roles{gap:var(--gap);margin:clamp(32px,4vw,54px) 0 0}
-#platforms .choice,.roles article,.practice-cards article,#review,.telegram,#android figure{
+#platforms .choice,.roles article,.practice-cards article,.block.raceGuide,.telegram,#android figure{
  border-radius:24px;border-color:var(--edge);box-shadow:0 16px 40px #0002}
 .roles article,.choice>div{padding:clamp(22px,2.25vw,32px)}
 .roles article p,.choice p,.practice-cards p{line-height:1.72;margin-bottom:28px;text-wrap:pretty}
@@ -282,12 +282,12 @@ h3{margin-bottom:14px;line-height:1.25}
 .practice-cards article{padding:var(--pad)}
 .practice-cards p{margin-top:26px}
 .practice-cards span{margin-bottom:12px;letter-spacing:.12em}
-#review{padding:clamp(24px,4vw,60px);margin:0 0 var(--section)}
-#review ol{gap:var(--gap);margin-top:38px}
-#review details{margin-top:32px}
-#review summary{padding-top:26px}
-#review li,#android li{line-height:1.7}
-#review li h3{margin-bottom:16px}
+.block.raceGuide{padding:clamp(24px,4vw,60px);margin:0 0 var(--section)}
+.block.raceGuide ol{gap:var(--gap);margin-top:38px}
+.block.raceGuide details{margin-top:32px}
+.block.raceGuide summary{padding-top:26px}
+.block.raceGuide li,#android li{line-height:1.7}
+.block.raceGuide li h3{margin-bottom:16px}
 #discord{gap:clamp(36px,5vw,72px)}
 #discord p{max-width:48ch;line-height:1.7}
 .telegram{padding:var(--pad);gap:var(--gap);margin:0 0 var(--section)}
@@ -308,8 +308,8 @@ details p{max-width:74ch;line-height:1.75}
 .grid{gap:clamp(14px,1.7vw,24px)}
 footer{padding:36px 0;gap:22px}
 @media(min-width:1061px){
- #review li{padding:clamp(24px,2vw,32px)}
- #review li:before{margin-bottom:24px}
+ .block.raceGuide li{padding:clamp(24px,2vw,32px)}
+ .block.raceGuide li:before{margin-bottom:24px}
 }
 @media(min-width:741px){
  .hero{min-height:clamp(580px,49vw,780px);padding:80px 0}
@@ -334,10 +334,10 @@ footer{padding:36px 0;gap:22px}
  #platforms .choices,.roles{gap:20px}
  #coach-progress{gap:26px}
  #coach-progress img{width:100%;max-width:380px;align-self:center}
- #review{padding:22px 18px}
- #review ol{margin-top:28px;gap:18px}
- #review li{padding:20px}
- #review li:before{margin-bottom:14px}
+ .block.raceGuide{padding:22px 18px}
+ .block.raceGuide ol{margin-top:28px;gap:18px}
+ .block.raceGuide li{padding:20px}
+ .block.raceGuide li:before{margin-bottom:14px}
  #start .intro,#start ol{row-gap:30px}
  #start ol{margin-top:36px}
  #android li:not(:last-child){padding-bottom:30px}
@@ -347,11 +347,16 @@ footer{padding:36px 0;gap:22px}
 }
 @media(max-width:380px){
  header{gap:5px}#nav-toggle{padding:8px}
- #review li{padding:18px 15px}
- #review li h3{font-size:18px}
+ .block.raceGuide li{padding:18px 15px}
+ .block.raceGuide li h3{font-size:18px}
  .grid{gap:10px}
 }
 
+#pit-stop{background:linear-gradient(120deg,#1b2b36,#151d27 55%,#1d2b22)}
+#pit-stop .eyebrow{gap:10px}
+#pit-stop .eyebrow svg{flex:none;width:25px;height:25px}
+#pit-stop h2{max-width:27ch}
+#pit-stop li p{overflow-wrap:anywhere}
 #site-links svg{display:none}
 @media(max-width:1120px){
  header{clip-path:none;box-shadow:none;background:transparent;backdrop-filter:none;isolation:isolate}
@@ -588,7 +593,7 @@ footer{padding:36px 0;gap:22px}
 <a href="#review">{{proLink}} ↓</a>
 </article>
 </div></div>
-<section class="block" id="review">
+<section class="block raceGuide" id="review">
 <svg class="signal" viewBox="0 0 300 120" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="4" aria-hidden="true">
 <path d="M4 60H37M45 54V66M53 48V72M61 40V80M69 50V70M77 56V64M85 44V76M93 26V94M101 10V110M109 34V86M117 48V72M125 43V77M133 53V67M141 56V64M149 48V72M157 36V84M165 28V92M173 42V78M181 50V70M189 56V64M197 53V67M205 42V78M213 48V72M221 54V66M229 57V63M237 60H296"/>
 </svg>
@@ -601,8 +606,20 @@ footer{padding:36px 0;gap:22px}
 <details><summary>{{personalTitle}}</summary><p>{{personalInfo}}</p></details>
 <details><summary>{{rivalTitle}}</summary><p>{{rivalInfo}}</p></details>
 <details><summary>{{pilotTitle}}</summary><p>{{pilotInfo}}</p></details>
-<details><summary>{{paceTitle}}</summary><p>{{paceInfo}}</p></details>
 <details><summary>{{reviewDelay}}</summary><p>{{reviewControl}}</p></details>
+</section>
+<section class="block raceGuide" id="pit-stop" aria-labelledby="pit-title">
+<div class="eyebrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 21h12M5 21V3h8v18M5 10h8m0 3h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V8l-4-4m1 1v4h3"/></svg>{{pitTag}}</div>
+<h2 id="pit-title">{{pitTitle}}</h2>
+<p>{{pitIntro}}</p>
+<ol>
+<li><h3>{{pitBefore}}</h3><p>{{pitBeforeText}}</p></li>
+<li><h3>{{pitDuring}}</h3><p>{{pitDuringText}}</p></li>
+<li><h3>{{pitAfter}}</h3><p>{{pitAfterText}}</p></li>
+</ol>
+<details><summary>{{pitPlan}}</summary><p>{{pitPlanText}}</p></details>
+<details><summary>{{pitTyres}}</summary><p>{{pitTyresText}}</p></details>
+<details><summary>{{pitDebrief}}</summary><p>{{pitDebriefText}} <a href="#review">{{reviewTitle}} ↑</a></p></details>
 </section>
 <div id="discord" class="block"><div>
 <div class="dc-mark"><svg viewBox="0 0 40 32" width="38" height="32" aria-hidden="true" fill="currentColor"><path d="M8 5Q12 2 16 2L17 5H23L24 2Q30 3 33 5Q39 14 39 25L30 30L27 26L31 23Q20 28 9 23L13 26L10 30L1 25Q1 14 8 5Z"/><g fill="#0b0e13"><ellipse cx="14" cy="16" rx="3.3" ry="4"/><ellipse cx="26" cy="16" rx="3.3" ry="4"/></g></svg>Discord &nbsp; × &nbsp; PS5</div>
@@ -663,14 +680,19 @@ footer{padding:36px 0;gap:22px}
 <details><summary>{{publicIphoneSafari}}</summary><p>{{publicOpenTheRemoteInSafari}}</p></details>
 <details><summary>{{publicHowToReplaceOrUnpair}}</summary><p>{{publicAfterTheSessionSelectUnpair}}</p></details>
 </section>
-<div id="faq" class="block"><div class="eyebrow">{{faqLabel}}</div><h2>{{before}}</h2>
+<div id="faq" class="block" role="region" aria-labelledby="faq-title"><div class="eyebrow">{{faqLabel}}</div><h2 id="faq-title">{{before}}</h2>
+<details open><summary>{{overviewQuestion}}</summary><p>{{overviewAnswer}}</p></details>
+<details><summary>{{setupQuestion}}</summary><p>{{setupAnswer}}</p><a href="#platforms">{{chooseServer}} ↑</a></details>
+<details><summary>{{discordQuestion}}</summary><p>{{discordAnswer}}</p><a href="/discord{{query}}">{{psPath}}</a></details>
 <details><summary>{{modes}}</summary><p>{{modeInfo}}</p></details>
-<details><summary>{{fuelHelp}}</summary><p>{{fuelExplanation}}</p></details>
+<details><summary>{{fuelHelp}}</summary><p>{{fuelExplanation}}</p><a href="#pit-stop">{{pitTitle}} ↑</a></details>
+<details><summary>{{tyreQuestion}}</summary><p>{{tyreAnswer}}</p></details>
 <details><summary>{{storageHelp}}</summary><p>{{storageExplanation}}</p></details>
 <details><summary>{{demo}}</summary><p>{{demoInfo}}</p></details>
 <details><summary>{{missing}}</summary><p>{{troubleshooting}}</p></details>
 <details><summary>{{noSound}}</summary><p>{{checkAudio}}</p><a href="/discord{{query}}#test">{{psPath}}</a></details>
-<details><summary>{{activation}}</summary><p>{{activate}}</p><p>{{expiry}}</p></details>
+<details><summary>{{activation}}</summary><p>{{activate}}</p></details>
+<details><summary>{{licenceCheckQuestion}}</summary><p>{{expiry}}</p></details>
 <details><summary>{{privacy}}</summary><p>{{data}}</p></details></div>
 <div id="stats" class="block"><div class="eyebrow">{{statsLabel}}</div>
 <div class="row"><h2>{{connections}}</h2><div role="status" id="status">{{loading}}</div></div><p>{{activity}}</p>

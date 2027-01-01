@@ -29,6 +29,9 @@ function language() {
 }
 $path=explode('?',$_SERVER['REQUEST_URI'],2)[0];
 $method=$_SERVER['REQUEST_METHOD'];
+if (ADMIN || !in_array($path,['/','/discord','/beta'],true) || ($path==='/beta' && time()>=BetaCampaign::END)) {
+    header('X-Robots-Tag: noindex');
+}
 $routes=['/'=>'GET','/beta'=>'GET','/v1/beta-install'=>'POST','/api/v1/beta'=>'POST','/discord'=>'GET','/chat'=>'GET','/healthz'=>'GET','/v1/stats'=>'GET','/v1/check'=>'POST','/v1/windows'=>'POST','/api/visit'=>'POST'];
 if (ADMIN) {
     $routes=['/'=>'GET','/api/beta'=>'GET','/api/login'=>'POST','/api/logout'=>'POST','/api/credentials'=>'POST',
