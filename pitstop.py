@@ -18,6 +18,57 @@ def _temps(values):
     return None
 
 
+class PitDisplay:
+    """Read-only view of confirmed service and comparable GT7 lap times."""
+
+    def __init__(self):
+        self.sid = self.uid = self.stop_ms = None
+        self.times = {}
+        self.pace = self.loss = None
+
+    def result(self, event):
+        sid, lap, ms = event.get("sid"), event.get("lap"), event.get("last_ms")
+        if (not sid or not event.get("comparable") or type(lap) is not int or lap <= 1
+                or type(ms) is not int or not 5000 <= ms <= 1800000):
+            return
+        if sid != self.sid:
+            self.sid = sid
+            self.times.clear()
+        if lap in self.times:
+            return
+        self.times[lap] = ms
+        # Match the pace radio's median and compare three consecutive laps
+        # against the preceding baseline. Do not count pit and out laps as a trend.
+        values = list(self.times.values())
+        self.pace = round(median(values)) if len(values) >= 3 else None
+        self.loss = None
+        if len(values) >= 6 and lap - list(self.times)[-6] == 5:
+            self.loss = round(median(values[-3:]) - median(values[:-3]))
+
+    def active(self, detector, engine, frame, now):
+        if self.uid != detector.uid:
+            self.uid, self.stop_ms = detector.uid, None
+        if detector.still is not None and detector.speed < 2:
+            self.stop_ms = max(0, round((now - detector.still) * 1000))
+        capacity, level = detector.capacity, frame.get("fuel")
+        if (not capacity or frame.get("capacity") != capacity or not _number(level)
+                or not 0 <= level <= capacity or not frame.get("car")):
+            level = None
+        # Engineer deliberately clears the driving strategy while in the pits.
+        # Project the current tank independently, without issuing a new call.
+        reach = None
+        if level is not None and engine.burn and engine.tank == capacity:
+            rate = median(engine.burn)
+            reserve = (engine.profile.get("reserve", 1) if engine.profile.get("litres") is True
+                       else capacity * .01)
+            if rate > 0 and _number(reserve) and 0 <= reserve <= capacity:
+                reach = round(max(0, level - reserve) / rate, 2)
+        return dict(elapsedMs=max(0, round((now - detector.entry) * 1000)), stopMs=self.stop_ms,
+                    entryLevel=detector.base, level=level, rangeLaps=reach,
+                    paceMs=self.pace if self.sid == engine.sid else None,
+                    paceLossMs=self.loss if self.sid == engine.sid else None)
+
+
 class PitStop:
     """Track a limiter transition and service, independently of recorder sessions."""
 

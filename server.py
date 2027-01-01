@@ -27,7 +27,7 @@ import history, overlay
 from radio import LINES
 from answers import phrase as answer_phrase
 from speech import UK_NAMES, cue_name
-from pitstop import PitStop
+from pitstop import PitStop, PitDisplay
 from stint import Stint
 from engineer import Engineer, plural, spoken_time
 from storage import Store
@@ -237,6 +237,7 @@ class Race(asyncio.DatagramProtocol):
         self.grip = Grip()
         self.wheel_report = None
         self.detector = PitStop()
+        self.pit_display = PitDisplay()
         self.pit_stop = None
         self.engine = Engineer(self.emit, self.save, self.profile)
         self.enqueued = collections.deque(maxlen=2000)
@@ -265,6 +266,7 @@ class Race(asyncio.DatagramProtocol):
             if len(self.voice_origins) > 128:
                 self.voice_origins.popitem(last=False)
         if e.get("kind") == "lap_result":
+            self.pit_display.result(e)
             self.recent_result = None if e.get("finished") else (e, clock(), None)
         self.save("event", e)
         if not self.clients:
@@ -539,6 +541,8 @@ class Race(asyncio.DatagramProtocol):
                 self.emit(dict(kind="pit_entry", id="entry-"+stop["id"], sid=sid,
                                priority=2, text="Пит-стоп.", ttl=8, lap=f["lap"]))
             self.pit_stop = dict(stop, sid=sid, exitLap=f["lap"])
+            if stop["active"]:
+                self.pit_stop.update(self.pit_display.active(self.detector, self.engine, f, now))
             if stop["done"]:
                 self.engine.prepare_fuel(f)
                 report = service_text(stop, self.engine.profile.get("litres") is True)
@@ -1920,6 +1924,7 @@ def make_app(race=None, *, linux_serial=False):
                 race.engine = Engineer(race.emit, race.save, race.profile)
                 race.stint, race.grip = Stint(), Grip()
                 race.detector, race.frozen = PitStop(), FrozenGuard()
+                race.pit_display = PitDisplay()
                 race.pit_stop = race.wheel_report = None
                 race.event = race.pending = race.lap_pending = None
                 race.updates.clear()

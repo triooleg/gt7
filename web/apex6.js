@@ -38,6 +38,10 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
  .legend{font-size:11px;color:#c8d2de;text-align:center}.legend i{display:inline-block;width:12px;height:5px;border-radius:2px;margin:0 4px 2px 8px}
  .lapNote{display:block;font-size:11px;line-height:1.2;margin-top:3px;overflow-wrap:anywhere;text-transform:none;letter-spacing:0}.row{width:100%;min-height:52px;border-bottom:1px solid var(--b);font-size:14px}.row:last-child{border:0}.row span:first-child{flex:1}.row b{min-width:75px;text-align:right}.row i{font-style:normal;color:var(--m)}
  .pair,.wheels{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wheels{margin-top:8px}
+ #body.servicing #summary .head,#body.servicing #summary .tiles,#body.servicing #cueBox:not(.urgent),#body.servicing #pitNormal{display:none}
+ #pitLive{background:linear-gradient(120deg,#233020,#171e27 65%);border-color:#435637}
+ #pitLive h2{display:flex;align-items:center;gap:8px}#pitLive .pair{margin:12px 0;row-gap:12px}
+ #pitLive b{font-size:17px}#pitLive .chip{min-height:40px}#pitLive .chip svg{width:16px}
  .wheel{--heat:#8493a4;display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;align-items:center;column-gap:10px;background:#10161e;border-radius:11px;padding:8px 10px}
  .wheel[data-heat=cold]{--heat:#59caff}.wheel[data-heat=ok]{--heat:#baff46}.wheel[data-heat=hot]{--heat:#ff655f;background:#291a20}
  .wheel .reading{display:flex;align-items:center;justify-content:space-between;gap:2px;flex-wrap:wrap;font-size:12px;color:var(--m)}
@@ -62,6 +66,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   sid='',car=null,track='',lapId='',pending=0,attempt=0,retryAt=0,shape=[],shapeKey='',projection=null,
   nextPaint=0,locale='',version=0,error=false,cacheKey='',viewLap=null,fromHistory=false;
  const histogram=()=>current?.laps||[];
+ let pitKey='',pitReturn=null;
  const classic=parent.querySelector('main');
  const sec=()=>t('с|с|s'),lap=()=>t('Круг|Коло|Lap'),zone=()=>t('Зона|Зона|Zone');
  const headerButton=(k,action,title)=>btn(action,svg(k),'square',title);
@@ -144,9 +149,60 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    btn('weather','<small class="tag">'+t('Влажность|Вологість|Wetness')+' ›</small><b id="surface"></b><small>'+t('Вручную|Вручну|Manual')+'</small>','card')+'</div>';
   const pilot='<div class="card"><div class="line"><div class="meter led" id="revbar"></div><small id="rpm"></small></div><div class="line"><div><span class="speed" id="km"></span> <b class="gear" id="gear"></b><small>'+t('км/ч|км/год|km/h')+'</small></div><div class="pedals">'+meter('gas',t('Газ|Газ|Throttle'))+meter('brake',t('Тормоз|Гальмо|Brake'))+'</div></div></div>'+wheels+fuel+
    dynCard()+'<details class="card" id="groupA" hidden><summary>'+t('Каналы GT7 · эксперимент|Канали GT7 · експеримент|GT7 channels · experimental')+'</summary><small id="aValues" style="white-space:pre-wrap;overflow-wrap:anywhere"></small></details>';
-  const pits=fuel+btn('fuel','<small>'+t('До финиша|До фінішу|To finish')+'</small><div class="line"><h2 id="left"></h2><b id="balance"></b></div><p id="strategy"></p>','card')+wheels+btn('plan',t('Стратегия гонки|Стратегія гонки|Race strategy')+' ›','card');
+  const pits=pitCard()+'<div id="pitNormal">'+fuel+'</div>'+btn('fuel','<small>'+t('До финиша|До фінішу|To finish')+'</small><div class="line"><h2 id="left"></h2><b id="balance"></b></div><p id="strategy"></p>','card')+wheels+btn('plan',t('Стратегия гонки|Стратегія гонки|Race strategy')+' ›','card');
   putHTML('content',report?'<div id="review"></div>':cue+[ '<div id="course"></div>',pilot,'<div id="laps"></div>',pits][tab]);
   el('scroll').scrollTop=0;
+  el('body').classList.remove('servicing');
+ }
+ function pitCard(){
+  const fields=[
+   ['Elapsed','В боксах|У боксах|In pit lane'],['Still','Стоянка|Стоянка|Stopped'],
+   ['Tank','Бак при въезде → сейчас|Бак на в’їзді → зараз|Entry → current fuel'],['Fill','Заправлено|Долито|Fuel added'],
+   ['Range','Запас, круги|Запас, кола|Estimated laps'],['Tyres','Смена шин|Заміна шин|Tyre change'],
+   ['Pace','Медиана круга|Медіана кола|Median lap'],['Trend','Последние 3 к прежним|Останні 3 до попередніх|Last 3 vs earlier laps']
+  ];
+  return '<section class="card" id="pitLive" hidden><div class="line"><h2 class="lime">'+svg('pit')+t('Пит-стоп|Піт-стоп|Pit stop')+'</h2>'+
+   btn('pitReturn',svg('back')+t('Назад|Назад|Back'),'chip')+'</div><div class="pair">'+
+   fields.map(([id,name])=>'<div><small>'+t(name)+'</small><b id="pit'+id+'"></b></div>').join('')+
+   '</div><small>'+t('≈ оценка · — нет данных|≈ оцінка · — немає даних|≈ estimate · — unavailable')+'</small></section>';
+ }
+ function followPit(m,model,urgent){
+  // The race model already checks session, age and the service identity.
+  // Latch the stop even after a manual page change. Never persist an auto page.
+  const stop=m.source==='live'&&model.service?m.pitStop:null;
+  const id=stop?JSON.stringify([model.f.sid,stop.id]):'';
+  const ended=model.fresh&&!model.pit||model.done||m.f?.finished||m.state==='menu'||m.source==='demo'||m.source==='replay';
+  if(pitKey&&((id&&id!==pitKey)||ended)){
+   if(pitReturn!==null){
+    tab=pitReturn.tab;selected=pitReturn.selected;shell();paintData();el('scroll').scrollTop=pitReturn.scroll;
+   }
+   pitReturn=null;pitKey='';
+  }
+  if(id!==pitKey&&stop&&!urgent&&!report&&!el('sheet').open&&
+     !document.querySelector('dialog[open]')&&!parent.querySelector('dialog[open]')){
+   pitKey=id;
+   if(tab!==3){
+    pitReturn={tab,selected,scroll:el('scroll').scrollTop};
+    tab=3;shell();
+   }
+  }
+  if(tab!==3||report)return;
+  el('body').classList.toggle('servicing',!!stop);
+  el('pitLive').hidden=!stop;
+  if(!stop)return;
+  control('pitReturn').hidden=pitReturn===null;
+  const capacity=stop.capacity,litres=m.litres===true;
+  const amount=n=>num(capacity)&&capacity>0&&num(n)&&n>=0&&n<=capacity?
+    dec(litres?n:100*n/capacity)+(litres?t(' л| л| L'):'%'):dash;
+  const interval=ms=>num(ms)&&ms>=0?'≈ '+dec(ms/1000)+' '+sec():dash;
+  put('pitElapsed',interval(stop.elapsedMs));put('pitStill',interval(stop.stopMs));
+  put('pitTank',amount(stop.entryLevel)+' → '+amount('level' in stop?stop.level:model.f.fuel));
+  put('pitFill',amount(stop.added));
+  put('pitRange',num(stop.rangeLaps)&&stop.rangeLaps>=0?'≈ '+dec(stop.rangeLaps):dash);
+  put('pitTyres',stop.tyres==='likely'?t('Вероятна|Імовірна|Likely'):dash);
+  put('pitPace',time(stop.paceMs));
+  put('pitTrend',num(stop.paceLossMs)?diff(stop.paceLossMs)+' '+sec():dash);
+  el('pitTrend').style.color=tint(stop.paceLossMs);
  }
  let guideMap=null,finish=null,finishTimer=null;
  function referenceMap(profile){
@@ -356,7 +412,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    if(urgent&&el('sheet').open)el('sheet').close();
   }
   if(now<nextPaint&&(!m.f?.finished||finish?.lid===m.f.finishLid&&finish?.ms===m.f.finishMs)&&f.lid===lapId&&(!f.sid||sid===f.sid))return;
-  nextPaint=now+95;follow(m,model);paintData();
+  nextPaint=now+95;follow(m,model);followPit(m,model,urgent);paintData();
   if(report)return;
   const live=model.ok;
   const speed=value(f.speed,' '+t('км/ч|км/год|km/h'));
@@ -442,6 +498,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
  }
  function change(n){
   if(n<0||n>=label.length)return;
+  pitReturn=null;
   tab=n;report=null;selected=null;fromHistory=false;prefs.setItem(key+'.page',n);
   shell();redraw();
  }
@@ -451,6 +508,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
  }
  function review(data,item,archive=false){
   if(!item)return;
+  pitReturn=null;
   tab=2;report={data,item};fromHistory=archive;selected=null;shell();paintData();
  }
  function act(a){
@@ -467,6 +525,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    if(report){const {data,item}=report;review(data,data.laps[data.laps.indexOf(item)+(a==='next'?1:-1)],fromHistory)}return;
   }
   switch(a){
+   case 'pitReturn':if(pitReturn)change(pitReturn.tab);break;
    case 'return':{const archive=fromHistory;change(2);if(archive)$('historyDialog').showModal();break}
    case 'older':if(current?.before)fetchLaps(sid,current.before);break;
    case 'detail':review(current,viewLap);break;
