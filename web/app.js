@@ -1005,8 +1005,69 @@ HomecatLocale.add(`
 Лицензия привязывается к серверу Apex Radio. Проверка выполняется каждые 3 часа.|Ліцензія прив’язується до сервера Apex Radio. Перевірка виконується кожні 3 години.
 `);
 let licenseState=null,licensePending=false,licenseCheck=0;
+const serialText={
+ ru:['Серийный номер сервера','Копировать','Скопировано','Выделите и скопируйте номер','Оставить отзыв о бета-версии','Загрузка…','Нет связи. Повторите через 30 секунд.','Повторить'],
+ uk:['Серійний номер сервера','Копіювати','Скопійовано','Виділи та скопіюй номер','Залишити відгук про бета-версію','Завантаження…','Немає зв’язку. Повтори через 30 секунд.','Повторити'],
+ en:['Server serial number','Copy','Copied','Select and copy the number','Give feedback on the beta','Loading…','Offline. Please retry in 30 seconds.','Retry']
+};
+let serialPanel=null;
+function renderSerial(){
+ if(!licenseState?.serial_available||window.homecatRelay){
+  if(serialPanel)serialPanel.box.hidden=true;
+  return;
+ }
+ if(!serialPanel){
+  const card=$('licenseCard'),box=document.createElement('div');
+  box.setAttribute('translate','no');
+  box.style.cssText='display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:18px';
+  box.innerHTML='<label for="serverSerial"></label><input id="serverSerial" class="form-control w-100" dir="ltr" readonly autocomplete="off">'+
+   '<button type="button" class="btn btn-secondary"></button><output role="status"></output><a target="_blank" rel="noopener noreferrer"></a>';
+  const [label,input,button,message,link]=box.children;
+  input.style.cssText='width:100%;min-width:0;background:#0c131a;color:white;min-height:44px;padding:6px;font:14px monospace';
+  link.style.color='var(--lime)';
+  card.append(box);
+  let pending=false,state=0;
+  const words=()=>serialText[document.documentElement.lang]||serialText.en;
+  function draw(){
+   const t=words();
+   label.textContent=t[0];input.hidden=!input.value;
+   button.disabled=pending;button.textContent=t[input.value?1:7];
+   message.textContent=state?t[state]:'';
+   link.textContent=t[4];link.href='https://ap-radio.yoleotard.com/beta?lang='+(t===serialText.en?'en':'uk');
+  }
+  async function load(){
+   if(pending||!card.open||box.hidden||window.homecatRelay)return;
+   pending=true;state=5;draw();
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+   try{
+    const r=await fetch(api+'license/serial',{method:'POST',cache:'no-store',redirect:'error',signal:controller.signal});
+    if(r.status===401||r.status===403){location.reload();return}
+    if(!r.ok)throw Error();
+    const {serial}=await r.json();
+    if(!/^AR(?:-[0-9A-F]{4}){5}$/.test(serial))throw Error();
+    input.value=serial;state=0;
+    refreshLicense();
+   }catch{state=6}
+   finally{pending=false;clearTimeout(timeout);draw()}
+  }
+  button.onclick=async()=>{
+   if(!input.value)return load();
+   try{
+    if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(input.value);
+    else{input.focus();input.select();if(!document.execCommand('copy'))throw Error()}
+    state=2;
+   }catch{input.focus();input.select();state=3}
+   draw();
+  };
+  card.addEventListener('toggle',load);
+  serialPanel={box,draw};
+  if(card.open)load();
+ }
+ serialPanel.box.hidden=false;serialPanel.draw();
+}
 function renderLicense(){
  if(!licenseState)return;
+ renderSerial();
  const {allowed,status,expires_at,failures}=licenseState;
  const uk=document.documentElement.lang==='uk';
  const labels=uk?{

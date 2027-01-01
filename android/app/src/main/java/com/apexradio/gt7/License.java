@@ -89,12 +89,74 @@ public final class License {
 
     /** Called on a worker thread. Null requests an automatic check if due. */
     public boolean check(String activation) {
+        return check(activation, false);
+    }
+
+    String serial() {
+        String number = prefs.getString("serial", "");
+        return BetaInstall.serialValid(number) ? number : "";
+    }
+
+    /** Manual refresh is also used when returning from the survey. */
+    boolean refreshRegistration() {
+        return check(null, true);
+    }
+
+    private String installation() throws Exception {
+        String device = prefs.getString("device", null);
+        if (device != null) return device;
+        byte[] id = new byte[32];
+        new SecureRandom().nextBytes(id);
+        StringBuilder hex = new StringBuilder(64);
+        for (byte b : id) hex.append(String.format(Locale.ROOT, "%02x", b & 255));
+        device = hex.toString();
+        if (!prefs.edit().putString("device", device).commit()) throw new java.io.IOException();
+        return device;
+    }
+
+    // Registration failures do not count as license failures or block a valid trial.
+    private boolean register(State s) {
+        prefs.edit().putLong("registrationDue", s.now + 900).apply();
+        try {
+            JSONObject request = new JSONObject().put("platform", "android").put("device", installation())
+                    .put("trial_end", BetaInstall.trialUntil(s.paid, s.end, s.now)).put("paid", s.paid);
+            JSONObject reply = post("beta-install", request);
+            String number = reply.optString("serial", "");
+            if (!BetaInstall.serialValid(number)) return false;
+            prefs.edit().putString("serial", number).apply();
+            String code = reply.optString("code", "");
+            if (BetaInstall.needsCheck(s.paid, s.end, reply.optLong("expires_at", 0), s.now, code)) {
+                // Never replace an existing paid key with one from registration.
+                if (!verifyAndSave(s.paid ? decrypt(prefs.getString("sealed", "")) : code, s)) return false;
+            }
+            prefs.edit().putLong("registrationDue", s.now + PERIOD).apply();
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private boolean check(String activation, boolean refresh) {
         synchronized (CHECK_LOCK) {
             State s = new State();
             long seen = prefs.getLong("seen", 0);
             if (s.now - seen >= 60 || (s.now >= s.end && seen < s.end))
                 prefs.edit().putLong("seen", s.now).apply();
-            if (activation == null && (!s.paid || s.now < prefs.getLong("due", 0))) return allowed();
+            if (activation == null) {
+                if (s.paid && s.now >= prefs.getLong("due", 0)) {
+                    boolean valid = verifyAndSave(null, s);
+                    if (!refresh) return valid;
+                    s = new State();
+                }
+                if (refresh) return register(s);
+                if (!s.paid && s.now < BetaInstall.POLL_END && s.now >= prefs.getLong("registrationDue", 0)) register(s);
+                return allowed();
+            }
+            return verifyAndSave(activation, s);
+        }
+    }
+
+    private boolean verifyAndSave(String activation, State s) {
             try {
                 String code = activation == null ? decrypt(prefs.getString("sealed", ""))
                         : activation.replaceAll("[\\s-]", "").toUpperCase(Locale.ROOT);
@@ -102,18 +164,10 @@ public final class License {
                     if (activation != null) return false;
                     throw new IllegalStateException();
                 }
-                String device = prefs.getString("device", null);
-                if (device == null) {
-                    byte[] id = new byte[32];
-                    new SecureRandom().nextBytes(id);
-                    StringBuilder hex = new StringBuilder(64);
-                    for (byte b : id) hex.append(String.format(Locale.ROOT, "%02x", b & 255));
-                    device = hex.toString();
-                    if (!prefs.edit().putString("device", device).commit()) return false;
-                }
+                String device = installation();
                 // Ensure Keystore is operational before binding a new code remotely.
                 String sealed = encrypt(code);
-                JSONObject answer = verify(code, device);
+                JSONObject answer = post("check", new JSONObject().put("device", device).put("code", code));
                 long now = Math.max(s.now, wall());
                 long expiry = answer.optLong("expires_at", 0);
                 if (Boolean.TRUE.equals(answer.opt("valid")) && "ok".equals(answer.optString("reason"))
@@ -130,12 +184,11 @@ public final class License {
                         .putLong("seen", now).putLong("due", now + PERIOD).commit();
             }
             return false;
-        }
     }
 
-    private static JSONObject verify(String code, String device) throws Exception {
+    private static JSONObject post(String endpoint, JSONObject request) throws Exception {
         HttpsURLConnection conn = (HttpsURLConnection) new URL(
-                "https://ap-radio.yoleotard.com/v1/check").openConnection();
+                "https://ap-radio.yoleotard.com/v1/" + endpoint).openConnection();
         try {
             conn.setInstanceFollowRedirects(false);
             conn.setUseCaches(false);
@@ -144,8 +197,7 @@ public final class License {
             conn.setRequestMethod("POST");
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json");
-            byte[] bytes = new JSONObject().put("device", device).put("code", code)
-                    .toString().getBytes(StandardCharsets.UTF_8);
+            byte[] bytes = request.toString().getBytes(StandardCharsets.UTF_8);
             conn.setFixedLengthStreamingMode(bytes.length);
             try (OutputStream stream = conn.getOutputStream()) {
                 stream.write(bytes);

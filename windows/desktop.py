@@ -58,6 +58,13 @@ def main(args):
     cmd, *values = args
     if cmd == "report":
         return {"assigned": bool(report(*values))}
+    if cmd == "beta-install":
+        from apex_license import Entitlement
+        try:
+            return Entitlement(os.environ['APEX_LICENSE_HOME']).beta_install(background=values == ['background'])
+        except (OSError, ValueError, AttributeError):
+            # Do not print upstream errors, device credentials or activation data.
+            return {}
     data = Path(os.environ["DATA"])
     data.mkdir(parents=True, exist_ok=True)
     profile = data / "windows-console.json"

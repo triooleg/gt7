@@ -1,5 +1,12 @@
 # Карта проекта Homecat 80
 
+## Бета-тестирование
+
+- `licensing/beta.html` и `strings.json` — форма /beta. `admin.html` загружает все страницы /api/beta с авторизацией и строит отчёт. Первая редакция анкеты отделена от новой, у которой в сохранённом массиве после восьми ответов стоит служебная метка v2.
+- `licensing/hosting/build.py` встраивает `Beta.php` в оба входных файла. При публикации обновлять публичные index.php, .htaccess и административный index.php. Файлы бета-сборок APK и EXE хранятся отдельно от архива сайта. Вариант для локального запуска — `licensing/service.py`.
+- Регистрация /v1/beta-install связывает открытый номер с отпечатком установки. /api/v1/beta проверяет дату и номер, добавляет отзыв и выдаёт продление одной транзакцией SQLite. Номер нельзя использовать как ключ. Клиенты получают подарок через штатную проверку. На Windows и Linux клиент в apex_license.py, на Android — в License.java. Срок пробного режима при регистрации сообщается клиентом. Это идентификация установки, не личности.
+- Проверки — `python -m unittest discover -s licensing`, `node licensing/test-beta-report.cjs`, `python -m unittest test_license_client windows.test_desktop`.
+
 ## Сайт · Интерактивный пульт
 
 Раздел `#remote-tour` в `licensing/public.html` показывает четыре экрана на синтетических данных. Сценарий и изображения в `licensing/media/tour*`, переводы в `licensing/strings.json`. Проверка — `node licensing/test-tour.cjs`. При обновлении на хостинге сначала загружайте файлы в `media`, затем собранный `index.php`.

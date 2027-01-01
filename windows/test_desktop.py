@@ -80,6 +80,84 @@ class ReportingTests(unittest.TestCase):
                                                           installation_id='b'*32))
 
 
+class BetaInstallationTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.now = 1800000000
+        self.gift = 'AR' + 'C'*30
+        self.serial = 'AR-ABCD-1234-5678-EF90-1234'
+        self.checked = []
+        self.client = apex_license.Entitlement(temp.name, self.verify, lambda: self.now)
+        for name in ('windows_installation', 'build_opener'):
+            ctx = patch.object(apex_license, name)
+            self.addCleanup(ctx.stop)
+            setattr(self, name, ctx.start())
+        self.windows_installation.return_value = 'f'*32
+        self.send = self.build_opener.return_value.open
+
+    def verify(self, code, device):
+        self.checked.append((code, device))
+        return dict(valid=True, reason='ok', expires_at=self.now+365*86400)
+
+    def respond(self, **changes):
+        body = dict(serial=self.serial, code=self.gift, expires_at=self.now+500*86400)
+        body.update(changes)
+        reply = self.send.return_value.__enter__.return_value
+        reply.status = 200
+        reply.read.return_value = json.dumps(body).encode()
+
+    def test_trial_redeems_only_through_verification(self):
+        self.respond()
+        self.assertEqual(self.client.beta_install(background=True), dict(serial=self.serial, assigned=True))
+        request = self.send.call_args.args[0]
+        self.assertEqual(request.full_url, apex_license.ORIGIN+'/v1/beta-install')
+        self.assertIsInstance(self.build_opener.call_args.args[0], apex_license.NoRedirect)
+        body = json.loads(request.data)
+        self.assertEqual(body, dict(device=self.checked[0][1], platform='windows', paid=False,
+                                    trial_end=self.now+apex_license.TRIAL))
+        self.assertEqual(self.checked[0][0], self.gift)
+        self.assertEqual(self.client.status()['expires_at'], self.now+365*86400)
+        self.client.beta_install(background=True)
+        self.assertEqual(self.send.call_count, 1)
+        self.assertEqual(self.client.beta_install(), dict(serial=self.serial, assigned=False))
+        self.assertEqual(len(self.checked), 1)
+        self.assertEqual(json.loads(self.send.call_args.args[0].data),
+                         dict(body, paid=True, trial_end=0))
+
+    def test_no_profile_invalid_serial_and_no_gift(self):
+        self.windows_installation.return_value = None
+        self.assertEqual(self.client.beta_install(), {})
+        self.send.assert_not_called()
+        self.windows_installation.return_value = 'a'*32
+        self.respond(serial='invalid')
+        self.assertEqual(self.client.beta_install(), {})
+        self.respond(code=None)
+        self.assertEqual(self.client.beta_install(), dict(serial=self.serial, assigned=False))
+        self.assertEqual(self.checked, [])
+        self.assertEqual(self.client.status()['status'], 'trial')
+
+    def test_manual_activation_while_registration_pending(self):
+        self.respond()
+        manual = 'AR' + 'D'*30
+        def activate(*args, **kwargs):
+            self.client.status(manual)
+            return self.send.return_value
+        self.send.side_effect = activate
+        self.assertFalse(self.client.beta_install()['assigned'])
+        self.assertEqual([c for c, _ in self.checked], [manual])
+
+    def test_expired_trial_receives_pending_gift_without_reset_on_network_failure(self):
+        self.now += apex_license.TRIAL+100
+        self.respond()
+        self.client.request = lambda *args: {}
+        self.assertFalse(self.client.beta_install()['assigned'])
+        self.assertEqual(self.client.status()['status'], 'expired')
+        self.client.request = self.verify
+        self.assertTrue(self.client.beta_install()['assigned'])
+        self.assertEqual(self.client.status()['status'], 'active')
+
+
 class DesktopTests(unittest.TestCase):
     def test_console_selection(self):
         old = dict(id="first", ip="192.168.1.10")

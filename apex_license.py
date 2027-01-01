@@ -15,6 +15,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request
 ORIGIN = 'https://ap-radio.yoleotard.com'
 TRIAL = 30 * 86400
 INTERVAL = 3 * 3600
+BETA_POLL_END = int(datetime(2027, 4, 2, tzinfo=timezone.utc).timestamp())
 UNAVAILABLE = 'Сервер лицензий недоступен. Проверьте подключение и повторите попытку.'
 ERRORS = {'expired': 'Срок лицензии истёк.', 'revoked': 'Лицензия отозвана.',
           'invalid': 'Неверный код лицензии.', 'bound': 'Код уже привязан к другой установке.'}
@@ -66,6 +67,12 @@ def windows_installation():
         return value if re.fullmatch('[a-f0-9]{32}', value) else None
     except (OSError, KeyError, ValueError):
         return None
+
+
+def linux_installation():
+    """Only the live native Linux server (including Docker), never Android's embedded Python."""
+    return (sys.platform == "linux" and os.environ.get("SOURCE", "live") == "live"
+            and not hasattr(sys, "getandroidapilevel") and "ANDROID_ROOT" not in os.environ)
 
 
 def verify(code, device):
@@ -157,7 +164,38 @@ class Entitlement:
         return dict(status=status, allowed=status in ('trial', 'active', 'warning'),
                     expires_at=row['expires'], failures=failed, message=message, success=True)
 
-    def status(self, activation=None):
+    def beta_install(self, *, background=False, platform="windows"):
+        """Only the installed Windows shell and live Linux host can request a public serial."""
+        if platform == "windows":
+            if not windows_installation():
+                return {}
+        elif platform != "linux" or not linux_installation():
+            return {}
+        with self.connection() as db:
+            row = db.execute('SELECT device, expires, code IS NOT NULL AS paid FROM entitlement WHERE id=1').fetchone()
+        paid = bool(row['paid'])
+        if paid and background:
+            return {}
+        payload = dict(platform=platform, device=row['device'], paid=paid,
+                       trial_end=0 if paid else row['expires'])
+        request = Request(ORIGIN + '/v1/beta-install', data=json.dumps(payload).encode(),
+                          headers={'Content-Type': 'application/json'})
+        # Do not hold a database lock while registering. The server may be offline.
+        with build_opener(NoRedirect()).open(request, timeout=5) as response:
+            if response.status != 200:
+                return {}
+            reply = json.loads(response.read(4096))
+        serial = reply.get('serial')
+        if not isinstance(serial, str) or not re.fullmatch(r'AR(?:-[0-9A-F]{4}){5}', serial):
+            return {}
+        assigned = False
+        code = reply.get('code')
+        if not paid and isinstance(code, str) and code:
+            # Use the same device binding, expiry check and DPAPI storage as manual activation.
+            assigned = self.status(code, trial_device=row['device'])['success']
+        return dict(serial=serial, assigned=assigned)
+
+    def status(self, activation=None, *, trial_device=None):
         # A write transaction serializes the check across the desktop and server.
         # All calls from aiohttp execute on a worker thread.
         with self.connection() as db:
@@ -166,6 +204,9 @@ class Entitlement:
                 return db.execute('SELECT * FROM entitlement WHERE id=1').fetchone()
             row = current()
             now = max(int(self.clock()), row['seen'])
+            if trial_device is not None and (row['code'] is not None or row['device'] != trial_device):
+                # A manual activation or administrator grant won while the registration was in flight.
+                return dict(self.result(row, now), success=False)
             if now - row['seen'] >= 60 or now >= row['expires'] > row['seen']:
                 db.execute('UPDATE entitlement SET seen=?', (now,))
             if activation is None and (not row['code'] or now < row['due']):

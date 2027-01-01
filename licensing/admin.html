@@ -99,6 +99,9 @@ nav{margin-top:18px}
 #grantHint{border-left:3px solid var(--lime);padding-left:12px}
 #winPager{font-size:14px}
 @media(max-width:760px){.serverCard dl{grid-template-columns:repeat(2,minmax(0,1fr))}.serverCard{padding:12px}.serverCard dd{font-size:14px}#winPager{gap:5px}#winPager button{padding:7px}}
+#betaRows article{display:block;overflow-wrap:anywhere}#betaRows dd{margin:4px 0 12px;white-space:pre-wrap}#betaRows dt{color:var(--muted);font-size:.86rem}#betaRows strong{color:var(--lime)}
+#betaPlatform{background:var(--card);color:inherit;border:1px solid var(--edge);border-radius:12px;padding:12px;font:inherit}
+#betaSummary{overflow-wrap:anywhere}#betaSummary progress{width:100%;accent-color:#bafb39;height:10px}#betaSummary p{white-space:pre-wrap}#betaSummary h3{margin-top:24px}
 </style>
 </head>
 <body>
@@ -157,6 +160,12 @@ APEX <em>RADIO</em></div>
 </details>
 <details id="winHelp"><summary>{{winHow}}</summary><p>{{winHelp}}</p></details>
 </section>
+<details id="betaList"><summary id="betaTitle"></summary>
+<div class="row"><output id="betaCount" aria-live="polite"></output><button id="betaRefresh">{{adminRefresh}}</button></div>
+<div class="row"><button id="betaGenerate">{{betaReport}}</button>
+<select id="betaPlatform" aria-label="{{betaAll}}"><option value="">{{betaAll}}</option><option value="windows">Windows</option><option value="android">Android</option><option value="linux">Linux / Docker</option></select>
+<button id="betaSave" hidden>{{betaSave}}</button></div>
+<div id="betaSummary" aria-live="polite"></div><div id="betaRows"></div><div class="row"><button id="betaPrev" disabled>{{adminBack}}</button><button id="betaNext" disabled>{{adminNext}}</button></div></details>
 <details id="security">
 <summary>{{adminChangeUsernameOrPassword}}</summary>
 <form id="credentials" method="post">
@@ -363,7 +372,111 @@ async function refreshTraffic(){
   }
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshTraffic()});
+const betaNames=[["{{betaQ1}}", "{{betaQ1A1}}", "{{betaQ1A2}}", "{{betaQ1A3}}", "{{betaQ1A4}}", "{{betaQ1A5}}"], ["{{betaQ2}}", "{{betaQ2A1}}", "{{betaQ2A2}}", "{{betaQ2A3}}", "{{betaQ2A4}}", "{{betaQ2A5}}", "{{betaQ2A6}}"], ["{{betaQ3}}", "{{betaQ3A1}}", "{{betaQ3A2}}", "{{betaQ3A3}}", "{{betaQ3A4}}", "{{betaQ3A5}}"], ["{{betaQ4}}", "{{betaQ4A1}}", "{{betaQ4A2}}", "{{betaQ4A3}}", "{{betaQ4A4}}", "{{betaQ4A5}}"], ["{{betaQ5}}", "{{betaQ5A1}}", "{{betaQ5A2}}", "{{betaQ5A3}}", "{{betaQ5A4}}", "{{betaQ5A5}}"], ["{{betaQ6}}", "{{betaQ6A1}}", "{{betaQ6A2}}", "{{betaQ6A3}}", "{{betaQ6A4}}", "{{betaQ6A5}}"], ["{{betaQ7}}", "{{betaQ7A1}}", "{{betaQ7A2}}", "{{betaQ7A3}}", "{{betaQ7A4}}", "{{betaQ7A5}}"], ["{{betaQ8}}"]];
+const priorNames=[["{{priorQ1}}", "{{priorQ1A1}}", "{{priorQ1A2}}", "{{priorQ1A3}}", "{{priorQ1A4}}", "{{priorQ1A5}}"], ["{{priorQ2}}", "{{priorQ2A1}}", "{{priorQ2A2}}", "{{priorQ2A3}}", "{{priorQ2A4}}", "{{priorQ2A5}}"], ["{{priorQ3}}", "{{priorQ3A1}}", "{{priorQ3A2}}", "{{priorQ3A3}}", "{{priorQ3A4}}", "{{priorQ3A5}}"], ["{{priorQ4}}", "{{priorQ4A1}}", "{{priorQ4A2}}", "{{priorQ4A3}}", "{{priorQ4A4}}", "{{priorQ4A5}}"], ["{{priorQ5}}", "{{priorQ5A1}}", "{{priorQ5A2}}", "{{priorQ5A3}}", "{{priorQ5A4}}", "{{priorQ5A5}}"], ["{{priorQ6}}", "{{priorQ6A1}}", "{{priorQ6A2}}", "{{priorQ6A3}}", "{{priorQ6A4}}", "{{priorQ6A5}}"], ["{{priorQ7}}", "{{priorQ7A1}}", "{{priorQ7A2}}", "{{priorQ7A3}}", "{{priorQ7A4}}", "{{priorQ7A5}}"], ["{{priorQ8}}"]];
+$('betaTitle').textContent='{{betaAdmin}}';
+let betaRevision=0,betaPage=0;
+async function loadBeta(index){
+ const req=++betaRevision;
+ $('betaPrev').disabled=$('betaNext').disabled=true;
+ $('betaRows').replaceChildren();$('betaCount').textContent='…';
+ try{
+  const result=await api('beta?page='+index);
+  if(req!==betaRevision)return;
+  betaPage=index;
+  $('betaCount').textContent=('{{betaCount}}')+' · '+result.total;
+  for(const row of result.rows){
+   const card=node('article',''),answers=node('dl','');
+   card.append(node('strong',row.serial+' · '+row.platform+' · '+row.lang.toUpperCase()),node('time',date(row.submitted)+' · #'+row.license_id+('{{betaUntil}}')+date(row.expiry)));
+   const labels=row.answers[8]==='v2'?betaNames:priorNames;
+   row.answers.slice(0,8).forEach((a,i)=>answers.append(node('dt',labels[i][0]),node('dd',i===7?a:labels[i][Number(a)])));
+   card.append(answers);$('betaRows').append(card);
+  }
+  $('betaPrev').disabled=index===0;$('betaNext').disabled=(index+1)*20>=result.total;
+ }catch(e){if(req===betaRevision)$('betaCount').textContent=e.message}
+}
+$('betaList').ontoggle=()=>{if($('betaList').open){loadBeta(0);betaReport()}else clearSummary()};
+$('betaRefresh').onclick=()=>{loadBeta(0);betaReport()};
+$('betaPrev').onclick=()=>loadBeta(Math.max(0,betaPage-1));
+$('betaNext').onclick=()=>loadBeta(betaPage+1);
+let summaryRevision=0,summaryText='';
+function clearSummary(){
+ summaryRevision++;summaryText='';$('betaSave').hidden=true;$('betaSummary').replaceChildren();
+}
+function renderSummary(allRows,platform){
+ const rows=allRows.filter(r=>r.answers[8]==='v2'),old=allRows.filter(r=>r.answers[8]!=='v2');
+ const box=$('betaSummary'),n=rows.length,lines=[];
+ box.replaceChildren();
+ const write=(tag,text)=>{box.append(node(tag,text));lines.push(text)};
+ const share=(value,total=n)=>total?value+' / '+total+' ('+Math.round(value*100/total)+'%)':'—';
+ write('h2','Apex Radio · {{betaReport}} · '+platform);
+ write('p',date(Date.now()/1000)+' · {{betaCount}} '+n);
+ if(old.length){
+  write('p','{{betaOld}} · '+old.length);
+  old.forEach(r=>write('p',r.platform+' · '+date(r.submitted)+'\n'+r.answers[7]));
+ }
+ if(!n){write('p','{{betaEmpty}}');summaryText=lines.join('\n\n');$('betaSave').hidden=!old.length;return}
+ const counts=betaNames.slice(0,7).map((q,i)=>q.slice(1).map((_,j)=>rows.filter(r=>Number(r.answers[i])===j+1).length));
+ if(n<10)write('strong','{{betaSmall}}');
+ write('p','{{betaWant}} · '+share(counts[6][0]+counts[6][1]));
+ write('p','{{betaBlocked}} · '+share(n-counts[0][4]));
+ write('p','{{betaGain}} · '+share(n-counts[1][4]-counts[1][5],n-counts[1][5]));
+ write('p','{{betaOnTime}} · '+share(counts[4][0],n-counts[4][4]));
+ write('h3','{{betaPriority}}');write('p','{{betaWhy}}');
+ const actions=["{{betaFix1}}","{{betaFix2}}","{{betaFix3}}","{{betaFix4}}"];
+ const ranked=actions.map((text,i)=>({text,count:counts[5][i],label:betaNames[5][i+1]})).filter(x=>x.count).sort((a,b)=>b.count-a.count);
+ if(!ranked.length)write('p','{{betaNoIssue}}');
+ ranked.forEach(x=>write('p',x.label+' · '+share(x.count)+'\n'+x.text));
+ for(const [i,title] of [[1,'{{betaFail}}'],[3,'{{betaNew}}'],[2,'{{betaUseful}}']]){
+  write('h3',title);
+  const top=counts[i].slice(0,4).map((count,j)=>({count,label:betaNames[i][j+1]})).filter(x=>x.count).sort((a,b)=>b.count-a.count);
+  if(!top.length)write('p','{{betaNone}}');
+  for(const x of top)write('div',x.label+' · '+share(x.count,i===1?n-counts[1][5]:n));
+ }
+ counts.forEach((q,i)=>{
+  write('h3',(i+1)+'. '+betaNames[i][0]);
+  q.forEach((c,j)=>{
+   const label=betaNames[i][j+1];write('div',label+' · '+share(c));
+   const bar=node('progress','');bar.max=n;bar.value=c;bar.setAttribute('aria-label',label);box.append(bar);
+  });
+ });
+ write('h3','{{betaNotes}}');
+ const notes=node('details','');notes.append(node('summary','{{betaQ8}}'));
+ rows.forEach((r,i)=>{
+  const text='#'+(i+1)+' · '+r.platform+' · '+date(r.submitted)+'\n'+r.answers[7];
+  lines.push(text);notes.append(node('p',text));
+ });
+ box.append(notes);summaryText=lines.join('\n\n');$('betaSave').hidden=false;
+}
+async function betaReport(){
+ clearSummary();
+ const id=summaryRevision,select=$('betaPlatform'),filter=select.value;
+ const rows=new Map();let total;
+ try{
+  for(let i=0; ;i++){
+   const result=await api('beta?page='+i);
+   if(id!==summaryRevision)return;
+   if(i===0)total=result.total;
+   if(total!==result.total||(!result.rows.length&&rows.size<total))throw Error('{{betaChanged}}');
+   for(const r of result.rows)rows.set(r.serial,r);
+   $('betaSummary').textContent=rows.size+' / '+total;
+   if(rows.size===total)break;
+   if((i+1)*20>=total)throw Error('{{betaChanged}}');
+  }
+  renderSummary(Array.from(rows.values()).filter(r=>!filter||r.platform===filter),select.selectedOptions[0].textContent);
+ }catch(e){if(id===summaryRevision)$('betaSummary').textContent=e.message}
+}
+$('betaGenerate').onclick=betaReport;
+$('betaPlatform').onchange=betaReport;
+$('betaSave').onclick=()=>{
+ if(!summaryText)return;
+ const url=URL.createObjectURL(new Blob(['\uFEFF',summaryText],{type:'text/plain;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='ApexRadio-beta-'+($('betaPlatform').value||'all')+'-'+new Date().toISOString().slice(0,10)+'.txt';
+ a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
 function exit(){
+ clearSummary();
+  betaRevision++;$('betaList').open=false;$('betaRows').replaceChildren();$('betaCount').textContent='';
   stopTraffic();
   revision++;clearTimeout(timer);token='';page=0;
   $('locale').hidden=$('login').hidden=false;

@@ -451,6 +451,20 @@ footer{padding:36px 0;gap:22px}
  #remote-tour .tourArrows text{font-size:27px}
 }
 
+.betaNews{position:relative;display:flex;align-items:center;gap:clamp(18px,2.3vw,36px);padding:20px clamp(18px,2.5vw,36px);margin:22px 0;background:radial-gradient(ellipse at left,#263723,#151d21 68%);border:1px solid #405337;border-radius:20px}
+.betaNews[hidden]{display:none}.betaNews svg{flex:none;width:52px;height:52px;color:#c2ff40}
+.betaNews h2{font-size:clamp(20px,2vw,25px);margin:6px 0;letter-spacing:-.5px}
+.betaNews time{font-size:14px;font-weight:bold;color:#c2ff40}
+.betaNews p{margin:0;max-width:78ch;font-size:15px;line-height:1.5;color:#c6d3d6}
+.betaNews .download{flex:none;margin-left:auto;text-align:center;padding:13px 19px;font-size:16px}
+@media(max-width:800px){
+ .betaNews{display:grid;grid-template-columns:34px 1fr;gap:13px 12px;align-items:start;margin-top:14px;padding:16px}
+ .betaNews svg{width:34px;height:34px}
+ .betaNews h2{font-size:19px;margin-bottom:0}
+ .betaNews time{display:block;font-size:13px;line-height:1.4}
+ .betaNews p{grid-column:1/-1;font-size:14px;margin-top:8px}
+ .betaNews .download{grid-column:1/-1;width:100%;padding:10px 12px}
+}
 </style></head>
 <body><main>
 <header><img src="/icon-192.png" width="50" height="50" alt=""><strong>APEX <em>RADIO</em></strong>
@@ -461,6 +475,11 @@ footer{padding:36px 0;gap:22px}
 <a href="#faq"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M9 9a3 3 0 1 1 4 3q-1 0-1 2m0 3v.1M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"/></svg>FAQ</a><a href="#stats"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 19v-5m7 5V5m7 14V9"/></svg>{{stats}}</a><a href="/discord{{query}}"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M8 5 5 6Q2 11 2 17l5 2 2-3m7-11 3 1q3 5 3 11l-5 2-2-3M6 8q6-3 12 0M7 15q5 3 10 0M9 11v1m6-1v1"/></svg>Discord ↗</a>
 </nav>
 <a id="locale" hreflang="{{switchLang}}" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchLabel}}" title="{{switchLabel}}">{{switchText}}</a></header>
+<aside class="betaNews" id="beta-news" data-end="2027-03-01T22:00:00Z" aria-label="{{betaLabel}}">
+<svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17h36v8H6zM10 25v17h28V25M24 17v25M24 17C6 19 7 2 16 6c5 2 8 11 8 11s3-9 8-11c9-4 10 13-8 11Z"/></svg>
+<div><time datetime="2027-03-01">{{betaDate}}</time><h2>{{betaOffer}}</h2><p>{{betaBanner}}</p></div>
+<a class="download" href="/beta?lang={{lang}}">{{betaJoin}} ↗</a>
+</aside>
 <div class="hero">
 <div class="copy">
 <div class="eyebrow"><u></u> {{assistant}}</div>
@@ -674,6 +693,8 @@ footer{padding:36px 0;gap:22px}
 </main>
 <script nonce="__NONCE__">
 const el=id=>document.getElementById(id), tabs=document.querySelectorAll('nav button');
+const betaNews=el('beta-news');
+betaNews.hidden=betaNews.dataset.closed==='1'||Date.now()>=Date.parse(betaNews.dataset.end);
 const player=document.getElementById('sample'),controls=document.querySelectorAll('[data-voice]');
 function resetPlayer(){for(const item of controls)item.setAttribute('aria-pressed','false')}
 resetPlayer();

@@ -20,6 +20,12 @@ sh deploy/install.sh --ps5 192.0.2.25
 
 Enter the console address in the wizard and confirm with **y** after leaving the race. Wait for the model downloads and voice preparation. Open the displayed address on your phone and enter the pairing code. Select English on the pairing page and in the sound settings.
 
+## Server serial number and beta reward
+
+Open **License** in the settings of your paired remote. Wait for **Server serial number**, then press **Copy**. If your browser blocks clipboard access, select and copy the number manually. Paste it into the [beta survey](https://ap-radio.yoleotard.com/beta?lang=en). You do not need to share your activation code or pairing code.
+
+Through March 1, 2027, inclusive (Kyiv time), participants with an active license or trial can receive 365 extra days once. The server checks online for an extension every three hours. During a trial, you can also reopen **License** to collect the reward. Keep your `data` directory when updating Docker. It holds the installation identity.
+
 ## Checks and maintenance
 
 - Run **docker compose ps** and wait for the engineer service to become healthy. Check the latest messages with **docker compose logs --tail 30 engineer**.

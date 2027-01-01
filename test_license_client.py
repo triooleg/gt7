@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 import ipaddress
 import json
@@ -146,6 +147,80 @@ class Checks(unittest.TestCase):
 
 
 class LockedApp(unittest.IsolatedAsyncioTestCase):
+    async def test_linux_serial_only_for_paired_remotes(self):
+        with TemporaryDirectory() as tmp, patch.multiple(
+                server, data=Path(tmp), source='live', net=ipaddress.ip_network('127.0.0.0/8')
+        ), patch.object(lic, 'linux_installation', return_value=True), patch.object(lic, 'BETA_POLL_END', 0), \
+                patch.object(lic, 'build_opener') as opener:
+            Path(tmp, 'sessions.json').write_text(json.dumps({'fixture': time.time()+60}))
+            serial = 'AR-ABCD-0123-CDEF-4567-AB89'
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = json.dumps(dict(serial=serial, code=None, expires_at=None))
+            app = server.make_app(linux_serial=True)
+            app.cleanup_ctx.pop(0)
+            host = {'Host': server.origin.split('//')[1], 'Origin': server.origin}
+            auth = dict(host, Cookie='hc=fixture')
+            async with TestClient(TestServer(app)) as c:
+                uri = '/api/v1/license/serial'
+                self.assertEqual((await c.post(uri, headers=host)).status, 401)
+                self.assertEqual((await c.post(uri, headers=dict(host, Cookie='hc=unpaired'))).status, 401)
+                self.assertEqual((await c.post(uri, headers=dict(auth, Origin='http://other'))).status, 403)
+                self.assertEqual((await c.post(uri, headers=dict(host, Cookie='hc_relay=fake'))).status, 401)
+                self.assertEqual((await c.get(uri, headers=auth)).status, 405)
+                opener.assert_not_called()
+                reply = await c.post(uri, headers=auth)
+                self.assertEqual(reply.headers['Cache-Control'], 'no-store')
+                self.assertEqual(await reply.json(), dict(serial=serial))
+                self.assertEqual(await (await c.post(uri, headers=auth)).json(), dict(serial=serial))
+                opener.return_value.open.assert_called_once()
+                request = opener.return_value.open.call_args.args[0]
+                self.assertEqual(request.full_url, lic.ORIGIN+'/v1/beta-install')
+                body = json.loads(request.data)
+                self.assertEqual(body['platform'], 'linux')
+                self.assertFalse(body['paid'])
+                self.assertRegex(body['device'], r'^[0-9a-f]{64}$')
+                result = await (await c.get('/api/v1/license', headers=auth)).json()
+                self.assertTrue(result['serial_available'])
+                self.assertNotIn(serial, json.dumps(result))
+
+    async def test_linux_background_verifies_trial_gift_and_hides_code(self):
+        with TemporaryDirectory() as tmp, patch.multiple(
+                server, data=Path(tmp), source='live', net=ipaddress.ip_network('127.0.0.0/8')
+        ), patch.object(lic, 'linux_installation', return_value=True), patch.object(lic, 'BETA_POLL_END', time.time()+60), \
+                patch.object(lic, 'build_opener') as opener, patch.object(lic, 'windows_installation', return_value=None):
+            Path(tmp, 'sessions.json').write_text(json.dumps({'fixture': time.time()+60}))
+            code = 'AR' + 'X'*30
+            end = int(time.time()) + 365*86400
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.status = 200
+            response.read.side_effect = [
+                json.dumps(dict(serial='AR-ABCD-0123-CDEF-4567-AB89', code=code, expires_at=end+60)),
+                json.dumps(dict(ok=True, service='apex-radio-licensing')),
+                json.dumps(dict(valid=True, reason='ok', expires_at=end))]
+            app = server.make_app(linux_serial=True)
+            app.cleanup_ctx.pop(0)
+            auth = {'Cookie': 'hc=fixture', 'Origin': server.origin, 'Host': server.origin.split('//')[1]}
+            async with TestClient(TestServer(app)) as c:
+                for _ in range(50):
+                    info = await (await c.get('/api/v1/license', headers=auth)).json()
+                    if info['status']=='active':
+                        break
+                    await asyncio.sleep(.02)
+                self.assertEqual(info['status'], 'active')
+                self.assertEqual(info['expires_at'], end)
+                self.assertNotIn(code, json.dumps(info))
+                self.assertEqual(opener.return_value.open.call_count, 3)
+
+    def test_linux_registration_scope(self):
+        with patch.dict(os.environ, {'SOURCE':'live'}, clear=True), patch.object(lic.sys, 'platform', 'linux'):
+            self.assertTrue(lic.linux_installation())
+            for settings in ({'SOURCE':'demo'}, {'SOURCE':'fixture'}, {'ANDROID_ROOT':'/system'}):
+                with patch.dict(os.environ, settings):
+                    self.assertFalse(lic.linux_installation())
+            with patch.object(lic.sys, 'platform', 'win32'):
+                self.assertFalse(lic.linux_installation())
+
     async def test_activation_while_locked(self):
         with TemporaryDirectory() as tmp, patch.multiple(
                 server, data=Path(tmp), source='demo', net=ipaddress.ip_network('127.0.0.0/8')

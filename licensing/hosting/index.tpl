@@ -29,9 +29,9 @@ function language() {
 }
 $path=explode('?',$_SERVER['REQUEST_URI'],2)[0];
 $method=$_SERVER['REQUEST_METHOD'];
-$routes=['/'=>'GET','/discord'=>'GET','/chat'=>'GET','/healthz'=>'GET','/v1/stats'=>'GET','/v1/check'=>'POST','/v1/windows'=>'POST','/api/visit'=>'POST'];
+$routes=['/'=>'GET','/beta'=>'GET','/v1/beta-install'=>'POST','/api/v1/beta'=>'POST','/discord'=>'GET','/chat'=>'GET','/healthz'=>'GET','/v1/stats'=>'GET','/v1/check'=>'POST','/v1/windows'=>'POST','/api/visit'=>'POST'];
 if (ADMIN) {
-    $routes=['/'=>'GET','/api/login'=>'POST','/api/logout'=>'POST','/api/credentials'=>'POST',
+    $routes=['/'=>'GET','/api/beta'=>'GET','/api/login'=>'POST','/api/logout'=>'POST','/api/credentials'=>'POST',
         '/api/licenses'=>($method==='POST'?'POST':'GET'),'/api/windows'=>'GET',
         '/api/windows/grant'=>'POST','/api/analytics'=>'GET'];
     if (preg_match('~^/api/licenses/([0-9]{1,18})/revoke$~D',$path,$match)) {
@@ -41,7 +41,7 @@ if (ADMIN) {
 }
 if (!isset($routes[$path])) fail_request(404);
 if (($method==='HEAD'?'GET':$method)!==$routes[$path]) fail_request(405);
-if ($path==='/' || $path==='/discord') {
+if ($path==='/' || $path==='/discord' || $path==='/beta') {
     $pages=__PAGES__;
     $lang=language();
     $html=gzdecode(base64_decode($pages[$path.$lang]));
@@ -50,6 +50,7 @@ if ($path==='/' || $path==='/discord') {
     } elseif (!ADMIN && $lang==='en') {
         $html=str_replace(['href="/discord?lang=en','href="/?lang=en'],['href="/discord','href="/'],$html);
     }
+    if (time()>=BetaCampaign::END) $html=str_replace('data-end="2027-03-01T22:00:00Z"','data-end="1970-01-01T00:00:00Z"',$html);
     $nonce=strtr(base64_encode(random_bytes(24)),'+/','-_');
     $img=$path==='/discord'?' https://support.discord.com':'';
     header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; img-src 'self'$img; media-src 'self'");
@@ -59,4 +60,34 @@ if ($path==='/' || $path==='/discord') {
     echo str_replace('__NONCE__',$nonce,$html);
     exit;
 }
+if (in_array($path,['/api/beta','/v1/beta-install','/api/v1/beta'],true)) {
+    final class HttpError extends RuntimeException {
+        public function __construct(int $status) { parent::__construct('', $status); }
+    }
+    try {
+        $private=dirname(__DIR__,2).'/apex-private/';
+        require $private.'Auth.php';
+        if (!is_file($private.'licenses.sqlite3')) fail_request(503);
+        $db=new PDO('sqlite:'.$private.'licenses.sqlite3',null,null,[
+            PDO::ATTR_TIMEOUT=>5,PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION
+        ]);
+        if (ADMIN) {
+            (new Auth($db))->authorize($path);
+            $data=$_GET;
+        } else {
+            Auth::limit($db,$path,$path==='/v1/beta-install'?120:20);
+            if (strtolower(trim(explode(';',$_SERVER['CONTENT_TYPE']??'')[0]))!=='application/json') fail_request(415);
+            $raw=file_get_contents('php://input',false,null,0,32769);
+            if ($raw===false||strlen($raw)>32768) fail_request(413);
+            $data=json_decode($raw,true,8);
+            if (!is_array($data)) fail_request(400);
+        }
+        $result=(new BetaCampaign($db))->handle($path,$data);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($result,JSON_THROW_ON_ERROR);
+        exit;
+    } catch(HttpError $e) {fail_request($e->getCode());}
+    catch(Throwable $e) {fail_request(503);}
+}
 require dirname(__DIR__, 2).'/apex-private/api.php';
+__BETA__

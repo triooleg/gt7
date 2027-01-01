@@ -14,6 +14,8 @@ services:
       - ./service.py:/app/service.py:ro
       - ./admin.html:/app/admin.html:ro
       - ./public.html:/app/public.html:ro
+      - ./beta.html:/app/beta.html:ro
+      - ./lightbox.html:/app/lightbox.html:ro
       - ./discord.html:/app/discord.html:ro
       - ./icon-192.png:/app/icon-192.png:ro
       - ./strings.json:/app/strings.json:ro

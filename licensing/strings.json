@@ -199,14 +199,38 @@
     "uk": "Що змінити в повороті?",
     "en": "What can I change in a corner?"
   },
-  "closePhoto": {"uk":"Закрити зображення","en":"Close image"},
-  "voicePC": {"uk": "Android фільтрує низький гул. На Windows для запитань через мікрофон ПК відкрий у треї «Пульт із локальним ШІ». Прив’яжи його, увімкни голос і запитання, вимкни прослуховування імені й натисни «Підібрати автоматично». До старту встанови один сумісний рушій (whisper.cpp або faster-whisper). Утримуй кнопку, постав коротке запитання й відпусти. Звук обробляється на цьому ПК. Змінювати налаштування цим способом не можна.", "en": "Android filters low-frequency rumble. For questions using your PC microphone, open Local AI remote from the Windows tray. Pair it, enable voice and questions, turn off wake listening and select Check device. Before driving, install one compatible engine (whisper.cpp or faster-whisper). Hold the button, ask a short question and release. Audio stays on this PC. This mode cannot change settings."},
-  "voiceAITitle": {"uk": "Як викликати інженера голосом?", "en": "How do I talk to the engineer?"},
-  "voiceAIIntro": {"uk": "Увімкни голос. У налаштуваннях відкрий «Команда» → «Запитати інженера» й увімкни запитання. Обери «Тренер», «Джарвіс» або власне ім’я. До старту ввімкни прослуховування, дозволь мікрофон і дочекайся завантаження моделі Vosk. Потрібна лише одна мова.", "en": "Enable voice. In Settings open Team → Ask the engineer and enable questions. Choose Coach, Jarvis or a custom wake name. Before driving, turn on listening, allow microphone access and wait for Vosk to download. You only need one language."},
-  "voiceAITrain": {"uk": "У застосунку Android із сервером на телефоні відкрий «Навчити й перевірити». Вимов лише ім’я 3–5 разів із паузами, збережи зразки та перевір їх. Коли ім’я розпізнано, постав запитання протягом 8 секунд. Спробуй «Тренере, скільки пального?» або «Тренере, тільки педалі».", "en": "In the Android app with the phone server, open Train and test. Say just the name 3–5 times with pauses, save the examples and test them. Ask within 8 seconds of activation. Try “Coach, how much fuel?” or “Coach, pedals only”."},
-  "voiceAICalls": {"uk": "Запитай «Коли гальмувати в наступному повороті?», «Чому падає темп?» або «Дай повне зведення». Відстані для гальмування й газу рахуються від точки входу за еталоном. Команда «Мовчи одне коло» залишає підказки педалей. «Говори раніше» та «Говори пізніше» змінюють час цих підказок на 25 мс за крок у межах 100 мс на заїзд.", "en": "Ask “When should I brake for the next turn?”, “Why am I slowing down?” or “Full summary”. Braking and throttle distances are relative to the reference turn entry. “Quiet for one lap” keeps pedal calls. “Speak earlier” and “Speak later” shift pedal calls in 25 ms steps, up to 100 ms either way for this session."},
-  "voiceAIProfile": {"uk": "До заїзду увімкни голос і запитання. Натисни «Підібрати автоматично». Перевірка не вмикає мікрофон. Переглянь розмір і натисни «Встановити й слухати». Якщо модель уже є, увімкни прослуховування. На Android для завантаження потрібна безлімітна мережа Wi-Fi. Для української на потужному телефоні може бути запропонована Vosk Small замість Nano. Встановлену Nano збережено.", "en": "Before driving, enable voice and questions, then tap “Check device”. This check does not use the microphone. Review the size and tap “Install and listen”. For an existing model, just enable listening. Use unmetered Wi-Fi on Android. High-end Android devices may qualify for Ukrainian Vosk Small. An existing Nano model is kept."},
-  "voiceAIPrivacy": {"uk": "На Android зберігаються короткі звукові характеристики й варіанти імені без аудіозапису. Зразки можна видалити. Це не ідентифікація людини. Для Windows і Linux відкрий пульт у браузері через HTTPS та залиш його на екрані. Браузер запам’ятовує текстові варіанти імені. Підказки педалей мають пріоритет, застарілі відповіді пропускаються.", "en": "Android stores short acoustic patterns and name variants locally, without recording your speech. You can erase the examples. They do not identify a speaker. For Windows and Linux use the HTTPS remote in a visible browser tab. The browser learns text variants. Pedal cues take priority and stale replies are dropped."},
+  "closePhoto": {
+    "uk": "Закрити зображення",
+    "en": "Close image"
+  },
+  "voicePC": {
+    "uk": "Android фільтрує низький гул. На Windows для запитань через мікрофон ПК відкрий у треї «Пульт із локальним ШІ». Прив’яжи його, увімкни голос і запитання, вимкни прослуховування імені й натисни «Підібрати автоматично». До старту встанови один сумісний рушій (whisper.cpp або faster-whisper). Утримуй кнопку, постав коротке запитання й відпусти. Звук обробляється на цьому ПК. Змінювати налаштування цим способом не можна.",
+    "en": "Android filters low-frequency rumble. For questions using your PC microphone, open Local AI remote from the Windows tray. Pair it, enable voice and questions, turn off wake listening and select Check device. Before driving, install one compatible engine (whisper.cpp or faster-whisper). Hold the button, ask a short question and release. Audio stays on this PC. This mode cannot change settings."
+  },
+  "voiceAITitle": {
+    "uk": "Як викликати інженера голосом?",
+    "en": "How do I talk to the engineer?"
+  },
+  "voiceAIIntro": {
+    "uk": "Увімкни голос. У налаштуваннях відкрий «Команда» → «Запитати інженера» й увімкни запитання. Обери «Тренер», «Джарвіс» або власне ім’я. До старту ввімкни прослуховування, дозволь мікрофон і дочекайся завантаження моделі Vosk. Потрібна лише одна мова.",
+    "en": "Enable voice. In Settings open Team → Ask the engineer and enable questions. Choose Coach, Jarvis or a custom wake name. Before driving, turn on listening, allow microphone access and wait for Vosk to download. You only need one language."
+  },
+  "voiceAITrain": {
+    "uk": "У застосунку Android із сервером на телефоні відкрий «Навчити й перевірити». Вимов лише ім’я 3–5 разів із паузами, збережи зразки та перевір їх. Коли ім’я розпізнано, постав запитання протягом 8 секунд. Спробуй «Тренере, скільки пального?» або «Тренере, тільки педалі».",
+    "en": "In the Android app with the phone server, open Train and test. Say just the name 3–5 times with pauses, save the examples and test them. Ask within 8 seconds of activation. Try “Coach, how much fuel?” or “Coach, pedals only”."
+  },
+  "voiceAICalls": {
+    "uk": "Запитай «Коли гальмувати в наступному повороті?», «Чому падає темп?» або «Дай повне зведення». Відстані для гальмування й газу рахуються від точки входу за еталоном. Команда «Мовчи одне коло» залишає підказки педалей. «Говори раніше» та «Говори пізніше» змінюють час цих підказок на 25 мс за крок у межах 100 мс на заїзд.",
+    "en": "Ask “When should I brake for the next turn?”, “Why am I slowing down?” or “Full summary”. Braking and throttle distances are relative to the reference turn entry. “Quiet for one lap” keeps pedal calls. “Speak earlier” and “Speak later” shift pedal calls in 25 ms steps, up to 100 ms either way for this session."
+  },
+  "voiceAIProfile": {
+    "uk": "До заїзду увімкни голос і запитання. Натисни «Підібрати автоматично». Перевірка не вмикає мікрофон. Переглянь розмір і натисни «Встановити й слухати». Якщо модель уже є, увімкни прослуховування. На Android для завантаження потрібна безлімітна мережа Wi-Fi. Для української на потужному телефоні може бути запропонована Vosk Small замість Nano. Встановлену Nano збережено.",
+    "en": "Before driving, enable voice and questions, then tap “Check device”. This check does not use the microphone. Review the size and tap “Install and listen”. For an existing model, just enable listening. Use unmetered Wi-Fi on Android. High-end Android devices may qualify for Ukrainian Vosk Small. An existing Nano model is kept."
+  },
+  "voiceAIPrivacy": {
+    "uk": "На Android зберігаються короткі звукові характеристики й варіанти імені без аудіозапису. Зразки можна видалити. Це не ідентифікація людини. Для Windows і Linux відкрий пульт у браузері через HTTPS та залиш його на екрані. Браузер запам’ятовує текстові варіанти імені. Підказки педалей мають пріоритет, застарілі відповіді пропускаються.",
+    "en": "Android stores short acoustic patterns and name variants locally, without recording your speech. You can erase the examples. They do not identify a speaker. For Windows and Linux use the HTTPS remote in a visible browser tab. The browser learns text variants. Pedal cues take priority and stale replies are dropped."
+  },
   "personalTitle": {
     "uk": "Як знайти втрати часу за допомогою тренера 3.0?",
     "en": "How do I find lost time with the 3.0 coach?"
@@ -284,8 +308,8 @@
     "en": "▷ &nbsp;Listen"
   },
   "trial": {
-    "uk": "30 днів безкоштовно &nbsp; · &nbsp; Android, Windows і Linux",
-    "en": "Free for 30 days &nbsp; · &nbsp; Android, Windows and Linux"
+    "uk": "Бета-тестування до 1 березня 2027 включно &nbsp; · &nbsp; Android, Windows і Linux",
+    "en": "Beta testing through 1 March 2027 &nbsp; · &nbsp; Android, Windows and Linux"
   },
   "sample": {
     "uk": "ТРЕНЕР &nbsp; / &nbsp; ПРИКЛАД",
@@ -496,12 +520,12 @@
     "en": "Start GT7 on your PS5. Make sure both devices use the same network without guest isolation and only one Apex Radio server is running. On Android, try entering the PS5 IPv4 address manually. On Windows, allow Apex Radio through the firewall for your private network."
   },
   "activation": {
-    "uk": "Як активувати ліцензію після 30 днів пробного періоду?",
-    "en": "How do I activate a license after the 30-day trial?"
+    "uk": "Як отримати рік безкоштовного користування під час бета-тестування?",
+    "en": "How can I get a free year during the beta?"
   },
   "activate": {
-    "uk": "Перші 30 днів код не потрібен. Потім отримай його в адміністратора проєкту. На Android вибери «Сервер» → «Ввести код ліцензії», на Windows — «Ліцензія», у пульті — «Система» → «Ліцензія». Код діє для однієї інсталяції від моменту активації.",
-    "en": "No code is needed for the first 30 days. Then request one from the project administrator. On Android, choose Server → Enter license code. On Windows, select License. On the remote, select System → Licence. Each code applies to one installation from activation."
+    "uk": "До 1 березня 2027 року включно заповни анкету з персональним номером сервера, поки твоя ліцензія або пробний період активні. До залишку додамо 365 днів один раз. Перевір дату завершення в розділі «Ліцензія» свого сервера.",
+    "en": "Complete the survey with your server serial number by 1 March 2027 inclusive, while your licence or trial is active. We will add 365 days once, preserving your remaining days. Check your expiry date under License on your server."
   },
   "expiry": {
     "uk": "Сервер перевіряє ліцензію кожні три години. Після трьох невдалих перевірок приймання телеметрії та голосові підказки призупиняються. Перевір інтернет і повтори активацію. Історія та налаштування збережуться.",
@@ -592,8 +616,8 @@
     "en": "Updates every minute"
   },
   "meta": {
-    "uk": "Голосовий тренер GT7 на PS5. Отримуй підказки щодо гальма й газу через телефон або Discord. Сервер для Android, Windows і Linux. 30 днів безкоштовно.",
-    "en": "GT7 voice coach for PS5. Hear brake and throttle cues on your phone or through Discord. Run the server on Android, Windows or Linux. Free for 30 days."
+    "uk": "Голосовий тренер GT7 на PS5. Підказки на телефоні або в Discord. Android, Windows і Linux. Бета-тестування до 1 березня 2027 включно.",
+    "en": "GT7 voice coach on PS5. Hear cues on your phone or Discord. Android, Windows and Linux. Beta testing through 1 March 2027."
   },
   "alt": {
     "uk": "Пульт Apex Radio з тестовою телеметрією GT7",
@@ -2050,5 +2074,585 @@
   "androidFallback": {
     "uk": "Якщо пошук не спрацював, зупини сервер, введи локальну IPv4-адресу PS5 і запусти сервер знову.",
     "en": "If discovery fails, stop the server, enter your PS5’s local IPv4 address and start the server again."
+  },
+  "betaQ1": {
+    "uk": "На якому етапі вдалося запустити Apex Radio?",
+    "en": "How far did you get with setup?"
+  },
+  "betaQ1A1": {
+    "uk": "Сервер не запустився",
+    "en": "Server would not start"
+  },
+  "betaQ1A2": {
+    "uk": "Консоль не знайдено",
+    "en": "Console not found"
+  },
+  "betaQ1A3": {
+    "uk": "Немає даних GT7",
+    "en": "No GT7 data"
+  },
+  "betaQ1A4": {
+    "uk": "Є дані, немає голосу",
+    "en": "Data but no voice"
+  },
+  "betaQ1A5": {
+    "uk": "Усе запрацювало",
+    "en": "Everything worked"
+  },
+  "betaQ2": {
+    "uk": "Що переставало працювати під час заїзду?",
+    "en": "What stopped working during a session?"
+  },
+  "betaQ2A1": {
+    "uk": "Зв’язок з GT7",
+    "en": "GT7 connection"
+  },
+  "betaQ2A2": {
+    "uk": "Звук або Discord",
+    "en": "Audio or Discord"
+  },
+  "betaQ2A3": {
+    "uk": "Запис кіл",
+    "en": "Lap recording"
+  },
+  "betaQ2A4": {
+    "uk": "Робота у фоні",
+    "en": "Background operation"
+  },
+  "betaQ2A5": {
+    "uk": "Без збоїв",
+    "en": "No issues"
+  },
+  "betaQ3": {
+    "uk": "Яка функція була найкориснішою?",
+    "en": "Which feature helped you most?"
+  },
+  "betaQ3A1": {
+    "uk": "Голосовий тренер",
+    "en": "Voice coach"
+  },
+  "betaQ3A2": {
+    "uk": "Пальне й піт-стопи",
+    "en": "Fuel and pit stops"
+  },
+  "betaQ3A3": {
+    "uk": "Споттер",
+    "en": "Spotter"
+  },
+  "betaQ3A4": {
+    "uk": "Мапа й розбір кіл",
+    "en": "Track map and lap review"
+  },
+  "betaQ3A5": {
+    "uk": "Поки жодна",
+    "en": "None yet"
+  },
+  "betaQ4": {
+    "uk": "Що додати в першу чергу?",
+    "en": "What should we add first?"
+  },
+  "betaQ4A1": {
+    "uk": "Порівняння траєкторій",
+    "en": "Racing line comparison"
+  },
+  "betaQ4A2": {
+    "uk": "Графіки педалей",
+    "en": "Pedal charts"
+  },
+  "betaQ4A3": {
+    "uk": "План тренування по поворотах",
+    "en": "Corner practice plan"
+  },
+  "betaQ4A4": {
+    "uk": "Звіт після гонки",
+    "en": "Post-race report"
+  },
+  "betaQ4A5": {
+    "uk": "Свій варіант нижче",
+    "en": "My suggestion below"
+  },
+  "betaQ5": {
+    "uk": "Як працювали підказки тренера?",
+    "en": "How useful were the coaching cues?"
+  },
+  "betaQ5A1": {
+    "uk": "Зрозумілі й доречні",
+    "en": "Clear and relevant"
+  },
+  "betaQ5A2": {
+    "uk": "Запізнілі команди",
+    "en": "Cues arrived late"
+  },
+  "betaQ5A3": {
+    "uk": "Неточні рекомендації",
+    "en": "Inaccurate guidance"
+  },
+  "betaQ5A4": {
+    "uk": "Забагато реплік",
+    "en": "Too much speech"
+  },
+  "betaQ5A5": {
+    "uk": "Не чув підказок",
+    "en": "Heard no cues"
+  },
+  "betaQ6": {
+    "uk": "Що найважливіше виправити?",
+    "en": "What should we fix first?"
+  },
+  "betaQ6A1": {
+    "uk": "Підключення до консолі",
+    "en": "Console connection"
+  },
+  "betaQ6A2": {
+    "uk": "Звук та Discord",
+    "en": "Audio and Discord"
+  },
+  "betaQ6A3": {
+    "uk": "Підказки тренера",
+    "en": "Coaching cues"
+  },
+  "betaQ6A4": {
+    "uk": "Пульт і налаштування",
+    "en": "Remote and settings"
+  },
+  "betaQ6A5": {
+    "uk": "Усе влаштовує",
+    "en": "Happy as it is"
+  },
+  "betaQ7": {
+    "uk": "Чи хочеш користуватися Apex Radio далі?",
+    "en": "Would you keep using Apex Radio?"
+  },
+  "betaQ7A1": {
+    "uk": "Точно так",
+    "en": "Definitely yes"
+  },
+  "betaQ7A2": {
+    "uk": "Скоріше так",
+    "en": "Probably yes"
+  },
+  "betaQ7A3": {
+    "uk": "Ще не знаю",
+    "en": "Not sure yet"
+  },
+  "betaQ7A4": {
+    "uk": "Скоріше ні",
+    "en": "Probably not"
+  },
+  "betaQ7A5": {
+    "uk": "Точно ні",
+    "en": "Definitely not"
+  },
+  "betaQ8": {
+    "uk": "Які твої враження і що змінив би ти?",
+    "en": "What was your experience and what would you change?"
+  },
+  "betaLabel": {
+    "uk": "БЕТА-ТЕСТУВАННЯ",
+    "en": "BETA TEST"
+  },
+  "betaDate": {
+    "uk": "До 1 березня 2027 включно, за Києвом",
+    "en": "Through 1 March 2027, Kyiv time"
+  },
+  "betaOffer": {
+    "uk": "Рік Apex Radio у подарунок за відгук",
+    "en": "A free year of Apex Radio for your feedback"
+  },
+  "betaBanner": {
+    "uk": "Протестуй Apex Radio на Android, Windows або Linux. Скопіюй персональний номер сервера й дай відповіді на 8 запитань.",
+    "en": "Try Apex Radio on Android, Windows or Linux. Copy your server serial number and answer eight questions."
+  },
+  "betaJoin": {
+    "uk": "Залишити відгук",
+    "en": "Give feedback"
+  },
+  "betaDays": {
+    "uk": "днів",
+    "en": "days"
+  },
+  "betaLead": {
+    "uk": "Розкажи, що допомогло на трасі, а що заважало. За будь-який чесний відгук, навіть критичний, ми додамо 365 днів до чинної ліцензії або пробного періоду.",
+    "en": "Tell us what helped on track and what got in the way. Any honest feedback, including criticism, earns 365 extra days on your active licence or trial."
+  },
+  "betaBack": {
+    "uk": "На головну",
+    "en": "Home"
+  },
+  "betaProgress": {
+    "uk": "Відповіді",
+    "en": "Answers"
+  },
+  "betaIntro": {
+    "uk": "Твій досвід з Apex Radio",
+    "en": "Your Apex Radio experience"
+  },
+  "betaRules": {
+    "uk": "Обери по одному варіанту в кожному запитанні. Усі поля обов’язкові.",
+    "en": "Choose one option per question. All fields are required."
+  },
+  "betaTicket": {
+    "uk": "УЧАСНИК БЕТА-ТЕСТУ",
+    "en": "BETA TESTER"
+  },
+  "betaSerial": {
+    "uk": "Персональний номер сервера",
+    "en": "Personal server serial number"
+  },
+  "betaCopy": {
+    "uk": "Windows → «Ліцензія». Android → «Сервер». Linux і Docker → пульт → «Система» → «Ліцензія». Скопіюй серійний номер сервера, якому хочеш продовжити ліцензію. Не вводь ключ активації.",
+    "en": "Windows → License. Android → Server. Linux and Docker → Remote → System → License. Copy the serial number of the server you want to extend. Do not enter your activation key."
+  },
+  "betaOnce": {
+    "uk": "Один подарунок на інсталяцію та ліцензію. Після перевірки сервер автоматично отримає новий термін.",
+    "en": "One reward per installation and licence. Your server receives the new expiry date automatically on verification."
+  },
+  "betaHint": {
+    "uk": "Що сподобалося? Якщо щось не працює, опиши кроки, очікуваний результат і що сталося натомість. Якої функції бракує? Не додавай паролі чи ключі.",
+    "en": "What worked well? If something failed, describe the steps, what you expected and what happened instead. What feature is missing? Leave out passwords and keys."
+  },
+  "betaChars": {
+    "uk": "Від 10 до 2 000 символів",
+    "en": "10 to 2,000 characters"
+  },
+  "betaPrivacy": {
+    "uk": "Серійний номер потрібен для продовження ліцензії. Команда Apex Radio перегляне відповіді, щоб поліпшити сервіс. Не вказуй у відгуку паролі, коди й контактні дані.",
+    "en": "The serial number identifies the licence to extend. The Apex Radio team will review your answers to improve the service. Leave passwords, codes and contact details out of your feedback."
+  },
+  "betaSend": {
+    "uk": "Надіслати відгук",
+    "en": "Submit feedback"
+  },
+  "betaBusy": {
+    "uk": "Надсилаємо…",
+    "en": "Submitting…"
+  },
+  "betaDone": {
+    "uk": "Дякуємо за відгук!",
+    "en": "Thanks for your feedback!"
+  },
+  "betaExpiry": {
+    "uk": "Ліцензію продовжено до",
+    "en": "Your licence has been extended to"
+  },
+  "betaRefresh": {
+    "uk": "Онови статус ліцензії на сервері. Автоматична перевірка може тривати до трьох годин.",
+    "en": "Refresh your server licence status. Allow up to three hours for the automatic check."
+  },
+  "betaClosed": {
+    "uk": "Бета-тестування завершено",
+    "en": "Beta testing has ended"
+  },
+  "betaEnded": {
+    "uk": "Прийом відгуків із подарунком завершився 1 березня 2027 року. Дякуємо всім, хто долучився!",
+    "en": "The feedback reward ended on 1 March 2027. Thanks to everyone who took part!"
+  },
+  "betaInvalid": {
+    "uk": "Перевір серійний номер і відповіді.",
+    "en": "Check your server serial number and answers."
+  },
+  "betaInactive": {
+    "uk": "Потрібна чинна ліцензія або активний пробний період.",
+    "en": "You need an active licence or trial."
+  },
+  "betaUnknown": {
+    "uk": "Сервер не знайдено. Відкрий вікно ліцензії з підключенням до інтернету й скопіюй номер ще раз.",
+    "en": "Server not found. Connect to the internet, open the licence window and copy the number again."
+  },
+  "betaDuplicate": {
+    "uk": "Подарунок уже нараховано. Перевір термін ліцензії на сервері.",
+    "en": "Reward already applied. Check the licence expiry on your server."
+  },
+  "betaLimit": {
+    "uk": "Забагато запитів. Спробуй пізніше.",
+    "en": "Too many requests. Try again later."
+  },
+  "betaError": {
+    "uk": "Не вдалося підтвердити надсилання. Перевір з’єднання й спробуй ще раз.",
+    "en": "Could not confirm submission. Check your connection and try again."
+  },
+  "betaAdmin": {
+    "uk": "Відгуки бета-тестувальників · 2027",
+    "en": "Beta feedback · 2027"
+  },
+  "betaCount": {
+    "uk": "Відповідей",
+    "en": "Responses"
+  },
+  "betaUntil": {
+    "uk": " · Продовжено до ",
+    "en": " · Extended until "
+  },
+  "betaBuild": {
+    "uk": "Тестова збірка 3.24.0 · для отримання серійного номера. Онови поверх попередньої версії після заїзду.",
+    "en": "Beta build 3.24.0 · for obtaining your serial number. Install over your previous version after your session."
+  },
+  "betaReport": {
+    "uk": "Зведений звіт",
+    "en": "Feedback report"
+  },
+  "betaAll": {
+    "uk": "Усі платформи",
+    "en": "All platforms"
+  },
+  "betaSave": {
+    "uk": "Завантажити звіт (.txt)",
+    "en": "Download report (.txt)"
+  },
+  "betaEmpty": {
+    "uk": "Відгуків за цим фільтром ще немає.",
+    "en": "No feedback for this filter yet."
+  },
+  "betaWant": {
+    "uk": "Хочуть користуватися далі",
+    "en": "Would keep using it"
+  },
+  "betaGain": {
+    "uk": "Зіткнулися зі збоями серед тих, хто їхав",
+    "en": "Reported a failure among those who drove"
+  },
+  "betaOnTime": {
+    "uk": "Підказки зрозумілі й доречні серед тих, хто їх чув",
+    "en": "Clear and relevant guidance among those who heard cues"
+  },
+  "betaBlocked": {
+    "uk": "Не вдалося пройти всі етапи запуску",
+    "en": "Could not complete setup"
+  },
+  "betaNotes": {
+    "uk": "Враження учасників",
+    "en": "Participant comments"
+  },
+  "betaPriority": {
+    "uk": "Що перевірити насамперед",
+    "en": "What to investigate first"
+  },
+  "betaWhy": {
+    "uk": "За кількістю згадок основної перешкоди. Кожна відповідь має однакову вагу. Це оцінки учасників, а не вимірювання телеметрії.",
+    "en": "Ranked by mentions of the main obstacle. All responses have equal weight. Results are self-reported."
+  },
+  "betaSmall": {
+    "uk": "Менше 10 відповідей. Висновки попередні.",
+    "en": "Fewer than 10 responses. Interpret cautiously."
+  },
+  "betaNoIssue": {
+    "uk": "Жодну з перелічених перешкод не обрано.",
+    "en": "No listed issues selected."
+  },
+  "betaFix1": {
+    "uk": "Спростити запуск і показати, на якому кроці зникає з’єднання.",
+    "en": "Simplify setup and show which connection step failed."
+  },
+  "betaFix2": {
+    "uk": "Перевірити затримку та обриви звуку в Discord і на заблокованому екрані.",
+    "en": "Check latency and dropouts in Discord and with a locked screen."
+  },
+  "betaFix3": {
+    "uk": "Звірити точність і момент команд із записом педалей.",
+    "en": "Check cue accuracy and timing against recorded pedal inputs."
+  },
+  "betaFix4": {
+    "uk": "Спростити навігацію й пошук потрібної настройки на пульті.",
+    "en": "Simplify navigation and make settings easier to find."
+  },
+  "betaChanged": {
+    "uk": "Надійшли нові відповіді. Онови звіт.",
+    "en": "Responses changed. Refresh the report."
+  },
+  "priorQ1": {
+    "uk": "Як давно ти граєш у GT7?",
+    "en": "How long have you played GT7?"
+  },
+  "priorQ1A1": {
+    "uk": "До місяця",
+    "en": "Under a month"
+  },
+  "priorQ1A2": {
+    "uk": "1–3 місяці",
+    "en": "1–3 months"
+  },
+  "priorQ1A3": {
+    "uk": "4–12 місяців",
+    "en": "4–12 months"
+  },
+  "priorQ1A4": {
+    "uk": "1–2 роки",
+    "en": "1–2 years"
+  },
+  "priorQ1A5": {
+    "uk": "Понад 2 роки",
+    "en": "Over 2 years"
+  },
+  "priorQ2": {
+    "uk": "Скільки заїздів ти провів з Apex Radio?",
+    "en": "How many sessions have you driven with Apex Radio?"
+  },
+  "priorQ2A1": {
+    "uk": "Не вдалося запустити",
+    "en": "Couldn’t get it running"
+  },
+  "priorQ2A2": {
+    "uk": "1",
+    "en": "1"
+  },
+  "priorQ2A3": {
+    "uk": "2–5",
+    "en": "2–5"
+  },
+  "priorQ2A4": {
+    "uk": "6–10",
+    "en": "6–10"
+  },
+  "priorQ2A5": {
+    "uk": "Понад 10",
+    "en": "Over 10"
+  },
+  "priorQ3": {
+    "uk": "Що допомогло найбільше?",
+    "en": "What helped you most?"
+  },
+  "priorQ3A1": {
+    "uk": "Команди тренера",
+    "en": "Coaching cues"
+  },
+  "priorQ3A2": {
+    "uk": "Підказки про пальне й бокси",
+    "en": "Fuel and pit advice"
+  },
+  "priorQ3A3": {
+    "uk": "Повідомлення споттера",
+    "en": "Spotter updates"
+  },
+  "priorQ3A4": {
+    "uk": "Карта й розбір кіл",
+    "en": "Track map and lap review"
+  },
+  "priorQ3A5": {
+    "uk": "Поки нічого",
+    "en": "Nothing yet"
+  },
+  "priorQ4": {
+    "uk": "Як змінився час кола на тій самій трасі й машині?",
+    "en": "How did your lap time change on the same track in the same car?"
+  },
+  "priorQ4A1": {
+    "uk": "Виграв секунду або більше",
+    "en": "Gained a second or more"
+  },
+  "priorQ4A2": {
+    "uk": "Виграв менш ніж секунду",
+    "en": "Gained less than a second"
+  },
+  "priorQ4A3": {
+    "uk": "Без змін",
+    "en": "No change"
+  },
+  "priorQ4A4": {
+    "uk": "Став повільнішим",
+    "en": "Got slower"
+  },
+  "priorQ4A5": {
+    "uk": "Не порівнював",
+    "en": "Didn’t compare"
+  },
+  "priorQ5": {
+    "uk": "Коли ти чув команди гальмування та газу?",
+    "en": "When did you hear braking and throttle cues?"
+  },
+  "priorQ5A1": {
+    "uk": "Переважно вчасно",
+    "en": "Mostly on time"
+  },
+  "priorQ5A2": {
+    "uk": "Надто рано",
+    "en": "Too early"
+  },
+  "priorQ5A3": {
+    "uk": "Надто пізно",
+    "en": "Too late"
+  },
+  "priorQ5A4": {
+    "uk": "Щоразу по-різному",
+    "en": "Timing varied"
+  },
+  "priorQ5A5": {
+    "uk": "Не чув команд",
+    "en": "No cues heard"
+  },
+  "priorQ6": {
+    "uk": "Що найбільше заважало?",
+    "en": "What got in the way most?"
+  },
+  "priorQ6A1": {
+    "uk": "Складне підключення",
+    "en": "Difficult setup"
+  },
+  "priorQ6A2": {
+    "uk": "Затримки чи обриви звуку",
+    "en": "Audio lag or dropouts"
+  },
+  "priorQ6A3": {
+    "uk": "Неточні підказки",
+    "en": "Inaccurate advice"
+  },
+  "priorQ6A4": {
+    "uk": "Забагато повідомлень",
+    "en": "Too many messages"
+  },
+  "priorQ6A5": {
+    "uk": "Нічого з цього",
+    "en": "None of these"
+  },
+  "priorQ7": {
+    "uk": "Чи хочеш користуватися Apex Radio далі?",
+    "en": "Would you keep using Apex Radio?"
+  },
+  "priorQ7A1": {
+    "uk": "Точно так",
+    "en": "Definitely"
+  },
+  "priorQ7A2": {
+    "uk": "Скоріше так",
+    "en": "Probably"
+  },
+  "priorQ7A3": {
+    "uk": "Ще не знаю",
+    "en": "Not sure yet"
+  },
+  "priorQ7A4": {
+    "uk": "Скоріше ні",
+    "en": "Probably not"
+  },
+  "priorQ7A5": {
+    "uk": "Точно ні",
+    "en": "Definitely not"
+  },
+  "priorQ8": {
+    "uk": "Які твої враження від Apex Radio?",
+    "en": "What was your experience with Apex Radio?"
+  },
+  "betaNew": {
+    "uk": "Що додати за запитами учасників",
+    "en": "Requested additions"
+  },
+  "betaUseful": {
+    "uk": "Що варто зберегти",
+    "en": "Features to keep"
+  },
+  "betaNone": {
+    "uk": "Ще немає таких відповідей.",
+    "en": "No matching responses yet."
+  },
+  "betaOld": {
+    "uk": "Попередня анкета. Її коментарі збережено окремо від нових показників.",
+    "en": "Earlier questionnaire. Its comments are kept separate from the new metrics."
+  },
+  "betaFail": {
+    "uk": "Що не працювало під час заїзду",
+    "en": "What failed during sessions"
+  },
+  "betaQ2A6": {
+    "uk": "Не було заїзду",
+    "en": "No session yet"
   }
 }

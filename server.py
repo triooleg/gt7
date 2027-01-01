@@ -1,4 +1,5 @@
 import sqlite3
+from http.client import HTTPException
 import apex_license
 import adaptive, optimal, car_names, track_names
 import asyncio, collections, contextlib, csv, io, ipaddress, json, logging, os, secrets, socket, time
@@ -1025,7 +1026,9 @@ class Race(asyncio.DatagramProtocol):
         return out
 
 
-def make_app(race=None):
+def make_app(race=None, *, linux_serial=False):
+    # Embedded Android, fixture runs and desktop helpers never use this client.
+    linux_serial = linux_serial and source == "live" and apex_license.linux_installation()
     if race is None:
         race = Race()
     discord = race.discord = DiscordControl(
@@ -1090,7 +1093,7 @@ def make_app(race=None):
         ):
             raise web.HTTPUnauthorized()
         if (not race.licensed() and r.path.startswith("/api/") and
-                r.path not in ("/api/v1/status", "/api/v1/license", "/api/v1/pair") and
+                r.path not in ("/api/v1/status", "/api/v1/license", "/api/v1/license/serial", "/api/v1/pair") and
                 not (r.method == "GET" and r.path.startswith("/api/v1/sessions"))):
             raise web.HTTPForbidden(text="License required")
         if race.resetting and r.path.startswith("/api/") and r.path != "/api/v1/status":
@@ -1195,10 +1198,15 @@ def make_app(race=None):
 
     license_lock = asyncio.Lock()
     entitlement = None
+    serial_lock = asyncio.Lock()
+    serial_value = None
+    serial_checked = None
 
     async def refresh_license(code=None):
         async with license_lock:
             value = await asyncio.to_thread(entitlement.status, code)
+            if linux_serial:
+                value["serial_available"] = True
             if code is not None and not value["success"]:
                 return value
             previous = race.license_state
@@ -1223,18 +1231,57 @@ def make_app(race=None):
             except (OSError, sqlite3.Error):
                 logging.error("License storage unavailable")
 
+    async def sync_serial(background):
+        nonlocal serial_value, serial_checked
+        async with serial_lock:
+            # Deduplicate paired remotes and limit retries if the host is offline.
+            if serial_checked is not None and clock() - serial_checked < 30:
+                return serial_value
+            serial_checked = clock()
+            try:
+                result = await asyncio.to_thread(entitlement.beta_install, platform="linux", background=background)
+                if background and not result:
+                    # Expired paid installs skip background registration. Allow manual lookup.
+                    serial_checked = None
+                if result.get("serial"):
+                    serial_value = result["serial"]
+                if result.get("assigned"):
+                    await refresh_license()
+            except (OSError, ValueError, AttributeError, sqlite3.Error, HTTPException):
+                # An optional campaign lookup must not consume a license verification attempt.
+                logging.warning("Server serial temporarily unavailable")
+            return serial_value
+
+    async def serial_watch():
+        while time.time() < apex_license.BETA_POLL_END:
+            if race.license_state["status"] in ("trial", "expired"):
+                await sync_serial(True)
+            await asyncio.sleep(apex_license.INTERVAL)
+
+    async def license_serial(r):
+        if not linux_serial or not entitlement:
+            raise web.HTTPNotFound()
+        if r.get("relay"):
+            raise web.HTTPForbidden()
+        serial = await sync_serial(False)
+        if not serial:
+            raise web.HTTPServiceUnavailable()
+        return web.json_response({"serial": serial}, headers={"Cache-Control": "no-store"})
+
     async def license_context(app):
         nonlocal entitlement
         if source == "live" or env.get("APEX_LICENSE_HOME"):
             entitlement = apex_license.Entitlement(env.get("APEX_LICENSE_HOME") or data)
             await refresh_license()
-            task = asyncio.create_task(license_watch())
+            tasks = [asyncio.create_task(license_watch())]
+            if linux_serial:
+                tasks.append(asyncio.create_task(serial_watch()))
             try:
                 yield
             finally:
-                task.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await task
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
         else:
             yield
 
@@ -1915,6 +1962,7 @@ def make_app(race=None):
             web.get("/api/v1/status", status),
             web.get("/api/v1/license", license_api),
             web.post("/api/v1/license", license_api),
+            web.post("/api/v1/license/serial", license_serial),
             web.get("/api/v1/voice-log", voice_log),
             web.get("/api/v1/live", race.ws),
             web.get("/api/v1/audio/{key}", audio),
@@ -1941,7 +1989,7 @@ def make_app(race=None):
 async def serve():
     import ssl
 
-    runner = web.AppRunner(make_app(), access_log=None, handle_signals=True)
+    runner = web.AppRunner(make_app(linux_serial=True), access_log=None, handle_signals=True)
     await runner.setup()
     try:
         await web.TCPSite(runner, bind, port).start()

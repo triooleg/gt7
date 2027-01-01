@@ -7,7 +7,7 @@ out.mkdir(parents=True,exist_ok=True)
 strings=json.loads((src/'strings.json').read_text('utf8'))
 for admin in (False,True):
     file='admin.php' if admin else 'index.php'
-    templates=[('/','admin')] if admin else [('/','public'),('/discord','discord')]
+    templates=[('/','admin')] if admin else [('/','public'),('/discord','discord'),('/beta','beta')]
     pages={}
     for key,fn in templates:
         for lang in ('uk','en'):
@@ -15,13 +15,14 @@ for admin in (False,True):
             assert '__NONCE__' in page and '{{' not in page
             pages[key+lang]=base64.b64encode(gzip.compress(page.encode(),mtime=0)).decode()
     php=(d/'index.tpl').read_text('utf-8-sig').replace('__ADMIN__', 'true' if admin else 'false').replace('__PAGES__','['+','.join(repr(k)+'=>'+repr(v) for k,v in pages.items())+']')
+    php=php.replace('__BETA__',(d/'Beta.php').read_text('utf8').removeprefix('<?php'))
     (out/file).write_text(php,'utf8')
     subprocess.run(['php','-l',str(out/file)],check=True)
 files=ast.literal_eval(re.search(r'if name not in (\{[^}]+\})', (src/'service.py').read_text('utf8'))[1])
 assert 'traffic.js' in files
 archive=out/'apex-public.zip'
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
-    z.writestr('.htaccess','DirectoryIndex index.php\nRewriteEngine On\nRewriteRule ^(?:discord|chat|healthz|v1/(?:check|windows|stats)|api/visit)$ index.php [L]\n')
+    z.writestr('.htaccess','DirectoryIndex index.php\nRewriteEngine On\nRewriteRule ^(?:beta|discord|chat|healthz|v1/(?:beta-install|check|windows|stats)|api/(?:visit|v1/beta))$ index.php [L]\n')
     z.write(out/'index.php','index.php')
     z.write(src/'icon-192.png','icon-192.png')
     for f in sorted(files):

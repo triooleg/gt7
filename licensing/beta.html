@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="{{lang}}"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{betaOffer}} · Apex Radio</title><link rel="icon" href="/icon-192.png">
+<meta name="description" content="{{betaLead}}">
+<style nonce="__NONCE__">
+*{box-sizing:border-box}body{margin:0;background:#0b0e13;color:#f4f7fb;font:16px/1.55 Arial,sans-serif;--lime:#c2ff40;--muted:#b2c0ce;--line:#303b48;color-scheme:dark}
+[hidden]{display:none!important}html{scroll-padding-top:100px}main,nav,footer{width:min(1100px,90%);margin:auto}a{color:inherit;text-decoration:none}
+header{position:sticky;top:0;z-index:3;background:#0b0e13f5;border-bottom:1px solid var(--line)}
+nav,.brand,.label,.progress,.hero,.go,.counter,.ticket-top,.action{display:flex;align-items:center;gap:12px}
+nav{padding:13px 0}.brand{font:bold italic 21px Arial;letter-spacing:-.8px;white-space:nowrap}.brand img{border-radius:12px}
+em,.label,.go,.ticket strong{color:var(--lime)}.progress{margin-left:auto;font-size:13px;font-weight:bold;white-space:nowrap}
+progress{width:clamp(70px,13vw,150px);height:6px;appearance:none;border:0;border-radius:8px;overflow:hidden;background:#2c3742}
+progress::-webkit-progress-bar{background:#2c3742}progress::-webkit-progress-value{background:var(--lime)}progress::-moz-progress-bar{background:var(--lime)}
+#locale{font-weight:bold;border:1px solid var(--line);padding:9px 13px;border-radius:12px;font-size:14px;margin-left:10px}#locale:hover{border-color:var(--lime)}
+.hero{padding:68px 0;gap:6%;justify-content:space-between}.copy{max-width:590px}.label{font:bold 13px/1.3 Arial;letter-spacing:1.4px}
+.label:before{content:"";display:block;width:40px;height:13px;transform:skew(-24deg);background:repeating-linear-gradient(90deg,var(--lime) 0 6px,transparent 6px 9px)}
+h1,h2{letter-spacing:-.04em;line-height:1.09;text-wrap:balance}h1{font-size:clamp(36px,4.4vw,56px);margin:21px 0}h2{font-size:clamp(26px,3vw,34px);margin:0 0 9px}
+p,small,footer{color:var(--muted)}p{margin:0 0 15px}.copy p{font-size:18px}time{font-size:15px;font-weight:bold;display:flex;align-items:center;gap:9px}
+svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--lime)}
+.ticket{position:relative;isolation:isolate;overflow:hidden;flex:0 0 36%;background:linear-gradient(100deg,#101a19 0%,#0b0e1380 80%),url(/media/seaside.jpg) 70% 60%/cover;border:1px solid #53683c;border-radius:22px;box-shadow:0 14px 55px #97c83d10;padding:23px 26px}
+.ticket-top{font-size:12px;font-weight:bold;letter-spacing:1.5px}.ticket strong{display:block;font:bold italic clamp(58px,6vw,82px)/1 Arial;letter-spacing:-.065em;margin:26px 0 21px;text-shadow:0 3px 18px #0008}
+.ticket span{font-size:21px;letter-spacing:-.5px}.ticket small{display:block;border-top:1px dashed #ffffff60;padding-top:13px;color:white;font-size:12px;font-weight:bold;letter-spacing:1.3px}
+.ticket .art{position:absolute;right:-15px;top:16px;z-index:-1;width:43%;height:auto;opacity:.55;stroke-width:2.5}
+form{display:grid;grid-template-columns:300px minmax(0,1fr);gap:clamp(25px,4vw,60px);align-items:start;border-top:1px solid var(--line);padding-top:48px}
+aside{position:sticky;top:112px}.box,fieldset,#result{background:#171e27;border:1px solid var(--line);border-radius:20px;margin:0 0 18px;min-width:0;padding:clamp(18px,2vw,26px)}
+.box{margin-top:25px;background:linear-gradient(125deg,#232e20,#171e27);border-color:#394833}
+.box p{font-size:14px;margin:10px 0 15px}.box label{display:block;font-size:18px;font-weight:bold;line-height:1.3}.box svg{margin-bottom:8px}
+input[type=text],textarea{background:#0e131a;border:1px solid #43505e;color:#fff;padding:13px;border-radius:12px;font:inherit;width:100%;display:block}
+input[type=text]{font:14px/1.4 monospace;padding:12px 7px;letter-spacing:-.45px;text-transform:uppercase;text-align:center}
+fieldset{position:relative;padding-top:24px}legend{display:contents}.question{display:flex;align-items:center;gap:14px;font-size:19px;font-weight:bold;line-height:1.3;letter-spacing:-.3px;margin-bottom:20px}
+.num{color:var(--lime);background:#273322;border:1px solid #384d29;border-radius:12px;font:bold italic 16px/40px Arial;min-width:42px;text-align:center}
+.options{display:flex;flex-wrap:wrap;gap:8px}.options label{position:relative;cursor:pointer;max-width:100%;display:flex}
+.options span{display:flex;align-items:center;gap:9px;background:#111720;color:#d4dfe9;border:1px solid #374352;border-radius:12px;min-height:46px;padding:10px 14px;font-size:15px;line-height:1.38;width:100%}
+.options span:before{content:"";width:14px;height:14px;border:1px solid #758597;border-radius:50%;flex:none}
+input[type=radio]{position:absolute;opacity:0;top:10px;left:8px;width:18px;height:18px}
+.options input:checked+span{background:#22311d;border-color:var(--lime);color:#e4ffab}
+.options input:checked+span:before{box-shadow:inset 0 0 0 3px #22311d;background:var(--lime);border-color:var(--lime)}
+.options label:hover span{border-color:#8aab56}
+:focus-visible,.options input:focus-visible+span{outline:3px solid #8fcaff;outline-offset:3px}
+textarea{resize:vertical;min-height:136px}.counter,.action{justify-content:space-between}.counter{margin-top:8px;font-size:14px;color:var(--muted)}
+.action{align-items:flex-start;gap:20px}.action small{max-width:440px}button{display:inline-flex;align-items:center;justify-content:center;gap:12px;cursor:pointer;background:var(--lime);padding:16px 21px;border-radius:14px;color:#101507;font:bold 16px Arial;border:0;white-space:nowrap}button svg{color:inherit}button:disabled{opacity:.65}
+#error{color:#ffb6b6;margin:15px 0;font-weight:bold}#result{max-width:700px;margin:60px auto;padding:clamp(25px,6vw,52px)}#result svg{width:46px;height:46px}#result h1{font-size:36px}
+footer{padding:50px 0}.go{font-weight:bold;width:fit-content}
+@media(max-height:710px){aside{position:static}}
+@media(max-width:950px){form{grid-template-columns:1fr;gap:0}aside{position:static}.box input[type=text]{max-width:330px;font-size:16px}.ticket{flex-basis:40%}.hero{gap:4%}.action{flex-direction:column}.action small{max-width:none}}
+@media(max-width:730px){.hero{display:block;padding:35px 0 28px}.ticket{margin-top:24px;padding:16px 20px}.ticket strong{margin:14px 0}.ticket .art{width:135px}.copy p{font-size:16px}form{padding-top:30px}.action button{width:100%}.brand{font-size:16px;gap:7px}.brand img{width:35px;height:35px}.progress{gap:6px}.progress span{display:none}nav{gap:6px}#locale{margin-left:2px;padding:8px}.question{font-size:17px;gap:10px}.options label{flex:1 1 100%}.options span{font-size:16px}.counter{font-size:12px}.label{font-size:12px}}
+@media(max-width:380px){progress{width:44px}.brand{font-size:15px}.box input[type=text]{font-size:14px}.counter{flex-wrap:wrap}}
+</style></head>
+<body>
+<header><nav>
+<a class="brand" href="/{{query}}"><img src="/icon-192.png" width="44" height="44" alt=""><b>APEX <em>RADIO</em></b></a>
+<div class="progress" id="progress"><span>{{betaProgress}}</span><progress aria-label="{{betaProgress}}" max="8" value="0"></progress><output>0/8</output></div>
+<a id="locale" hreflang="{{switchLang}}" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchLabel}}" title="{{switchLabel}}">{{switchText}}</a>
+</nav></header>
+<main>
+<div id="campaign" data-end="2027-03-01T22:00:00Z">
+<div class="hero"><div class="copy">
+<div class="label">{{betaLabel}}</div><h1>{{betaOffer}}</h1><p>{{betaLead}}</p>
+<time datetime="2027-03-01"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg>{{betaDate}}</time>
+</div>
+<div class="ticket">
+<div class="ticket-top"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C2 9 4 1 8 3c3 1 4 5 4 5s1-4 4-5c4-2 6 6-4 5Z"/></svg>{{betaTicket}}</div>
+<svg class="art" viewBox="0 0 140 160" aria-hidden="true"><path d="M7 87 56 14Q64 2 75 10l52 31q10 7 2 16L98 95q-7 9-15 2L70 84q-7-8-14 1l-20 25q-6 8-15 2L9 102Q1 97 7 87Z" stroke="#fff" stroke-width="8"/><path d="M7 87 56 14Q64 2 75 10l52 31q10 7 2 16L98 95q-7 9-15 2L70 84q-7-8-14 1l-20 25q-6 8-15 2L9 102Q1 97 7 87Z" stroke="#0b0e13" stroke-width="5"/><path d="M7 87 56 14Q64 2 75 10l28 17"/><circle cx="103" cy="27" r="5" fill="currentColor"/></svg>
+<strong>+365 <span>{{betaDays}}</span></strong><small>APEX RADIO &nbsp; / &nbsp; GT7 &nbsp; / &nbsp; 2027</small>
+</div></div>
+<form id="survey" autocomplete="off">
+<aside><h2>{{betaIntro}}</h2><p>{{betaRules}}</p>
+<div class="box"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="7" y="7" width="14" height="14" rx="3"/><path d="M3 17V6a3 3 0 0 1 3-3h11M11 12h6m-6 4h4"/></svg>
+<label for="serial">{{betaSerial}}</label><p id="guide">{{betaCopy}}</p>
+<input type="text" id="serial" required autocomplete="off" spellcheck="false" autocapitalize="characters" aria-describedby="guide" maxlength="40" placeholder="AR-XXXX-XXXX-XXXX-XXXX-XXXX" pattern="AR(-[0-9A-F]{4}){5}">
+</div><p>{{betaBuild}}</p><p><a class="go" download href="/ApexRadio-3.24.0-beta.apk">Android ↓ APK</a> · <a class="go" download href="/ApexRadioSetup-3.24.0-beta.exe">Windows ↓ EXE</a> · <a class="go" href="https://github.com/triooleg/gt7/blob/main/{{linux}}">Linux ↗</a></p><p>{{betaOnce}}</p></aside>
+<div>
+<fieldset><legend><span class="question"><span class="num">01</span>{{betaQ1}}</span></legend>
+<div class="options">
+<label><input type="radio" name="q1" value="1" required><span>{{betaQ1A1}}</span></label>
+<label><input type="radio" name="q1" value="2" required><span>{{betaQ1A2}}</span></label>
+<label><input type="radio" name="q1" value="3" required><span>{{betaQ1A3}}</span></label>
+<label><input type="radio" name="q1" value="4" required><span>{{betaQ1A4}}</span></label>
+<label><input type="radio" name="q1" value="5" required><span>{{betaQ1A5}}</span></label>
+</div></fieldset>
+<fieldset><legend><span class="question"><span class="num">02</span>{{betaQ2}}</span></legend>
+<div class="options">
+<label><input type="radio" name="q2" value="1" required><span>{{betaQ2A1}}</span></label>
+<label><input type="radio" name="q2" value="2" required><span>{{betaQ2A2}}</span></label>
+<label><input type="radio" name="q2" value="3" required><span>{{betaQ2A3}}</span></label>
+<label><input type="radio" name="q2" value="4" required><span>{{betaQ2A4}}</span></label>
+<label><input type="radio" name="q2" value="5" required><span>{{betaQ2A5}}</span></label>
+<label><input type="radio" name="q2" value="6" required><span>{{betaQ2A6}}</span></label>
+</div></fieldset>
+<fieldset><legend><span class="question"><span class="num">03</span>{{betaQ3}}</span></legend>
+<div class="options">
+<label><input type="radio" name="q3" value="1" required><span>{{betaQ3A1}}</span></label>
+<label><input type="radio" name="q3" value="2" required><span>{{betaQ3A2}}</span></label>
+<label><input type="radio" name="q3" value="3" required><span>{{betaQ3A3}}</span></label>
+<label><input type="radio" name="q3" value="4" required><span>{{betaQ3A4}}</span></label>
+<label><input type="radio" name="q3" value="5" required><span>{{betaQ3A5}}</span></label>
+</div></fieldset>
+<fieldset><legend><span class="question"><span class="num">04</span>{{betaQ4}}</span></legend>
+<div class="options">
+<label><input type="radio" name="q4" value="1" required><span>{{betaQ4A1}}</span></label>
+<label><input type="radio" name="q4" value="2" required><span>{{betaQ4A2}}</span></label>
+<label><input type="radio" name="q4" value="3" required><span>{{betaQ4A3}}</span></label>
+<label><input type="radio" name="q4" value="4" required><span>{{betaQ4A4}}</span></label>
+<label><input type="radio" name="q4" value="5" required><span>{{betaQ4A5}}</span></label>
+</div></fieldset>
+<fieldset><legend><span class="question"><span class="num">05</span>{{betaQ5}}</span></legend>
+<div class="options">
+<label><input type="radio" name="q5" value="1" required><span>{{betaQ5A1}}</span></label>
+<label><input type="radio" name="q5" value="2" required><span>{{betaQ5A2}}</span></label>
+<label><input type="radio" name="q5" value="3" required><span>{{betaQ5A3}}</span></label>
+<label><input type="radio" name="q5" value="4" required><span>{{betaQ5A4}}</span></label>
+<label><input type="radio" name="q5" value="5" required><span>{{betaQ5A5}}</span></label>
+</div></fieldset>
+<fieldset><legend><span class="question"><span class="num">06</span>{{betaQ6}}</span></legend>
+<div class="options">
+<label><input type="radio" name="q6" value="1" required><span>{{betaQ6A1}}</span></label>
+<label><input type="radio" name="q6" value="2" required><span>{{betaQ6A2}}</span></label>
+<label><input type="radio" name="q6" value="3" required><span>{{betaQ6A3}}</span></label>
+<label><input type="radio" name="q6" value="4" required><span>{{betaQ6A4}}</span></label>
+<label><input type="radio" name="q6" value="5" required><span>{{betaQ6A5}}</span></label>
+</div></fieldset>
+<fieldset><legend><span class="question"><span class="num">07</span>{{betaQ7}}</span></legend>
+<div class="options">
+<label><input type="radio" name="q7" value="1" required><span>{{betaQ7A1}}</span></label>
+<label><input type="radio" name="q7" value="2" required><span>{{betaQ7A2}}</span></label>
+<label><input type="radio" name="q7" value="3" required><span>{{betaQ7A3}}</span></label>
+<label><input type="radio" name="q7" value="4" required><span>{{betaQ7A4}}</span></label>
+<label><input type="radio" name="q7" value="5" required><span>{{betaQ7A5}}</span></label>
+</div></fieldset>
+<fieldset><legend><span class="question"><span class="num">08</span>{{betaQ8}}</span></legend>
+<p id="hint">{{betaHint}}</p>
+<textarea aria-label="{{betaQ8}}" aria-describedby="hint min" required minlength="10" maxlength="2000" id="impressions"></textarea>
+<div class="counter"><span id="min">{{betaChars}}</span><span id="count">0 / 2 000</span></div>
+</fieldset>
+<div class="action"><small>{{betaPrivacy}}</small><button type="submit"><span>{{betaSend}}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button></div>
+<p id="error" role="alert" tabindex="-1"></p>
+</div></form></div>
+<div id="result" hidden tabindex="-1" role="status">
+<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m7 12 3 3 7-7"/></svg>
+<div id="success" hidden><h1>{{betaDone}}</h1><p>{{betaExpiry}} <b id="expiry"></b>.</p><p>{{betaRefresh}}</p></div>
+<div id="closed" hidden><h1>{{betaClosed}}</h1><p>{{betaEnded}}</p></div>
+</div>
+<footer><a class="go" href="/{{query}}">← {{betaBack}}</a></footer></main>
+<script nonce="__NONCE__">
+const id=name=>document.getElementById(name);
+const campaign=id('campaign'),form=id('survey'),serial=id('serial'),note=id('impressions'),error=id('error'),button=form.querySelector('button');
+function finish(view){
+ campaign.hidden=true;
+ id('progress').hidden=true;
+ id(view).hidden=false;
+ id('result').hidden=false;
+ id('result').focus();
+}
+function expired(){
+ if(campaign.dataset.closed==='1'||Date.now()>=Date.parse(campaign.dataset.end)){finish('closed');return true}
+ return false;
+}
+function update(){
+ const n=form.querySelectorAll('input:checked').length+(Array.from(note.value.trim()).length>=10?1:0);
+ document.querySelector('progress').value=n;
+ document.querySelector('output').textContent=n+'/8';
+ id('count').textContent=note.value.length+' / 2 000';
+ note.setCustomValidity(note.value&&Array.from(note.value.trim()).length<10?'{{betaChars}}':'');
+}
+serial.addEventListener('input',()=>{
+ const value=serial.value.toUpperCase().replace(/[\s–—-]/g,'');
+ if(/^(?:AR)?[0-9A-F]{20}$/.test(value))serial.value='AR-'+value.slice(-20).match(/.{4}/g).join('-');
+});
+form.addEventListener('input',()=>{error.textContent='';update()});
+window.addEventListener('pageshow',update);
+const messages={400:'{{betaInvalid}}',403:'{{betaInactive}}',404:'{{betaUnknown}}',409:'{{betaDuplicate}}',429:'{{betaLimit}}'};
+form.addEventListener('submit',async event=>{
+ event.preventDefault();
+ if(button.disabled||expired())return;
+ update();
+ if(!form.reportValidity())return;
+ const answers=Array.from(form.querySelectorAll('input:checked'),r=>r.value);
+ answers.push(note.value.trim());
+ const data={revision:2,serial:serial.value,lang:document.documentElement.lang,answers};
+ button.disabled=true;
+ button.querySelector('span').textContent='{{betaBusy}}';
+ error.textContent='';
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),15000);
+ try{
+  const r=await fetch('/api/v1/beta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:abort.signal});
+  if(r.status===410){finish('closed');return}
+  if(!r.ok){error.textContent=messages[r.status]||'{{betaError}}';error.focus();return}
+  const body=await r.json();
+  if(!body.ok||!Number.isFinite(body.expires_at))throw Error();
+  // Older Android WebViews only recognise the original IANA identifier.
+  const dateOptions={day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Kyiv'};
+  let format;
+  try{format=new Intl.DateTimeFormat(data.lang,dateOptions)}
+  catch{format=new Intl.DateTimeFormat(data.lang,{...dateOptions,timeZone:'Europe/Kiev'})}
+  id('expiry').textContent=format.format(new Date(body.expires_at*1000));
+  form.reset();finish('success');
+ }catch{error.textContent='{{betaError}}';error.focus()}
+ finally{clearTimeout(timer);button.disabled=false;button.querySelector('span').textContent='{{betaSend}}'}
+});
+expired();
+</script></body></html>

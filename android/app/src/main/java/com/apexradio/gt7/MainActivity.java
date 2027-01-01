@@ -19,6 +19,9 @@ public final class MainActivity extends Activity {
     private TextView state,detail,speed,lap,coach,lead,sound,plan,stats;
     private EditText ip;
     private Button power,test,activate,networkRow,voiceRow,botRow;
+    private Button copySerial,refreshLicense;
+    private TextView serial;
+    private boolean checking;
     private TextView rate,fuelLevel;
     private long sampleAt,sampleFrames;
     private RaceService sampleOwner;
@@ -189,13 +192,59 @@ public final class MainActivity extends Activity {
         row(page,lang.text("Пульт ПК / Linux","PC / Linux remote","Пульт ПК / Linux")+"  ›",v->remote());
         LinearLayout info=box(page,false);
         plan=text(info,license.summary(lang),15,WHITE);
+        text(info,lang.text("Серійний номер сервера","Server serial number","Серийный номер сервера"),14,GREY);
+        serial=text(info,"",15,GREEN);
+        serial.setTypeface(Typeface.MONOSPACE);
+        copySerial=btn(info,lang.text("Скопіювати номер","Copy number","Скопировать номер"),v->{
+            String number=license.serial();
+            if(number.isEmpty())return;
+            ClipboardManager clipboard=getSystemService(ClipboardManager.class);
+            clipboard.setPrimaryClip(ClipData.newPlainText("Apex Radio",number));
+            if(Build.VERSION.SDK_INT<33)Toast.makeText(this,lang.text("Номер скопійовано","Number copied","Номер скопирован"),Toast.LENGTH_SHORT).show();
+        });
+        if(System.currentTimeMillis()/1000L<BetaInstall.SURVEY_CLOSE){
+            text(info,lang.text("Встав номер в анкету до 1 березня 2027 включно. Після відповіді повернися сюди, щоб отримати 365 днів.",
+                    "Paste the number in the survey by March 1, 2027. Return here after submitting to receive 365 days.",
+                    "Вставь номер в анкету до 1 марта 2027 включительно. После отправки вернись сюда, чтобы получить 365 дней."),14,GREY);
+            btn(info,lang.text("Відкрити анкету","Open survey","Открыть анкету"),v->{
+                String url="https://ap-radio.yoleotard.com/beta?lang="+(lang==UiLanguage.EN?"en":"uk");
+                try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)));}
+                catch(ActivityNotFoundException e){Toast.makeText(this,url,Toast.LENGTH_LONG).show();}
+            });
+        }
+        refreshLicense=btn(info,lang.text("Оновити ліцензію","Refresh license","Обновить лицензию"),v->syncLicense(true));
+        showSerial();
         activate=btn(info,lang.text("Ввести код ліцензії","Enter license code","Ввести код лицензии"),v->activate());
         row(page,lang.text("Мова сервера","Server language","Язык сервера")+"  ·  "+lang.label+"  ›",v->chooseLanguage());
         String version="";
         try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
         catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
         text(page,"APEX RADIO    /    ANDROID   "+version+"   ·   BETA",12,GREY);
-        new Thread(()->license.check(null)).start();
+    }
+    private void showSerial(){
+        String number=license.serial();
+        set(serial,!number.isEmpty()?number:checking?lang.text("Перевірка…","Checking…","Проверка…"):
+                lang.text("Онови ліцензію онлайн","Refresh license online","Обнови лицензию онлайн"));
+        copySerial.setEnabled(!number.isEmpty());
+        copySerial.setAlpha(number.isEmpty()?.5f:1f);
+        refreshLicense.setEnabled(!checking);
+    }
+    private void syncLicense(boolean manual){
+        if(checking)return;
+        checking=true;
+        showSerial();
+        new Thread(()->{
+            boolean ok=manual||System.currentTimeMillis()/1000L<BetaInstall.POLL_END?
+                    license.refreshRegistration():license.check(null);
+            runOnUiThread(()->{
+                if(isDestroyed())return;
+                checking=false;
+                showSerial();
+                set(plan,license.summary(lang));
+                if(manual)Toast.makeText(this,ok?license.summary(lang):lang.text("Не вдалося оновити. Повтори пізніше.",
+                        "Could not refresh. Try again later.","Не удалось обновить. Повтори позже."),Toast.LENGTH_LONG).show();
+            });
+        },"LicenseRefresh").start();
     }
     private void updateLead(){
         int value=slider.getProgress()*50;prefs.edit().putInt("lead",value).apply();
@@ -235,6 +284,7 @@ public final class MainActivity extends Activity {
                     runOnUiThread(()->{
                         if(isDestroyed())return;
                         activate.setEnabled(true);
+                        if(ok)syncLicense(false);
                         Toast.makeText(this,ok?license.summary(lang):lang.text("Перевір код та з’єднання","Check code and connection","Проверь код и подключение"),Toast.LENGTH_LONG).show();
                     });
                 }).start();
@@ -373,6 +423,6 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(out);
         out.putString("pendingIp",ip.getText().toString());
     }
-    protected void onResume(){super.onResume();sampleOwner=null;handler.post(refresh);}
+    protected void onResume(){super.onResume();sampleOwner=null;handler.post(refresh);syncLicense(false);}
     protected void onPause(){handler.removeCallbacks(refresh);super.onPause();}
 }

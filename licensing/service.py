@@ -3,6 +3,7 @@ import asyncio
 import base64
 from contextlib import closing
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -20,6 +21,7 @@ SESSION_SECONDS = 1800
 INSTALL = re.compile(r"[a-f0-9]{32}")
 DEVICE = re.compile(r"[a-f0-9]{64}")
 CODE = re.compile(r"AR[A-Z2-7]{30}")
+BETA_END = 1803938400  # 2027-03-02 00:00 Europe/Kyiv, exclusive
 
 
 def digest(value):
@@ -35,6 +37,12 @@ def normalize(value):
 def create_code():
     chars = base64.b32encode(secrets.token_bytes(19)).decode("ascii")[:30]
     return "AR-" + "-".join(chars[i:i + 5] for i in range(0, 30, 5))
+
+
+def beta_gift(fingerprint, salt):
+    """Match hosting/Beta.php so a trial can collect the gift after a migration."""
+    raw = hmac.digest(fingerprint, ("beta2027:" + salt).encode("ascii"), "sha256")
+    return "AR" + "".join("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[x & 31] for x in raw[:30])
 
 
 class Licenses:
@@ -65,6 +73,13 @@ class Licenses:
                     license_id INTEGER UNIQUE, activated INTEGER);
                 CREATE TABLE IF NOT EXISTS windows_grants(
                     license_id INTEGER PRIMARY KEY, profile BLOB NOT NULL, confirmed INTEGER);
+                CREATE TABLE IF NOT EXISTS beta_installations(
+                    serial TEXT PRIMARY KEY, fingerprint BLOB NOT NULL UNIQUE, platform TEXT NOT NULL,
+                    registered INTEGER NOT NULL, trial_end INTEGER NOT NULL, paid INTEGER NOT NULL,
+                    salt TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS beta_feedback(
+                    serial TEXT PRIMARY KEY, license_id INTEGER UNIQUE NOT NULL, submitted INTEGER NOT NULL,
+                    lang TEXT NOT NULL, answers TEXT NOT NULL, expiry INTEGER NOT NULL, gifted INTEGER NOT NULL);
                 CREATE TABLE IF NOT EXISTS stats_since(
                     id INTEGER PRIMARY KEY CHECK(id=1), started INTEGER NOT NULL);
                 CREATE TABLE IF NOT EXISTS check_seconds(
@@ -83,6 +98,93 @@ class Licenses:
                     db.execute("ALTER TABLE windows_installs ADD COLUMN last_online INTEGER")
                     db.execute("UPDATE windows_installs SET last_online=seen WHERE running=1 AND seen>0")
                 db.execute("INSERT OR IGNORE INTO stats_since VALUES(1,?)", (int(time.time()),))
+
+    def beta_install(self, value):
+        device, platform = value.get("device"), value.get("platform")
+        trial, paid = value.get("trial_end"), value.get("paid")
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            now = int(time.time())
+            if (not isinstance(device, str) or not DEVICE.fullmatch(device)
+                    or platform not in ("windows", "android", "linux") or type(paid) is not bool
+                    or type(trial) is not int or not 0 <= trial <= now + 30 * DAY + 300):
+                raise web.HTTPBadRequest()
+            fingerprint = digest(device)
+            row = db.execute("SELECT serial,salt FROM beta_installations WHERE fingerprint=?",
+                             (fingerprint,)).fetchone()
+            if not row:
+                chars = secrets.token_hex(10).upper()
+                serial = "AR-" + "-".join(chars[i:i+4] for i in range(0, 20, 4))
+                salt = secrets.token_hex(24)
+                db.execute("INSERT INTO beta_installations VALUES(?,?,?,?,?,?,?)",
+                           (serial, fingerprint, platform, now, min(trial, now + 30 * DAY), paid, salt))
+            else:
+                serial, salt = row
+                if paid:
+                    db.execute("UPDATE beta_installations SET paid=1 WHERE serial=?", (serial,))
+            gift = db.execute("""SELECT b.gifted,l.expires_at FROM beta_feedback b JOIN licenses l ON l.id=b.license_id
+                                 WHERE b.serial=? AND l.revoked IS NULL AND l.expires_at>? AND l.device_hash=?""",
+                              (serial, now, fingerprint)).fetchone()
+            return dict(serial=serial, code=beta_gift(fingerprint, salt) if not paid and gift and gift[0] else None,
+                        expires_at=gift[1] if gift else None)
+
+    def beta_submit(self, value):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            now = int(time.time())
+            if now >= BETA_END:
+                raise web.HTTPGone()
+            serial, lang, answers = value.get("serial"), value.get("lang"), value.get("answers")
+            if (not isinstance(serial, str) or lang not in ("uk", "en")
+                    or not isinstance(answers, list) or len(answers) != 8
+                    or any(a not in ("1", "2", "3", "4", "5") and not (i==1 and a=="6" and value.get("revision")==2)
+                           for i,a in enumerate(answers[:7]))
+                    or not isinstance(answers[7], str)):
+                raise web.HTTPBadRequest()
+            serial = serial.strip().upper()
+            answers = answers[:7] + [answers[7].strip()]
+            if (not re.fullmatch(r"AR(?:-[A-F0-9]{4}){5}", serial) or not 10 <= len(answers[7]) <= 2000
+                    or re.search(r"[\ud800-\udfff]", answers[7])):
+                raise web.HTTPBadRequest()
+            row = db.execute("SELECT fingerprint,paid,trial_end,salt FROM beta_installations WHERE serial=?",
+                             (serial,)).fetchone()
+            if not row:
+                raise web.HTTPNotFound()
+            if db.execute("SELECT 1 FROM beta_feedback WHERE serial=?", (serial,)).fetchone():
+                raise web.HTTPConflict()
+            fingerprint, paid, trial_end, salt = row
+            active = db.execute("""SELECT id,expires_at,revoked FROM licenses WHERE device_hash=?
+                                   ORDER BY (revoked IS NULL) DESC,expires_at DESC LIMIT 1""",
+                                (fingerprint,)).fetchone()
+            if active:
+                license_id, expiry, revoked = active
+                if revoked is not None or not expiry or expiry <= now:
+                    raise web.HTTPForbidden()
+                if db.execute("SELECT 1 FROM beta_feedback WHERE license_id=?", (license_id,)).fetchone():
+                    raise web.HTTPConflict()
+                expiry += 365 * DAY
+                db.execute("UPDATE licenses SET expires_at=? WHERE id=?", (expiry, license_id))
+            else:
+                if paid or trial_end <= now:
+                    raise web.HTTPForbidden()
+                expiry = trial_end + 365 * DAY
+                code = beta_gift(fingerprint, salt)
+                license_id = db.execute("""INSERT INTO licenses(code_hash,suffix,label,days,created,
+                    device_hash,activated,expires_at) VALUES(?,?,?,?,?,?,?,?)""",
+                    (digest(code), code[-5:], "Beta 2027 · " + serial[-4:], 365, now, fingerprint, now, expiry)).lastrowid
+            db.execute("INSERT INTO beta_feedback VALUES(?,?,?,?,?,?,?)",
+                       (serial, license_id, now, lang, json.dumps(answers + (["v2"] if value.get("revision")==2 else [])), expiry, not active))
+            return dict(ok=True, expires_at=expiry)
+
+    def beta_reviews(self, page):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.row_factory = sqlite3.Row
+            db.execute("BEGIN")
+            rows = db.execute("""SELECT b.serial,b.submitted,b.lang,b.answers,b.expiry,b.license_id,i.platform
+                                 FROM beta_feedback b JOIN beta_installations i ON b.serial=i.serial
+                                 ORDER BY b.submitted DESC,b.rowid DESC LIMIT 20 OFFSET ?""", (page * 20,))
+            return dict(total=db.execute("SELECT count(*) FROM beta_feedback").fetchone()[0],
+                        rows=[dict(row, answers=json.loads(row["answers"])) for row in rows])
 
     def issue(self, days, label):
         if type(days) is not int or not 1 <= days <= 36500:
@@ -521,6 +623,28 @@ def applications(data):
     login_limit = Limit(8)
     checks = Limit(600)
     reports = Limit(1800)
+    beta_registrations = Limit(120)
+    beta_submissions = Limit(20)
+
+    async def beta_install(request):
+        beta_registrations.take(request)
+        value = await body(request.clone(client_max_size=32769))
+        return web.json_response(await asyncio.to_thread(db.beta_install, value))
+
+    async def beta_submit(request):
+        nonlocal generation
+        beta_submissions.take(request)
+        # Match the hosted 32 KiB cap, without changing existing API limits.
+        value = await body(request.clone(client_max_size=32769))
+        result = await asyncio.to_thread(db.beta_submit, value)
+        generation += 1
+        return web.json_response(result)
+
+    async def beta_reviews(request):
+        page = request.query.get("page", "0")
+        if not re.fullmatch("[0-9]{1,7}", page):
+            raise web.HTTPBadRequest()
+        return web.json_response(await asyncio.to_thread(db.beta_reviews, int(page)))
 
     async def windows(request):
         reports.take(request)
@@ -549,7 +673,7 @@ def applications(data):
     generation = 0
     strings = json.loads(Path(__file__).with_name("strings.json").read_text("utf-8"))
     pages = {}
-    for name in ("public", "discord", "admin"):
+    for name in ("public", "discord", "beta", "admin"):
         template = Path(__file__).with_name(name + ".html").read_text("utf-8")
         if "<!--PHOTO_VIEW-->" in template:
             template = template.replace("<!--PHOTO_VIEW-->", Path(__file__).with_name("lightbox.html").read_text("utf-8"))
@@ -635,6 +759,9 @@ def applications(data):
     async def discord(request):
         return html(request, "discord")
 
+    async def beta(request):
+        return html(request, "beta")
+
     async def media(request):
         name = request.match_info["name"]
         if name not in {"tour-driver-en.png", "tour-driver.png", "tour-pace-en.png", "tour-pace.png", "tour-review-en.png", "tour-review.png", "tour-track-en.png", "tour-track.png", "tour.js",
@@ -655,7 +782,7 @@ def applications(data):
 
     # The hosted frontend forwards only these public operations over TLS.
     # Match the resolved handler, never a URL prefix or a client-supplied header.
-    public_operations = (chat, health, windows, visit, stats, check)
+    public_operations = (chat, health, windows, visit, stats, check, beta_install, beta_submit)
 
     @web.middleware
     async def auth(request, handler):
@@ -746,14 +873,16 @@ def applications(data):
         return web.json_response({"ok": True})
 
     public = web.Application(client_max_size=2048, middlewares=[no_cache])
-    public.add_routes([web.get("/", landing), web.get("/discord", discord),
+    public.add_routes([web.get("/", landing), web.get("/discord", discord), web.get("/beta", beta),
                        web.get("/media/{name}", media), web.get("/icon-192.png", icon)])
     admin = web.Application(client_max_size=2048, middlewares=[no_cache, auth])
     for listener, prefix in ((public, ""), (admin, "/relay")):
         listener.add_routes([web.get(prefix + "/chat", chat), web.get(prefix + "/healthz", health),
+                             web.post(prefix + "/v1/beta-install", beta_install), web.post(prefix + "/api/v1/beta", beta_submit),
                              web.post(prefix + "/v1/windows", windows), web.post(prefix + "/api/visit", visit),
                              web.get(prefix + "/v1/stats", stats), web.post(prefix + "/v1/check", check)])
     admin.add_routes([web.get("/", index), web.post("/api/login", login), web.post("/api/credentials", credentials),
+                      web.get("/api/beta", beta_reviews),
                       web.post("/api/logout", logout), web.post("/api/licenses", issue),
                       web.get("/api/windows", servers), web.post("/api/windows/grant", assign), web.get("/api/analytics", analytics), web.get("/api/licenses", listing),
                       web.post(r"/api/licenses/{id:[0-9]{1,18}}/revoke", revoke)])

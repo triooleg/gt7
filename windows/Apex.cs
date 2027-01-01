@@ -17,7 +17,7 @@ class Device {
 class Result {
     public Device[] found;
     public Device selected;
-    public string code, qr, version, file, state;
+    public string code, qr, version, file, state, serial;
     public int clients, voices, paired;
     public bool has_pin, assigned;
     public string unpaired;
@@ -112,6 +112,9 @@ class Apex : Form {
     bool reporting;
     string lastReport="";
     DateTime nextReport;
+    Task<Result> serialRequest;
+    DateTime nextSerialCheck;
+    static readonly DateTime SerialPollEnd=new DateTime(2027,4,2,0,0,0,DateTimeKind.Utc);
     readonly bool reportInstalled=String.Equals(Application.ExecutablePath,
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                      "Programs","ApexRadio","ApexRadio.exe"),StringComparison.OrdinalIgnoreCase)
@@ -323,10 +326,32 @@ class Apex : Form {
         return result;
     }
     async void PollLicense(){await CheckLicense(null);}
+    Task<Result> ReadSerial(bool background){
+        if(!reportInstalled||demo||quitting||installing)return Task.FromResult<Result>(null);
+        if(serialRequest==null||serialRequest.IsCompleted)serialRequest=FetchSerial(background);
+        return serialRequest;
+    }
+    async Task<Result> FetchSerial(bool background){
+        nextSerialCheck=DateTime.UtcNow.AddHours(3);
+        try{
+            var reply=await Helper(background?"beta-install background":"beta-install");
+            if(reply!=null&&reply.assigned&&!quitting&&!installing){
+                licenseCheck=DateTime.MinValue;
+                if(!licensing)await CheckLicense(null);
+            }
+            return reply;
+        }catch{return null;}
+    }
+    async void PollSerial(){
+        if(!reportInstalled||demo||quitting||installing||licensing||license==null||
+            (license.status!="trial"&&license.status!="expired")||DateTime.UtcNow<nextSerialCheck||
+            DateTime.UtcNow>=SerialPollEnd)return;
+        await ReadSerial(true);
+    }
     void LicenseDialog(){
         if(licensing||installing||quitting)return;
         using(var f=new Form{Text=T("Apex Radio • Ліцензія","Apex Radio • License"),Icon=Icon,Font=Font,BackColor=BackColor,
-            ClientSize=new Size(465,286),StartPosition=FormStartPosition.CenterScreen,
+            ClientSize=new Size(465,402),StartPosition=FormStartPosition.CenterScreen,
             AutoScaleMode=AutoScaleMode.Dpi,FormBorderStyle=FormBorderStyle.FixedDialog,
             MaximizeBox=false,MinimizeBox=false}){
             var summary=new Label{Bounds=new Rectangle(20,18,425,33),Text=LicenseSummary(),
@@ -341,7 +366,43 @@ class Apex : Form {
                 BackColor=lime,ForeColor=Color.Black,FlatStyle=FlatStyle.Flat,Enabled=false};
             var done=new Button{Bounds=new Rectangle(292,233,153,38),Text=T("Закрити","Close"),ForeColor=Color.White,
                 BackColor=Color.FromArgb(41,49,58),FlatStyle=FlatStyle.Flat,DialogResult=DialogResult.Cancel};
-            f.Controls.AddRange(new Control[]{summary,note,caption,field,feedback,activate,done});
+            var serialLabel=new Label{Bounds=new Rectangle(20,289,425,24),ForeColor=Color.White,
+                Text=T("Серійний номер сервера","Server serial number")};
+            var serial=new TextBox{Bounds=new Rectangle(20,316,275,30),Font=new Font("Consolas",11),
+                ReadOnly=true,AccessibleName=serialLabel.Text,BackColor=Color.FromArgb(41,49,58),ForeColor=Color.White,
+                Text=T("Завантаження…","Loading…")};
+            var copy=new Button{Bounds=new Rectangle(302,311,143,36),Text=T("Копіювати","Copy"),
+                ForeColor=lime,BackColor=Color.FromArgb(41,49,58),FlatStyle=FlatStyle.Flat,Enabled=false};
+            var survey=new LinkLabel{Bounds=new Rectangle(20,358,425,28),LinkColor=lime,ActiveLinkColor=Color.White,
+                Text=T("Залишити відгук про бета-версію ↗","Give feedback on the beta ↗")};
+            f.Controls.AddRange(new Control[]{summary,note,caption,field,feedback,activate,done,serialLabel,serial,copy,survey});
+            f.Shown+=async (s,e)=>{
+                var result=await ReadSerial(false);
+                if(f.IsDisposed||quitting)return;
+                summary.Text=LicenseSummary();summary.ForeColor=licenseText.ForeColor;
+                if(result==null||String.IsNullOrEmpty(result.serial)){
+                    serial.Text=demo?T("Вийди з деморежиму","Exit demo mode"):
+                        T("Немає зв’язку. Спробуй знову","Offline. Reopen to retry");
+                    return;
+                }
+                serial.Text=result.serial;copy.Enabled=true;
+                if(result.assigned&&Licensed)feedback.Text="";
+            };
+            copy.Click+=(s,e)=>{
+                try{
+                    Clipboard.SetText(serial.Text);
+                    copy.Text=T("Скопійовано","Copied");
+                }catch(System.Runtime.InteropServices.ExternalException){
+                    serial.Focus();serial.SelectAll();
+                    copy.Text=T("Натисни Ctrl+C","Press Ctrl+C");
+                }
+            };
+            survey.LinkClicked+=(s,e)=>{
+                try{
+                    Process.Start(new ProcessStartInfo("https://ap-radio.yoleotard.com/beta?lang="+
+                        (UiLanguage.English?"en":"uk")){UseShellExecute=true});
+                }catch{Warn(T("Не вдалося відкрити сайт.","Could not open the website."));}
+            };
             f.AcceptButton=activate;f.CancelButton=done;
             field.TextChanged+=(s,e)=>activate.Enabled=field.Text.Trim().Length>0;
             activate.Click+=async (s,e)=>{
@@ -508,6 +569,7 @@ class Apex : Form {
         if(DateTime.UtcNow>=nextUpdateCheck)Check(false);
         if(!licensing&&DateTime.UtcNow>=licenseCheck)PollLicense();
         ReportInstallation();
+        PollSerial();
         if(unpairId!=""&&DateTime.UtcNow>=unpairDeadline){
             CancelUnpair();
             Warn(T("Сервер не підтвердив відв’язування. Перевір кількість пультів і повтори спробу.","The server did not confirm unpairing. Check the number of remotes and try again."));

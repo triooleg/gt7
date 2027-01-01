@@ -361,7 +361,7 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         guide = await (await self.public.get("/discord?lang=en")).text()
         self.assertIn('href="/discord?lang=en"', landing)
         self.assertIn('href="/?lang=en#start"', guide)
-        self.assertIn("Free for 30 days", landing)
+        self.assertIn("Beta testing through 1 March 2027", landing)
         self.assertIn("'-en.wav'", landing)
         expected = {"README.en.md", "docs/en/Discord.md", "docs/windows/README.en.md", "docs/en/Linux.md"}
         self.assertEqual(set(re.findall(r'github.com/triooleg/gt7/blob/main/([^"]+)', landing + guide)), expected)
