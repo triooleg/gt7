@@ -727,7 +727,10 @@ class TrackGuide {
     if(t<2&&f.t<2&&Math.abs(t-f.t)<.65)this.fromStart=f.lid;
     if(this.fromStart===f.lid||(this.g.version==='learned1'&&f.t<5&&Math.abs(f.t-t)<.65)){this.fromStart=f.lid;this.delta=f.t-t}
     const g=this.g,ratio=Math.min(1.35,Math.max(.65,g.path[this.index][5]/f.speed));
-    const length=k=>duration[k]/rate;
+    // Keep the pedal marker and reaction history intact when only its
+    // alternate recording is ready. Reserve exactly the clip we will play.
+    const recording=k=>duration[k]?k:k==='soft'?'brake':k==='gas'?'quick':k==='quick'?'gas':k;
+    const length=k=>duration[recording(k)]/rate;
     const baseFull=lead.full??lead.gas;
     const eta=point=>(point-t)*ratio-age;
     const crossing=point=>prev.elapsed+(f.t-prev.elapsed)*(point-prev.time)/(t-prev.time);
@@ -990,7 +993,7 @@ class TrackGuide {
         if(m===br&&relay&&predict&&br.key==='soft'&&release.t-br.t<.35&&
            f.speed<=br.v&&(f.speed<=z.v+6||f.gas>=20)){skip('speed');continue}
         if(m===release){
-          if(f.brake<10||length(rk)+pedalGap>gap+Math.min(0,wait)||(release.t-br.t)*ratio+brakeLead-releaseLead<length(br.key)+.05){skip('short');continue}
+          if(!duration[rk]||f.brake<10||length(rk)+pedalGap>gap+Math.min(0,wait)||(release.t-br.t)*ratio+brakeLead-releaseLead<length(br.key)+.05){skip('short');continue}
           key=rk;
         }
         if((m===gas||m===full)&&f.speed>g.path[this.index][5]+15){skip('speed');continue}
@@ -1076,7 +1079,7 @@ class TrackGuide {
         if(m===release)this.releaseEnd={lid:f.lid,at:f.mono+age+Math.max(0,wait)+length(key)};
         if(m===gas)this.gasEnd={lid:f.lid,at:f.mono+age+Math.max(0,wait)+length(key)};
         const anticipated=m===full&&building&&boost>Math.max(learned,extra,reaction);
-        return {key,id:tag,anticipated,lap:f.lap,zone:z.n,target:exit?.t??m.t,lead:advance,wait:Math.max(0,wait),priority:4};
+        return {key,...(recording(key)!==key?{audio:recording(key)}:{}),id:tag,anticipated,lap:f.lap,zone:z.n,target:exit?.t??m.t,lead:advance,wait:Math.max(0,wait),priority:4};
       }
     }
     const cue=preview||warning||(!this.quiet&&feedback);

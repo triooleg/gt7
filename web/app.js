@@ -1612,30 +1612,43 @@ async function startCoach(){
   await Promise.all([audio,guide?Promise.resolve():loadGuide()]);
   if(token!==job)return;
   if(!guide)throw Error('profile');
-  const keys=Object.keys(baseGuide.lines),query=voiceQuery('coach');
-  // An unavailable optional clip must never prevent the pedal pack from loading.
-  if(!clips.tiplong)audioBuffer(api+'audio/cue-tiplong'+query,6000).then(b=>{
-   if(token===job&&query===voiceQuery('coach')){clips.tiplong=b;duration.tiplong=b.duration}
-  }).catch(()=>{});
-  async function worker(){
-   while(keys.length&&token===job){
-    const key=keys.pop();
+  const pedals=['brake','quick','full'];
+  const secondary=['gas','soft','short','release','tiplong'];
+  const extra=[...secondary,...Object.keys(baseGuide.lines).filter(k=>!pedals.includes(k)&&!secondary.includes(k))];
+  const query=voiceQuery('coach');
+  const valid=()=>token===job&&query===voiceQuery('coach');
+  async function worker(keys,required){
+   while(keys.length&&valid()){
+    let key=keys.shift();
     if(clips[key])continue;
     let decoded;
     const url=api+'audio/cue-'+key+query;
     try{decoded=await audioBuffer(url,6000)}
-    catch(err){if(token!==job)return;decoded=await audioBuffer(url,6000)}
-    if(token!==job)return;
+    catch(err){
+     if(!valid())return;
+     if(!required)continue;
+     // A longer throttle clip is usable only when the scheduler budgets
+     // its true duration, even for short acceleration windows.
+     if(key==='quick'){
+      if(clips.gas)continue;
+      key='gas';
+     }
+     decoded=await audioBuffer(api+'audio/cue-'+key+query,6000);
+    }
+    if(!valid())return;
     clips[key]=decoded;duration[key]=decoded.duration;
    }
   }
-  await Promise.all(Array.from({length:5},worker));
-  if(token!==job)return;
+  await Promise.all(Array.from({length:5},()=>worker(pedals,true)));
+  if(!valid())return;
   activeLap=confirmed=learning='';fetching=false;
   attachGuide({...baseGuide,lines:{...baseGuide.lines}});
   loading=false;
   txt('trainingState','Тренер · ищу трассу');
   systemLog('ready','start','Тренер');syncCoach();
+  // Skip missing introductions and splits individually. Do not compete with
+  // training profile downloads with more than two background requests.
+  for(let i=0;i<2;i++)void worker(extra,false);
  }catch(err){
   if(token!==job)return;
   job++;loading=false;

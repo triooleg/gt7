@@ -20,7 +20,7 @@ const HomecatDataUsage=(()=>{
   const tasks=['localStorage','sessionStorage'].map(async name=>{
    const storage=device[name];
    for(const key of Object.keys(storage)){
-    if(key.startsWith('hc80.')||(name==='localStorage'&&legacy.test(key)))storage.removeItem(key);
+    if(key.startsWith('hc80.')||key.startsWith('apex.callSign.')||(name==='localStorage'&&legacy.test(key)))storage.removeItem(key);
    }
   });
   tasks.push(new Promise((resolve,reject)=>{

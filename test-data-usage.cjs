@@ -49,6 +49,7 @@ assert.equal(journal([{textContent:'Круг'},{textContent:'Газ'}]),Buffer.b
   caches:{keys:async()=>['other','hc80.assets'],delete:async k=>removed.push(k)},
   indexedDB:{deleteDatabase(k){removed.push(k);const op={};queueMicrotask(()=>op.onsuccess());return op}},
  };
+ for(const lang of ['uk','en','ru'])device.localStorage['apex.callSign.'+lang]='voice template';
  await clearDevice(device);
  for(const s of [device.localStorage,device.sessionStorage])assert.deepEqual(Object.keys(s),['other','removeItem']);
  assert.deepEqual(removed.sort(),['hc80.analysis.v1','hc80.assets']);
