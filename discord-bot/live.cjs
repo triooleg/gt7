@@ -73,9 +73,9 @@ class AudioPump {
     // The 5 ms timer can beat a PCM delivery by a few milliseconds. Don't
     // insert a whole silent packet mid-word. Only wait for missing input at
     // the first tail deadline, never for a queued frame or a new utterance.
-    // On Android allow one extra 20 ms packet of jitter only on underrun.
-
-    if(!this.queue.length&&this.tail===5&&now-this.next<(this.stats?30:10))return;
+    // A late WebSocket callback can contain two 20 ms frames. Leave room
+    // for the second callback plus a timer tick, only while input is absent.
+    if(!this.queue.length&&this.tail===5&&now-this.next<(this.stats?30:25))return;
     const chunk=this.queue.shift(),sample=chunk?.frame;
     if(sample&&!sample.equals(empty)){
       this.tail=5;
@@ -108,7 +108,10 @@ class AudioPump {
       return;
     }
     // Keep the clock phase during ordinary jitter, never burst after a stall.
-    this.next=!this.next||now-this.next>20?now+20:Math.max(this.next+20,now+16);
+    // After an underrun, recover the phase in steps of at most 4 ms if
+    // more speech is already waiting. Never burst or extend the 80 ms TTL.
+    const backlog=sample&&this.queue.length>0&&this.next&&now-this.next>20;
+    this.next=backlog?now+16:(!this.next||now-this.next>20?now+20:Math.max(this.next+20,now+16));
   }
 }
 

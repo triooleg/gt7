@@ -97,9 +97,9 @@ function connection(){
   assert.equal(p.dropped,0);
   assert.equal(p.queue.length,0);
   const due=p.next;
-  for(const ms of [0,5,9])p.step(v,due+ms);
+  for(const ms of [0,5,9,15,20,24])p.step(v,due+ms);
   assert.equal(v.packets.length,50);
-  for(let n=0;n<5;n++)p.step(v,due+10+20*n);
+  for(let n=0;n<5;n++)p.step(v,due+25+20*n);
   assert.equal(v.packets.length,55);
   assert(v.packets.slice(50).every(b=>b.length===3));
   assert.equal(v.speaking,false);

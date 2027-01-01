@@ -34,12 +34,31 @@ function simulate(android){
 }
 
 test('coalesced WebView frames preserve onset and speech cadence',()=>{
-  const old=simulate(false),mobile=simulate(true);
-  console.log('Inserted silence packets, original / Android:',old.holes,mobile.holes);
-  assert.ok(old.holes>0);
+  const desktop=simulate(false),mobile=simulate(true);
+  assert.equal(desktop.holes,0);
+  assert.equal(desktop.voice,100);
+  assert.equal(desktop.dropped,0);
   assert.equal(mobile.holes,0);
   assert.equal(mobile.voice,100);
   assert.deepEqual(mobile.stats,{received:100,sent:100,dropped:0,gaps:0,flush:0,maxInterval:20});
+});
+
+test('late speech resumes without an extra silence or burst on either transport',()=>{
+  for(const mobile of [false,true]){
+    const p=new AudioPump(mobile),times=[];
+    let t=0;
+    const v={playOpusPacket(packet){assert.ok(packet.length>3);times.push(t);return true}};
+    try{
+      p.push(pcm,0);
+      t=mobile?20:0;p.step(v,t);
+      const due=t+20;
+      for(t=due;t<due+23;t++)p.step(v,t);
+      p.push(pcm,t);p.push(pcm,t);p.step(v,t);
+      for(let i=0;i<16;i++)p.step(v,++t);
+      assert.deepEqual(times,[due-20,due+23,due+39]);
+      assert.equal(p.dropped,0);
+    }finally{p.close()}
+  }
 });
 
 test('burst has a fixed deadline, counters survive cancellation and reset',()=>{
