@@ -62,6 +62,14 @@ async function finishChecks(p,ui,btn){
  await btn('lap3').click();
  await ui.getByText(/Сравнение после заезда/).waitFor();
  await btn('return').first().click();
+ await p.route('**/sessions/mount/pilot?review=finish0',r=>r.fulfill({json:{
+  id:'finish0',trace:path,brakingZones:[{n:1,path:path.slice(4,18),braking:171,minimum:92}]
+ }}));
+ await btn('lap0').click();
+ await ui.getByText(/171 → 92/).waitFor();
+ assert.equal(await ui.locator('#review polyline.zone[stroke-dasharray]').count(),1);
+ assert.equal(await ui.locator('#review .legend').count(),0);
+ await btn('return').first().click();
 }
 async function tyreChecks(p,ui,btn){
  const allUnknown=['','','',''];

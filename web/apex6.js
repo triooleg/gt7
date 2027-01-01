@@ -233,8 +233,13 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    if(ticket!==pending||sid!==id||data.sid!==id||car&&data.car!==car)return;
    if(before&&current)data.laps=[...data.laps,...current.laps];
    current=data;error=false;version++;
-   if(!finish&&!before&&attempt<3&&latest?.m.f?.lap>1&&!data.laps.some(x=>x.lap===latest.m.f.lap-1&&x.rows?.length))
-    retryAt=performance.now()+[1500,3500,8000][attempt++];
+   if(!finish&&!before&&latest?.m.f?.lap>1){
+    const last=data.laps.find(x=>x.lap===latest.m.f.lap-1);
+    const missingMap=!data.path?.length&&!shape.length&&!guideMap;
+    const delays=missingMap?[1500,3500,8000,15000,30000]:[1500,3500,8000];
+    if(attempt<delays.length&&(missingMap||!last?.rows?.length))
+     retryAt=performance.now()+delays[attempt++];
+   }
   }catch{if(ticket===pending){error=true;version++;retryAt=performance.now()+10000}}
   // The writer and corner analysis may finish after the final live frame.
   // No further telemetry is required to refresh the session.
@@ -350,8 +355,9 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   const data=full?report.data:current,rows=l?.rows||[],best=rows.reduce((a,b)=>(b.loss_ms??-Infinity)>(a?.loss_ms??-Infinity)?b:a,rows[0]);
   let r=rows.find(x=>x.n===selected)||best;
   if(r)selected=r.n;
-  let geometry=data?.path?.length?data.path:full?[]:shape;
-  const neutral=!full&&!rows.length&&guideMap?.rows.length?guideMap:null;
+  let geometry=l?.trace?.length?l.trace:data?.path?.length?data.path:full?[]:shape;
+  const measured=!rows.length&&l?.brakingZones?.length?l.brakingZones:null;
+  const neutral=!measured&&!full&&!rows.length&&guideMap?.rows.length?guideMap:null;
   if(neutral)geometry=neutral.path;
   if(!geometry.length&&!full&&latest?.model.locked&&latest.profile?.path?.length&&latest.profile?.car===car)
    geometry=latest.profile.path.filter((_,i)=>i%4===0).map(p=>[p[0],p[2]]);
@@ -367,9 +373,15 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   }
   if(!full)projection=null;
   html+='<div class="map"><div class="line"><b>'+(r?lap()+' '+l.lap+' · '+t('к эталону|до еталона|vs reference'):t('Карта трассы|Мапа траси|Circuit map'))+'</b>'+
-   (r?btn(full?'all':'detail',full?t('Все зоны ↓|Усі зони ↓|All zones ↓'):t('Разбор ›|Розбір ›|Review ›'),'lime'):'')+'</div>'+plot(geometry,neutral?.rows||rows,!full)+
+   (r||measured&&!full?btn(full?'all':'detail',full?t('Все зоны ↓|Усі зони ↓|All zones ↓'):t('Разбор ›|Розбір ›|Review ›'),'lime'):'')+'</div>'+plot(geometry,measured||neutral?.rows||rows,!full)+
    (r?'<div class="legend"><i style="background:var(--g)"></i>'+t('Выигрыш|Виграш|Gain')+'<i style="background:#ff756b"></i>'+t('Потеря|Втрата|Loss')+'<i style="background:#becada"></i>±0.03 '+sec()+'</div>':'')+'</div>';
-  if(neutral)html+='<p class="card">'+t('Зоны эталона. Для сравнения проедь полный круг без пауз.|Зони еталона. Для порівняння проїдь повне коло без пауз.|Reference zones. Complete a lap without pauses to compare.')+'</p>';
+  if(measured){
+   const z=measured.find(x=>x.n===selected)||measured[0];
+   html+='<div class="card" id="zoneCard"><h2>'+lap()+' '+l.lap+' · '+t('Торможение|Гальмування|Braking')+' '+z.n+'</h2><p>'+
+    t('Начало → минимум|Початок → мінімум|Start → minimum')+' ≈ '+z.braking+' → '+z.minimum+' '+t('км/ч|км/год|km/h')+'</p><small>'+
+    (full&&report.loading?noData:t('Зоны по педали тормоза. Без сравнения времени.|Зони за педаллю гальма. Без порівняння часу.|Brake pedal zones. No time comparison.'))+'</small></div>';
+  }
+  else if(neutral)html+='<p class="card">'+t('Зоны эталона. Для сравнения проедь полный круг без пауз.|Зони еталона. Для порівняння проїдь повне коло без пауз.|Reference zones. Complete a lap without pauses to compare.')+'</p>';
   else if(!r)html+='<p class="card">'+(error&&!full?t('Ошибка загрузки|Помилка завантаження|Loading failed'):noData)+'</p>';
   else{
    html+='<div class="card" id="zoneCard"><div class="line"><h2>'+zone()+' '+r.n+' '+side(r)+'</h2><b style="color:'+tint(r.loss_ms)+'">'+winner(r.loss_ms)+'</b></div><p>'+advice(r)+'</p>'+
@@ -575,13 +587,14 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   if(!item)return;
   pitReturn=null;
   tab=2;report={data,item};fromHistory=archive;selected=null;
-  if(data.sid&&item.reason==='candidate'&&item.ms&&!item.rows?.length&&
+  if(data.sid&&['candidate','partial','surface'].includes(item.reason)&&(item.ms||item.reason==='partial')&&!item.rows?.length&&
      (archive||previous)&&(!latest||latest.m.state!=='running'||latest.m.f?.finished)){
    const request=report;
    request.loading=true;
    get('sessions/'+encodeURIComponent(data.sid)+'/pilot?review='+encodeURIComponent(item.id))
     .then(result=>{
      if(result?.id===item.id&&result.retrospective&&result.rows?.length)Object.assign(item,result);
+     else if(result?.id===item.id&&result.brakingZones?.length)Object.assign(item,result);
     }).catch(()=>{}).finally(()=>{
      if(report!==request)return;
      request.loading=false;cacheKey='';paintData();

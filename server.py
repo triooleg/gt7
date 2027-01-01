@@ -1652,7 +1652,7 @@ def make_app(race=None, *, linux_serial=False):
                     raise web.HTTPBadRequest()
                 if race.engine.sid:
                     raise web.HTTPConflict()
-                result = await asyncio.to_thread(lap_dashboard.archived, db_path, r.match_info["id"], lid)
+                result = await asyncio.to_thread(lap_dashboard.review_or_trace, db_path, r.match_info["id"], lid)
             elif "a" in r.query or "b" in r.query:
                 a,b = r.query.get("a"),r.query.get("b")
                 if not a or not b or a==b or max(len(a),len(b))>128:

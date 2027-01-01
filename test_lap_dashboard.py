@@ -95,6 +95,34 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(lap_dashboard.track_map(self.path,"Missing")["path"],[])
         self.assertIsNone(lap_dashboard.session(self.path,"missing"))
 
+    def test_first_closed_trace_needs_no_reference(self):
+        self.db.execute("UPDATE laps SET reason='open' WHERE sid='race' AND lap>1")
+        self.db.execute("UPDATE lap_meta SET config=NULL,direction=NULL WHERE lid='a'")
+        for reason in ("partial", "surface", "candidate", "pit", "gap", "open"):
+            self.db.execute("UPDATE laps SET reason=? WHERE id='a'", (reason,))
+            self.db.commit()
+            data = lap_dashboard.session(self.path, "race")
+            self.assertEqual(bool(data["path"]), reason in ("partial", "surface", "candidate"))
+            self.assertIsNone(data["trackId"])
+            self.assertFalse(any(lap["rows"] for lap in data["laps"]))
+        self.db.execute("UPDATE laps SET reason='partial' WHERE id='a'")
+        self.db.execute("DELETE FROM samples WHERE lid='a' AND id>50")
+        self.db.commit()
+        self.assertFalse(lap_dashboard.session(self.path, "race")["path"])
+
+    def test_neutral_zones_without_reference(self):
+        self.db.execute("UPDATE sessions SET ended=CURRENT_TIMESTAMP WHERE id='race'")
+        self.db.execute("DELETE FROM samples WHERE lid='a'")
+        sample_codec.insert_frames(self.db,[dict(lid='a',seq=i,state='running',
+            pos=[math.cos(i*math.tau/100)*50,1,math.sin(i*math.tau/100)*50],
+            speed=160-min(60,max(0,i-10)*6),brake=85 if 10<=i<20 else 0) for i in range(101)])
+        self.db.commit()
+        result = lap_dashboard.review_or_trace(self.path, 'race', 'a')
+        self.assertEqual(len(result['brakingZones']),1)
+        self.assertEqual(result['brakingZones'][0]['minimum'],100)
+        self.assertNotIn('loss_ms',result['brakingZones'][0])
+        self.assertIsNone(lap_dashboard.review_or_trace(self.path, 'other', 'a'))
+
     def test_invalid_refs_or_other_cars_cannot_supply_colours(self):
         for key in ("a","z","missing"):
             self.review(key)

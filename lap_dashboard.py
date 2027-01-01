@@ -17,7 +17,7 @@ def _numeric(v):
     return type(v) in (int, float) and isfinite(v)
 
 
-def _shape(db, lid):
+def _shape(db, lid, readings=None):
     # Read at most ~600 positions, including both sides of the timing gate.
     start, end, count = db.execute(
         "SELECT min(id),max(id),count(*) FROM samples WHERE lid=?", (lid,)).fetchone()
@@ -40,6 +40,8 @@ def _shape(db, lid):
         if not all(_numeric(k) for k in (x,z)):
             return []
         path.append([round(x, 2),round(z, 2)])
+        if readings is not None:
+            readings.append((frame.get("speed"), frame.get("brake")))
     if len(path) < 20 or dist(path[0],path[-1]) > 25:
         return []
     return path
@@ -64,6 +66,52 @@ def _outline(db, track, direction=None, preferred=None):
         except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
             continue
     return []
+
+
+def _braking_zones(path, readings):
+    """Approximate braking runs on the selected trace, independent of coaching."""
+    if not path or not all(_numeric(v) and _numeric(b) for v,b in readings):
+        return []
+    zones = []
+    i = 0
+    while i < len(path)-2 and len(zones) < 32:
+        start = i
+        i += 1
+        if readings[start][1] < 15:
+            continue
+        while i < len(path) and readings[i][1] >= 8:
+            i += 1
+        end = min(len(path)-1, i+2)
+        speeds = [v for v,_ in readings[start:end+1]]
+        if i-start >= 2 and speeds[0]-min(speeds) >= 12:
+            zones.append(dict(n=len(zones)+1,path=path[start:end+1],
+                              braking=round(speeds[0]),minimum=round(min(speeds))))
+    return zones
+
+
+def _session_outline(db, rows):
+    """A closed trace from this session only. Never use it as a reference."""
+    attempts = 0
+    for lap in rows:
+        if (lap["reason"] not in ("candidate", "surface", "partial")
+                or lap["reason"] == "partial" and lap["lap"] != 1
+                or lap["source"] not in (None, "live") or lap["kind"] in ("demo", "replay")
+                or lap["lap"] < 1 or not (lap["ms"] or lap["estimate"])):
+            continue
+        attempts += 1
+        try:
+            readings = []
+            path = _shape(db, lap["lid"], readings)
+            # A rolling start may be marked partial despite crossing the same gate.
+            # Reject stationary traces and jumps even if their endpoints match.
+            steps = [dist(a, b) for a, b in zip(path, path[1:])]
+            if sum(steps) >= 250 and max(steps) < 100:
+                return path, _braking_zones(path, readings)
+        except (TypeError, ValueError, KeyError, AttributeError, OverflowError, IndexError):
+            pass
+        if attempts >= 3:
+            break
+    return [], []
 
 
 def track_map(path, track):
@@ -202,8 +250,29 @@ def session(path, sid, profiles=(), before=None):
         if os.getenv("GT7_EXT") == "1" and anchor and not before:
             extra["lapForecast"] = lap_forecast([r["ms"] for r in reversed(rows)
                 if r["valid"] and r["reason"] == "candidate" and r["ms"] and history.compatible(r,anchor)])
+        if rows and not laps[-1]["rows"]:
+            trace, zones = _session_outline(db, rows[:1])
+            if zones:
+                laps[-1]["brakingZones"] = zones
+            shape = shape or trace
+        if not shape:
+            shape, _ = _session_outline(db, rows[1:])
         return dict(sid=sid,car=s[0],trackId=track,path=shape,laps=laps,best_ms=best,**extra,
                     before=laps[0]["lap"] if more else None)
+
+
+def review_or_trace(path, sid, lid):
+    result = archived(path, sid, lid)
+    if result:
+        return result
+    with closing(history._connect(path)) as db:
+        lap = db.execute("SELECT "+history.COLUMNS+history.JOIN+
+                         " WHERE l.sid=? AND l.id=? AND s.ended IS NOT NULL", (sid,lid)).fetchone()
+        if lap:
+            trace, zones = _session_outline(db, [lap])
+            if zones:
+                return dict(id=lid, brakingZones=zones, trace=trace)
+    return None
 
 
 def archived(path, sid, lid):
@@ -222,11 +291,15 @@ def archived(path, sid, lid):
         target = None
         if raw:
             old = json.loads(raw[0])
-            if (old.get("reason") not in ("projection", "reference") or old.get("sid") != sid
+            if (old.get("sid") != sid or old.get("lid") != lid
                     or old.get("car") != lap["car"] or old.get("trackId") != lap["config"]
                     or not old.get("reference")):
                 return None
-            target = old["reference"]
+            # A pinned reference may belong to another run. For a fresh review
+            # only use compatible laps here, never rewrite the pinned report.
+            if any(x["lid"] == old["reference"] and x["lid"] != lid
+                   and pilot_history.matches(lap, x) for x in candidates):
+                target = old["reference"]
         pool = [x for x in candidates if x["lid"] != lid and pilot_history.matches(lap, x)
                 and (not target or x["lid"] == target)]
         if not pool:
