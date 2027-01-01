@@ -69,7 +69,7 @@ class DiagnosticRoutes(unittest.IsolatedAsyncioTestCase):
                         return await c.post(url, headers={**auth, "Origin": u}, json=dict(action=action, **kw))
 
                     self.assertEqual((await send("format", mode="C")).status, 200)
-                    self.assertEqual(race.decoder.status()["status"], "unsupported")
+                    self.assertEqual(race.decoder.status()["status"], "probing")
                     self.assertEqual((await send("start")).status, 200)
                     self.assertTrue(race.recorder.active)
                     self.assertEqual((await send("format", mode="B")).status, 409)

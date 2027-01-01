@@ -177,9 +177,9 @@ Apex Radio · Голосовой тренер GT7|Apex Radio · GT7 voice coach
 Формат телеметрии|Telemetry format
 B · опыт|B · experimental
 ~ · опыт|~ · experimental
-C · недоступен|C · unavailable
+C · Расширенный|C · Extended
 Применить|Apply
-Выбор до старта, до перезапуска сервера. Auto проверяет только A. Дополнительные каналы отключены.|Choose before starting. Resets on server restart. Auto checks A only. Extra channels are disabled.
+До старта можно выбрать формат до перезапуска. Auto проверяет C и при отсутствии потока переходит на A.|Select before starting. Resets on restart. Auto tries C and falls back to A if unavailable.
 Запись пакетов|Packet recording
 Отдельно от истории кругов. До 256 МиБ на запись и 2 ГиБ всего. Хранится на минисервере.|Stored on the server separately from lap history. Up to 256 MiB per recording and 2 GiB total.
 Версия GT7|GT7 version

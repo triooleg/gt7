@@ -7,7 +7,7 @@
  const native=!!window.apexAndroid||/ ApexRadioRemote\/1\b/.test(navigator.userAgent);
  const lan=/^(?:10\.\d+|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+$/.test(location.hostname);
  const app=android&&lan&&!native;
- const apk='https://github.com/triooleg/gt7/releases/download/v3.28.0/ApexRadio.apk';
+ const apk='https://github.com/triooleg/gt7/releases/download/v3.40.0/ApexRadio.apk';
  // Pass the server address only. Pairing credentials stay in their original browser.
  const address=location.protocol+'//'+location.hostname+':'+(location.port||(location.protocol==='https:'?'443':'80'));
  const intent='intent://remote?url='+encodeURIComponent(address)+'#Intent;scheme=apexradio;package=com.apexradio.gt7;S.browser_fallback_url='+encodeURIComponent(apk)+';end';

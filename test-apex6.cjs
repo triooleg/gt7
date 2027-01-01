@@ -55,7 +55,7 @@ async function tyreChecks(p,ui,btn){
  const allUnknown=['','','',''];
  const frame=async(tyreWearPct,age=0)=>p.evaluate(({tyreWearPct,age})=>{
   clearInterval(pump);
-  const f={...sampleFrame,sid:'tyre-test',tyres:[64,70,95,105],tyreWearPct};
+  const f={...sampleFrame,sid:'tyre-test',c:{category:'GR3',surface:'TCGS',left:.05,right:.04,lat:10,longitudinal:-2},tech:{review:{events:{abs:[.35,120]}}},tyres:[64,70,95,105],tyreWearPct};
   window.pump=setInterval(()=>tick(f,age),60);
   tick(f,age);
  },{tyreWearPct,age});
@@ -96,6 +96,8 @@ async function tyreChecks(p,ui,btn){
   await btn('page'+tab).click();
   await frame([0,22.5,75,100]);
   await check([0,22.5,75,100]);
+  assert.equal(await ui.locator('.road340:visible').count(),4);
+  if(tab===1)assert.match(await ui.locator('#techValues').textContent(),/GR3 · TCGS/);
   await frame([null,55,-1,101]);
   await check(['',55,'','']);
   await frame([5,10]);

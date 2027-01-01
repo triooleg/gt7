@@ -33,6 +33,11 @@ public final class RaceService extends Service implements Telemetry.Listener {
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ScheduledExecutorService jobs=Executors.newScheduledThreadPool(2);
     private Telemetry receiver;
+    void selectFormat(String mode){if(receiver!=null&&!closed)receiver.requestFormat(mode);}
+    @Override public String recording(){
+        MobileHost host=mobile;
+        return host==null||closed?null:host.recording;
+    }
     private Coach coach;
     private final Coach.Worker coachWorker=new Coach.Worker();
     private Voice voice;

@@ -2,11 +2,13 @@ import logging, math, os, time
 from gt_telem import TurismoClient
 from gt_telem.net.crypto import PDEncyption
 from race_position import grid_pair
+from gt_telem.turismo_client import SpanReader
+from gt7_extended import parse_tail
 from format_selector import FormatSelector, VERIFIED as AUTO_FORMATS
 
 WHEELS = ("fl", "fr", "rl", "rr")
-ADAPTER_VERSION = "gt-telem/1.2.1+homecat.2"
-PACKET_BYTES = {"A": 296, "B": 316, "~": 344}
+ADAPTER_VERSION = "gt-telem/1.2.1+homecat.3"
+PACKET_BYTES = {"A": 296, "B": 316, "~": 344, "C": 368}
 
 
 def _reading(t, field):
@@ -64,11 +66,21 @@ class Decoder(FormatSelector, TurismoClient):
 
     def _select(self, mode, probing):
         super()._select(mode, probing)
-        self._crypto = PDEncyption(True, mode)
+        self._crypto = PDEncyption(True, "B" if mode == "C" else mode)
         self.telemetry = None
+
+    def _handle_data(self, data):
+        if self.heartbeat_type != "C":
+            return super()._handle_data(data)
+        raw = self._crypto.decrypt(data)
+        if len(raw) != 368 or raw[:4] != b"0S7G":
+            raise ValueError("packet")
+        self._parse_telemetry(SpanReader(raw[4:296], "little"))
+        self.tail = parse_tail(raw[296:])
 
     def decode(self, packet, now=None):
         now = time.monotonic() if now is None else now
+        self.tail = None
         self.tick(now)
         self.telemetry = None
         try:
@@ -81,6 +93,11 @@ class Decoder(FormatSelector, TurismoClient):
             if self.telemetry is None:
                 raise ValueError("packet")
             f = self._base(self.telemetry)
+            if self.tail:
+                yaw = _reading(self.telemetry, "ang_vel_y")
+                if yaw is not None and abs(yaw) <= 10:
+                    self.tail["yaw"] = round(yaw, 6)
+                f["c"] = self.tail
             if self.group_a:
                 f["ext"] = group_a(self.telemetry)
         except ValueError as exc:

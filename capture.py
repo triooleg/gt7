@@ -73,6 +73,7 @@ class Recorder:
         self.limit, self.budget = min(limit, SEGMENT), min(budget, BUDGET)
         self.minimum, self.queue_size = minimum, queue_size
         self.lock = threading.RLock()
+        self.formats = {}
         self.readers = weakref.WeakKeyDictionary()
         self.ingress = threading.Lock()
         self.thread = self.id = None
@@ -83,7 +84,7 @@ class Recorder:
 
     def status(self):
         return dict(active=self.active, id=self.id, count=self.count, bytes=self.size,
-                    overflow=self.overflow, error=self.error, limit=self.limit, budget=self.budget)
+                    formats=self.formats.copy(), overflow=self.overflow, error=self.error, limit=self.limit, budget=self.budget)
 
     def _path(self, key):
         if not isinstance(key, str) or not re.fullmatch("[0-9a-f]{32}", key):
@@ -156,6 +157,7 @@ class Recorder:
             self.count = self.overflow = self.size = 0
             self.queue.clear()
             self.error = ""
+            self.formats = {}
             self.first = None
             try:
                 meta = dict(id=self.id, created=int(time.time()), mode=mode, game=game,
@@ -228,6 +230,8 @@ class Recorder:
                     stream.write(EVENT.pack(offset, -1 if seq is None else seq, len(packet),
                                             code, actual.encode("ascii")))
                     stream.write(packet)
+                    if result == "ok":
+                        self.formats[actual] = self.formats.get(actual, 0) + 1
                     self.count += 1
                     self.size = end - EVENT.size
                 stream.write(EVENT.pack(offset, self.count, 0, END, b"-"))

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from math import dist, ceil, atan2
 from statistics import median
 from uuid import uuid4
+from gt7_extended import Technique
 from race_position import PositionTracker, grid_pair
 from strategy import economy_budget, grip_horizon, pit_window, crossing, target_speed, line_tip
 
@@ -135,6 +136,7 @@ class Engineer:
         self.sid = None
         self.now = 0.
         self.prev = None
+        self.technique = Technique()
         self.reference = []
         self.zones = []
         self.times = []
@@ -467,6 +469,8 @@ class Engineer:
         self.confirm = None
 
     def close_lap(self, f):
+        if not self.reason and self.technique.lid == self.lid and self.technique.off:
+            self.reason = "surface"
         duration = self.now - self.start
         valid = not self.reason and self.s > 100 and duration > 5
         last = None
@@ -867,6 +871,8 @@ class Engineer:
             lid=self.lid,
             sid=self.sid,
         )
+        if f.get("c"):
+            self.technique.update(f, self.partial)
         self.prev = f
         if f.get("pitActive"):
             self.reason = "pit"

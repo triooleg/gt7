@@ -22,7 +22,11 @@ public final class TelemetryTest {
     }
 
     private static byte[] packet(int seq, int flags, int lap, float speed) {
-        ByteBuffer data = ByteBuffer.allocate(296).order(ByteOrder.LITTLE_ENDIAN);
+        return packet(seq, flags, lap, speed, 296);
+    }
+
+    private static byte[] packet(int seq, int flags, int lap, float speed, int size) {
+        ByteBuffer data = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN);
         data.put("0S7G".getBytes(StandardCharsets.US_ASCII));
         data.putFloat(4, 111.5f).putFloat(12, -12f);
         data.putFloat(68, 27.5f).putFloat(72, 65).putFloat(76, speed);
@@ -31,15 +35,39 @@ public final class TelemetryTest {
         data.putShort(132, (short) 4).putShort(134, (short) 12);
         data.putShort(142, (short) flags).put(144, (byte) 0x74);
         data.put(145, (byte) 255).put(146, (byte) 102).putInt(292, 12345);
+        if (size == 368) data.putInt(0x15C, 23456).putFloat(0x128, .75f).putFloat(0x30,-.125f);
         int seed = 0x10203040 + seq;
         byte[] nonce = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(seed ^ 0xDEADBEAF).putInt(seed).array();
+                .putInt(seed ^ (size == 368 ? 0xDEADBEEF : 0xDEADBEAF)).putInt(seed).array();
         Salsa20Engine c = new Salsa20Engine();
         byte[] protocol = "Simulator Interface Packet GT7 ver 0.0".getBytes(StandardCharsets.US_ASCII);
         c.init(true, new ParametersWithIV(new KeyParameter(protocol, 0, 32), nonce));
-        c.processBytes(data.array(), 0, 296, data.array(), 0);
+        c.processBytes(data.array(), 0, size, data.array(), 0);
         data.putInt(64, seed);
         return data.array();
+    }
+
+    private static void extended() {
+        Telemetry.Probe probe = new Telemetry.Probe();
+        probe.start("Auto", 0);
+        check(probe.ping == 'C' && !probe.fallback(1999, false));
+        check(probe.fallback(2000, false) && probe.ping == 'A');
+        probe.start("C", 3000);
+        probe.accepted(368);
+        check(!probe.fallback(6000, false));
+        check(probe.fallback(7000, true) && probe.ping == 'A');
+        probe.start("A", 8000);
+        check(probe.ping == 'A');
+        Telemetry.Decoder d = new Telemetry.Decoder();
+        byte[] c = packet(12, 1, 3, 20, 368);
+        check(d.decode(Arrays.copyOf(c, 367), 20) == null);
+        check(d.decode(Arrays.copyOf(c, 369), 30) == null);
+        Telemetry.Frame f = d.decode(c, 40);
+        check(f != null && f.driving && f.tail.length == 72 && f.carId == 12345 && f.yaw == -.125f);
+        check(d.decode(c, 50) == null);
+        Telemetry.Frame a = d.decode(packet(13, 3, 3, 0), 60);
+        check(a.paused && a.gap == 0 && a.tail == null);
+        check(ByteBuffer.wrap(f.tail).order(ByteOrder.LITTLE_ENDIAN).getInt(52) == 23456);
     }
 
     private static void decode() {
@@ -97,7 +125,7 @@ public final class TelemetryTest {
             try {
                 DatagramPacket beat = new DatagramPacket(new byte[32], 32);
                 emulator.receive(beat);
-                check(beat.getLength() == 1 && beat.getData()[0] == 'A');
+                check(beat.getLength() == 1 && beat.getData()[0] == 'C');
                 byte[] a = packet(1, 1, 1, 20);
                 for (byte[] bytes : new byte[][]{Arrays.copyOf(a, 316), new byte[16], a, a}) {
                     emulator.send(new DatagramPacket(bytes, bytes.length, local, receiver.getLocalPort()));
@@ -106,6 +134,7 @@ public final class TelemetryTest {
                     check(expected.equals(events.poll(2, TimeUnit.SECONDS)));
                 }
                 emulator.receive(beat);
+                check(beat.getData()[0] == 'A');
                 byte[] b = packet(2, 1, 1, 20);
                 emulator.send(new DatagramPacket(b, b.length, local, receiver.getLocalPort()));
                 check("receiving".equals(events.poll(2, TimeUnit.SECONDS)));
@@ -121,7 +150,8 @@ public final class TelemetryTest {
     public static void main(String[] args) throws Exception {
         discovery();
         decode();
+        extended();
         loopback();
-        System.out.println("PS5 discovery parser, GT7 A, gaps, state and UDP loopback OK");
+        System.out.println("PS5 discovery parser, GT7 C/A fallback, gaps, state and UDP loopback OK");
     }
 }

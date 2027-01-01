@@ -176,6 +176,20 @@ def session(path, sid, profiles=(), before=None):
         for r in reversed(rows):
             item = dict(id=r["lid"],lap=r["lap"],ms=r["ms"],reason=r["reason"],rows=[],
                         reference=None,ref_ms=None,ref_lap=None,ideal=False)
+            # A single compressed block normally covers the last moment before crossing.
+            read = sample_codec.reader(db)
+            try:
+                for row_id, blob in db.execute(
+                        "SELECT id,data FROM samples WHERE lid=? ORDER BY id DESC LIMIT 12", (r["lid"],)):
+                    frame = json.loads(read(blob, r["lid"], row_id))
+                    summary = (frame.get("tech") or {}).get("review")
+                    if isinstance(summary,dict):
+                        item["tech"] = summary
+                        break
+                    if not frame.get("c"):
+                        break
+            except (ValueError, TypeError, AttributeError, IndexError, KeyError):
+                pass
             if anchor and history.compatible(r,anchor):
                 try:
                     item.update(_report(db,r,shape,stations,profiles,cached))

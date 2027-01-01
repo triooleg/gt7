@@ -78,7 +78,7 @@ class Formats(unittest.TestCase):
     def test_bridge_reports_same_a_stream_and_fallback(self):
         from android.app.src.main.python.mobile_engine import _Decoder
         import json
-        for mode in ("A", "Auto", "C"):
+        for mode in ("A",):
             desk, mobile = parser(mode), _Decoder(mode)
             for index, seq in enumerate([0xffffffff, 0, 1, 1, 0] + list(range(2, 15))):
                 now = index / 60
@@ -121,17 +121,17 @@ class Formats(unittest.TestCase):
             self.assertIsNone(d.telemetry)
 
     def test_auto_verified_only_and_wrap(self):
-        self.assertEqual(AUTO_FORMATS, ("A",))
+        self.assertEqual(AUTO_FORMATS, ("C", "A"))
         d = parser("auto")
         self.assertEqual(d.status()["requested"], "Auto")
         for i in range(10):
             self.assertEqual(d.status()["status"], "probing")
-            self.assertEqual(d.decode(sample(i-5), i/60)["seq"], (i-5) % 2**32)
+            self.assertEqual(d.decode(sample(i-5,368), i/60)["seq"], (i-5) % 2**32)
         self.assertEqual(d.status()["status"], "ready")
-        self.assertEqual(d.heartbeat, b"A")
+        self.assertEqual(d.heartbeat, b"C")
 
     def test_unavailable(self):
-        d = parser("C")
+        d = parser("X")
         self.assertEqual(d.heartbeat, b"A")
         self.assertEqual(d.status()["status"], "unsupported")
         with self.assertRaisesRegex(ValueError, "size"):

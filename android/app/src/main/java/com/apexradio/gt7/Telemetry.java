@@ -22,16 +22,20 @@ public final class Telemetry implements AutoCloseable {
     public interface Listener {
         void onFrame(Frame frame);
         void onStatus(String status, String ip);
+        default String recording() { return null; }
     }
 
     public static final class Frame {
         public long receivedNanos; // Monotonic arrival, before decode and bridge scheduling.
         public int carId, lap, lastLapMs, bestLapMs, gear, position, totalLaps;
         public int flags,grid,totalCars;
-        public float rpm,y;
+        public float rpm,y,yaw;
         public final float[] tyres=new float[4],wheels=new float[4];
-        // A only. Preserve the old allocation cost when the lab is off.
+        // The receiver buffer is reused before the asynchronous Python handoff.
         ByteBuffer groupA;
+        byte[] tail;
+        byte[] datagram;
+        String recording;
         public float x, z, speedKmh, throttle, brake, fuel, capacity;
         public boolean driving, paused;
         public int seq, gap; // Unsigned sequence bits; gap=-1 when continuity is unknown.
@@ -40,19 +44,45 @@ public final class Telemetry implements AutoCloseable {
     private static final long STALE_MS = 750;
     private static final byte[] SEARCH = ("SRCH * HTTP/1.1\n" +
             "device-discovery-protocol-version:00030010\n\0").getBytes(StandardCharsets.US_ASCII);
-    private static final byte[] HEARTBEAT = {'A'};
-    private static final int SIZE = 296;
-    // Public GT7 type A protocol parameters as used by gt-telem 1.2.1.
+    private static final int SIZE = 296, SIZE_C = 368;
+    // Public GT7 protocol parameters. Type C uses the Type B variant (PDTools #18).
     private static final KeyParameter PROTOCOL = new KeyParameter(Arrays.copyOf(
             "Simulator Interface Packet GT7 ver 0.0".getBytes(StandardCharsets.US_ASCII), 32));
     private final Listener listener;
     private volatile boolean closed;
     private volatile DatagramSocket active;
     private final Decoder decoder = new Decoder();
+    private final java.util.concurrent.atomic.AtomicReference<String> requested =
+            new java.util.concurrent.atomic.AtomicReference<>("Auto");
+    private volatile String mode = "Auto";
     private InetAddress source;
     private int retryMs = 250;
 
     public Telemetry(Listener listener) { this.listener = listener; }
+
+    void requestFormat(String value) {
+        mode = value;
+        requested.set(value);
+    }
+
+    // The socket thread owns negotiation. A PS5 which only speaks A must keep
+    // delivering frames during probing, even if the panel hasn't started yet.
+    static final class Probe {
+        byte ping;
+        long deadline;
+        void start(String mode, long now) {
+            ping = (byte)(mode.equals("C") || mode.equals("Auto") ? 'C' : 'A');
+            deadline = now + 2000;
+        }
+        boolean fallback(long now, boolean stale) {
+            if (ping != 'C' || (!stale && now < deadline)) return false;
+            ping = 'A';
+            return true;
+        }
+        void accepted(int size) {
+            if (size == SIZE_C) deadline = Long.MAX_VALUE;
+        }
+    }
 
     @Override public void close() {
         synchronized (this) {
@@ -189,8 +219,9 @@ public final class Telemetry implements AutoCloseable {
         socket.setSoTimeout(100);
         String ip = target.getHostAddress();
         listener.onStatus("waiting", ip);
-        DatagramPacket ping = new DatagramPacket(HEARTBEAT, 1, target, 33739);
-        byte[] buf = new byte[SIZE + 1]; // Detect truncation of larger, incompatible formats.
+        byte[] heartbeat = new byte[1];
+        DatagramPacket ping = new DatagramPacket(heartbeat, 1, target, 33739);
+        byte[] buf = new byte[SIZE_C + 1]; // Detect truncated datagrams.
         DatagramPacket packet = new DatagramPacket(buf, buf.length);
         // A quick socket reopen must not accept a replayed packet.
         if (!target.equals(source)) {
@@ -198,16 +229,26 @@ public final class Telemetry implements AutoCloseable {
             source = target;
         }
         long last = now(), nextPing = last;
+        Probe probe = new Probe();
+        probe.start(mode, last);
         boolean receiving = false;
         while (!closed) {
             long time = now();
-            if (receiving && time - last >= STALE_MS) {
+            String change = requested.getAndSet(null);
+            if (change != null) {
+                probe.start(change, time);
+                nextPing = time;
+            }
+            boolean stale = receiving && time - last >= STALE_MS;
+            if (probe.fallback(time, stale && change == null)) nextPing = time;
+            if (stale) {
                 receiving = false;
                 listener.onStatus("stale", ip);
                 nextPing = time;
             }
             if (auto && time - last >= 12000) return; // Rediscover after DHCP or console changes.
             if (time >= nextPing) {
+                heartbeat[0] = probe.ping;
                 socket.send(ping);
                 nextPing = time + 1500;
             }
@@ -215,10 +256,14 @@ public final class Telemetry implements AutoCloseable {
             try { socket.receive(packet); }
             catch (SocketTimeoutException retry) { continue; }
             long receivedNanos = System.nanoTime();
-            if (!target.equals(packet.getAddress()) || packet.getLength() != SIZE) continue;
+            int size = packet.getLength();
+            if (!target.equals(packet.getAddress()) || (size != SIZE && (size != SIZE_C || probe.ping != 'C'))) continue;
             time = receivedNanos / 1_000_000L;
-            Frame frame = decoder.decode(buf, time);
+            Frame frame = decoder.decode(buf, size, time);
             if (frame == null || closed) continue;
+            probe.accepted(size);
+            frame.recording = listener.recording();
+            if (frame.recording != null) frame.datagram = Arrays.copyOf(buf, size);
             frame.receivedNanos = receivedNanos;
             retryMs = 250;
             if (!receiving) listener.onStatus("receiving", ip);
@@ -233,16 +278,21 @@ public final class Telemetry implements AutoCloseable {
                 Boolean.getBoolean("gt7.ext")) && !"0".equals(System.getenv("GT7_GROUP_A"));
         private final Salsa20Engine cipher = new Salsa20Engine();
         private final ByteBuffer nonce = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN);
-        private final ByteBuffer data = ByteBuffer.allocate(SIZE).order(ByteOrder.LITTLE_ENDIAN);
+        private final ByteBuffer data = ByteBuffer.allocate(SIZE_C).order(ByteOrder.LITTLE_ENDIAN);
         private int previous;
         private long last;
         private boolean started;
 
         Frame decode(byte[] packet, long time) {
+            return decode(packet, packet.length, time);
+        }
+
+        Frame decode(byte[] packet, int size, long time) {
+            if ((size != SIZE && size != SIZE_C) || packet.length < size) return null;
             int seed = ByteBuffer.wrap(packet).order(ByteOrder.LITTLE_ENDIAN).getInt(0x40);
-            nonce.putInt(0, seed ^ 0xDEADBEAF).putInt(4, seed);
+            nonce.putInt(0, seed ^ (size == SIZE_C ? 0xDEADBEEF : 0xDEADBEAF)).putInt(4, seed);
             cipher.init(false, new ParametersWithIV(PROTOCOL, nonce.array()));
-            cipher.processBytes(packet, 0, SIZE, data.array(), 0);
+            cipher.processBytes(packet, 0, size, data.array(), 0);
             if (data.getInt(0) != 0x47375330) return null; // "0S7G"
             int seq = data.getInt(0x70);
             int advance = seq - previous; // Signed modular difference handles uint32 rollover.
@@ -266,7 +316,7 @@ public final class Telemetry implements AutoCloseable {
             int grid = data.getShort(0x84), cars = data.getShort(0x86);
             // This field can remain the starting grid slot, not a live rank.
             f.position = grid > 0 && grid <= cars && cars <= 64 ? grid : 0;
-            int flags = data.getShort(0x8e);
+            int flags = data.getShort(0x8e) & 0xffff;
             f.flags=flags;f.grid=grid;f.totalCars=cars;f.rpm=rpm;f.y=data.getFloat(8);
             for(int i=0;i<4;i++){
                 f.tyres[i]=data.getFloat(0x60+4*i);
@@ -279,7 +329,11 @@ public final class Telemetry implements AutoCloseable {
             f.throttle = (data.get(0x91) & 255) / 255f;
             f.brake = (data.get(0x92) & 255) / 255f;
             f.carId = data.getInt(0x124);
-            if (groupA) f.groupA = ByteBuffer.wrap(data.array().clone()).order(ByteOrder.LITTLE_ENDIAN);
+            if (groupA) f.groupA = ByteBuffer.wrap(Arrays.copyOf(data.array(), SIZE)).order(ByteOrder.LITTLE_ENDIAN);
+            if (size == SIZE_C) {
+                f.tail = Arrays.copyOfRange(data.array(), SIZE, SIZE_C);
+                f.yaw = data.getFloat(0x30);
+            }
             f.gap = contiguous ? advance - 1 : -1;
             f.seq = previous = seq;
             last = time;

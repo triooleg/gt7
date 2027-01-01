@@ -407,6 +407,10 @@
     "uk": "На пульті відкрий «Темп» і торкнися кола. На мапі червоним позначено втрати часу, зеленим — виграш. Обери поворот, щоб порівняти швидкість входу й виходу з еталоном для цього авто.",
     "en": "Open Pace on the remote and tap a lap. Red sections show where you lost time, green sections where you gained it. Select a corner to compare entry and exit speeds with the reference for this car."
   },
+  "telemetry340": {
+    "uk": "У бета-версії 3.40 Auto спершу перевіряє розширену телеметрію GT7 (C), потім за потреби повертається до A. З потоком C на екрані «Пілот» видно покриття під кожним колесом. У розборі кола шукай ділянки з ознаками втручання ABS або TCS, недостатньої чи надмірної повертальності. Зміна ефективності гальмування — оцінка, а не відсоток зносу шин.",
+    "en": "In beta 3.40, Auto tries extended GT7 telemetry (C) and falls back to A if needed. With C, the Driver screen shows the surface under each wheel. Lap review highlights possible ABS or TCS intervention, understeer and oversteer. Braking performance is an estimate and does not measure tyre wear."
+  },
   "progressInfo": {
     "uk": "Увімкни «Прогрес» у налаштуваннях тренера. З кожним чистим колом тренер порівнює, як ти проходиш повороти на цьому авто й трасі, та уточнює, коли гальмувати й додавати газ. Навіть трохи швидший вихід із повороту перед довгою прямою може помітно покращити час кола.",
     "en": "Turn on “Progress” in the coach settings. With each clean lap, the coach compares how you take corners in this car on this track and refines when to call for braking and throttle. Even a small gain in exit speed before a long straight can make a noticeable difference to your lap time."
@@ -500,8 +504,8 @@
     "en": "Install the server"
   },
   "getInstaller": {
-    "uk": "Завантажити ApexRadioSetup-3.28.0-beta.exe",
-    "en": "Download ApexRadioSetup-3.28.0-beta.exe"
+    "uk": "Завантажити ApexRadioSetup-3.40.0-beta.exe",
+    "en": "Download ApexRadioSetup-3.40.0-beta.exe"
   },
   "requirements": {
     "uk": "і запусти його на ПК. Docker і WSL не потрібні. Під час першого запуску автоматично завантажаться голоси, близько 330 МіБ.",
@@ -2008,12 +2012,12 @@
     "en": "For a home server. Run Apex Radio in Docker and open the remote on your phone over your home network."
   },
   "downloadAndroid": {
-    "uk": "Завантажити APK · 3.28.0 beta",
-    "en": "Download APK · 3.28.0 beta"
+    "uk": "Завантажити APK · 3.40.0 beta",
+    "en": "Download APK · 3.40.0 beta"
   },
   "downloadWindows": {
-    "uk": "Завантажити EXE · 3.28.0 beta",
-    "en": "Download EXE · 3.28.0 beta"
+    "uk": "Завантажити EXE · 3.40.0 beta",
+    "en": "Download EXE · 3.40.0 beta"
   },
   "androidSteps": {
     "uk": "Налаштування Android",
@@ -2472,8 +2476,8 @@
     "en": " · Extended until "
   },
   "betaBuild": {
-    "uk": "Тестова збірка 3.28.0 · для отримання серійного номера. Онови поверх попередньої версії після заїзду.",
-    "en": "Beta build 3.28.0 · for obtaining your serial number. Install over your previous version after your session."
+    "uk": "Тестова збірка 3.40.0 · для отримання серійного номера. Онови поверх попередньої версії після заїзду.",
+    "en": "Beta build 3.40.0 · for obtaining your serial number. Install over your previous version after your session."
   },
   "betaReport": {
     "uk": "Зведений звіт",

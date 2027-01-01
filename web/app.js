@@ -537,6 +537,7 @@ async function speak(e,test=false){
    if(epoch!==revision||(current&&current!==active)||session!==generation||!trainer||!trainer.locked||
       trainer.lid!==lap||performance.now()-last>180||ctx.currentTime-e.when>.08){logVoice(e,'skip','late');return}
    if(throttle){
+     if(e.cue.key==='full'&&radioFrame?.tech?.noFull){logVoice(e,'skip','slip');return}
      if(radioFrame?.gas>=(e.cue.key==='full'?95:10)){logVoice(e,'skip','gas');return}
      if(radioFrame?.brake>=(e.cue.key==='full'?10:60)){logVoice(e,'skip','brake');return}
      if(trainer.driver?.enabled&&radioFrame&&trainer.driver.gripBlocked(radioFrame)){logVoice(e,'skip','slip');return}
@@ -839,7 +840,8 @@ function frame(m){
  if(node&&current?.cue&&ctx.currentTime<current.audioStart&&
     ['gas','quick','full'].includes(current.cue.key)){
    const full=current.cue.key==='full';
-   if(f.gas>=(full?95:10))cancel(true,'gas');
+   if(full&&f.tech?.noFull)cancel(true,'slip');
+   else if(f.gas>=(full?95:10))cancel(true,'gas');
    else if(f.brake>=(full?10:60))cancel(true,'brake');
    else if(trainer?.driver?.enabled&&trainer.driver.gripBlocked(f))cancel(true,'slip');
  }

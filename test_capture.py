@@ -39,6 +39,14 @@ class CaptureTests(unittest.TestCase):
         self.assertTrue(self.rec.delete(key))
         self.assertEqual(self.rec.list(), [])
 
+    def test_c_and_fallback(self):
+        self.rec.start("Auto")
+        self.rec.record(bytes(368), 1., 1, actual="C")
+        self.rec.record(bytes(296), 2., 2, actual="A")
+        self.assertEqual(self.rec.stop()["formats"], {"C": 1, "A": 1})
+        with self.rec.open(self.rec.id) as fp:
+            self.assertEqual([(len(x[1]),x[-1]) for x in events(fp)], [(368,"C"),(296,"A")])
+
     def test_invalid_container(self):
         key = self.capture()
         path = self.path / (key + ".hc7")

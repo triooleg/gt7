@@ -31,7 +31,7 @@ function createTelemetry($,txt,api){
    $('applyFormat').disabled=busy||active||['running','pause','stale'].includes(latest?.state);
    $('rawToggle').disabled=busy;
    txt('rawToggle',active?'Остановить':'Начать запись');
-   txt('captureInfo',(active?'● Идёт запись':'Запись выключена')+' · '+c.count+' пак. · '+size(c.bytes)+
+   txt('captureInfo',(active?'● Идёт запись':'Запись выключена')+' · '+c.count+' пак. · '+size(c.bytes)+Object.entries(c.formats||{}).map(([k,v])=>' · '+k+' '+v).join('')+
        '\nПереполнение '+c.overflow+(c.error?' · '+c.error:''));
  }
  function frame(m,clock,now){

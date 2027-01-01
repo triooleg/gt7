@@ -233,6 +233,8 @@ class TyreLife:
         self.brake_index = None
         self.brake_baseline = None
         self.axles = _AxleTrend()
+        self.comparable = []
+        self.trend = {}
         self.sid = self.lap = self.ref = self.car = None
         self.count = 0
         self.history = []
@@ -246,6 +248,8 @@ class TyreLife:
         self.brake_index = None
         self.brake_baseline = None
         self.axles = _AxleTrend()
+        self.comparable = []
+        self.trend = {}
         self.sid = f["sid"]
         self._start(f["lap"], True)
         self.result = dict(laps=self.count, loss=None, remaining=None)
@@ -291,6 +295,11 @@ class TyreLife:
             self.car = car
         if f.get("pitActive"):
             self.reset()
+            return self.result
+        if (f.get("tech") or {}).get("noFull") or (f.get("c") or {}).get("surface","TTTT") != "TTTT":
+            # Keep the rest of this lap usable. Never compare grass/traction cuts to asphalt.
+            self.axles.buffer.clear()
+            self.window.clear()
             return self.result
         self.axles.observe(f)
         if self.bad:
@@ -368,7 +377,33 @@ class TyreLife:
                                replace=declining and self.count >= 4,
                                recheck=1 if braking or slower else 2)
 
+    def _trend(self, zones, pace):
+        # Secondary corroboration only. Never substitutes a tread percentage or triggers a pit call.
+        values = []
+        free = list(self.zones)
+        for pos, speed, brake, slip, decel, _, direction in zones:
+            matches = [p for p in free if dist(pos,p[0]) <= 32 and abs(p[1]/speed-1) <= .1
+                       and abs(p[2]-brake) <= 7 and abs(p[3]-slip) <= .05
+                       and sum(a*b for a,b in zip(p[6],direction)) > 0]
+            if matches:
+                match = min(matches,key=lambda p:dist(pos,p[0]))
+                free.remove(match)
+                values.append(100*(1-match[4]/decel))
+        self.trend = dict(zones=len(values), state="learning")
+        if len(values)<2 or max(values)-min(values)>10 or abs(median(values))>18:
+            return
+        if self.comparable and self.comparable[-1][0]+1 != self.lap:
+            self.comparable.clear()
+        self.comparable = (self.comparable+[(self.lap,median(values),pace)])[-3:]
+        if len(self.comparable)<2:
+            return
+        loss = median(v for _,v,_ in self.comparable)
+        slower = min(v for _,_,v in self.comparable) > .01
+        self.trend.update(loss=round(loss,1), state="check" if slower and
+                          min(v for _,v,_ in self.comparable)>=5 else "measured")
+
     def _finish(self):
+        self.trend = {}
         self.brake_index = None
         self.result = dict(laps=self.count, loss=None, remaining=None)
         self.assessment = dict(reason="quality" if self.count else "insufficient")
@@ -391,6 +426,7 @@ class TyreLife:
             return
         if abs(self.distance/length - 1) > .025 or abs(self.time/duration - 1) > .07:
             return
+        self._trend(zones, self.time/duration-1)
         unused = list(self.zones)
         losses = []
         distances = []

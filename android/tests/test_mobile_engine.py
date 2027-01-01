@@ -1,6 +1,9 @@
 """Standalone Android host integration suite. Run in its own interpreter."""
 import asyncio
+import base64
 import json
+import sqlite3
+import struct
 from pathlib import Path
 import secrets
 import socket
@@ -27,6 +30,15 @@ class Bridge:
 
     def ready(self, pin):
         self.pin = pin
+
+    def selectFormat(self, mode):
+        self.mode = mode
+
+    def capture(self, key):
+        self.recording = key
+
+    def decodeCapture(self, payload):
+        return self.recorded[base64.b64decode(payload)]
 
     def relay(self):
         return json.dumps(self.config)
@@ -151,6 +163,108 @@ class MobileTests(unittest.IsolatedAsyncioTestCase):
         await self.pair()
         self.assertEqual((await self.status())["state"],"waiting")
         self.assertTrue((self.data / "homecat.sqlite").exists())
+
+    async def test_extended_frames_in_panel_and_history(self):
+        await self.pair()
+        path = self.api + "captures"
+        for requested in ("A", "Auto"):
+            r = await self.c.post(path, json={"action":"format", "mode":requested})
+            self.assertEqual(r.status, 200)
+            self.assertEqual(self.bridge.mode, requested)
+        tail = bytearray(72)
+        struct.pack_into("<4sI3f4s", tail, 48, b"TCGT", 21345, .04, .05, 2.7, b"GR3")
+        encoded = base64.b64encode(tail).decode()
+        for yaw in (None,11,-11,float("nan")):
+            self.assertNotIn("yaw",host._frame(frame(1,_tail=encoded,_yaw=yaw))["c"])
+        async with self.c.ws_connect(self.api+"live") as ws:
+            await ws.receive_json()
+            for i in range(1, 13):
+                self.assertTrue(host.feed(frame(i, _tail=encoded,_yaw=-.125)))
+            snap = await ws.receive_json()
+            self.assertEqual(snap["format"]["actual"], "C")
+            self.assertNotIn("_tail", snap["f"])
+            self.assertEqual(snap["f"]["c"]["surface"], "TCGT")
+            self.assertEqual(snap["f"]["c"]["lapMs"], 21345)
+            self.assertEqual(snap["f"]["c"]["category"], "GR3")
+            self.assertEqual(snap["f"]["c"]["yaw"], -.125)
+            self.assertEqual((await self.c.post(path, json={"action":"format", "mode":"A"})).status,409)
+            host.feed(frame(13))
+            await asyncio.sleep(.1)
+            snap = await self.status()
+            self.assertEqual(snap["format"]["actual"], "A")
+            self.assertNotIn("c", snap["f"])
+        await self.shutdown()
+        from sample_codec import samples
+        with sqlite3.connect(self.data / "homecat.sqlite") as db:
+            saved = [json.loads(row[0]) for row in samples(db, "SELECT data FROM samples ORDER BY id", ())]
+            self.assertTrue(any(f.get("c", {}).get("surface") == "TCGT" for f in saved))
+            self.assertFalse(any("_tail" in f for f in saved))
+        await self.start()
+
+    async def test_capture_private_bounded_and_replayable(self):
+        from capture import events
+        path = self.api + "captures"
+        self.assertEqual((await self.c.post(path, json={"action":"start"})).status,401)
+        await self.pair()
+        self.assertFalse((await self.status())["capture"]["active"])
+        result = await (await self.c.post(path, json={"action":"start"})).json()
+        key = self.bridge.recording
+        self.assertEqual(key, result["capture"]["id"])
+        self.assertEqual(result["capture"]["limit"],64 << 20)
+        rec = host._active.race.recorder
+        packet = bytes([77]) * 368
+        legacy = bytes([78]) * 296
+        c = frame(8, _tail=base64.b64encode(bytes(72)).decode("ascii"))
+        self.bridge.recorded = {packet:c, legacy:frame(9)}
+        for raw, seq in [(packet,8), (legacy,9)]:
+            self.assertTrue(host.feed(self.bridge.recorded[raw], recording=key,
+                                      datagram=base64.b64encode(raw).decode("ascii")))
+        await self.status()
+        self.assertEqual((await self.c.post(path, json={"action":"stop"})).status,200)
+        self.assertEqual(self.bridge.recording,"")
+        with rec.open(key) as stream:
+            data = list(events(stream))
+        self.assertEqual([event[1:] for event in data],
+                         [(packet,8,"ok","C"),(legacy,9,"ok","A")])
+        self.assertIn("c",host._Decoder("C").decode(packet, 1))
+        self.assertEqual(host._Decoder().decode(frame(9).encode(), 1)["seq"],9)
+        self.assertEqual((await self.c.post(path, json={"action":"delete","id":key})).status,200)
+        self.assertEqual(rec.list(),[])
+        rec.limit = 640
+        await self.c.post(path, json={"action":"start"})
+        self.assertTrue(host.feed(frame(10), recording=key, datagram=base64.b64encode(legacy)))
+        for i in (11,12):
+            self.assertTrue(host.feed(frame(i), recording=self.bridge.recording,
+                                      datagram=base64.b64encode(legacy).decode("ascii")))
+        for i in range(50):
+            if not self.bridge.recording:
+                break
+            await asyncio.sleep(.02)
+        self.assertEqual(self.bridge.recording,"")
+        self.assertEqual(rec.count,1)
+        self.assertTrue(rec.error)
+        self.assertEqual((await self.status())["f"]["seq"],12)
+
+    async def test_legacy_json_recording(self):
+        from replay import Replay
+        from capture import Recorder
+        await self.pair()
+        rec = Recorder(self.data/"legacy",minimum=0)
+        key = rec.start("A")["id"]
+        for i in (1,2,3):
+            j = frame(i).encode()
+            # A legacy JSON record can have one of the new binary lengths.
+            rec.record(j.ljust(368, b" "), 10+i/60, i)
+        rec.stop()
+        player = Replay(rec,key)
+        try:
+            while player.pending:
+                player._advance()
+            self.assertEqual(player.race.frame["seq"],3)
+            self.assertNotIn("c", player.race.frame)
+            self.assertEqual((await self.status())["state"],"waiting")
+        finally:
+            player.close()
 
     async def test_audio(self):
         from race_audio import SILENCE

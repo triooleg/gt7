@@ -180,7 +180,7 @@ class Race(asyncio.DatagramProtocol):
     def __init__(self, replay=False):
         self.resetting = False
         self.replay = replay
-        self.decoder = Decoder(env.get("GT7_FORMAT", "A") if not replay else "A")
+        self.decoder = Decoder(env.get("GT7_FORMAT", "Auto") if not replay else "A")
         self.extensions = env.get("GT7_EXT") == "1"
         self.dynamics = Dynamics()
         self.shift_analysis = contract.ShiftAnalysis() if self.extensions else None

@@ -4,7 +4,7 @@ import os
 
 
 PREFERENCE = ("C", "~", "B", "A")
-VERIFIED = ("A",)  # Only allow hardware-confirmed variants in Auto.
+VERIFIED = ("C", "A")  # Single bounded C probe, then legacy A.
 PROBE_FRAMES = 10
 PROBE_SECONDS = 2.0
 MAX_STEP_SECONDS = .18

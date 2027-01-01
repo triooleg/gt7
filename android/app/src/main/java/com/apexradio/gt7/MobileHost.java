@@ -25,6 +25,7 @@ public final class MobileHost {
             if(!pool.isShutdown())pool.execute(task);
         });
     volatile boolean closed,ready,failed;
+    volatile String recording;
     private volatile PyObject engine;
     MobileHost(RaceService service,License license){
         this.service=service;this.license=license;speech=new SpeechBridge(service);
@@ -59,6 +60,14 @@ public final class MobileHost {
     public void ready(String ignored){
         if(closed){stopEngine();return;}
         ready=true;
+    }
+    public void selectFormat(String mode){if(!closed)service.selectFormat(mode);}
+    public void capture(String id){recording=closed||id==null||id.isEmpty()?null:id;}
+    public String decodeCapture(String encoded)throws JSONException{
+        // Replay runs off the receiver thread. Never reuse live sequence state.
+        byte[] packet=java.util.Base64.getDecoder().decode(encoded);
+        Telemetry.Frame f=new Telemetry.Decoder().decode(packet,0);
+        return f==null?"":payload(f,false);
     }
     String pair(){
         PyObject host=engine;
@@ -114,9 +123,14 @@ public final class MobileHost {
         return a;
     }
     private String payload(Telemetry.Frame f)throws JSONException{
+        return payload(f,true);
+    }
+    private String payload(Telemetry.Frame f,boolean live)throws JSONException{
         return new JSONObject().put("seq",Integer.toUnsignedLong(f.seq)).put("car",f.carId).put("flags",f.flags)
+            .put("_tail",f.tail==null?null:java.util.Base64.getEncoder().encodeToString(f.tail))
+            .put("_yaw",f.tail==null?null:extValue(f.yaw))
             .put("lap",f.lap).put("total",f.totalLaps).put("speed",f.speedKmh).put("rpm",f.rpm)
-            .put("nativeFinish",service.nativeFinish(f)?Boolean.TRUE:null)
+            .put("nativeFinish",live&&service.nativeFinish(f)?Boolean.TRUE:null)
             .put("gear",f.gear==0?"R":f.gear==15?"N":Integer.toString(f.gear))
             .put("gas",100*f.throttle).put("brake",100*f.brake).put("fuel",f.fuel).put("capacity",f.capacity)
             .put("pos",new JSONArray().put(f.x).put(f.y).put(f.z)).put("gridPosition",f.grid).put("totalCars",f.totalCars)
@@ -128,7 +142,8 @@ public final class MobileHost {
         feed.execute(()->{
             if(closed||!ready)return;
             try{
-                if(!engine.callAttr("feed",payload(f),f.receivedNanos,dropped.get()).toBoolean())
+                String packet=f.datagram==null?null:java.util.Base64.getEncoder().encodeToString(f.datagram);
+                if(!engine.callAttr("feed",payload(f),f.receivedNanos,dropped.get(),f.recording,packet).toBoolean())
                     dropped.incrementAndGet();
             }catch(Exception ignored){dropped.incrementAndGet();}
         });

@@ -865,7 +865,9 @@ class TrackGuide {
       const slowRelay=relay&&predict&&lead.transport>=.25;
       // A coasting car on an early exit may have less than one relay
       // interval left when the next frame arrives. Use only released pedals.
-      const glide=slowRelay&&released&&t>=release.t&&f.brake<2&&prev.brake<2&&
+      // With a shorter relay, require a sustained coast past the reference
+      // release, preserving the next cue on short brake-to-gas transitions.
+      const glide=relay&&predict&&(slowRelay||t-release.t>.5)&&released&&t>=release.t&&f.brake<2&&prev.brake<2&&
         f.gas<3&&prev.gas<3&&g.path[this.index][5]-f.speed>3&&f.t-this.driver.lastDrive>.25&&
         full.t-gas.t<1.5&&f.mono>prev.mono&&f.mono-prev.mono<=.12;
       const gasLead=glide?Math.max(plannedGasLead,baseGas+Math.min(.18,lead.transport*.5)):
@@ -961,6 +963,9 @@ class TrackGuide {
         if(wait>.09||this.sent.has(tag))continue;
         this.sent.add(tag);
         const skip=reason=>this.onSkip?.({key:m.key,id:tag,lap:f.lap,zone:z.n,target:m.t,lead:advance},reason,f,age);
+        // Confirmed surface / traction restriction from the current frame only.
+        // Consume this station so a clear frame cannot replay an expired cue.
+        if(m===full&&f.tech?.noFull===true){this.held.delete(tag);skip('slip');continue}
         const blocked=this.held.get(tag);
         // A falling brake that is still well above zero delays the physical
         // throttle point. Credit at most one scheduling window, and only
@@ -1074,7 +1079,12 @@ class TrackGuide {
           f.mono>prev.mono&&f.mono-prev.mono<=.12&&full.t-gas.t<.65;
         const earlyFull=m===full&&f.brake<2&&(opening&&boost>.15&&deficit>5||
           clearExit&&slowRelay&&f.gas>=5&&f.gas>=prev.gas&&prev.gas>0);
-        const urgent=m===full&&(sustained||squeezeExit||shortExit)||predict&&(earlyGas||coast||earlyFull||m===full&&rush||m===gas&&(earlyExit||glide));
+        // Once the pedal is opening on a clean exit, spend the remaining
+        // scheduling window on transport. Keep the hard brake and slip guards.
+        const movingExit=relay&&predict&&released&&t>=release.t&&f.brake<2&&prev.brake<2&&
+          f.gas>=prev.gas&&f.speed<=g.path[this.index][5]+3&&f.mono>prev.mono&&f.mono-prev.mono<=.09;
+        const urgent=movingExit&&prev.gas>=10&&m===full&&f.gas>=10&&f.speed<=full.v||
+          m===full&&(sustained||squeezeExit||shortExit)||predict&&(earlyGas||coast||earlyFull||m===full&&rush||m===gas&&(earlyExit||glide));
         if(relay&&wait>0&&urgent&&(m!==full||free)){advance+=wait;wait=0}
         if(m===release)this.releaseEnd={lid:f.lid,at:f.mono+age+Math.max(0,wait)+length(key)};
         if(m===gas)this.gasEnd={lid:f.lid,at:f.mono+age+Math.max(0,wait)+length(key)};

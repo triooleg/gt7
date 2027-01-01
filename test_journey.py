@@ -33,7 +33,7 @@ class Journey(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual((await c.get(api+"analysis")).status, 401)
                         self.assertEqual((await c.post(api+"pair", data=code, headers=headers)).status, 200)
                         status = await (await c.get(api+"status")).json()
-                        self.assertEqual(status["format"]["requested"], "A")
+                        self.assertEqual(status["format"]["requested"], "Auto")
                         self.assertFalse(status["capture"]["active"])
                         start = time.monotonic()
                         for i in range(5402):

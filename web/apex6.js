@@ -46,6 +46,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
  .wheel[data-heat=cold]{--heat:#59caff}.wheel[data-heat=ok]{--heat:#baff46}.wheel[data-heat=hot]{--heat:#ff655f;background:#291a20}
  .wheel .reading{display:flex;align-items:center;justify-content:space-between;gap:2px;flex-wrap:wrap;font-size:12px;color:var(--m)}
  .reading b{font-size:clamp(14px,4.3vw,18px);letter-spacing:-.5px;white-space:nowrap;color:var(--heat)}
+ .wheel .road340{grid-column:2}
  .wheel small{font-size:12px;font-weight:600}
  .rubber{grid-row:1/3;width:27px;height:46px;position:relative;overflow:hidden;border:2px solid var(--heat);border-radius:7px;background:#384553;box-shadow:0 0 0 2px #080d12}
  .wearFill{position:absolute;right:0;bottom:0;left:0;background:var(--wear);height:0}
@@ -86,6 +87,10 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    if(tile.dataset.heat!==heat)tile.dataset.heat=heat;
    const symbol=heat==='hot'?'↑':heat==='cold'?'↓':'';
    put('temp'+i,symbol+value(temp,'°C'));
+   const ground=({T:'Асфальт|Асфальт|Tarmac',C:'Поребрик|Поребрик|Kerb',G:'Трава|Трава|Grass',D:'Грунт|Ґрунт|Dirt',S:'Песок|Пісок|Sand',s:'Снег|Сніг|Snow'})[model.fresh&&f.c?.surface?.[i]];
+   let road=tile.querySelector('.road340');
+   if(ground&&!road){road=document.createElement('small');road.className='road340';tile.append(road)}
+   if(road){road.hidden=!ground;road.textContent=ground?t(ground):'';road.style.color=f.c?.surface?.[i]==='T'?'var(--m)':'#ffbf57'}
    const level=known?String(w):'';
    if(tile.dataset.wear!==level){
     tile.dataset.wear=level;
@@ -148,7 +153,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   const fuel='<div class="pair">'+btn('fuel','<small class="tag">'+t('Топливо|Пальне|Fuel')+' ›</small><b class="lime" id="range"></b><small id="fuel"></small>','card')+
    btn('weather','<small class="tag">'+t('Влажность|Вологість|Wetness')+' ›</small><b id="surface"></b><small>'+t('Вручную|Вручну|Manual')+'</small>','card')+'</div>';
   const pilot='<div class="card"><div class="line"><div class="meter led" id="revbar"></div><small id="rpm"></small></div><div class="line"><div><span class="speed" id="km"></span> <b class="gear" id="gear"></b><small>'+t('км/ч|км/год|km/h')+'</small></div><div class="pedals">'+meter('gas',t('Газ|Газ|Throttle'))+meter('brake',t('Тормоз|Гальмо|Brake'))+'</div></div></div>'+wheels+fuel+
-   dynCard()+'<details class="card" id="groupA" hidden><summary>'+t('Каналы GT7 · эксперимент|Канали GT7 · експеримент|GT7 channels · experimental')+'</summary><small id="aValues" style="white-space:pre-wrap;overflow-wrap:anywhere"></small></details>';
+   '<div class="card" id="analysis340" hidden><b>'+t('Техника · оценка|Техніка · оцінка|Technique · estimate')+'</b><p style="white-space:pre-line" id="techValues"></p></div>'+dynCard()+'<details class="card" id="groupA" hidden><summary>'+t('Каналы GT7 · эксперимент|Канали GT7 · експеримент|GT7 channels · experimental')+'</summary><small id="aValues" style="white-space:pre-wrap;overflow-wrap:anywhere"></small></details>';
   const pits=pitCard()+'<div id="pitNormal">'+fuel+'</div>'+btn('fuel','<small>'+t('До финиша|До фінішу|To finish')+'</small><div class="line"><h2 id="left"></h2><b id="balance"></b></div><p id="strategy"></p>','card')+wheels+btn('plan',t('Стратегия гонки|Стратегія гонки|Race strategy')+' ›','card');
   putHTML('content',report?'<div id="review"></div>':cue+[ '<div id="course"></div>',pilot,'<div id="laps"></div>',pits][tab]);
   el('scroll').scrollTop=0;
@@ -377,12 +382,53 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
      '<small>'+t('Другие участки включают прямые и пропуски.|Інші ділянки включають прямі та пропуски.|Other sections include straights and gaps.')+'</small></div>';
    }
   }
-  if(full)html+=btn('return',t('К темпу|До темпу|Back to pace'),'link');
+  if(full)html+=techReview(l?.tech)+btn('return',t('К темпу|До темпу|Back to pace'),'link');
   putHTML(target,html);
+ }
+ function techReview(r){
+  if(!r)return '';
+  const notes={
+   abs:'ABS · проверь плавность торможения|ABS · перевір плавність гальмування|ABS · review brake pressure',
+   tcs:'TCS · плавнее открывай газ|TCS · плавніше додавай газ|TCS · ease onto the throttle',
+   loose:'Рыхлое покрытие · проверь траекторию|Пухке покриття · перевір траєкторію|Loose surface · check the line',
+   kerb:'Поребрик · сравни скорость выхода|Поребрик · порівняй швидкість виходу|Kerb · compare exit speed',
+   under:'Возможен снос · проверь скорость входа|Можливе знесення · перевір швидкість входу|Possible understeer · check entry speed',
+   over:'Возможен занос · проверь работу газом|Можливий занос · перевір роботу газом|Possible oversteer · check throttle input'
+  };
+  let rows='';
+  for(const [key,label] of Object.entries(notes)){
+   const e=r.events?.[key];
+   if(num(e?.[0])&&num(e?.[1]))rows+='<p>'+t(label)+'<br><small>'+t('Первый эпизод|Перший епізод|First seen')+' · '+value(e[1],t(' м| м| m'))+' · '+t('всего|усього|total')+' '+dec(e[0],2)+' '+sec()+'</small></p>';
+  }
+  for(let g=1;g<=7;g++)if(num(r.shift?.[g]))rows+='<p>'+g+' → '+(g+1)+' ≈ '+value(r.shift[g],' RPM')+'</p>';
+  return '<div class="card"><div class="line"><b>'+t('Техника · оценка|Техніка · оцінка|Technique · estimate')+'</b><small>GT7 C</small></div>'+
+   (r.peak>0?'<small>'+t('Боковая нагрузка|Бічне навантаження|Lateral load')+' · '+dec(r.peak,2)+' g</small>':'')+
+   (rows||'<p>'+t('Нет устойчивых признаков|Немає стійких ознак|No sustained events')+'</p>')+'</div>';
+ }
+ function paintTechnique(m,model){
+  const f=model.f,c=model.fresh&&f.c,r=f.tech?.review,trend=model.fresh&&m.stint?.brakeTrend;
+  const box=el('analysis340');if(!box)return;
+  box.hidden=!c&&!trend?.state;
+  if(box.hidden)return;
+  const lines=[];
+  if(c){
+   lines.push(['GT7 C',c.category,c.surface].filter(Boolean).join(' · '));
+   const angle=k=>num(c[k])?dec(c[k]*180/Math.PI)+'°':dash;
+   lines.push(t('Руль · колёса|Кермо · колеса|Steering · wheels')+'   '+angle('steer')+' · '+angle('left')+' / '+angle('right'));
+   lines.push(t('Боковое · продольное|Бічне · поздовжнє|Lateral · longitudinal')+'   '+dec(c.lat/9.80665,2)+' / '+dec(c.longitudinal/9.80665,2)+' g');
+   lines.push('ABS ≈ '+dec(r?.events?.abs?.[0]||0,2)+' '+sec()+'   TCS ≈ '+dec(r?.events?.tcs?.[0]||0,2)+' '+sec());
+   if(f.tech?.balance)lines.push(f.tech.balance==='under'?t('Возможен снос|Можливе знесення|Possible understeer'):t('Возможен занос|Можливий занос|Possible oversteer'));
+   if(num(r?.shift?.[f.gear]))lines.push('↑ ≈ '+r.shift[f.gear]+' RPM');
+  }
+  if(trend?.state){
+   lines.push(t('Потеря замедления|Втрата уповільнення|Deceleration loss')+' · '+(num(trend.loss)?dec(Math.max(0,trend.loss))+'%':t('Сбор данных|Збір даних|Learning')));
+   if(trend.state==='check')lines.push(t('Падает темп. Проверь шины|Падає темп. Перевір шини|Pace dropping. Check tyres'));
+  }
+  put('techValues',lines.join('\n'));
  }
  function lapNote(x){
   if(x.reason==='candidate'&&x.ms>0)return '';
-  const note=({partial:'Неполный|Неповне|Partial lap',gap:'Разрыв данных|Розрив даних|Data gap',
+  const note=({surface:'Выезд с трассы|Виїзд із траси|Off track',partial:'Неполный|Неповне|Partial lap',gap:'Разрыв данных|Розрив даних|Data gap',
    pause:'Пауза|Пауза|Paused',pit:'Пит-лейн|Піт-лейн|Pit lane',outside:'Заезд прерван|Заїзд перервано|Run ended',
    interrupted:'Прерван|Перервано|Interrupted'})[x.reason];
   return t(note||(x.ms>0?'Вне зачёта|Поза заліком|Excluded':'Нет времени GT7|Немає часу GT7|No GT7 time'));
@@ -421,6 +467,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   put('vehicle',[live?(m.carName||'').replace(/^Авто (?=\d+$)/,t('Авто |Авто |Car ')):'',window.apexAndroid?'Android':'',discord()?'Discord · PS5':''].filter(Boolean).join(' · '));
   put('lap',live?(f.finished?t('Финиш|Фініш|Finish'):lap()+' '+q('lap').textContent):'');
   for(const id of ['now','delta','ref','km','gear','range','fuel','balance'])put(id,q(id).textContent||dash);
+  if(live&&model.fresh&&!f.finished&&num(f.gameMs))put('now',time(f.gameMs));
   const refLabel=el('ref').previousElementSibling;
   if(!model.locked&&m.remoteRefMs>0&&live)put('ref',time(m.remoteRefMs));
   const label=model.locked||m.remoteRefMs>0&&live?t('Эталон|Еталон|Reference'):t('Лучший|Найкраще|Best');
@@ -465,6 +512,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    if(!diag.hidden&&diag.open)put('aValues',Object.entries(a).filter(([k])=>k!=='v')
      .map(([k,v])=>k+' · '+(Array.isArray(v?.value)?v.value.map(x=>dec(x,3)).join(' / '):dec(v?.value,3))).join('\n'));
    const percent=Math.min(100,Math.round(100*(f.rpm||0)/Math.max(1,high||f.rpmMax||m.maxRpm||9000)));
+   paintTechnique(m,model);
    el('revbar').style.background='linear-gradient(90deg,#c0fc42 0%,#c0fc42 '+percent+'%,#394756 '+percent+'%)';
    for(const k of ['gas','brake']){put(k,value(f[k],'%'));el(k+'Bar').style.width=(f[k]||0)+'%'}
   }

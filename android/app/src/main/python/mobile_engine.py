@@ -4,6 +4,7 @@ This module lives in the app's private Python interpreter. No secondary UDP
 socket, desktop license DB, or network-facing HTTP listener is created.
 """
 import asyncio
+import base64
 import contextlib
 import csv
 import ipaddress
@@ -42,6 +43,16 @@ def _frame(raw):
             or not isinstance(f.get("gear"), str) or len(f["gear"]) > 2 or f["speed"] >= 1500):
         raise ValueError("position")
     f["seq"] &= 0xffffffff
+    tail = f.pop("_tail", None)
+    yaw = f.pop("_yaw", None)
+    f.pop("c", None)
+    if tail is not None:
+        from gt7_extended import parse_tail
+        if not isinstance(tail, str) or len(tail) != 96:
+            raise ValueError("tail")
+        f["c"] = parse_tail(base64.b64decode(tail, validate=True))
+        if _finite(yaw) and abs(yaw) <= 10:
+            f["c"]["yaw"] = round(yaw, 6)
     for key in ("tyres", "wheelKmh"):
         values = f.get(key)
         f[key] = ([v if _finite(v) else None for v in values]
@@ -57,11 +68,11 @@ def _frame(raw):
 
 
 class _Decoder:
-    """Java receives A. Private diagnostic segments contain decoded JSON, not datagrams."""
+    """Report the actual Java receiver format without creating another UDP socket."""
     def __init__(self, mode="A"):
         # MobileHost imports this module before mobile_boot adds the engine directory.
         from format_selector import FormatSelector
-        self.selector = FormatSelector(mode, ("A",))
+        self.selector = FormatSelector(mode, ("C", "A"), ("C", "A"))
 
     def __getattr__(self, name):
         return getattr(self.selector, name)
@@ -69,10 +80,29 @@ class _Decoder:
     def decode(self, packet, now):
         self.tick(now)
         try:
+            if isinstance(packet, bytes) and len(packet) in (296, 368):
+                # Old Android segments stored JSON, which may coincidentally
+                # have a datagram's length. New segments retain the wire bytes.
+                if not (packet.startswith(b'{"') and packet.rstrip().endswith(b'}')):
+                    if not _active:
+                        raise ValueError("replay")
+                    packet = str(_active.bridge.decodeCapture(base64.b64encode(packet).decode("ascii")))
             frame = _frame(packet)
         except (ValueError, TypeError, OverflowError, RecursionError):
             self.invalid("packet")
             raise
+        actual = "C" if "c" in frame else "A"
+        if actual != self.heartbeat_type:
+            # A startup probe can outlive the panel's own timer (e.g. slow
+            # WebView launch). A valid native frame is authoritative.
+            if actual == "C":
+                if self.requested not in ("Auto", "C"):
+                    raise ValueError("unexpected C")
+                self.selector.generation += 1
+                self.selector._select("C", False)
+                self.selector._fallback = None
+            else:
+                self.selector._restore("size")
         self.observe(frame["seq"], now)
         return frame
 
@@ -200,12 +230,12 @@ def _application(root, data, port, bridge):
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
     os.environ.update(DATA=str(data), HTTP_BIND="127.0.0.1", HTTP_PORT=str(port),
-                      LAN="127.0.0.0/8", SOURCE="live", GT7_FORMAT="A")
+                      LAN="127.0.0.0/8", SOURCE="live", GT7_FORMAT="Auto")
     # The native receiver owns the protocol parser. Install only its local
     # replay adapter before importing capture, replay, diagnostics and server.
     adapter = ModuleType("adapter")
     adapter.Decoder = _Decoder
-    adapter.ADAPTER_VERSION = "apex/android-a-json/1"
+    adapter.ADAPTER_VERSION = "apex/android-ac-udp/2"
     sys.modules["adapter"] = adapter
     names = root / "gt_telem/data/track_names.csv"
     if names.is_file():
@@ -215,6 +245,7 @@ def _application(root, data, port, bridge):
     import mobile_voice
     mobile_voice.install(root, data, bridge)
     import server
+    from capture import Recorder
     from aiohttp import web
 
     # A stopped and restarted service reuses Chaquopy's interpreter.
@@ -232,14 +263,36 @@ def _application(root, data, port, bridge):
 
     server.apex_license = SimpleNamespace(Entitlement=lambda _: AndroidLicense())
 
+    class MobileRecorder(Recorder):
+        """Only copy datagrams while the paired owner has enabled capture."""
+        def start(self, mode="A", game=None):
+            result = super().start(mode, game)
+            if self.active:
+                bridge.capture(self.id)
+            return result
+
+        def _write(self, stream, header):
+            try:
+                super()._write(stream, header)
+            finally:
+                # Also invoked on automatic stop (quota, low storage or I/O).
+                bridge.capture("")
+
     class LocalRace(server.Race):
+        def sync_format(self):
+            # diagnostics.routes replaces the decoder only after authorizing
+            # the paired client and verifying there is no live race or capture.
+            if self.format_generation == -1:
+                bridge.selectFormat(self.decoder.requested)
+            super().sync_format()
+
         async def run(self, app):
             self.license_state = {"allowed": False}
             self.db = server.Store(data / "homecat.sqlite", minimum=.5, budget=2)
             try:
                 await asyncio.to_thread(self.restore_voice_log)
-                self.recorder.minimum = 512 << 20
-                self.recorder.budget = 512 << 20
+                self.recorder = MobileRecorder(data / "captures", minimum=512 << 20,
+                                               budget=512 << 20, limit=64 << 20)
                 with contextlib.suppress(web.HTTPServiceUnavailable, OSError):
                     self.audio["test"] = await asyncio.to_thread(self.speech.wav, server.TEST)
                 self.task = asyncio.create_task(self.idle())
@@ -303,7 +356,7 @@ class _Host:
         from telemetry_contract import PacketClock
         self.packet_clock = PacketClock()
 
-    def receive(self, raw, now, dropped=0):
+    def receive(self, raw, now, dropped=0, recording=None, datagram=None):
         try:
             race = self.race
             if not race or not race.licensed() or race.resetting:
@@ -318,8 +371,16 @@ class _Host:
                 return
             finally:
                 race.sync_format()
-            if race.recorder.active:
-                race.recorder.record(raw.encode("utf-8"), now, frame["seq"])
+            if race.recorder.active and race.recorder.id == recording:
+                actual = "C" if "c" in frame else "A"
+                try:
+                    packet = base64.b64decode(datagram, validate=True)
+                    if len(packet) != (368 if actual == "C" else 296):
+                        raise ValueError("size")
+                except (TypeError, ValueError):
+                    race.stats["androidCaptureInvalid"] += 1
+                else:
+                    race.recorder.record(packet, now, frame["seq"], actual=actual)
             # Snapshot age uses the same monotonic epoch. Queued samples can
             # complete a lap without becoming fresh pedal commands on replay.
             stamp = self.packet_clock.advance(race.frame, race.last, frame, now)
@@ -333,7 +394,7 @@ class _Host:
             self.pending.release()
 
 
-def feed(json_str, received_ns=None, dropped=0):
+def feed(json_str, received_ns=None, dropped=0, recording=None, datagram=None):
     """Called on the Java receive thread. Never block UDP waiting for SQLite or HTTP."""
     host = _active
     if (not host or host.race is None or not isinstance(json_str, str) or len(json_str) > 4096
@@ -343,7 +404,7 @@ def feed(json_str, received_ns=None, dropped=0):
         now = time.monotonic()
         if received_ns is not None:
             now = min(now, received_ns / 1e9)
-        host.loop.call_soon_threadsafe(host.receive, json_str, now, dropped)
+        host.loop.call_soon_threadsafe(host.receive, json_str, now, dropped, recording, datagram)
         return True
     except RuntimeError:
         host.pending.release()
@@ -375,6 +436,7 @@ async def _serve(root, data, port, bridge):
     if str(root) not in sys.path: sys.path.insert(0,str(root))
     from aiohttp import web
     host = _Host(data)
+    host.bridge = bridge
     with _guard:
         if _active:
             raise RuntimeError("Already serving")

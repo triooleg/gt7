@@ -1,5 +1,12 @@
 # Карта проекта Homecat 80
 
+## 3.40.0 · Расширенные каналы и техника
+
+- Этапы 3.29–3.30. adapter.py, format_selector.py, capture.py, replay.py и Android Telemetry → MobileHost → mobile_engine. Режим C, переход на A и раздельная запись исходных пакетов.
+- Этапы 3.31–3.36. gt7_extended.py, engineer.py, web/coach.js и web/app.js. Время GT7, поверхности, признаки ABS и TCS, углы и оценка баланса.
+- Этапы 3.37–3.40. tyre_life.py, stint.py, gt7_extended.py, engineer.py, lap_dashboard.py и web/apex6.js. Оценка замедления, сравнение тяги, фильтр эталона, разбор круга.
+- Проверки в test_extended340.py, test_capture.py, test_formats.py, android/tests, test-pedals340.cjs и test-apex6.cjs. [Отчёт](REPORT-3.40.0.md).
+
 ## 3.28.0 · Установка пульта
 
 - `web/install.js`, `web/apex6.js` и `web/manifest.webmanifest` управляют подсказкой установки, проверкой состояния PWA и переходом с локального адреса в APK. `test-install-remote.cjs` проверяет переходы в Chromium и WebKit.

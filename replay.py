@@ -55,12 +55,14 @@ class Replay:
 
     def _advance(self):
         offset, packet, seq, result, mode = self.pending
+        gap = offset - self.offset
         self.offset = offset
         if result != "ok":
             self.race.stats["invalid"] += 1
         else:
             try:
-                if self.mode != mode:
+                if self.mode != mode or getattr(self.reader, "heartbeat_type", mode) != mode or (
+                        gap >= .75):
                     self.reader = self.decoder(mode)
                     self.mode = mode
                 frame = self.reader.decode(packet, 1000. + offset)

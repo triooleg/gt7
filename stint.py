@@ -65,6 +65,7 @@ class Stint:
     def snapshot(self):
         return dict(sid=self.sid, stop=self.stop, front=self.front, rear=self.rear,
                     setId=self.set_id, setLap=self.set_lap, service=self.service,
+                    brakeTrend=self.life.trend,
                     confirm=self.service == "unknown", assessment=self.life.assessment,
                     surface=self.surface, revision=self.revision,
                     condition=dict(self.life.condition, sid=self.sid, lap=self.lap,
