@@ -71,8 +71,8 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             page = await (await self.public.get("/?lang=" + lang)).text()
             for anchor in ("android", "platforms"):
                 self.assertIn(f'id="{anchor}"', page)
-            self.assertEqual(page.count("/releases/download/v3.14.1/ApexRadio.apk"), 2)
-            self.assertIn("APK · 3.14.1 BETA", page)
+            self.assertEqual(page.count("/ApexRadio-3.24.1-beta.apk"), 2)
+            self.assertIn("APK · 3.24.1 BETA", page)
             lock_setting = "Звук під час блокування екрана" if lang == "uk" else "Audio with screen locked"
             self.assertIn(lock_setting, page)
             for platform in ("android", "windows", "linux"):
@@ -365,7 +365,8 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("'-en.wav'", landing)
         expected = {"README.en.md", "docs/en/Discord.md", "docs/windows/README.en.md", "docs/en/Linux.md"}
         self.assertEqual(set(re.findall(r'github.com/triooleg/gt7/blob/main/([^"]+)', landing + guide)), expected)
-        for path in ("/releases/latest", "/releases/latest/download/ApexRadioSetup.exe"):
+        self.assertIn('href="https://ap-radio.yoleotard.com/ApexRadioSetup-3.24.1-beta.exe"', landing)
+        for path in ("/releases/latest",):
             self.assertIn('href="https://github.com/triooleg/gt7' + path + '"', landing)
         for name in ("tour-track-en.png", "tour-driver-en.png", "tour-pace-en.png", "tour-review-en.png", "discord-en.png", "pair-en.png"):
             self.assertIn('src="/media/' + name + '"', landing + guide)

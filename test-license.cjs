@@ -9,7 +9,10 @@ for(const id of ['licenseScreen','licenseCard','licenseCode','licenseStatus','ac
 }
 assert.match(html,/<input id="licenseCode" type="password"[^>]*autocomplete="off"/);
 assert.match(app,/fetch\(api\+'license',\{method:'POST',cache:'no-store',redirect:'error'/);
-assert(!app.includes('ap-radio.yoleotard.com'));
+// The survey is a user-followed link. Activation and serial requests stay local.
+assert.match(app,/link\.href='https:\/\/ap-radio\.yoleotard\.com\/beta\?lang='/);
+assert(!app.replace("link.href='https://ap-radio.yoleotard.com/beta?lang='","").includes('ap-radio.yoleotard.com'));
+assert.match(app,/fetch\(api\+'license\/serial'/);
 console.log('Local license activation endpoint and controls OK');
 
 async function run(engine){

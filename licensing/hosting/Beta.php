@@ -81,7 +81,7 @@ final class BetaCampaign {
         for ($i=0;$i<7;$i++) if (!is_string($a[$i])||(!preg_match('/^[1-5]$/D',$a[$i]) && !($i===1 && $a[$i]==='6' && ($v['revision']??null)===2))) throw new HttpError(400);
         if (!is_string($a[7])) throw new HttpError(400);
         $a[7]=preg_replace('/^\s+|\s+$/u','',$a[7]);
-        if (!preg_match('/^.{10,2000}$/usD',$a[7])) throw new HttpError(400);
+        if (!preg_match('/^.{150,2000}$/usD',$a[7])) throw new HttpError(400);
         $row=$this->query('SELECT * FROM beta_installations WHERE serial=?',[$serial])->fetch(PDO::FETCH_ASSOC);
         if (!$row) throw new HttpError(404);
         if ($this->query('SELECT 1 FROM beta_feedback WHERE serial=?',[$serial])->fetchColumn()) throw new HttpError(409);

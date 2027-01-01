@@ -143,7 +143,7 @@ class Licenses:
                 raise web.HTTPBadRequest()
             serial = serial.strip().upper()
             answers = answers[:7] + [answers[7].strip()]
-            if (not re.fullmatch(r"AR(?:-[A-F0-9]{4}){5}", serial) or not 10 <= len(answers[7]) <= 2000
+            if (not re.fullmatch(r"AR(?:-[A-F0-9]{4}){5}", serial) or not 150 <= len(answers[7]) <= 2000
                     or re.search(r"[\ud800-\udfff]", answers[7])):
                 raise web.HTTPBadRequest()
             row = db.execute("SELECT fingerprint,paid,trial_end,salt FROM beta_installations WHERE serial=?",

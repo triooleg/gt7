@@ -373,7 +373,7 @@ class Apex : Form {
                 Text=T("Завантаження…","Loading…")};
             var copy=new Button{Bounds=new Rectangle(302,311,143,36),Text=T("Копіювати","Copy"),
                 ForeColor=lime,BackColor=Color.FromArgb(41,49,58),FlatStyle=FlatStyle.Flat,Enabled=false};
-            var survey=new LinkLabel{Bounds=new Rectangle(20,358,425,28),LinkColor=lime,ActiveLinkColor=Color.White,
+            var survey=new LinkLabel{Enabled=false,Bounds=new Rectangle(20,358,425,28),LinkColor=lime,ActiveLinkColor=Color.White,
                 Text=T("Залишити відгук про бета-версію ↗","Give feedback on the beta ↗")};
             f.Controls.AddRange(new Control[]{summary,note,caption,field,feedback,activate,done,serialLabel,serial,copy,survey});
             f.Shown+=async (s,e)=>{
@@ -385,7 +385,7 @@ class Apex : Form {
                         T("Немає зв’язку. Спробуй знову","Offline. Reopen to retry");
                     return;
                 }
-                serial.Text=result.serial;copy.Enabled=true;
+                serial.Text=result.serial;copy.Enabled=true;survey.Enabled=true;
                 if(result.assigned&&Licensed)feedback.Text="";
             };
             copy.Click+=(s,e)=>{
@@ -400,7 +400,7 @@ class Apex : Form {
             survey.LinkClicked+=(s,e)=>{
                 try{
                     Process.Start(new ProcessStartInfo("https://ap-radio.yoleotard.com/beta?lang="+
-                        (UiLanguage.English?"en":"uk")){UseShellExecute=true});
+                        (UiLanguage.English?"en":"uk")+"#serial="+Uri.EscapeDataString(serial.Text)){UseShellExecute=true});
                 }catch{Warn(T("Не вдалося відкрити сайт.","Could not open the website."));}
             };
             f.AcceptButton=activate;f.CancelButton=done;

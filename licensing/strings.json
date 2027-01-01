@@ -448,8 +448,8 @@
     "en": "Install the server"
   },
   "getInstaller": {
-    "uk": "Завантаж ApexRadioSetup.exe",
-    "en": "Download ApexRadioSetup.exe"
+    "uk": "Завантажити ApexRadioSetup-3.24.1-beta.exe",
+    "en": "Download ApexRadioSetup-3.24.1-beta.exe"
   },
   "requirements": {
     "uk": "і запусти його на ПК. Docker і WSL не потрібні. Під час першого запуску автоматично завантажаться голоси, близько 330 МіБ.",
@@ -756,8 +756,8 @@
     "en": "?lang=en"
   },
   "release": {
-    "uk": "Випуск для Windows",
-    "en": "Windows release"
+    "uk": "Стабільні випуски на GitHub",
+    "en": "Stable releases on GitHub"
   },
   "discordGuide": {
     "uk": "",
@@ -1920,12 +1920,12 @@
     "en": "For a home server. Run Apex Radio in Docker and open the remote on your phone over your home network."
   },
   "downloadAndroid": {
-    "uk": "Завантажити APK",
-    "en": "Download APK"
+    "uk": "Завантажити APK · 3.24.1 beta",
+    "en": "Download APK · 3.24.1 beta"
   },
   "downloadWindows": {
-    "uk": "Завантажити EXE",
-    "en": "Download EXE"
+    "uk": "Завантажити EXE · 3.24.1 beta",
+    "en": "Download EXE · 3.24.1 beta"
   },
   "androidSteps": {
     "uk": "Налаштування Android",
@@ -1980,8 +1980,8 @@
     "en": "Starting in 2.16, the server compresses new telemetry without dropping frames. Two test databases used about 55% less space. Results vary by session. MP3 recordings are stored separately. Back up before updating because older versions cannot read the new database format."
   },
   "androidInstallInfo": {
-    "uk": "Завантаж APK з GitHub і відкрий файл на телефоні. Якщо Android попросить дозвіл, надай його для встановлення. Щоб зберегти налаштування й кола, встановлюй оновлення поверх попередньої версії.",
-    "en": "Download the APK from GitHub and open it on your phone. Allow installation if Android asks. To update, install over your existing copy to keep your settings and laps."
+    "uk": "Завантаж APK із сайту і відкрий файл на телефоні. Якщо Android попросить дозвіл, надай його для встановлення. Щоб зберегти налаштування й кола, встановлюй оновлення поверх попередньої версії.",
+    "en": "Download the APK from this site and open it on your phone. Allow installation if Android asks. To update, install over your existing copy to keep your settings and laps."
   },
   "androidFind": {
     "uk": "Запусти сервер на телефоні",
@@ -2272,8 +2272,8 @@
     "en": "days"
   },
   "betaLead": {
-    "uk": "Розкажи, що допомогло на трасі, а що заважало. За будь-який чесний відгук, навіть критичний, ми додамо 365 днів до чинної ліцензії або пробного періоду.",
-    "en": "Tell us what helped on track and what got in the way. Any honest feedback, including criticism, earns 365 extra days on your active licence or trial."
+    "uk": "Тестуєш Apex Radio? Розкажи, що спрацювало, а що ні. За чесний відгук, навіть критичний, автоматично додамо 365 днів до твого чинного пробного періоду.",
+    "en": "Trying Apex Radio? Tell us what worked and what did not. Honest feedback, including criticism, automatically adds 365 days to your active trial."
   },
   "betaBack": {
     "uk": "На головну",
@@ -2300,20 +2300,20 @@
     "en": "Personal server serial number"
   },
   "betaCopy": {
-    "uk": "Windows → «Ліцензія». Android → «Сервер». Linux і Docker → пульт → «Система» → «Ліцензія». Скопіюй серійний номер сервера, якому хочеш продовжити ліцензію. Не вводь ключ активації.",
-    "en": "Windows → License. Android → Server. Linux and Docker → Remote → System → License. Copy the serial number of the server you want to extend. Do not enter your activation key."
+    "uk": "Відкрий анкету із сервера, щоб вставити номер автоматично. Або скопіюй його вручну у Windows → «Ліцензія», Android → «Сервер», Linux / Docker → пульт → «Система» → «Ліцензія».",
+    "en": "Open the survey from your server to fill this in automatically. Or copy it from Windows → License, Android → Server, or Linux / Docker → Remote → System → License."
   },
   "betaOnce": {
-    "uk": "Один подарунок на інсталяцію та ліцензію. Після перевірки сервер автоматично отримає новий термін.",
-    "en": "One reward per installation and licence. Your server receives the new expiry date automatically on verification."
+    "uk": "Один подарунок на інсталяцію та ліцензію. Сервер отримає новий термін автоматично під час наступної перевірки.",
+    "en": "One reward per installation and licence. Your server picks up the extension automatically at its next check."
   },
   "betaHint": {
     "uk": "Що сподобалося? Якщо щось не працює, опиши кроки, очікуваний результат і що сталося натомість. Якої функції бракує? Не додавай паролі чи ключі.",
     "en": "What worked well? If something failed, describe the steps, what you expected and what happened instead. What feature is missing? Leave out passwords and keys."
   },
   "betaChars": {
-    "uk": "Від 10 до 2 000 символів",
-    "en": "10 to 2,000 characters"
+    "uk": "Обов’язково · від 150 до 2 000 символів",
+    "en": "Required · 150 to 2,000 characters"
   },
   "betaPrivacy": {
     "uk": "Серійний номер потрібен для продовження ліцензії. Команда Apex Radio перегляне відповіді, щоб поліпшити сервіс. Не вказуй у відгуку паролі, коди й контактні дані.",
@@ -2328,8 +2328,8 @@
     "en": "Submitting…"
   },
   "betaDone": {
-    "uk": "Дякуємо за відгук!",
-    "en": "Thanks for your feedback!"
+    "uk": "Дякуємо! Ліцензію прив’язано до твого сервера.",
+    "en": "Thanks! Your licence is linked to your server."
   },
   "betaExpiry": {
     "uk": "Ліцензію продовжено до",
@@ -2348,8 +2348,8 @@
     "en": "The feedback reward ended on 1 March 2027. Thanks to everyone who took part!"
   },
   "betaInvalid": {
-    "uk": "Перевір серійний номер і відповіді.",
-    "en": "Check your server serial number and answers."
+    "uk": "Перевір номер сервера, усі відповіді й довжину відгуку (150–2 000 символів).",
+    "en": "Check your server number, all answers and the length of your feedback (150–2,000 characters)."
   },
   "betaInactive": {
     "uk": "Потрібна чинна ліцензія або активний пробний період.",
@@ -2384,8 +2384,8 @@
     "en": " · Extended until "
   },
   "betaBuild": {
-    "uk": "Тестова збірка 3.24.0 · для отримання серійного номера. Онови поверх попередньої версії після заїзду.",
-    "en": "Beta build 3.24.0 · for obtaining your serial number. Install over your previous version after your session."
+    "uk": "Тестова збірка 3.24.1 · для отримання серійного номера. Онови поверх попередньої версії після заїзду.",
+    "en": "Beta build 3.24.1 · for obtaining your serial number. Install over your previous version after your session."
   },
   "betaReport": {
     "uk": "Зведений звіт",
@@ -2654,5 +2654,13 @@
   "betaQ2A6": {
     "uk": "Не було заїзду",
     "en": "No session yet"
+  },
+  "betaWhat": {
+    "uk": "Це унікальний код інсталяції Apex Radio. За ним ми прив’яжемо відгук до твого сервера й автоматично додамо 365 днів до залишку пробного періоду. Це не пароль і не ключ активації.",
+    "en": "This code identifies your Apex Radio installation. It links your feedback to your server so we can automatically add 365 days to your remaining trial. It is not a password or an activation key."
+  },
+  "betaAuto": {
+    "uk": "Номер підставлено із сервера. Перевір його перед надсиланням.",
+    "en": "Filled in by your server. Check the number before submitting."
   }
 }

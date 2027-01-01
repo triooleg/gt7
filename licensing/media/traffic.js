@@ -45,7 +45,7 @@
   document.addEventListener('click',e=>{
     const a=e.target.closest('a[href]');
     if(!a)return;
-    if(a.hostname==='github.com' && a.pathname.endsWith('/ApexRadioSetup.exe'))send('download');
+    if((a.hostname==='github.com' && a.pathname.endsWith('/ApexRadioSetup.exe')) || (a.origin===location.origin && /^\/ApexRadioSetup-[0-9.]+-beta\.exe$/.test(a.pathname)))send('download');
     if(a.hostname==='t.me'||(a.origin===location.origin&&a.pathname==='/chat'))send('telegram');
   },true);
 })();

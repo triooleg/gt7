@@ -31,7 +31,7 @@ class BetaTests(unittest.IsolatedAsyncioTestCase):
         self.clock.time.return_value = self.now
         self.profile = dict(device=secrets.token_hex(32), platform="windows", paid=False,
                             trial_end=self.now + 25 * service.DAY)
-        self.answers = ["1", "2", "3", "4", "5", "3", "4", "  Потрібен спокійніший голос.  "]
+        self.answers = ["1", "2", "3", "4", "5", "3", "4", "  "+"Потрібен спокійніший голос. "*7+"  "]
         self.db = service.Licenses(self.data)
 
     async def register(self, **changes):
@@ -93,7 +93,7 @@ class BetaTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(r.status, 400)
         serial = (await self.register(trial_end=self.now))["serial"]
         for changes in (dict(lang="de"), dict(answers=[]), dict(answers=[1]+self.answers[1:]),
-                        dict(answers=self.answers[:7]+["  too short  "]), dict(answers=self.answers[:7]+["x"*2001])):
+                        dict(answers=self.answers[:7]+["  too short  "]), dict(answers=self.answers[:7]+[" "*8+"x"*149]), dict(answers=self.answers[:7]+["x"*2001])):
             self.assertEqual((await self.submit(serial, **changes)).status, 400)
         self.assertEqual((await self.submit("bad")).status, 400)
         self.assertEqual((await self.submit("AR"+"-0000"*5)).status, 404)
@@ -120,7 +120,7 @@ class BetaTests(unittest.IsolatedAsyncioTestCase):
     async def test_linux_updated_questionnaire_keeps_identity(self):
         install = await self.register(platform="linux")
         serial = install["serial"]
-        answers = ["2", "6", "5", "3", "5", "1", "3", "Unable to connect to my console"]
+        answers = ["2", "6", "5", "3", "5", "1", "3", "Unable to connect to my console"*6]
         self.assertEqual((await self.submit("", revision=2, answers=answers)).status, 400)
         self.assertEqual((await self.submit(serial, answers=answers)).status, 400)
         self.assertEqual((await self.submit(serial, revision=2, answers=answers)).status, 200)

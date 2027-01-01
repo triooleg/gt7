@@ -203,13 +203,18 @@ public final class MainActivity extends Activity {
             if(Build.VERSION.SDK_INT<33)Toast.makeText(this,lang.text("Номер скопійовано","Number copied","Номер скопирован"),Toast.LENGTH_SHORT).show();
         });
         if(System.currentTimeMillis()/1000L<BetaInstall.SURVEY_CLOSE){
-            text(info,lang.text("Встав номер в анкету до 1 березня 2027 включно. Після відповіді повернися сюди, щоб отримати 365 днів.",
-                    "Paste the number in the survey by March 1, 2027. Return here after submitting to receive 365 days.",
-                    "Вставь номер в анкету до 1 марта 2027 включительно. После отправки вернись сюда, чтобы получить 365 дней."),14,GREY);
+            text(info,lang.text("Номер підставиться автоматично. Заповни анкету до 1 березня 2027 включно й повернися сюди, щоб отримати 365 днів.",
+                    "Your number is filled in automatically. Submit by March 1, 2027 and return here to receive 365 days.",
+                    "Номер подставится автоматически. Заполни анкету до 1 марта 2027 включительно и вернись сюда, чтобы получить 365 дней."),14,GREY);
             btn(info,lang.text("Відкрити анкету","Open survey","Открыть анкету"),v->{
-                String url="https://ap-radio.yoleotard.com/beta?lang="+(lang==UiLanguage.EN?"en":"uk");
+                String number=license.serial();
+                if(!BetaInstall.serialValid(number)){
+                    Toast.makeText(this,lang.text("Спочатку онови ліцензію","Refresh license first","Сначала обнови лицензию"),Toast.LENGTH_LONG).show();
+                    return;
+                }
+                String url="https://ap-radio.yoleotard.com/beta?lang="+(lang==UiLanguage.EN?"en":"uk")+"#serial="+number;
                 try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)));}
-                catch(ActivityNotFoundException e){Toast.makeText(this,url,Toast.LENGTH_LONG).show();}
+                catch(ActivityNotFoundException e){Toast.makeText(this,"https://ap-radio.yoleotard.com/beta",Toast.LENGTH_LONG).show();}
             });
         }
         refreshLicense=btn(info,lang.text("Оновити ліцензію","Refresh license","Обновить лицензию"),v->syncLicense(true));

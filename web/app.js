@@ -1033,7 +1033,8 @@ function renderSerial(){
    label.textContent=t[0];input.hidden=!input.value;
    button.disabled=pending;button.textContent=t[input.value?1:7];
    message.textContent=state?t[state]:'';
-   link.textContent=t[4];link.href='https://ap-radio.yoleotard.com/beta?lang='+(t===serialText.en?'en':'uk');
+   link.textContent=t[4];link.hidden=!input.value;
+   link.href='https://ap-radio.yoleotard.com/beta?lang='+(t===serialText.en?'en':'uk')+'#serial='+encodeURIComponent(input.value);
   }
   async function load(){
    if(pending||!card.open||box.hidden||window.homecatRelay)return;
