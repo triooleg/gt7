@@ -194,6 +194,26 @@ async function check(engine,recording){
   assert.equal((await btn('page2').textContent()).trim(),title);
   for(const tab of [0,1,3,2]){
    await btn('page'+tab).click();
+   if(tab===1&&!recording&&lang==='uk'){
+    const size=p.viewportSize();
+    for(const width of [320,360,393,430,768]){
+     await p.setViewportSize({...size,width});
+     const fits=await ui.locator('.readout').evaluate(el=>{
+      const [km,gear]=el.children,pedals=el.parentElement.nextElementSibling;
+      const original=[km.textContent,gear.textContent];
+      try{
+       return [['—','—'],['0','N'],['88','R'],['388','10']].every(([v,g])=>{
+        km.textContent=v;gear.textContent=g;
+        const [a,b,c]=[km,gear,pedals].map(e=>e.getBoundingClientRect());
+        return b.left-a.right>=10&&c.left-b.right>=6&&Math.abs(a.top+a.height/2-b.top-b.height/2)<1;
+       });
+      }finally{[km.textContent,gear.textContent]=original}
+     });
+     assert(fits,'Pilot speed/gear layout at '+width);
+     if(width===393&&engine===chromium)await ui.locator('.readout').locator('../..').screenshot({path:'runtime/pilot344.png'});
+    }
+    await p.setViewportSize(size);
+   }
    assert(await ui.locator('#scroll').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
    if(recording&&lang==='uk')await p.screenshot({path:'runtime/tab315'+tab+'.png'});
   }
