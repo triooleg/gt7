@@ -34,9 +34,16 @@ class AudioPump {
     // on our leg of the voice connection, never the absolute time at the TV.
     const ping=connection?.ping;
     const rtt=Number.isFinite(ping?.udp)&&ping.udp>0?ping.udp:ping?.ws;
-    const fresh=this.residence.filter(f=>now-f.at<12000).map(f=>f.ms).sort((a,b)=>a-b);
+    const fresh=this.residence.filter(f=>now-f.at>=0&&now-f.at<2000).map(f=>f.ms).sort((a,b)=>a-b);
     if(fresh.length<5||!Number.isFinite(rtt)||rtt<0||rtt>1000)return null;
     return Math.round(rtt/2+fresh[fresh.length>>1]);
+  }
+  takeLag(connection,now){
+    // A heartbeat during silence is not another observation. Require at
+    // least five new voiced packets for each independent transport sample.
+    const ms=this.lag(connection,now);
+    if(ms!==null)this.residence.length=0;
+    return ms;
   }
   close(){this.reset();this.encoder.delete()}
   flush(){
@@ -185,8 +192,9 @@ function startRelay(client,owner,channel,secret,busy,port=8099,host=undefined,an
   const server=new WebSocketServer({port,host,maxPayload:2048,perMessageDeflate:false});
   let runner;
   function report(status){
-    const lagMs=status==='live'?live.pump?.lag(live.connection,performance.now())??null:null;
-    if(runner?.readyState===WebSocket.OPEN)runner.send(JSON.stringify({status,lagMs,stats:live.stats}));
+    if(runner?.readyState!==WebSocket.OPEN)return;
+    const lagMs=status==='live'?live.pump?.takeLag(live.connection,performance.now())??null:null;
+    runner.send(JSON.stringify({status,lagMs,stats:live.stats}));
   }
   const live=new Live(client,owner,channel,busy,report);
   if(android)live.stats=counters();

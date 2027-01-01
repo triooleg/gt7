@@ -8,12 +8,16 @@ const RadioRoad={
   return (ms,auto,sample,now=performance.now())=>{
    const next=Number.isFinite(ms)?Math.max(0,Math.min(450,Math.round(ms))):base;
    if(!auto||next!==base||now-last>12000){
-    history=[];anchor=null;
+    history=[];anchor=null;last=-Infinity;
    }
    base=next;
    if(auto&&Number.isFinite(sample)&&sample>=0&&sample<=1000&&now-last>=400){
     history.push(sample);last=now;
     if(history.length>5)history.shift();
+   }else if(auto&&history.length>=3){
+    // Desktop polls faster than Android. Never drift another 15 ms
+    // toward a previous observation just because the panel polled again.
+    return value;
    }
    let correction=0;
    if(history.length>=3){
