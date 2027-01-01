@@ -1,5 +1,11 @@
 # Карта проекта Homecat 80
 
+## 3.27.0 · Пит-стопы и команды
+
+- `pitstop.py` (PitDisplay), `server.py`, `web/apex6.js` — показатели обслуживания, автоматический переход и возврат на предыдущий экран. Проверки в `test_pit_display.py` и `test-apex6-pit.cjs`.
+- `web/app.js`, `web/coach.js`, `test-coach-start.cjs` — готовность основных команд и замена недоступных вариантов. `discord-bot/live.cjs`, `web/road.js`, `discord-bot/test-timing.cjs`, `discord-bot/test-jitter.cjs` — доставка аудио и независимые замеры задержки.
+- `android/tests/TelemetryReconnectTest.java` проверяет восстановление приёмника и отмену повторной попытки при остановке.
+
 ## Статистика сайта
 
 - `licensing/media/traffic.js` разделяет собственные счётчики и Google Analytics 4. Внешний тег загружается после согласия только на главной и в руководствах, включая Discord. Для анкеты и админки его нет. В события передаются тип действия и адрес страницы с языком без остальных параметров.

@@ -6,7 +6,7 @@ Android filters low-frequency rumble. For questions using your PC microphone, op
 
 [Beta survey through 1 March 2027](https://ap-radio.yoleotard.com/beta?lang=en) · Open it from the server to fill in your serial number. Write at least 150 characters in the final answer. Your active trial or licence will be extended by 365 days.
 
-**3.24.1** · Voice control. Enable voice, then open Session → Ask the engineer and enable questions and listening. Choose Coach, Jarvis or a custom wake name. Before driving, allow the microphone and wait for Vosk to download. Android with a local server can learn 3–5 spoken examples. Try “Coach, how much fuel?” or “Coach, pedals only”. For Windows and Linux keep the HTTPS remote open.
+**3.27.0** · Voice control. Enable voice, then open Session → Ask the engineer and enable questions and listening. Choose Coach, Jarvis or a custom wake name. Before driving, allow the microphone and wait for Vosk to download. Android with a local server can learn 3–5 spoken examples. Try “Coach, how much fuel?” or “Coach, pedals only”. For Windows and Linux keep the HTTPS remote open.
 
 Before driving, enable voice and questions, then tap “Check device”. This check does not use the microphone. Review the size and tap “Install and listen”. For an existing model, just enable listening. Use unmetered Wi-Fi on Android. High-end Android devices may qualify for Ukrainian Vosk Small. An existing Nano model is kept.
 
@@ -26,8 +26,8 @@ Apex Radio turns live GT7 telemetry from your PS5 into spoken braking and thrott
 
 | Platform | Download | Get started |
 |---|---|---|
-| **Android 8+** · server and remote in one app | **[APK 3.24.1 · beta](https://ap-radio.yoleotard.com/ApexRadio-3.24.1-beta.apk)** | [Set up without a PC](android/README.md#english) |
-| **Windows 10 / 11 x64** · no Docker or WSL required | **[Installer 3.24.1 beta](https://ap-radio.yoleotard.com/ApexRadioSetup-3.24.1-beta.exe)** | [Windows walkthrough](docs/windows/README.en.md) |
+| **Android 8+** · server and remote in one app | **[APK 3.27.0 · beta](https://ap-radio.yoleotard.com/ApexRadio-3.27.0-beta.apk)** | [Set up without a PC](android/README.md#english) |
+| **Windows 10 / 11 x64** · no Docker or WSL required | **[Installer 3.27.0 beta](https://ap-radio.yoleotard.com/ApexRadioSetup-3.27.0-beta.exe)** | [Windows walkthrough](docs/windows/README.en.md) |
 | **Linux** · Ubuntu 24.04 and Docker | **[Source ZIP with setup wizard](https://github.com/triooleg/gt7/archive/refs/heads/main.zip)** | [Install on Linux](docs/en/Linux.md) · [Local control panel](#linux-control-panel) |
 
 **Use one active receiver per PS5.** Keep both devices on the same home network. For phone-only play, start the server in the app and choose **Remote → This phone**. If a desktop server is already running, select **Remote → PC / Linux** instead. Each server keeps its own history.
@@ -63,7 +63,7 @@ Windows and Linux use local Piper speech. Windows downloads about 330 MiB of mod
 
 Timing depends on telemetry, your audio route and reaction time. Tire wear and changing grip are estimates. Apex Radio does not drive the car. This independent project is not affiliated with PlayStation or Polyphony Digital.
 
-[Stable release](https://github.com/triooleg/gt7/releases/latest) · [Android beta](https://ap-radio.yoleotard.com/ApexRadio-3.24.1-beta.apk) · [Report a problem](https://github.com/triooleg/gt7/issues) · [Community chat](https://ap-radio.yoleotard.com/chat)
+[Stable release](https://github.com/triooleg/gt7/releases/latest) · [Android beta](https://ap-radio.yoleotard.com/ApexRadio-3.27.0-beta.apk) · [Report a problem](https://github.com/triooleg/gt7/issues) · [Community chat](https://ap-radio.yoleotard.com/chat)
 
 English speech uses [Piper LibriTTS-R medium](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/libritts_r/medium/MODEL_CARD), trained on [LibriTTS-R](https://www.openslr.org/141/) by Koizumi et al. ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The demo clips are synthesized from original race instructions.
 
