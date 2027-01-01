@@ -66,6 +66,17 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
                 page = await self.public.get(suffix)
                 html = await page.text()
                 self.assertIn(base + suffix, urls)
+                self.assertNotRegex(html, r'<[^>]+\sstyle=')
+                for image in re.findall(r'<img\b[^>]*>', html):
+                    if 'src="' in image:
+                        self.assertRegex(image, r'\bwidth="\d+"')
+                        self.assertRegex(image, r'\bheight="\d+"')
+                for sources in re.findall(r'srcset="([^"]+)"', html):
+                    for candidate in sources.split(','):
+                        asset = await self.public.get(candidate.split()[0])
+                        self.assertEqual(asset.status, 200)
+                        self.assertEqual(asset.content_type, 'image/webp')
+                        await asset.read()
                 self.assertIn(f'rel="canonical" href="{base}{suffix}"', html)
                 self.assertEqual(html.split('</head>', 1)[0].count('hreflang='), 3)
                 self.assertEqual(html.count('<meta name="description"'), 1)

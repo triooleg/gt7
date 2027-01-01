@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent
 GUIDES = {
     'android': ('Android', 'Android', 'tour-driver', 'platform-android.webp'),
     'windows': ('Windows', 'Windows', 'windows', 'platform-windows.webp'),
-    'telemetry': ('Телеметрія', 'Telemetry', 'tour-driver', 'seaside.jpg'),
+    'telemetry': ('Телеметрія', 'Telemetry', 'tour-driver', 'track-900.webp'),
     'voice-coach': ('Голосовий тренер', 'Voice coach', 'tour-track', 'pro.webp'),
     'lap-analysis': ('Аналіз кола', 'Lap analysis', 'tour-review', 'coach-line.webp'),
 }
@@ -101,6 +101,9 @@ def render(name, lang, strings):
         parts.update(
             short=dual(uk, en), all=dual('Посібники', 'Guides'),
             readme=dual('README.md', 'README.en.md'),
+            displayWidth='414' if name == 'windows' else '219',
+            mobileWidth='358' if name == 'windows' else '189',
+            preview='' if name == 'windows' else ' srcset="/media/' + shot.replace('tour-', 'preview-') + local('imageSuffix') + '.webp"',
             backdrop=image, shot=shot + local('imageSuffix') + '.png',
             width='522' if name == 'windows' else '780', height='597' if name == 'windows' else '1688',
             dest=dest, arrow='↓' if ext else '↗',

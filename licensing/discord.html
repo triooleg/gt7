@@ -89,10 +89,12 @@ footer{padding:32px 0 52px}
 #gaNotice div{display:flex;gap:10px;margin-top:12px}
 #gaNotice button{flex:1;min-height:44px;border:1px solid #607080;border-radius:10px;background:#202d39;color:white;cursor:pointer;font:bold 15px Arial}
 #gaNotice button:hover,#gaNotice button:focus-visible{border-color:#c2ff40;color:#c2ff40}
+p a,li a,aside a,figcaption a{text-decoration:underline;text-underline-offset:3px}
+img[referrerpolicy]{height:auto}
 </style></head><body>
-<header><div><a class="brand" href="/{{query}}"><img width="40" height="40" src="/icon-192.png" alt="">APEX <em>RADIO</em></a><a href="/{{query}}">{{discordHome}}</a><a id="locale" hreflang="{{switchLang}}" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchLabel}}" title="{{switchLabel}}">{{switchText}}</a></div></header>
+<header><div><a class="brand" href="/{{query}}"><img width="40" height="40" src="/icon-192.png" alt="">APEX <em>RADIO</em></a><a href="/{{query}}">{{discordHome}}</a><a id="locale" hreflang="{{switchLang}}" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchText}} · {{switchLabel}}" title="{{switchLabel}}">{{switchText}}</a></div></header>
 <main><div class="intro"><div class="hero">
-<img class="cockpit" width="1672" height="941" fetchpriority="high" src="/media/discord-ps5.jpg" alt="">
+<img class="cockpit" width="1672" height="941" fetchpriority="high" src="/media/discord-ps5.jpg" srcset="/media/chat-800.webp 800w, /media/chat-1600.webp 1600w" sizes="100vw" alt="">
 <small>APEX RADIO &nbsp; / &nbsp; DISCORD &nbsp; / &nbsp; PS5</small>
 <h1>{{discordHearYourCoach}}<br><em>{{discordInPs5VoiceChat}}</em></h1>
 <p>{{discordCreateADiscordBotFor}} <a href="#ps5">{{discordConnectingYourConsole}}</a>.</p>
@@ -132,7 +134,7 @@ footer{padding:32px 0 52px}
 <ol><li>{{discordInstall}} <a href="/{{query}}#start">Apex Radio</a>{{discordYouNeedEdgeOrChrome}} <b>Discord</b>.</li>
 <li>{{discordEnterTheNumericVoiceChannel}} <code>Bot</code>{{discordNeitherTheClientSecretNor}}</li>
 <li>{{discordClick}} <b>{{discordSave}}</b> {{discordAndWaitForTheRestart}}</li></ol></div>
-<figure><img loading="lazy" decoding="async" src="/media/discord{{imageSuffix}}.png" width="481" alt="{{discordWindowsDialogWithFieldsFor}}"><figcaption>{{discordApexRadioOnWindowsKeep}}</figcaption></figure></div>
+<figure><img loading="lazy" decoding="async" src="/media/discord{{imageSuffix}}.png" width="481" height="311" alt="{{discordWindowsDialogWithFieldsFor}}"><figcaption>{{discordApexRadioOnWindowsKeep}}</figcaption></figure></div>
 <details><summary>{{discordLinuxServerWithDockerCompose}}</summary>
 <p>{{discordIfTheBotIsAlready}} <a href="https://github.com/triooleg/gt7/blob/main/{{linux}}">{{discordInstalledServer}}</a>{{discordLocalHttpsVoiceModelsAnd}}</p>
 <pre>docker compose ps engineer
@@ -178,11 +180,12 @@ docker compose ps engineer</pre>
 <rect x="351" y="7" width="155" height="50" rx="15" fill="#4752c4"/><text x="428" y="39">Discord</text>
 <text x="43" y="105">{{discordServer}}</text><text x="92" y="105">→</text><text x="207" y="105">{{discordVoiceChannel}}</text><text x="324" y="105">→</text>
 <rect x="351" y="73" width="155" height="50" rx="15" fill="#c2ff40"/><text x="428" y="105" fill="#132012" font-weight="bold">Join</text></g></svg></div>
+<details id="ps-gallery"><summary>{{discordImagesFromDiscordSupport}}</summary>
 <div class="gallery">
-<figure><a href="https://support.discord.com/hc/article_attachments/24611705209879" target="_blank" rel="noopener"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://support.discord.com/hc/article_attachments/24611705209879" alt="{{discordDiscordTabInGameBase}}"></a><figcaption>{{discord1PressPsGameBase}}</figcaption></figure>
-<figure><a href="https://support.discord.com/hc/article_attachments/24112279309463" target="_blank" rel="noopener"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://support.discord.com/hc/article_attachments/24112279309463" alt="{{discordChannelListOnPs5}}"></a><figcaption>{{discord2OpenRaceEngineerOr}}</figcaption></figure>
-<figure><a href="https://support.discord.com/hc/article_attachments/24112279311767" target="_blank" rel="noopener"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://support.discord.com/hc/article_attachments/24112279311767" alt="{{discordJoinButtonOnTheChannel}}"></a><figcaption>{{discord3SelectJoinAndStay}}</figcaption></figure>
-</div><p><a href="https://support.discord.com/hc/en-us/articles/4419534960919-Discord-and-PlayStation-Network-Connection-FAQ">{{discordImagesFromDiscordSupport}}</a> {{discordSelectAnImageToEnlarge}}</p>
+<figure><a href="https://support.discord.com/hc/article_attachments/24611705209879" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1280" height="720" referrerpolicy="no-referrer" data-src="https://support.discord.com/hc/article_attachments/24611705209879" alt="{{discordDiscordTabInGameBase}}"></a><figcaption>{{discord1PressPsGameBase}}</figcaption></figure>
+<figure><a href="https://support.discord.com/hc/article_attachments/24112279309463" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1280" height="720" referrerpolicy="no-referrer" data-src="https://support.discord.com/hc/article_attachments/24112279309463" alt="{{discordChannelListOnPs5}}"></a><figcaption>{{discord2OpenRaceEngineerOr}}</figcaption></figure>
+<figure><a href="https://support.discord.com/hc/article_attachments/24112279311767" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1280" height="720" referrerpolicy="no-referrer" data-src="https://support.discord.com/hc/article_attachments/24112279311767" alt="{{discordJoinButtonOnTheChannel}}"></a><figcaption>{{discord3SelectJoinAndStay}}</figcaption></figure>
+</div><p><a href="https://support.discord.com/hc/en-us/articles/4419534960919-Discord-and-PlayStation-Network-Connection-FAQ">{{discordImagesFromDiscordSupport}}</a> {{discordSelectAnImageToEnlarge}}</p></details>
 <p><b>{{discordYouCanAlsoUseYour}}</b> {{discordJoinTheVoiceChannelIn}} <b>Join on PlayStation</b> {{discordAndChooseYourPs5}}</p></section>
 <section id="test" class="pair"><div><div class="step">{{discord06SoundCheck}}</div><h2>{{discordTestYourAudioBeforeThe}}</h2><ol>
 <li>{{discordOnTheApexRadioRemote}} <b>{{discordSoundDiscordPs5}}</b>{{discordChooseYourVoicesAndEnable}}</li>
@@ -190,7 +193,7 @@ docker compose ps engineer</pre>
 <li>{{discordWithGt7InTheMenu}} <b>{{discordTestVoiceInDiscord}}</b>. {{dcTestAndroid}} {{discordYouShouldHearAComplete}}</li>
 <li>{{discordLeaveTheServerRunningAnd}}</li></ol>
 <aside>{{discordSeeingDiscordInTheWindows}}</aside></div>
-<figure><img loading="lazy" decoding="async" class="phone" src="/media/pair{{imageSuffix}}.png" width="245" alt="{{discordApexRadioRemoteWithDiscord}}"><figcaption>{{discordBeforeConnectingExpandTheFirst}}</figcaption></figure></section>
+<figure><img loading="lazy" decoding="async" class="phone" src="/media/pair{{imageSuffix}}.png" width="245" height="530" alt="{{discordApexRadioRemoteWithDiscord}}"><figcaption>{{discordBeforeConnectingExpandTheFirst}}</figcaption></figure></section>
 <section id="help"><h2>{{discordTroubleshootAudio}}</h2>
 <details><summary>{{dcLocked}}</summary><p>{{dcKeepOpen}}</p></details>
 <details><summary>{{discordTheBotIsOnThe}}</summary><p>{{discordCheckTheChannelIdPermissions}}</p></details>
@@ -204,6 +207,13 @@ docker compose ps engineer</pre>
 <div><button id="gaNo" type="button">{{gaNo}}</button><button id="gaYes" type="button">{{gaYes}}</button></div></aside>
 <script defer nonce="__NONCE__" src="/media/traffic.js?v=4"></script>
 <script nonce="__NONCE__">
+const gallery=document.getElementById('ps-gallery');
+gallery.addEventListener('toggle',()=>{
+ if(gallery.open)for(const img of gallery.querySelectorAll('img[data-src]')){
+  img.src=img.dataset.src;
+  img.removeAttribute('data-src');
+ }
+});
 function keepSection(){document.getElementById('locale').hash=location.hash}
 keepSection();window.addEventListener('hashchange',keepSection);
 </script><!--PHOTO_VIEW--></body></html>

@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="{{lang}}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preload" as="image" href="/media/track-900.webp" fetchpriority="high">
 <title>{{betaOffer}} · Apex Radio</title><link rel="icon" href="/icon-192.png">
 <meta name="description" content="{{betaLead}}">
 <style nonce="__NONCE__">
@@ -18,7 +19,7 @@ progress::-webkit-progress-bar{background:#2c3742}progress::-webkit-progress-val
 h1,h2{letter-spacing:-.04em;line-height:1.09;text-wrap:balance}h1{font-size:clamp(36px,4.4vw,56px);margin:21px 0}h2{font-size:clamp(26px,3vw,34px);margin:0 0 9px}
 p,small,footer{color:var(--muted)}p{margin:0 0 15px}.copy p{font-size:18px}time{font-size:15px;font-weight:bold;display:flex;align-items:center;gap:9px}
 svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--lime)}
-.ticket{position:relative;isolation:isolate;overflow:hidden;flex:0 0 36%;background:linear-gradient(100deg,#101a19 0%,#0b0e1380 80%),url(/media/seaside.jpg) 70% 60%/cover;border:1px solid #53683c;border-radius:22px;box-shadow:0 14px 55px #97c83d10;padding:23px 26px}
+.ticket{position:relative;isolation:isolate;overflow:hidden;flex:0 0 36%;background:linear-gradient(100deg,#101a19 0%,#0b0e1380 80%),url(/media/track-900.webp) 70% 60%/cover;border:1px solid #53683c;border-radius:22px;box-shadow:0 14px 55px #97c83d10;padding:23px 26px}
 .ticket-top{font-size:12px;font-weight:bold;letter-spacing:1.5px}.ticket strong{display:block;font:bold italic clamp(58px,6vw,82px)/1 Arial;letter-spacing:-.065em;margin:26px 0 21px;text-shadow:0 3px 18px #0008}
 .ticket span{font-size:21px;letter-spacing:-.5px}.ticket small{display:block;border-top:1px dashed #ffffff60;padding-top:13px;color:white;font-size:12px;font-weight:bold;letter-spacing:1.3px}
 .ticket .art{position:absolute;right:-15px;top:16px;z-index:-1;width:43%;height:auto;opacity:.55;stroke-width:2.5}
@@ -51,7 +52,7 @@ footer{padding:50px 0}.go{font-weight:bold;width:fit-content}
 <header><nav>
 <a class="brand" href="/{{query}}"><img src="/icon-192.png" width="44" height="44" alt=""><b>APEX <em>RADIO</em></b></a>
 <div class="progress" id="progress"><span>{{betaProgress}}</span><progress aria-label="{{betaProgress}}" max="8" value="0"></progress><output>0/8</output></div>
-<a id="locale" hreflang="{{switchLang}}" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchLabel}}" title="{{switchLabel}}">{{switchText}}</a>
+<a id="locale" hreflang="{{switchLang}}" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchText}} · {{switchLabel}}" title="{{switchLabel}}">{{switchText}}</a>
 </nav></header>
 <main>
 <div id="campaign" data-end="2027-03-01T22:00:00Z">

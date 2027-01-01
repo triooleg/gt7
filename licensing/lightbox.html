@@ -36,12 +36,13 @@ html:has(#photo-view[open]){overflow:hidden}
   target.setAttribute('aria-haspopup','dialog');
   target.setAttribute('aria-label',label);
   if(!link){
+   if(!img.alt)img.alt=label;
    target.tabIndex=0;target.setAttribute('role','button');
    target.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();target.click()}});
   }
   target.addEventListener('click',e=>{
    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
-   e.preventDefault();caption.textContent=label;photo.alt=img.alt;photo.src=img.currentSrc||img.src;box.showModal();
+   e.preventDefault();caption.textContent=label;photo.alt=img.alt;photo.src=img.src;box.showModal();
   });
  }
 })();

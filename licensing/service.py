@@ -776,6 +776,10 @@ def applications(data):
         name = request.match_info["name"]
         if name not in {"tour-driver-en.png", "tour-driver.png", "tour-pace-en.png", "tour-pace.png", "tour-review-en.png", "tour-review.png", "tour-track-en.png", "tour-track.png", "tour.js",
                         "rookie.webp", "pro.webp", "coach-line.webp", "android-voice.webp", "platform-android.webp", "platform-windows.webp", "platform-linux.webp",
+                        "card-android.webp", "card-linux.webp", "card-windows.webp", "chat-1600.webp",
+                        "chat-800.webp", "preview-driver-en.webp", "preview-driver.webp", "preview-pace-en.webp",
+                        "preview-pace.webp", "preview-review-en.webp", "preview-review.webp", "preview-track-en.webp",
+                        "preview-track.webp", "track-1800.webp", "track-900.webp",
                         "traffic.js", "seaside.jpg", "discord-ps5.jpg", "remote.png", "discord.png", "pair.png",
                         "windows.png", "windows-en.png", "remote-en.png", "discord-en.png", "pair-en.png",
                         "coach-uk.wav", "engineer-uk.wav", "spotter-uk.wav",

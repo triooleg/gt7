@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="{{lang}}"><head>
 <meta name="description" content="{{meta}}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preload" as="image" href="/media/track-900.webp" media="(max-width:740px)" fetchpriority="high">
+<link rel="preload" as="image" href="/media/track-1800.webp" media="not all and (max-width:740px)" fetchpriority="high">
 <title>{{title}}</title><link rel="icon" href="/icon-192.png">
 <style nonce="__NONCE__">
 *{box-sizing:border-box}body{margin:0;background:#0c1016;color:#f4f7fb;font:16px/1.5 Arial,sans-serif}
@@ -74,7 +76,7 @@ header{position:sticky;top:0;z-index:5;background:#0b0e13f5;box-shadow:0 0 0 100
 }
 body{overflow-x:clip}
 .hero{min-height:clamp(520px,45vw,710px);position:relative;isolation:isolate}
-.hero:before{content:"";position:absolute;inset:0 calc((100% - 100vw)/2);z-index:-1;background:linear-gradient(0deg,#0b0e13 0%,transparent 29%),linear-gradient(90deg,#090c12 5%,#090c12ee 24%,#090c1299 42%,transparent 64%),url('/media/seaside.jpg') center/cover no-repeat}
+.hero:before{content:"";position:absolute;inset:0 calc((100% - 100vw)/2);z-index:-1;background:linear-gradient(0deg,#0b0e13 0%,transparent 29%),linear-gradient(90deg,#090c12 5%,#090c12ee 24%,#090c1299 42%,transparent 64%),url('/media/track-1800.webp') center/cover no-repeat}
 .copy p{color:#e0e6ec;text-shadow:0 1px 8px #000}.listen{background:#10151cef}
 .race-tag{position:absolute;right:0;bottom:34px;text-align:right;font-size:14px;font-weight:bold;line-height:1.7;text-shadow:0 2px 5px black}
 .race-tag span{display:block;letter-spacing:1px;color:#c2ff40;font-size:12px}
@@ -88,7 +90,7 @@ body{overflow-x:clip}
 #discord .wave{color:#acb3ff}
 @media(max-width:980px){.paddock{grid-template-columns:1fr 1fr}.paddock div:first-child{grid-column:1/-1}.links{gap:12px}.hero{grid-template-columns:62% 38%}}
 @media(max-width:740px){
- .hero{padding-top:35px;padding-bottom:clamp(200px,53vw,355px)}.hero:before{background:linear-gradient(0deg,#0b0e13 0%,transparent 12%),linear-gradient(#0b0e13 0%,transparent 30%) bottom/100% 57vw no-repeat,url('/media/seaside.jpg') 75% bottom/auto 57vw no-repeat}
+ .hero{padding-top:35px;padding-bottom:clamp(200px,53vw,355px)}.hero:before{background:linear-gradient(0deg,#0b0e13 0%,transparent 12%),linear-gradient(#0b0e13 0%,transparent 30%) bottom/100% 57vw no-repeat,url('/media/track-900.webp') 75% bottom/auto 57vw no-repeat}
  .race-tag{bottom:6px;font-size:12px}.race-tag span{font-size:10px}.copy .eyebrow{letter-spacing:.55px;font-size:11px}
  #discord{display:flex;flex-direction:column;align-items:stretch}#discord .visual{min-height:434px}#discord .phone{width:176px}
  .paddock{grid-template-columns:1fr;gap:16px;padding:24px 0}.paddock div+div{padding-left:14px}
@@ -482,6 +484,8 @@ footer{padding:36px 0;gap:22px}
 #guides span{display:block;padding:16px 12px;font-weight:bold}
 @media(max-width:900px){#guides nav{grid-template-columns:repeat(2,minmax(0,1fr))}#guides a:last-child{grid-column:1/-1}}
 @media(max-width:540px){#guides nav{display:grid;grid-template-columns:1fr;gap:10px}#guides a{flex-direction:row;align-items:center;font-size:16px}#guides img{width:84px;height:68px}}
+.progressNote{margin-top:16px}
+.notice a{text-decoration:underline;text-underline-offset:3px}
 </style></head>
 <body><main>
 <header><img src="/icon-192.png" width="50" height="50" alt=""><strong>APEX <em>RADIO</em></strong>
@@ -491,7 +495,7 @@ footer{padding:36px 0;gap:22px}
 <a href="#android"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 16a8 8 0 1 1 16 0H4zm3-7L5 5m12 4 2-4M9 12v1m6-1v1"/></svg>Android</a><a href="#start"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 5l18-3v20L3 19zM3 12h18M11 4v16"/></svg>Windows</a><a href="#phone"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M6 3h12v18H6zM11 18h2"/></svg>{{publicRemote}}</a>
 <a href="#faq"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M9 9a3 3 0 1 1 4 3q-1 0-1 2m0 3v.1M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"/></svg>FAQ</a><a href="#stats"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 19v-5m7 5V5m7 14V9"/></svg>{{stats}}</a><a href="/discord{{query}}"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M8 5 5 6Q2 11 2 17l5 2 2-3m7-11 3 1q3 5 3 11l-5 2-2-3M6 8q6-3 12 0M7 15q5 3 10 0M9 11v1m6-1v1"/></svg>Discord ↗</a>
 </nav>
-<a id="locale" hreflang="{{switchLang}}" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchLabel}}" title="{{switchLabel}}">{{switchText}}</a></header>
+<a id="locale" hreflang="{{switchLang}}" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchText}} · {{switchLabel}}" title="{{switchLabel}}">{{switchText}}</a></header>
 <aside class="betaNews" id="beta-news" data-end="2027-03-01T22:00:00Z" aria-label="{{betaLabel}}">
 <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17h36v8H6zM10 25v17h28V25M24 17v25M24 17C6 19 7 2 16 6c5 2 8 11 8 11s3-9 8-11c9-4 10 13-8 11Z"/></svg>
 <div><time datetime="2027-03-01">{{betaDate}}</time><h2>{{betaOffer}}</h2><p>{{betaBanner}}</p></div>
@@ -514,15 +518,15 @@ footer{padding:36px 0;gap:22px}
 <h2>{{platformHeading}}</h2>
 <p>{{platformIntro}}</p>
 <div class="choices">
-<article class="choice"><img src="/media/platform-android.webp" alt="" width="600" height="400" loading="lazy">
+<article class="choice"><img src="/media/platform-android.webp" srcset="/media/card-android.webp" alt="" width="600" height="400" loading="lazy">
 <div><h3>Android <span>8+ · Beta</span></h3><p>{{platformAndroid}}</p>
 <a class="download" href="https://ap-radio.yoleotard.com/ApexRadio-3.40.0-beta.apk">{{downloadAndroid}} ↓</a>
 <a class="next" href="#android">{{androidSteps}} ↘</a></div></article>
-<article class="choice"><img src="/media/platform-windows.webp" alt="" width="600" height="400" loading="lazy">
+<article class="choice"><img src="/media/platform-windows.webp" srcset="/media/card-windows.webp" alt="" width="600" height="400" loading="lazy">
 <div><h3>Windows <span>10 / 11 · x64</span></h3><p>{{platformWindows}}</p>
 <a class="download" href="https://ap-radio.yoleotard.com/ApexRadioSetup-3.40.0-beta.exe">{{downloadWindows}} ↓</a>
 <a class="next" href="#start">{{quickGuide}} ↘</a></div></article>
-<article class="choice"><img src="/media/platform-linux.webp" alt="" width="600" height="400" loading="lazy">
+<article class="choice"><img src="/media/platform-linux.webp" srcset="/media/card-linux.webp" alt="" width="600" height="400" loading="lazy">
 <div><h3>Linux <span>Docker Compose</span></h3><p>{{platformLinux}}</p>
 <a class="download" href="https://github.com/triooleg/gt7/blob/main/{{linux}}">{{linuxSteps}} ↗</a>
 <a class="next" href="#phone">{{publicSetUpYourPhone}}</a></div></article>
@@ -537,7 +541,7 @@ footer{padding:36px 0;gap:22px}
 <p class="tourHint"><span>{{tourHint}}</span><span>{{tourSwipe}}</span></p>
 <div id="demo-track" class="tourScene">
 <h3 class="tourScreen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>{{tourtrack}}</h3>
-<figure><div class="tourDevice"><img loading="lazy" width="780" height="1688" alt="{{tourtrack}} · Apex Radio" src="/media/tour-track{{imageSuffix}}.png">
+<figure><div class="tourDevice"><img loading="lazy" width="780" height="1688" alt="{{tourtrack}} · Apex Radio" src="/media/tour-track{{imageSuffix}}.png" srcset="/media/preview-track{{imageSuffix}}.webp">
 <svg class="tourData" aria-hidden="true" viewBox="0 0 390 844"></svg></div>
 <svg class="tourArrows" aria-hidden="true" viewBox="0 0 542 844"><g data-point="1"><path d="M32 161H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="161" r="24"/><text x="32" y="169">1</text></g><g data-point="2"><path d="M510 217H450m10 -8  -10 8 10 8"/><circle cx="510" cy="217" r="24"/><text x="510" y="225">2</text></g><g data-point="3"><path d="M32 466H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="466" r="24"/><text x="32" y="474">3</text></g><g data-point="4"><path d="M510 678H450m10 -8  -10 8 10 8"/><circle cx="510" cy="678" r="24"/><text x="510" y="686">4</text></g></svg></figure>
 <div class="tourNotes"><h3>{{tourtrackTitle}}</h3><button class="tourLine" data-ref="1" aria-pressed="true"><b>1</b><span><strong><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 2h6M12 6v3m0 3 4 3M5 5l2 2M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0"/></svg>{{tourtrack1}}</strong>{{tourtrackNote1}}</span></button>
@@ -547,7 +551,7 @@ footer{padding:36px 0;gap:22px}
 </div></div>
 <div id="demo-driver" class="tourScene" hidden>
 <h3 class="tourScreen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0zM12 15l5-6M7 12l-1-1m6-3V6"/></svg>{{tourdriver}}</h3>
-<figure><div class="tourDevice"><img loading="lazy" width="780" height="1688" alt="{{tourdriver}} · Apex Radio" src="/media/tour-driver{{imageSuffix}}.png">
+<figure><div class="tourDevice"><img loading="lazy" width="780" height="1688" alt="{{tourdriver}} · Apex Radio" src="/media/tour-driver{{imageSuffix}}.png" srcset="/media/preview-driver{{imageSuffix}}.webp">
 <svg class="tourData" aria-hidden="true" viewBox="0 0 390 844"></svg></div>
 <svg class="tourArrows" aria-hidden="true" viewBox="0 0 542 844"><g data-point="1"><path d="M32 375H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="375" r="24"/><text x="32" y="383">1</text></g><g data-point="2"><path d="M510 394H450m10 -8  -10 8 10 8"/><circle cx="510" cy="394" r="24"/><text x="510" y="402">2</text></g><g data-point="3"><path d="M32 551H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="551" r="24"/><text x="32" y="559">3</text></g><g data-point="4"><path d="M510 682H450m10 -8  -10 8 10 8"/><circle cx="510" cy="682" r="24"/><text x="510" y="690">4</text></g></svg></figure>
 <div class="tourNotes"><h3>{{tourdriverTitle}}</h3><button class="tourLine" data-ref="1" aria-pressed="true"><b>1</b><span><strong><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0zM12 15l5-6"/></svg>{{tourdriver1}}</strong>{{tourdriverNote1}}</span></button>
@@ -557,7 +561,7 @@ footer{padding:36px 0;gap:22px}
 </div></div>
 <div id="demo-pace" class="tourScene" hidden>
 <h3 class="tourScreen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v16h18M6 15l4-5 4 3 7-9m-5 0h5v5"/></svg>{{tourpace}}</h3>
-<figure><div class="tourDevice"><img loading="lazy" width="780" height="1688" alt="{{tourpace}} · Apex Radio" src="/media/tour-pace{{imageSuffix}}.png">
+<figure><div class="tourDevice"><img loading="lazy" width="780" height="1688" alt="{{tourpace}} · Apex Radio" src="/media/tour-pace{{imageSuffix}}.png" srcset="/media/preview-pace{{imageSuffix}}.webp">
 <svg class="tourData" aria-hidden="true" viewBox="0 0 390 844"></svg></div>
 <svg class="tourArrows" aria-hidden="true" viewBox="0 0 542 844"><g data-point="1"><path d="M32 161H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="161" r="24"/><text x="32" y="169">1</text></g><g data-point="2"><path d="M510 582H450m10 -8  -10 8 10 8"/><circle cx="510" cy="582" r="24"/><text x="510" y="590">2</text></g><g data-point="3"><path d="M32 634H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="634" r="24"/><text x="32" y="642">3</text></g><g data-point="4"><path d="M510 719H450m10 -8  -10 8 10 8"/><circle cx="510" cy="719" r="24"/><text x="510" y="727">4</text></g></svg></figure>
 <div class="tourNotes"><h3>{{tourpaceTitle}}</h3><button class="tourLine" data-ref="1" aria-pressed="true"><b>1</b><span><strong><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 2h6M12 6v3m0 3 4 3M5 5l2 2M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0"/></svg>{{tourpace1}}</strong>{{tourpaceNote1}}</span></button>
@@ -567,7 +571,7 @@ footer{padding:36px 0;gap:22px}
 <button data-view="3" class="openReview">{{tourOpen}}</button></div></div>
 <div id="demo-review" class="tourScene" hidden>
 <h3 class="tourScreen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 15l6 6M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M6 11l3-3 2 3 3-3"/></svg>{{tourreview}}</h3>
-<figure><div class="tourDevice"><img loading="lazy" width="780" height="1688" alt="{{tourreview}} · Apex Radio" src="/media/tour-review{{imageSuffix}}.png">
+<figure><div class="tourDevice"><img loading="lazy" width="780" height="1688" alt="{{tourreview}} · Apex Radio" src="/media/tour-review{{imageSuffix}}.png" srcset="/media/preview-review{{imageSuffix}}.webp">
 <svg class="tourData" aria-hidden="true" viewBox="0 0 390 844"></svg></div>
 <svg class="tourArrows" aria-hidden="true" viewBox="0 0 542 844"><g data-point="1"><path d="M32 155H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="155" r="24"/><text x="32" y="163">1</text></g><g data-point="2"><path d="M510 370H450m10 -8  -10 8 10 8"/><circle cx="510" cy="370" r="24"/><text x="510" y="378">2</text></g><g data-point="3"><path d="M32 558H92m-10 -8  10 8 -10 8"/><circle cx="32" cy="558" r="24"/><text x="32" y="566">3</text></g><g data-point="4"><path d="M510 701H450m10 -8  -10 8 10 8"/><circle cx="510" cy="701" r="24"/><text x="510" y="709">4</text></g></svg></figure>
 <div class="tourNotes"><h3>{{tourreviewTitle}}</h3><button class="tourLine" data-ref="1" aria-pressed="true"><b>1</b><span><strong><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 2h6M12 6v3m0 3 4 3M5 5l2 2M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0"/></svg>{{tourreview1}}</strong>{{tourreviewNote1}}</span></button>
@@ -589,7 +593,7 @@ footer{padding:36px 0;gap:22px}
 <aside id="coach-progress" aria-labelledby="progress-title">
 <img width="270" height="180" src="/media/coach-line.webp" loading="lazy" alt="">
 <div><h3 id="progress-title">{{progressTitle}}</h3>
-<p>{{progressInfo}}</p><p style="margin-top:16px">{{telemetry340}}</p><p style="margin-top:16px">{{lapReviewInfo}}</p></div>
+<p>{{progressInfo}}</p><p class="progressNote">{{telemetry340}}</p><p class="progressNote">{{lapReviewInfo}}</p></div>
 </aside>
 <div class="practice-cards">
 <article>
@@ -644,7 +648,7 @@ footer{padding:36px 0;gap:22px}
 <use href="#road" stroke="#72808e" stroke-width="2" stroke-dasharray="10 11"/>
 <use href="#road" stroke="#c2ff40" stroke-width="4" stroke-dasharray="100 1800" class="trace"/>
 </svg>
-<img class="phone" src="/media/tour-driver{{imageSuffix}}.png" alt="{{alt}}" width="390" height="844" loading="lazy">
+<img class="phone" src="/media/tour-driver{{imageSuffix}}.png" srcset="/media/preview-driver{{imageSuffix}}.webp" alt="{{alt}}" width="390" height="844" loading="lazy">
 <div class="radio"><div class="wave" aria-hidden="true">▂▄▆▃█▅▇▃▂</div><div><small>{{sample}}</small>{{example}}</div></div>
 </div></div>
 <aside class="telegram" id="telegram" aria-labelledby="tg-title">
@@ -694,11 +698,11 @@ footer{padding:36px 0;gap:22px}
 </section>
 <div class="block" id="guides"><div class="eyebrow">APEX RADIO &nbsp; / &nbsp; GT7</div><h2>{{guideIndex}}</h2>
 <nav aria-label="{{guideNav}}">
-<a href="/android?lang={{lang}}"><img loading="lazy" alt="" src="/media/platform-android.webp"><span>{{guideAndroid}} ↗</span></a>
-<a href="/windows?lang={{lang}}"><img loading="lazy" alt="" src="/media/platform-windows.webp"><span>{{guideWindows}} ↗</span></a>
-<a href="/telemetry?lang={{lang}}"><img loading="lazy" alt="" src="/media/seaside.jpg"><span>{{guideTelemetry}} ↗</span></a>
-<a href="/voice-coach?lang={{lang}}"><img loading="lazy" alt="" src="/media/pro.webp"><span>{{guideCoach}} ↗</span></a>
-<a href="/lap-analysis?lang={{lang}}"><img loading="lazy" alt="" src="/media/coach-line.webp"><span>{{guideAnalysis}} ↗</span></a>
+<a href="/android?lang={{lang}}"><img loading="lazy" alt="" width="960" height="640" src="/media/platform-android.webp" srcset="/media/card-android.webp"><span>{{guideAndroid}} ↗</span></a>
+<a href="/windows?lang={{lang}}"><img loading="lazy" alt="" width="960" height="640" src="/media/platform-windows.webp" srcset="/media/card-windows.webp"><span>{{guideWindows}} ↗</span></a>
+<a href="/telemetry?lang={{lang}}"><img loading="lazy" alt="" width="900" height="360" src="/media/track-900.webp"><span>{{guideTelemetry}} ↗</span></a>
+<a href="/voice-coach?lang={{lang}}"><img loading="lazy" alt="" width="720" height="480" src="/media/pro.webp"><span>{{guideCoach}} ↗</span></a>
+<a href="/lap-analysis?lang={{lang}}"><img loading="lazy" alt="" width="720" height="480" src="/media/coach-line.webp"><span>{{guideAnalysis}} ↗</span></a>
 </nav></div>
 <div id="faq" class="block" role="region" aria-labelledby="faq-title"><div class="eyebrow">{{faqLabel}}</div><h2 id="faq-title">{{before}}</h2>
 <details open><summary>{{overviewQuestion}}</summary><p>{{overviewAnswer}}</p></details>
@@ -765,7 +769,7 @@ function draw(){
   bar.style.height=(tracked?Math.max(2,120*day[metric]/peak):0)+'px';
   date.className='date'; date.textContent=day.day.slice(5).split('-').reverse().join('.');
   button.append(bar,date);
-  button.setAttribute('aria-label',day.day+' · '+(tracked?day[metric]:'{{empty}}'));
+  button.setAttribute('aria-description',day.day+(tracked?'':' · {{empty}}'));
   button.setAttribute('aria-current',index===selected);
   button.onclick=()=>{selected=index;draw();el('graph').children[index].focus()};
   if(index===selected)el('detail').textContent=date.textContent+' · '+(!tracked?'{{pending}}':!day.checks?'{{none}}':'{{total}}'+day.devices+' · {{checked}}'+day.checks+' · {{confirmed}}'+day.confirmed);
@@ -818,7 +822,7 @@ function highlight(){
 function queueHighlight(){if(!scheduled){scheduled=true;requestAnimationFrame(highlight)}}
 addEventListener('scroll',queueHighlight,{passive:true});
 addEventListener('resize',queueHighlight);
-highlight();
+if(location.hash)requestAnimationFrame(queueHighlight);
 if('IntersectionObserver' in window){
  const reveal=new IntersectionObserver(entries=>{
   for(const e of entries)if(e.isIntersecting){

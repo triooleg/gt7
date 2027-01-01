@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="{{lang}}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preload" as="image" href="/media/{{backdrop}}" fetchpriority="high">
 <title>{{title}}</title><meta name="description" content="{{meta}}">
 <link rel="icon" href="/icon-192.png">
 <style nonce="__NONCE__">
@@ -33,7 +34,7 @@ p{color:var(--dim);margin:0}
 .primary{background:var(--lime);color:#10170c;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;gap:12px;text-align:center;padding:15px 21px;font-size:17px}
 .primary:hover{background:#d5ff84;text-decoration:none}
 figure{margin:0;min-width:0;text-align:center}
-figure img{max-width:100%;height:auto;width:auto;max-height:474px;border-radius:18px;box-shadow:0 12px 42px #0008;display:block;margin:auto}
+figure img{max-width:100%;height:auto;width:min(100%,{{displayWidth}}px);max-height:474px;border-radius:18px;box-shadow:0 12px 42px #0008;display:block;margin:auto}
 figcaption{font-size:14px;line-height:1.48;color:#cedbe7;margin:20px auto 0;max-width:44ch}
 .steps{list-style:none;padding:0;margin:0;display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr));counter-reset:step}
 .steps li{padding:26px;background:#161e28;border:1px solid var(--edge);border-radius:18px;counter-increment:step}
@@ -53,19 +54,19 @@ details p{max-width:78ch;padding-bottom:26px}
 .related a:hover{border-color:var(--lime);text-decoration:none}
 .related span{color:var(--lime)}
 footer{flex-wrap:wrap;padding:26px 0;border-top:1px solid var(--edge)}
-@media(max-width:850px){.hero{grid-template-columns:1fr;gap:24px;margin:18px 0 45px}.steps{grid-template-columns:1fr}.steps li{padding:20px}.hero:after{background:linear-gradient(150deg,#0c131cee,#10151a8f 60%,#0c131c)}figure img{max-height:410px}.tip,.related{margin:22px 0 42px}}
+@media(max-width:850px){.hero{grid-template-columns:1fr;gap:24px;margin:18px 0 45px}.steps{grid-template-columns:1fr}.steps li{padding:20px}.hero:after{background:linear-gradient(150deg,#0c131cee,#10151a8f 60%,#0c131c)}figure img{width:min(100%,{{mobileWidth}}px);max-height:410px}.tip,.related{margin:22px 0 42px}}
 @media(max-width:570px){header>div{min-height:64px;gap:10px;font-size:14px}.brand{font-size:17px;gap:6px}.brand img{width:32px;height:32px}.hero{padding:22px 18px;border-radius:18px}.hero>*{min-width:0}h1{font-size:clamp(29px,8.5vw,41px)}.actions{gap:13px;margin-top:22px}.primary{width:100%;font-size:16px;padding:14px 10px}.related nav{grid-template-columns:1fr}footer{font-size:15px}#locale{padding:8px}.kicker{font-size:11px;letter-spacing:.08em}}
 @media(prefers-reduced-motion:no-preference){.hero{animation:enter .36s ease-out}@keyframes enter{from{opacity:.35;transform:translateY(9px)}}}
 <!--CONSENT_CSS-->
 </style></head><body>
-<header><div><a href="/?lang={{lang}}" class="brand"><img src="/icon-192.png" width="42" height="42" alt=""><span>APEX <em>RADIO</em></span></a><a href="/?lang={{lang}}#guides">{{all}}</a><a id="locale" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchLabel}}">{{switchText}}</a></div></header>
+<header><div><a href="/?lang={{lang}}" class="brand"><img src="/icon-192.png" width="42" height="42" alt=""><span>APEX <em>RADIO</em></span></a><a href="/?lang={{lang}}#guides">{{all}}</a><a id="locale" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchText}} · {{switchLabel}}">{{switchText}}</a></div></header>
 <main>
 <section class="hero">
 <div><div class="kicker">GT7 &nbsp;/&nbsp; {{short}}</div>
 <h1>{{heading}}</h1><p>{{lead}}</p>
 <div class="actions"><a class="primary" href="{{dest}}">{{action}} <span aria-hidden="true">{{arrow}}</span></a>{{checksum}}</div>
 <a href="#steps">{{stepsTitle}} ↓</a></div>
-<figure><a href="/media/{{shot}}"><img src="/media/{{shot}}" width="{{width}}" height="{{height}}" alt="{{caption}}" fetchpriority="high"></a>
+<figure><a href="/media/{{shot}}"><img src="/media/{{shot}}"{{preview}} width="{{width}}" height="{{height}}" alt="{{caption}}" fetchpriority="high"></a>
 <figcaption>{{caption}}</figcaption></figure></section>
 <section id="steps"><h2>{{stepsTitle}}</h2><ol class="steps">{{steps}}</ol>
 <aside class="tip"><strong>{{tipTitle}}</strong><p>{{tip}}</p></aside></section>

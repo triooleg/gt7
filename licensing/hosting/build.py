@@ -29,6 +29,7 @@ archive=out/'apex-public.zip'
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
     routes='|'.join(k for k in site_search.PATHS if k != 'public')
     z.writestr('.htaccess',f'DirectoryIndex index.php\nRewriteEngine On\nRewriteRule ^({routes})/$ /$1 [R=301,L]\nRewriteRule ^(?:{routes}|chat|healthz|v1/(?:beta-install|check|windows|stats)|api/(?:visit|v1/beta))$ index.php [L]\n')
+    z.write(d/'media.htaccess','media/.htaccess')
     z.writestr('sitemap.xml',site_search.sitemap())
     for asset in ('robots.txt','llms.txt'):
         z.write(src/asset,asset)
