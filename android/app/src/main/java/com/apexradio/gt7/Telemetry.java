@@ -11,6 +11,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 import org.bouncycastle.crypto.engines.Salsa20Engine;
 import org.bouncycastle.crypto.params.KeyParameter;
@@ -47,11 +48,17 @@ public final class Telemetry implements AutoCloseable {
     private final Listener listener;
     private volatile boolean closed;
     private volatile DatagramSocket active;
+    private final Decoder decoder = new Decoder();
+    private InetAddress source;
+    private int retryMs = 250;
 
     public Telemetry(Listener listener) { this.listener = listener; }
 
     @Override public void close() {
-        closed = true;
+        synchronized (this) {
+            closed = true;
+            notifyAll();
+        }
         DatagramSocket socket = active;
         if (socket != null) socket.close();
     }
@@ -73,20 +80,49 @@ public final class Telemetry implements AutoCloseable {
     }
 
     public void run(String ip, String broadcast) {
+        runOnWifi(ip, () -> broadcast);
+    }
+
+    void runOnWifi(String ip, Supplier<String> broadcast) {
+        runNetwork(ip, broadcast, () -> new DatagramSocket(33740));
+    }
+
+    interface ReceiverSocket { DatagramSocket open() throws IOException; }
+
+    private synchronized boolean retry() {
+        if (closed) return false;
+        try { wait(retryMs); }
+        catch (InterruptedException stop) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+        retryMs = Math.min(4000, retryMs * 2);
+        return !closed;
+    }
+
+    void runNetwork(String ip, Supplier<String> broadcast, ReceiverSocket factory) {
         ip = ip == null ? "" : ip.trim();
         boolean auto = ip.isEmpty();
         try {
             InetAddress target = auto ? null : privateAddress(ip);
             while (!closed) {
-                if (auto) {
-                    listener.onStatus("searching", "");
-                    target = discover(broadcast);
-                    if (target == null || closed) return;
-                }
-                try (DatagramSocket socket = new DatagramSocket(33740)) {
-                    active = socket;
+                try {
+                    if (auto) {
+                        listener.onStatus("searching", "");
+                        target = discover(broadcast);
+                        if (target == null || closed) return;
+                    }
+                    try (DatagramSocket socket = factory.open()) {
+                        active = socket;
+                        if (closed) return;
+                        listen(socket, target, auto);
+                    }
+                } catch (IOException temporary) {
+                    // Wi-Fi can disappear between two heartbeats. Keep the same
+                    // service, race and database alive, but silence stale cues.
                     if (closed) return;
-                    listen(socket, target, auto);
+                    listener.onStatus(temporary instanceof java.net.BindException ? "error" : "stale", ip);
+                    if (!retry()) return;
                 }
             }
         } catch (IOException | SecurityException failure) {
@@ -113,9 +149,7 @@ public final class Telemetry implements AutoCloseable {
         return ps5 && version && id;
     }
 
-    private InetAddress discover(String broadcast) throws IOException {
-        InetAddress address = broadcast == null || broadcast.isEmpty() || broadcast.equals("255.255.255.255")
-                ? InetAddress.getByAddress(new byte[]{-1,-1,-1,-1}) : privateAddress(broadcast);
+    private InetAddress discover(Supplier<String> network) throws IOException {
         try (DatagramSocket socket = new DatagramSocket(null)) {
             active = socket;
             if (closed) return null;
@@ -128,6 +162,9 @@ public final class Telemetry implements AutoCloseable {
             long next = now();
             while (!closed) {
                 if (now() >= next) {
+                    String broadcast = network.get();
+                    InetAddress address = broadcast == null || broadcast.isEmpty() || broadcast.equals("255.255.255.255")
+                            ? InetAddress.getByAddress(new byte[]{-1,-1,-1,-1}) : privateAddress(broadcast);
                     socket.send(new DatagramPacket(SEARCH, SEARCH.length, address, 9302));
                     next = now() + 2000;
                 }
@@ -155,7 +192,11 @@ public final class Telemetry implements AutoCloseable {
         DatagramPacket ping = new DatagramPacket(HEARTBEAT, 1, target, 33739);
         byte[] buf = new byte[SIZE + 1]; // Detect truncation of larger, incompatible formats.
         DatagramPacket packet = new DatagramPacket(buf, buf.length);
-        Decoder decoder = new Decoder();
+        // A quick socket reopen must not accept a replayed packet.
+        if (!target.equals(source)) {
+            decoder.started = false;
+            source = target;
+        }
         long last = now(), nextPing = last;
         boolean receiving = false;
         while (!closed) {
@@ -179,6 +220,7 @@ public final class Telemetry implements AutoCloseable {
             Frame frame = decoder.decode(buf, time);
             if (frame == null || closed) continue;
             frame.receivedNanos = receivedNanos;
+            retryMs = 250;
             if (!receiving) listener.onStatus("receiving", ip);
             receiving = true;
             last = time;

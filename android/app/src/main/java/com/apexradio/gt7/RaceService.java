@@ -121,7 +121,7 @@ public final class RaceService extends Service implements Telemetry.Listener {
         live=this;
         mobile=new MobileHost(this,license);
         mobile.start();
-        jobs.execute(()->receiver.run(prefs.getString("ip",""),broadcast()));
+        jobs.execute(()->receiver.runOnWifi(prefs.getString("ip",""),RaceService::broadcast));
         jobs.scheduleWithFixedDelay(()->{
             license.check(null);
             if(!license.allowed())ui.post(this::stopSelf);
