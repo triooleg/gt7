@@ -766,6 +766,13 @@ class Engineer:
                        priority=1, ttl=35 if "percent" in metrics and f.get("delta") is None else 5,
                        text=". ".join(parts), **metrics))
 
+    def finish_transition(self, f, now):
+        # GT7 may drop the driving flag on the only N+1 packet before the menu.
+        return bool(self.sid and self.prev and f["state"] == "unconfirmed"
+                    and self.prev["car"] == f["car"] and self.lap > 0
+                    and self.prev["total"] == self.lap and f["total"] in (0, self.lap)
+                    and f["lap"] == self.lap + 1 and 0 <= now - self.last_active <= .5)
+
     def feed(self, f, now):
         self.now = now
         self.frame = f
@@ -774,10 +781,10 @@ class Engineer:
             self.grid = None
         if self.finish_key == (f["car"], f["lap"]) and f["state"] in (
             "running",
-            "pause",
+            "pause", "unconfirmed",
         ):
             f["finished"] = True
-            if f["state"] == "running":
+            if f["state"] != "pause":
                 self.confirm_lap(f)
             if self.finish_info:
                 f.update(self.finish_info)
@@ -792,7 +799,8 @@ class Engineer:
         final_step = (self.sid and self.prev["car"] == f["car"] and
                       self.lap + 1 == f["lap"] and 0 <= now - self.last_active <= .5)
         reset_total = (not f["total"] and final_step and self.prev["total"] == self.lap)
-        if f["state"] == "running" and (0 < f["total"] < f["lap"] or reset_total):
+        if self.finish_transition(f, now) or (
+                f["state"] == "running" and (0 < f["total"] < f["lap"] or reset_total)):
             f["finished"] = True
             if self.sid and self.prev["car"] == f["car"] and (self.lap == f["total"] or reset_total):
                 # Keep a read-only link for the dashboard after the active

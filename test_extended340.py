@@ -69,6 +69,18 @@ class Techniques(unittest.TestCase):
         self.assertFalse(self.frames(3)["review"]["off"])
         self.assertNotIn("outside",self.f["tech"]["review"]["events"])
 
+    def test_loose_course_is_not_an_excursion(self):
+        for terrain in ("DDDD", "ssss", "SSSS"):
+            self.f.update(lid=terrain)
+            self.f["c"]["surface"] = terrain
+            out = self.frames(125)
+            self.assertTrue(out["noFull"])
+            self.assertFalse(out["review"]["off"])
+        self.f["c"]["surface"] = "TTTT"
+        self.frames(75)
+        self.f["c"]["surface"] = "DDDD"
+        self.assertTrue(self.frames(30)["review"]["off"])
+
     def test_clock_rejects_freeze(self):
         self.frames(10)
         c = self.f["c"]

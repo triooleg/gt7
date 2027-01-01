@@ -478,7 +478,7 @@ class Race(asyncio.DatagramProtocol):
         # Hold the last good frame only within the existing freshness budget.
         if (self.engine.sid and self.frame and self.frame["state"] == "running"
                 and (f["state"] in ("menu", "unconfirmed") or f["lap"] < 1)
-                and now - self.last < .12):
+                and now - self.last < .12 and not self.engine.finish_transition(f, now)):
             self.stats["transient"] += 1
             return
         if self.frame:

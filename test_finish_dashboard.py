@@ -64,6 +64,15 @@ class FinishDashboardTests(unittest.TestCase):
         self.assertNotIn("finished", f)
         self.assertNotEqual(f["sid"], self.sid)
 
+    def test_finish_without_driving_flag_and_late_result(self):
+        self.check_finish(self.feed(7200, state="unconfirmed", last=30500), None)
+        self.check_finish(self.feed(7201, state="unconfirmed", last=30014), 30014)
+
+    def test_unconfirmed_requires_fresh_final_transition(self):
+        for changes in (dict(car=12), dict(total=5), dict(lap=6), dict(lap=4)):
+            self.assertNotIn("finished", self.feed(7200, state="unconfirmed", **changes))
+        self.assertNotIn("finished", self.feed(7320, state="unconfirmed"))
+
     def test_menu_does_not_complete_an_unfinished_lap(self):
         f = self.feed(7199, state="menu", lap=0, total=0, last=30500)
         self.assertNotIn("finishSid", f)

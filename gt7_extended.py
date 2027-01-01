@@ -48,6 +48,7 @@ class Technique:
         self.seconds = {}
         self.locations = {}
         self.off = False
+        self.tarmac = 0
         self.peak = 0
 
     def event(self, key, active, dt, distance, minimum=.12):
@@ -92,7 +93,12 @@ class Technique:
         if danger:
             f["offTrack"] = True
         self.event("kerb", "C" in surface, dt, s)
-        if self.event("outside", loose >= 3, dt, s, .35):
+        if surface == "TTTT":
+            self.tarmac += dt
+        # Loose ground alone is not evidence of leaving a dirt or snow course.
+        # Keep traction warnings independent of reference eligibility.
+        outside = loose >= 3 and ("G" in surface or self.tarmac >= 1)
+        if self.event("outside", outside, dt, s, .35):
             self.off = True
         # Only count plausible modulation, not empty replay channels.
         cut = f["brake"] - c.get("brakeOut", 0)

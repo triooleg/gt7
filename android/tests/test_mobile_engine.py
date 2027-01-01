@@ -129,6 +129,25 @@ class MobileTests(unittest.IsolatedAsyncioTestCase):
         _, snap = await barrier()
         self.assertEqual(snap["stats"]["missing"], 63)
 
+    async def test_only_finish_frame_without_driving_flag(self):
+        await self.pair()
+        start = time.monotonic_ns() - 13_000_000_000
+        for i in range(121):
+            lap = i // 60 + 1
+            # 10 Hz, two six-second laps, then a single post-race packet.
+            self.assertTrue(host.feed(frame(
+                1 + i * 6, lap=lap, total=2, flags=1 if lap <= 2 else 0,
+                pos=[i * 3, 0, 0], last=(0, 6010, 5990)[lap-1]),
+                start + i * 100_000_000))
+            if i % 10 == 0:
+                await asyncio.sleep(.01)
+        self.assertTrue(host.feed(frame(727, flags=4, lap=0, total=0), start + 12_100_000_000))
+        await self.status()
+        await self.shutdown()
+        with sqlite3.connect(self.data / "homecat.sqlite") as db:
+            self.assertEqual(db.execute("SELECT lap,ms FROM laps ORDER BY lap").fetchall(),
+                             [(1, 6010), (2, 5990)])
+
     async def test_dashboard(self):
         self.assertEqual((await self.c.get(self.url)).status,200)
         self.assertEqual((await self.c.get(self.api+"status")).status,401)
