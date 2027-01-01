@@ -53,10 +53,10 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         base = 'https://ap-radio.yoleotard.com'
         xml = ET.fromstring(await (await self.public.get('/sitemap.xml')).text())
         urls = {node.text for node in xml.findall('.//{*}loc')}
-        self.assertEqual(len(urls), 6)
+        self.assertEqual(len(urls), 16)
         self.assertIn('Sitemap: ' + base + '/sitemap.xml', await (await self.public.get('/robots.txt')).text())
         self.assertIn('#pit-stop', await (await self.public.get('/llms.txt')).text())
-        for path in ('/', '/discord', '/beta'):
+        for path in service.site_search.PATHS.values():
             if path != '/':
                 redirect = await self.public.get(path + '/?lang=uk', allow_redirects=False)
                 self.assertEqual(redirect.status, 301)

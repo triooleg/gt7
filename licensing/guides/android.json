@@ -1,0 +1,40 @@
+{
+  "uk": {
+    "title": "Apex Radio для Android — голосовий тренер GT7 на PS5 без ПК",
+    "meta": "Встанови Apex Radio на Android і отримуй підказки GT7 без ПК. Як знайти PS5, перевірити телеметрію та чути тренера через Discord із заблокованим екраном.",
+    "heading": "Голосовий тренер GT7 на Android без ПК",
+    "lead": "Граєш у Gran Turismo 7 на PS5? Телефон з Android 8 або новішою версією може одночасно приймати телеметрію, зберігати кола й працювати як пульт. Слухай тренера в навушниках або через Discord на PS5.",
+    "action": "Завантажити APK для Android",
+    "caption": "Екран «Пілот» показує швидкість, передачу й температуру кожної шини. Звір швидкість із грою, щоб перевірити зв’язок із PS5.",
+    "steps": [
+      ["Встанови застосунок", "Відкрий APK на телефоні й підтвердь встановлення. Якщо Android попросить дозволити встановлення із цього джерела, після завершення можеш відкликати дозвіл."],
+      ["Запусти сервер на телефоні", "Зупини інші приймачі Apex Radio для цієї PS5. Підключи телефон до домашньої мережі консолі та запусти GT7. У вкладці «Сервер» залиш поле IP порожнім, натисни «Запустити сервер» і дозволь сповіщення."],
+      ["Перевір голос і проїдь коло", "Вибери «Пульт» → «Цей телефон». Увімкни голос і тренера, перевір звук до старту. Якщо для цього авто й траси ще немає еталона, перетни лінію старту й проїдь повне коло без пауз та зупинок."]
+    ],
+    "tip": "Їдеш із заблокованим екраном? У налаштуваннях звуку перевір «Звук під час блокування екрана». Коли Discord покаже «В ефірі», запусти перевірку через 12 секунд і заблокуй телефон. Дочекайся фрази на PS5 до старту.",
+    "faq": [
+      ["Чому телефон не знаходить PS5?", "Перевір, чи телефон у домашній мережі Wi-Fi. Гостьова мережа може ізолювати пристрої. Якщо пошук не допоміг, зупини сервер, введи локальну IPv4-адресу з мережевих налаштувань PS5 і запусти сервер знову."],
+      ["Підказки зникають після блокування екрана. Що перевірити?", "Дозволь Apex Radio працювати у фоновому режимі та перевір обмеження енергозбереження для застосунку. Повтори звукову перевірку. Після гонки зупини сервер зі сповіщення, щоб заощадити заряд."],
+      ["Можна використовувати телефон лише як пульт?", "Так. Зупини сервер на телефоні й вибери «Пульт» → «ПК / Linux». Введи адресу сервера та код прив’язки з комп’ютера. Історія кіл залишиться на сервері, де ти їх записав."]
+    ]
+  },
+  "en": {
+    "title": "Apex Radio for Android — GT7 voice coach on PS5 without a PC",
+    "meta": "Run Apex Radio on Android for Gran Turismo 7 without a PC. Find your PS5, check live telemetry and test Discord voice cues with your phone screen locked.",
+    "heading": "Run your GT7 voice coach on Android without a PC",
+    "lead": "Playing Gran Turismo 7 on PS5? An Android 8 or newer phone can receive telemetry, save laps and display your dashboard in one app. Listen through headphones or hear your coach in Discord voice chat on PS5.",
+    "action": "Download the Android APK",
+    "caption": "The Driver screen shows speed, gear and individual tyre temperatures. Compare the speed with GT7 to check the connection to your PS5.",
+    "steps": [
+      ["Install the app", "Open the APK on your phone and confirm installation. If Android asks you to allow installations from this source, you can turn that permission off again once the app is installed."],
+      ["Start the server on your phone", "Stop any other Apex Radio receivers for this PS5. Connect the phone to the console’s home network and launch GT7. On the Server tab, leave the IP field blank, tap Start server and allow notifications."],
+      ["Check the audio and drive a lap", "Select Remote → This phone. Enable voice and Coach, then test the sound before driving. If you have no reference for this car and track, cross the start line and complete a full lap without pausing or stopping."]
+    ],
+    "tip": "Planning to lock your phone? Check Audio with screen locked in sound settings. Once Discord is live, start the 12-second audio test and lock the phone. Wait for the test phrase on PS5 before you drive.",
+    "faq": [
+      ["Why can’t my phone find the PS5?", "Check that your phone is on your home Wi-Fi. A guest network may block devices from seeing each other. If discovery still fails, stop the server, enter the local IPv4 address from the PS5 network settings and restart the server."],
+      ["What if voice cues stop when I lock the screen?", "Allow Apex Radio to run in the background and check battery restrictions for the app. Repeat the audio test. After the race, stop the server from its notification to save battery."],
+      ["Can I use my phone just as a remote?", "Yes. Stop the phone’s server and choose Remote → PC / Linux. Enter the server address and pairing code from your computer. Laps stay on the server that recorded them."]
+    ]
+  }
+}

@@ -532,7 +532,7 @@ async def body(request):
 async def no_cache(request, handler):
     headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
                "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer"}
-    if request.path not in ("/", "/discord", "/beta", "/robots.txt", "/sitemap.xml", "/llms.txt") and not request.path.startswith("/media/") and request.path != "/icon-192.png":
+    if request.path.startswith(("/api/", "/v1/", "/relay/")) or request.path == "/healthz":
         headers["X-Robots-Tag"] = "noindex"
     try:
         response = await handler(request)
@@ -680,13 +680,9 @@ def applications(data):
     generation = 0
     strings = json.loads(Path(__file__).with_name("strings.json").read_text("utf-8"))
     pages = {}
-    for name in ("public", "discord", "beta", "admin"):
-        template = Path(__file__).with_name(name + ".html").read_text("utf-8")
-        if "<!--PHOTO_VIEW-->" in template:
-            template = template.replace("<!--PHOTO_VIEW-->", Path(__file__).with_name("lightbox.html").read_text("utf-8"))
-        for lang in ("uk", "en"):
-            localized = re.sub(r"\{\{(\w+)\}\}", lambda m: strings[m[1]][lang], template)
-            pages[name, lang] = site_search.enrich(localized, name, lang)
+    for name in (*site_search.PATHS, "admin"):
+        for lang in site_search.LANGS:
+            pages[name, lang] = site_search.render(name, lang, strings)
 
     def language(request):
         for choice in (request.query.get("lang"), request.cookies.get("apex_lang")):
@@ -743,7 +739,7 @@ def applications(data):
         lang = language(request)
         template = pages[name, lang]
         # Navigation in automatic mode must not create a manual preference.
-        if name != "admin" and lang == "en" and request.query.get("lang") != "en":
+        if name in ("public", "discord", "beta") and lang == "en" and request.query.get("lang") != "en":
             template = template.replace('href="/discord?lang=en', 'href="/discord').replace('href="/?lang=en', 'href="/')
         nonce = secrets.token_urlsafe(24)
         policy = (f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; "
@@ -752,7 +748,7 @@ def applications(data):
             policy += "; img-src 'self'; media-src 'self'"
         if name == "discord":
             policy = policy.replace("img-src 'self'", "img-src 'self' https://support.discord.com")
-        if name in ("public", "discord"):
+        if name not in ("admin", "beta"):
             collect = " https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com"
             for directive in ("connect-src 'self'", "img-src 'self'"):
                 policy = policy.replace(directive, directive + collect)
@@ -896,7 +892,11 @@ def applications(data):
         raise web.HTTPMovedPermanently(location=request.rel_url.with_path(request.path[:-1], keep_query=True))
 
     public.add_routes([web.get(path, discovery) for path in ("/robots.txt", "/llms.txt", "/sitemap.xml")])
-    public.add_routes([web.get("/discord/", unslash), web.get("/beta/", unslash)])
+    async def guide(request):
+        return html(request, request.path[1:])
+
+    public.add_routes([web.get(path + "/", unslash) for path in site_search.PATHS.values() if path != "/"])
+    public.add_routes([web.get("/" + name, guide) for name in site_search.GUIDES])
     public.add_routes([web.get("/", landing), web.get("/discord", discord), web.get("/beta", beta),
                        web.get("/media/{name}", media), web.get("/icon-192.png", icon)])
     admin = web.Application(client_max_size=2048, middlewares=[no_cache, auth])

@@ -1,0 +1,76 @@
+{
+  "uk": {
+    "title": "Голосовий тренер GT7 на PS5 — гальмування й газ | Apex Radio",
+    "meta": "Налаштуй голосового тренера для Gran Turismo 7 на PS5. Дізнайся, як Apex Radio обирає точки гальмування й підказує, коли додати газу на виході з повороту.",
+    "heading": "Коли гальмувати й додавати газу в GT7",
+    "lead": "Apex Radio дає короткі голосові підказки під час заїзду в Gran Turismo 7 на PS5. Тренер зіставляє позицію авто з твоїм еталонним колом і враховує затримку звуку та час твоєї реакції.",
+    "action": "Вибрати сервер",
+    "caption": "На екрані «Траса» видно наступний поворот, орієнтир швидкості та відстань до гальмування. На мапі можна вибрати окрему зону.",
+    "steps": [
+      [
+        "Перевір звук до старту",
+        "Відкрий «Траса», увімкни звук угорі екрана й натисни «Тренер». Послухай пробну фразу через той самий пристрій, яким користуватимешся в заїзді."
+      ],
+      [
+        "Дай тренеру орієнтир",
+        "Якщо еталона для цього авто й траси ще немає, перетни лінію старту й проїдь чисте коло без пауз. Щойно даних вистачить, на наступному колі з’являться команди."
+      ],
+      [
+        "Розділи вихід на два етапи",
+        "За командою «Газ» почни плавно прискорюватися. «Повний газ» — окремий орієнтир. Якщо авто ковзає або попереду суперник, обирай момент за ситуацією."
+      ]
+    ],
+    "tip": "На швидкості 180 км/год автомобіль долає 5 м за 0,1 с. Якщо з новими навушниками команда постійно запізнюється, збільш випередження на невеликий крок і повтори той самий поворот у тренуванні.",
+    "faq": [
+      [
+        "Чому мапа вже є, а голосових команд немає?",
+        "Схема траси могла зберегтися з іншого авто. Тренеру потрібне відповідне коло саме для цієї машини. Перевір, чи ввімкнено звук і роль «Тренер» у меню «Швидко»."
+      ],
+      [
+        "Як тренувати стабільність або швидкість?",
+        "У налаштуваннях тренера вимкни «Прогрес», щоб повторювати орієнтири найкращого придатного кола. Увімкни його, щоб тренер коригував підказки за часом проходження ділянок."
+      ],
+      [
+        "Як залишити тільки підказки тренера?",
+        "Відкрий «Швидко», залиш «Тренер» увімкненим і вимкни «Інженер» та «Спотер». Щоб чути підказки разом зі звуком гри на PS5, підключи Discord."
+      ]
+    ]
+  },
+  "en": {
+    "title": "GT7 voice coach for PS5 — braking and throttle | Apex Radio",
+    "meta": "Set up a voice coach for Gran Turismo 7 on PS5. Learn how Apex Radio uses your reference lap to call braking points and guide you back onto the throttle.",
+    "heading": "When to brake and get back on the throttle in GT7",
+    "lead": "Apex Radio gives you short voice cues while you race in Gran Turismo 7 on PS5. The coach matches your position to your reference lap and accounts for audio delay and your reaction time.",
+    "action": "Choose a server",
+    "caption": "Track shows the next corner, target speed and distance to the braking point. Tap a numbered zone on the map to inspect it.",
+    "steps": [
+      [
+        "Check your audio before the start",
+        "Open Track, turn on sound at the top of the screen and tap Coach. Listen to the test phrase through the same device you plan to use in the race."
+      ],
+      [
+        "Give the coach a reference",
+        "If this car and track have no reference yet, cross the start line and drive a clean lap without pausing. Once the coach has enough data, cues begin on the next lap."
+      ],
+      [
+        "Build speed in two stages",
+        "When you hear “Throttle”, start applying power smoothly. “Full throttle” is a separate cue. If the car is sliding or another driver is in your path, adjust your timing to suit the situation."
+      ]
+    ],
+    "tip": "At 180 km/h, the car travels 5 metres in 0.1 seconds. If cues consistently sound late with a new headset, increase the cue lead by a small step and try the same corner again in practice.",
+    "faq": [
+      [
+        "Why do I see the track map but hear no cues?",
+        "The map can come from a session with another car. The coach needs a matching lap for the car you are driving. Check that sound is on and Coach is enabled in Quick."
+      ],
+      [
+        "How do I train for consistency or speed?",
+        "Turn off Progress in Coach settings to repeat the markers from your best eligible lap. Turn it on to let the coach adjust cues based on how quickly you complete each section."
+      ],
+      [
+        "How can I hear just the coach?",
+        "Open Quick, leave Coach on and turn off Engineer and Spotter. To hear cues alongside game audio on PS5, connect Discord."
+      ]
+    ]
+  }
+}

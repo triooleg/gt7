@@ -1,0 +1,40 @@
+{
+  "uk": {
+    "title": "Телеметрія GT7 на PS5 — пульт Apex Radio в реальному часі",
+    "meta": "Як вивести телеметрію Gran Turismo 7 з PS5 на телефон. Читай швидкість, педалі, температуру шин і запас пального та розрізняй виміряні дані й прогнози.",
+    "heading": "Телеметрія GT7 з PS5 на телефоні",
+    "lead": "Apex Radio приймає дані Gran Turismo 7 у домашній мережі. Пульт показує швидкість, передачу, оберти й роботу педалей. Запусти сервер на Android, Windows або Linux.",
+    "action": "Переглянути демо пульта",
+    "caption": "Екран «Пілот». Перевір швидкість, передачу й положення педалей. Нижче видно температуру кожної шини та прогноз запасу пального.",
+    "steps": [
+      ["З’єднай пристрої", "Підключи PS5 і сервер до одного роутера. Телефон може працювати через Wi-Fi, а консоль — через кабель. На Android сервер і пульт працюють в одному застосунку."],
+      ["Виїдь на трасу", "Запусти GT7 і почни заїзд. Відкрий «Пілот» та порівняй показники з грою. Під час розгону смуга газу рухається, а за перемикання передач змінюються оберти."],
+      ["Перевір прогноз", "У «Боксах» порівняй запас пального в колах з дистанцією до фінішу. Оцінка залежить від витрати під час заїзду. Якщо даних ще мало, проїдь кілька повних кіл."]
+    ],
+    "tip": "Бак містить 18 л. За витрати 6 л на коло цього вистачить приблизно на три кола. Якщо попереду чотири, перевір стратегію дозаправки. Зміна темпу вплине на прогноз.",
+    "faq": [
+      ["Чому швидкість не змінюється?", "Перевір, чи триває заїзд без паузи та чи вибрано правильну PS5. Гостьова мережа може ізолювати пристрої один від одного. Для перевірки залиш один активний сервер."],
+      ["Чи показує GT7 знос шин у відсотках?", "У потоці, який читає Apex Radio, є температура кожного колеса. Точного відсотка зносу й складу гуми в ньому немає. Риска означає відсутність показника. Склад можна вказати вручну."],
+      ["Чи потрібна карта захоплення відео?", "Ні. Показники надходять з консолі через мережу. Гра залишається на телевізорі, а додаткові прилади видно на пульті."]
+    ]
+  },
+  "en": {
+    "title": "GT7 telemetry dashboard for PS5 on your phone | Apex Radio",
+    "meta": "See Gran Turismo 7 telemetry from PS5 on a phone. Read live speed, throttle, braking and tyre temperatures, then compare estimated fuel range with laps to go.",
+    "heading": "Live GT7 telemetry from PS5 to your phone",
+    "lead": "Apex Radio receives Gran Turismo 7 data over your home network. See speed, gear, RPM and pedal inputs on your phone while you drive. Run the server on Android, Windows or Linux.",
+    "action": "Explore the dashboard demo",
+    "caption": "The Driver screen shows speed, gear and pedal inputs. Below them, check individual tyre temperatures and estimated fuel range.",
+    "steps": [
+      ["Connect the devices", "Connect your PS5 and server to the same router. Ethernet on the console and Wi-Fi on the phone work together. On Android, one app runs both the server and the remote."],
+      ["Drive out of the pits", "Start a GT7 driving session and open Driver. Compare the readings with the game. The throttle bar should follow your pedal and RPM should change as you shift."],
+      ["Check your fuel range", "Open Pits and compare estimated range in laps with the distance to the finish. The estimate depends on fuel used during the run. Complete a few full laps if there is too little data."]
+    ],
+    "tip": "With 18 litres left and consumption of 6 litres per lap, you have roughly three laps of fuel. If four laps remain, check your refuelling strategy. A change of pace will affect that estimate.",
+    "faq": [
+      ["Why is the speed reading stuck?", "Check that you are driving, the game is not paused and the server has selected the right PS5. A guest network can isolate devices. Keep one server active while troubleshooting."],
+      ["Does the dashboard show exact tyre wear?", "The GT7 stream used by Apex Radio provides individual tyre temperatures. It does not include an exact wear percentage or compound. A dash means the reading is unavailable. You can enter the compound manually."],
+      ["Do I need a capture card?", "No. The console sends telemetry over your network. The game stays on your TV while the remote displays the extra gauges."]
+    ]
+  }
+}

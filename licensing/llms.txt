@@ -11,3 +11,16 @@
 - [Discord на PS5](https://ap-radio.yoleotard.com/discord?lang=uk)
 - [Discord on PS5](https://ap-radio.yoleotard.com/discord?lang=en)
 - [Project documentation](https://github.com/triooleg/gt7/blob/main/README.en.md)
+
+## Platform and driving guides
+
+- [Голосовий тренер GT7 на Android без ПК](https://ap-radio.yoleotard.com/android?lang=uk)
+- [Run your GT7 voice coach on Android without a PC](https://ap-radio.yoleotard.com/android?lang=en)
+- [Сервер GT7 для PS5 на Windows 10 і 11](https://ap-radio.yoleotard.com/windows?lang=uk)
+- [Set up a GT7 server on Windows 10 or 11 for PS5](https://ap-radio.yoleotard.com/windows?lang=en)
+- [Телеметрія GT7 з PS5 на телефоні](https://ap-radio.yoleotard.com/telemetry?lang=uk)
+- [Live GT7 telemetry from PS5 to your phone](https://ap-radio.yoleotard.com/telemetry?lang=en)
+- [Коли гальмувати й додавати газу в GT7](https://ap-radio.yoleotard.com/voice-coach?lang=uk)
+- [When to brake and get back on the throttle in GT7](https://ap-radio.yoleotard.com/voice-coach?lang=en)
+- [Аналіз кола в GT7 — де ти втрачаєш час?](https://ap-radio.yoleotard.com/lap-analysis?lang=uk)
+- [GT7 lap analysis — where are you losing time?](https://ap-radio.yoleotard.com/lap-analysis?lang=en)

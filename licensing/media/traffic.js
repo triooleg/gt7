@@ -15,7 +15,7 @@
   }
   function send(event){
     if(!enabled || document.hidden)return;
-    const body=JSON.stringify({id:identity(),page:location.pathname,lang:document.documentElement.lang,event});
+    const body=JSON.stringify({id:identity(),page:location.pathname==='/discord'?'/discord':'/',lang:document.documentElement.lang,event});
     fetch('/api/visit',{method:'POST',headers:{'Content-Type':'application/json'},body,
       credentials:'omit',keepalive:true,referrerPolicy:'no-referrer'}).catch(()=>{});
   }
@@ -50,13 +50,13 @@
   },true);
 })();
 
-// Optional GA4 is restricted to the production landing page and Discord guide.
+// Optional GA4 is restricted to the production landing page and guides.
 (()=>{
   const choice=document.getElementById('gaChoice'),notice=document.getElementById('gaNotice');
   if(!choice||!notice)return;
   const id='G-RBF5XC22NK',key='apex-ga4-consent-v1',off='ga-disable-'+id;
   const blocked=navigator.globalPrivacyControl||navigator.doNotTrack==='1'||
-    location.origin!=='https://ap-radio.yoleotard.com'||!['/','/discord'].includes(location.pathname);
+    location.origin!=='https://ap-radio.yoleotard.com'||!['/','/discord','/android','/windows','/telemetry','/voice-coach','/lap-analysis'].includes(location.pathname);
   const nonce=document.currentScript?.nonce;
   let loaded=false;
   const tag=function(){window.dataLayer.push(arguments)};

@@ -1,0 +1,76 @@
+{
+  "uk": {
+    "title": "Аналіз кіл GT7 — порівняння поворотів і темпу | Apex Radio",
+    "meta": "Порівняй кола в Gran Turismo 7 на PS5. На мапі Apex Radio знайди втрату часу, перевір швидкість входу й виходу та вибери один поворот для наступної спроби.",
+    "heading": "Аналіз кола в GT7 — де ти втрачаєш час?",
+    "lead": "Відкрий «Темп» і торкнися завершеного кола. Apex Radio покаже різницю з еталоном на мапі траси. За часом окремих зон і швидкістю на виході вибери поворот, який спробуєш пройти інакше.",
+    "action": "Переглянути демо",
+    "caption": "У прикладі шосте коло тривало 1:24.767, а п’яте, еталонне — 1:24.320. Різниця між ними становить 0,447 с.",
+    "steps": [
+      [
+        "Звір еталон",
+        "У списку «Темп» час порівнюється з найкращим колом заїзду. У розборі посередині вказано еталон, який тренер використовував саме на обраному колі."
+      ],
+      [
+        "Знайди втрату на мапі",
+        "Торкнися номера повороту або відкрий «Усі зони». Червоним позначено втрату, зеленим — виграш. Почни з найбільшої втрати, яка повторюється на кількох колах."
+      ],
+      [
+        "Перевір вихід із повороту",
+        "Порівняй швидкість на вході, у найповільнішій точці та на виході. Якщо в’їхав швидше, але пізніше додав газу, подивись, як змінився час наступної ділянки."
+      ]
+    ],
+    "tip": "У демо на зону 3 припало 0,320 с із загального відставання 0,447 с. Пілот почав гальмувати на 8 м раніше. На наступному колі зміни лише точку гальмування й перевір, чи виграв час до кінця наступної прямої.",
+    "faq": [
+      [
+        "Чому в розборі інший еталон, ніж у списку кіл?",
+        "Ти міг установити кращий час пізніше. Розбір зберігає еталон обраного кола, щоб ти міг зіставити результат із підказками, які чув під час заїзду."
+      ],
+      [
+        "Чому деякі зони сірі?",
+        "Сірий колір може означати близький темп або брак даних для надійного порівняння. Перевір різницю в секундах. Для повного розбору потрібні завершене коло й еталон для того самого авто на цій трасі."
+      ],
+      [
+        "Як прослухати розбір на тренуванні?",
+        "Увімкни голос і тренера. До фінішу зупинись поза боксами там, де не заважатимеш іншим. Відпусти газ і тримай гальмо, не ставлячи гру на паузу. Типовий час очікування — 5 секунд. Щойно рушиш, розбір припиниться."
+      ]
+    ]
+  },
+  "en": {
+    "title": "GT7 lap analysis — compare corners and race pace | Apex Radio",
+    "meta": "Compare laps in Gran Turismo 7 on PS5. Find time lost on the Apex Radio track map, check entry and exit speeds and pick one corner to work on next lap.",
+    "heading": "GT7 lap analysis — where are you losing time?",
+    "lead": "Open Pace and tap a completed lap. Apex Radio maps your time gains and losses against the reference lap. Use the zone times and exit speeds to pick a corner to try differently on your next run.",
+    "action": "View the demo",
+    "caption": "In this example, lap 6 took 1:24.767. The reference was lap 5 at 1:24.320, leaving a gap of 0.447 seconds.",
+    "steps": [
+      [
+        "Check the reference",
+        "Pace lists gaps to the fastest lap of the session. In the lap review, the middle tile shows the reference your coach used for that particular lap."
+      ],
+      [
+        "Locate the loss on the map",
+        "Tap a corner number or open All zones. Red marks time lost and green marks time gained. Start with the biggest loss that repeats across several laps."
+      ],
+      [
+        "Check your corner exit",
+        "Compare entry, minimum and exit speeds. If you carried more speed into the corner but got on the throttle later, check how much time that cost or saved on the following section."
+      ]
+    ],
+    "tip": "In the demo, zone 3 accounts for 0.320 seconds of the 0.447-second gap. The driver braked 8 metres earlier. Change just the braking point on your next attempt and check whether you are faster by the end of the following straight.",
+    "faq": [
+      [
+        "Why does the review use a different reference from the lap list?",
+        "You may have set a faster time later. The review keeps the reference used on the selected lap so you can compare the result with the cues you heard at the time."
+      ],
+      [
+        "Why are some zones grey?",
+        "Grey can mean similar pace or too little data for a reliable comparison. Check the time difference in seconds. A full review needs a completed lap and a reference for the same car and track."
+      ],
+      [
+        "Can I hear the review during practice?",
+        "Enable voice and Coach. Before the finish, stop outside the pits where you will not block anyone. Lift off the throttle and hold the brake without pausing the game. The default wait is 5 seconds. The review stops when you move."
+      ]
+    ]
+  }
+}

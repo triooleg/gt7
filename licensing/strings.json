@@ -1776,8 +1776,8 @@
     "en": "Online by page"
   },
   "trafficHome": {
-    "uk": "Головна",
-    "en": "Home"
+    "uk": "Сайт і посібники",
+    "en": "Site & guides"
   },
   "trafficToday": {
     "uk": "Сьогодні (UTC)",
@@ -2766,5 +2766,33 @@
   "gaChoice": {
     "uk": "Дозволити Google Analytics на цьому сайті. Google використовує файли cookie для статистики переглядів і натискань.",
     "en": "Allow Google Analytics on this site. Google uses cookies to measure page views and clicks."
+  },
+  "guideIndex": {
+    "uk": "Посібники Apex Radio для GT7",
+    "en": "Apex Radio guides for GT7"
+  },
+  "guideNav": {
+    "uk": "Посібники",
+    "en": "Guides"
+  },
+  "guideAndroid": {
+    "uk": "Android без ПК",
+    "en": "Android without a PC"
+  },
+  "guideWindows": {
+    "uk": "Сервер Windows",
+    "en": "Windows server"
+  },
+  "guideTelemetry": {
+    "uk": "Телеметрія PS5",
+    "en": "PS5 telemetry"
+  },
+  "guideCoach": {
+    "uk": "Голосовий тренер",
+    "en": "Voice coach"
+  },
+  "guideAnalysis": {
+    "uk": "Аналіз кола",
+    "en": "Lap analysis"
   }
 }

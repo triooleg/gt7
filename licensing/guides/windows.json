@@ -1,0 +1,40 @@
+{
+  "uk": {
+    "title": "Apex Radio для Windows 10 і 11 — сервер телеметрії GT7 для PS5",
+    "meta": "Встанови сервер Apex Radio для GT7 на Windows 10 або 11 без Docker і WSL. Підключи PS5, відкрий пульт на телефоні через QR-код і перевір голосові підказки.",
+    "heading": "Сервер GT7 для PS5 на Windows 10 і 11",
+    "lead": "Якщо під час гонки поруч є ПК з Windows 10 або 11 x64, він може приймати телеметрію Gran Turismo 7 і готувати голосові підказки. Пульт відкривається у браузері ПК або телефона. Docker і WSL не потрібні.",
+    "action": "Завантажити EXE для Windows",
+    "caption": "Угорі у вікні сервера — адреса PS5. Щоб відкрити пульт, скористайся посиланням або QR-кодом нижче у своєму вікні. На знімку наведено приклад.",
+    "steps": [
+      ["Підготуй ПК", "Потрібні .NET Framework 4.8 і Visual C++ x64 Runtime. Звір SHA-256 завантаженого EXE з опублікованою контрольною сумою. Запусти інсталятор і за бажанням увімкни автозапуск під час входу у Windows."],
+      ["З’єднай сервер із PS5", "Увімкни PS5 і запусти GT7. Комп’ютер і консоль мають бути в одній домашній мережі. Якщо консолей кілька, вибери свою та натисни «Підключити PS5». Дочекайся першого завантаження голосів через інтернет."],
+      ["Відкрий пульт", "На ПК натисни «Відкрити пульт» або підключи телефон до домашнього Wi-Fi й відскануй QR-код. Введи одноразовий код із вікна сервера, увімкни голос та перевір звук. Під час гонки залиш ПК увімкненим без переходу в режим сну."]
+    ],
+    "tip": "Хочеш оглянути пульт без консолі? Натисни «Демо», потім «Відкрити пульт» на цьому ж ПК. Щоб перейти до справжнього заїзду, увімкни PS5 і натисни «Знайти знову».",
+    "faq": [
+      ["Чому сервер не знаходить консоль?", "Виведи PS5 з режиму спокою. Перевір, чи брандмауер дозволяє Apex Radio працювати в приватній мережі. Можна ввести IPv4-адресу з мережевих налаштувань PS5 вручну. Відкривати порти в інтернет не потрібно."],
+      ["QR-код відкрив пульт, але код прив’язки не підходить. Що робити?", "QR-код містить лише адресу пульта. Код прив’язки діє 15 хвилин і спрацьовує один раз. Натисни «Новий код» на ПК й введи нові цифри на телефоні."],
+      ["Що означає «Очікування GT7»?", "Сервер працює й чекає на ігрові дані. Виїдь на трасу та перевір, чи змінюються швидкість і показники педалей на пульті."]
+    ]
+  },
+  "en": {
+    "title": "Apex Radio for Windows 10 and 11 — GT7 telemetry server for PS5",
+    "meta": "Install the Apex Radio GT7 server on Windows 10 or 11 without Docker or WSL. Connect your PS5, pair a phone by QR code and check voice cues before a race.",
+    "heading": "Set up a GT7 server on Windows 10 or 11 for PS5",
+    "lead": "Use a 64-bit Windows 10 or 11 PC to receive Gran Turismo 7 telemetry and prepare voice cues while you race on PS5. Open the remote in a browser on the PC or your phone. No Docker or WSL required.",
+    "action": "Download the Windows EXE",
+    "caption": "The upper address belongs to your PS5. Use the link or QR code lower down in your own server window to open the remote. The screenshot shows sample values.",
+    "steps": [
+      ["Prepare your PC", "You’ll need .NET Framework 4.8 and the Visual C++ x64 runtime. Compare the EXE’s SHA-256 hash with the published checksum. Run the installer and choose whether to start Apex Radio when you sign in to Windows."],
+      ["Connect to the PS5", "Turn on the PS5 and launch GT7. Keep your PC and console on the same home network. If several consoles appear, select yours and click Connect PS5. Allow the initial voice download to finish over the internet."],
+      ["Open the remote", "Click Open remote on the PC or connect your phone to your home Wi-Fi and scan the QR code. Enter the one-time code from the server window, enable voice and test the sound. Keep your PC awake throughout the race."]
+    ],
+    "tip": "Want to explore the dashboard without a console? Select Demo, then Open remote on the same PC. To switch to a real session, turn on your PS5 and select Search again.",
+    "faq": [
+      ["Why can’t the server find my console?", "Wake the PS5 from rest mode. Check that your firewall allows Apex Radio on private networks. You can enter the IPv4 address from the PS5 network settings manually. No internet port forwarding is needed."],
+      ["The QR code opens the remote, but pairing fails. What should I do?", "The QR code contains only the remote address. A pairing code lasts 15 minutes and works once. Click New code on the PC and enter the new digits on your phone."],
+      ["What does Waiting for GT7 mean?", "The server is running and waiting for game data. Drive onto the track and check that the speed and pedal readings change on the remote."]
+    ]
+  }
+}

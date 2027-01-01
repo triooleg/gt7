@@ -11,15 +11,15 @@ import site_search
 strings=json.loads((src/'strings.json').read_text('utf8'))
 for admin in (False,True):
     file='admin.php' if admin else 'index.php'
-    templates=[('/','admin')] if admin else [('/','public'),('/discord','discord'),('/beta','beta')]
+    templates=[('/','admin')] if admin else [(path,key) for key,path in site_search.PATHS.items()]
     pages={}
     for key,fn in templates:
         for lang in ('uk','en'):
-            page=re.sub(r'\{\{(\w+)\}\}',lambda m:strings[m[1]][lang],(src/(fn+'.html')).read_text('utf8').replace('<!--PHOTO_VIEW-->',(src/'lightbox.html').read_text('utf8')))
-            page=site_search.enrich(page,fn,lang)
+            page=site_search.render(fn, lang, strings)
             assert '__NONCE__' in page and '{{' not in page
             pages[key+lang]=base64.b64encode(gzip.compress(page.encode(),mtime=0)).decode()
     php=(d/'index.tpl').read_text('utf-8-sig').replace('__ADMIN__', 'true' if admin else 'false').replace('__PAGES__','['+','.join(repr(k)+'=>'+repr(v) for k,v in pages.items())+']')
+    php=php.replace('__HTML_PATHS__', json.dumps([key for key,_ in templates]))
     php=php.replace('__BETA__',(d/'Beta.php').read_text('utf8').removeprefix('<?php'))
     (out/file).write_text(php,'utf8')
     subprocess.run(['php','-l',str(out/file)],check=True)
@@ -27,7 +27,8 @@ files=ast.literal_eval(re.search(r'if name not in (\{[^}]+\})', (src/'service.py
 assert 'traffic.js' in files
 archive=out/'apex-public.zip'
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
-    z.writestr('.htaccess','DirectoryIndex index.php\nRewriteEngine On\nRewriteRule ^(beta|discord)/$ /$1 [R=301,L]\nRewriteRule ^(?:beta|discord|chat|healthz|v1/(?:beta-install|check|windows|stats)|api/(?:visit|v1/beta))$ index.php [L]\n')
+    routes='|'.join(k for k in site_search.PATHS if k != 'public')
+    z.writestr('.htaccess',f'DirectoryIndex index.php\nRewriteEngine On\nRewriteRule ^({routes})/$ /$1 [R=301,L]\nRewriteRule ^(?:{routes}|chat|healthz|v1/(?:beta-install|check|windows|stats)|api/(?:visit|v1/beta))$ index.php [L]\n')
     z.writestr('sitemap.xml',site_search.sitemap())
     for asset in ('robots.txt','llms.txt'):
         z.write(src/asset,asset)

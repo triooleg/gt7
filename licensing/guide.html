@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="{{lang}}"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title><meta name="description" content="{{meta}}">
+<link rel="icon" href="/icon-192.png">
+<style nonce="__NONCE__">
+*{box-sizing:border-box}
+:root{color-scheme:dark;--lime:#c2ff40;--edge:#303d49;--dim:#b9c7d4;scroll-padding-top:90px}
+body{margin:0;background:#0b0f14;color:#f6f9fc;font:17px/1.56 Arial,sans-serif}
+a{color:var(--lime);text-decoration:none}
+a:hover{text-decoration:underline}
+a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid white;outline-offset:4px}
+header{position:sticky;top:0;z-index:4;background:#0b0f14f2;backdrop-filter:blur(14px);border-bottom:1px solid var(--edge)}
+header>div,main,footer,.options{width:min(1160px,92%);margin:auto}
+header>div,.brand,.actions,footer{display:flex;align-items:center;gap:18px}
+header>div{min-height:74px;font-size:15px}
+.brand{margin-right:auto;gap:9px;color:white;font-size:21px;font-weight:900;font-style:italic;letter-spacing:-1px;white-space:nowrap}
+.brand em,.kicker,.tip strong{color:var(--lime)}
+#locale{border:1px solid #53616f;border-radius:10px;padding:9px 12px;font-weight:bold}
+.hero{position:relative;isolation:isolate;display:grid;grid-template-columns:1.22fr .95fr;align-items:center;gap:32px;padding:clamp(24px,4vw,58px);margin:36px 0 68px;border:1px solid #35424d;border-radius:26px;overflow:hidden;background:#111924}
+.hero:before,.hero:after{position:absolute;inset:0;content:"";z-index:-1}
+.hero:before{background:url('/media/{{backdrop}}') center/cover;opacity:.46}
+.hero:after{background:linear-gradient(95deg,#0b1119f7,#0c131cda 42%,#11192150),linear-gradient(0deg,#0b1119,transparent 55%)}
+.kicker{font:bold 13px/1.5 Arial;letter-spacing:.12em;text-transform:uppercase}
+.kicker:before{content:"";display:inline-block;width:31px;height:12px;background:repeating-linear-gradient(90deg,var(--lime) 0 5px,transparent 5px 8px);transform:skew(-25deg);margin-right:12px;vertical-align:-1px}
+h1,h2,h3{line-height:1.08;letter-spacing:-.045em;text-wrap:balance}
+h1{font-size:clamp(37px,4.6vw,66px);margin:22px 0}
+h2{font-size:clamp(27px,3vw,40px);margin:12px 0 25px}
+h3{font-size:22px;margin:16px 0 12px;letter-spacing:-.023em}
+p{color:var(--dim);margin:0}
+.hero p{font-size:clamp(17px,1.6vw,20px);color:#deebf6;max-width:51ch}
+.actions{flex-wrap:wrap;margin:28px 0 15px;font-size:15px;font-weight:bold}
+.primary{background:var(--lime);color:#10170c;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;gap:12px;text-align:center;padding:15px 21px;font-size:17px}
+.primary:hover{background:#d5ff84;text-decoration:none}
+figure{margin:0;min-width:0;text-align:center}
+figure img{max-width:100%;height:auto;width:auto;max-height:474px;border-radius:18px;box-shadow:0 12px 42px #0008;display:block;margin:auto}
+figcaption{font-size:14px;line-height:1.48;color:#cedbe7;margin:20px auto 0;max-width:44ch}
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr));counter-reset:step}
+.steps li{padding:26px;background:#161e28;border:1px solid var(--edge);border-radius:18px;counter-increment:step}
+.steps li:before{content:"0" counter(step);font:italic bold 18px Arial;color:var(--lime);background:#283826;border-radius:11px;display:inline-grid;place-items:center;width:45px;height:45px}
+.steps p,details p{font-size:16px;overflow-wrap:anywhere}
+.tip{margin:22px 0 68px;padding:22px 26px;background:linear-gradient(115deg,#203022,#141d26);border:1px solid #425837;border-radius:16px}
+.tip strong{display:block;margin-bottom:4px}
+details{border-top:1px solid var(--edge)}
+summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-weight:700;padding:20px 0;gap:20px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";color:var(--lime);font-size:24px}
+details[open] summary:after{content:"−"}
+details p{max-width:78ch;padding-bottom:26px}
+.related{margin:64px 0 32px}
+.related nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.related a{padding:18px 20px;border:1px solid var(--edge);border-radius:14px;background:#161e28;display:flex;justify-content:space-between;gap:15px;color:white;font-weight:bold}
+.related a:hover{border-color:var(--lime);text-decoration:none}
+.related span{color:var(--lime)}
+footer{flex-wrap:wrap;padding:26px 0;border-top:1px solid var(--edge)}
+@media(max-width:850px){.hero{grid-template-columns:1fr;gap:24px;margin:18px 0 45px}.steps{grid-template-columns:1fr}.steps li{padding:20px}.hero:after{background:linear-gradient(150deg,#0c131cee,#10151a8f 60%,#0c131c)}figure img{max-height:410px}.tip,.related{margin:22px 0 42px}}
+@media(max-width:570px){header>div{min-height:64px;gap:10px;font-size:14px}.brand{font-size:17px;gap:6px}.brand img{width:32px;height:32px}.hero{padding:22px 18px;border-radius:18px}.hero>*{min-width:0}h1{font-size:clamp(29px,8.5vw,41px)}.actions{gap:13px;margin-top:22px}.primary{width:100%;font-size:16px;padding:14px 10px}.related nav{grid-template-columns:1fr}footer{font-size:15px}#locale{padding:8px}.kicker{font-size:11px;letter-spacing:.08em}}
+@media(prefers-reduced-motion:no-preference){.hero{animation:enter .36s ease-out}@keyframes enter{from{opacity:.35;transform:translateY(9px)}}}
+<!--CONSENT_CSS-->
+</style></head><body>
+<header><div><a href="/?lang={{lang}}" class="brand"><img src="/icon-192.png" width="42" height="42" alt=""><span>APEX <em>RADIO</em></span></a><a href="/?lang={{lang}}#guides">{{all}}</a><a id="locale" lang="{{switchLang}}" href="?lang={{switchLang}}" aria-label="{{switchLabel}}">{{switchText}}</a></div></header>
+<main>
+<section class="hero">
+<div><div class="kicker">GT7 &nbsp;/&nbsp; {{short}}</div>
+<h1>{{heading}}</h1><p>{{lead}}</p>
+<div class="actions"><a class="primary" href="{{dest}}">{{action}} <span aria-hidden="true">{{arrow}}</span></a>{{checksum}}</div>
+<a href="#steps">{{stepsTitle}} ↓</a></div>
+<figure><a href="/media/{{shot}}"><img src="/media/{{shot}}" width="{{width}}" height="{{height}}" alt="{{caption}}" fetchpriority="high"></a>
+<figcaption>{{caption}}</figcaption></figure></section>
+<section id="steps"><h2>{{stepsTitle}}</h2><ol class="steps">{{steps}}</ol>
+<aside class="tip"><strong>{{tipTitle}}</strong><p>{{tip}}</p></aside></section>
+<section id="faq"><h2>{{faqTitle}}</h2>{{faq}}</section>
+<section class="related"><h2>{{relatedTitle}}</h2><nav>{{related}}</nav></section>
+</main>
+<footer><a href="/?lang={{lang}}">Apex Radio</a><a href="/discord?lang={{lang}}">Discord · PS5</a><a href="https://t.me/ApexRadioGT7">Telegram</a><a href="https://github.com/triooleg/gt7/blob/main/{{readme}}">GitHub</a></footer>
+<div class="options"><!--CONSENT--></div>
+<!--PHOTO_VIEW--></body></html>

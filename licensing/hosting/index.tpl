@@ -29,7 +29,8 @@ function language() {
 }
 $path=explode('?',$_SERVER['REQUEST_URI'],2)[0];
 $method=$_SERVER['REQUEST_METHOD'];
-if (ADMIN || !in_array($path,['/','/discord','/beta'],true) || ($path==='/beta' && time()>=BetaCampaign::END)) {
+$isPage=in_array($path,__HTML_PATHS__,true);
+if (ADMIN || !$isPage || ($path==='/beta' && time()>=BetaCampaign::END)) {
     header('X-Robots-Tag: noindex');
 }
 $routes=['/'=>'GET','/beta'=>'GET','/v1/beta-install'=>'POST','/api/v1/beta'=>'POST','/discord'=>'GET','/chat'=>'GET','/healthz'=>'GET','/v1/stats'=>'GET','/v1/check'=>'POST','/v1/windows'=>'POST','/api/visit'=>'POST'];
@@ -42,21 +43,22 @@ if (ADMIN) {
         $revokeId=(int)$match[1];
     }
 }
+if ($isPage) $routes[$path]='GET';
 if (!isset($routes[$path])) fail_request(404);
 if (($method==='HEAD'?'GET':$method)!==$routes[$path]) fail_request(405);
-if ($path==='/' || $path==='/discord' || $path==='/beta') {
+if ($isPage) {
     $pages=__PAGES__;
     $lang=language();
     $html=gzdecode(base64_decode($pages[$path.$lang]));
     if (($_GET['lang'] ?? null)===$lang) {
         setcookie('apex_lang',$lang,['expires'=>time()+31536000,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
-    } elseif (!ADMIN && $lang==='en') {
+    } elseif (!ADMIN && in_array($path,['/','/discord','/beta'],true) && $lang==='en') {
         $html=str_replace(['href="/discord?lang=en','href="/?lang=en'],['href="/discord','href="/'],$html);
     }
     if (time()>=BetaCampaign::END) $html=str_replace('data-end="2027-03-01T22:00:00Z"','data-end="1970-01-01T00:00:00Z"',$html);
     $nonce=strtr(base64_encode(random_bytes(24)),'+/','-_');
     $img=$path==='/discord'?' https://support.discord.com':'';
-    $ga=!ADMIN && ($path==='/' || $path==='/discord');
+    $ga=!ADMIN && $path!=='/beta';
     $collect=$ga?' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com':'';
     $img.=$collect;
     header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; connect-src 'self'$collect; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; img-src 'self'$img; media-src 'self'");

@@ -2,12 +2,17 @@
 
 ## Статистика сайта
 
-- `licensing/media/traffic.js` разделяет собственные счётчики и Google Analytics 4. Внешний тег загружается после согласия только на главной и в инструкции Discord. Для анкеты и админки его нет. В события передаются тип действия и адрес страницы с языком без остальных параметров.
+- `licensing/media/traffic.js` разделяет собственные счётчики и Google Analytics 4. Внешний тег загружается после согласия только на главной и в руководствах, включая Discord. Для анкеты и админки его нет. В события передаются тип действия и адрес страницы с языком без остальных параметров.
 - Проверка согласия и кликов без отправки статистики — `node licensing/test-site-analytics.cjs`. Файл подтверждения Search Console хранится только на хостинге. При переносе сохранять его вместе с сайтом.
+
+## Руководства Apex Radio
+
+- Шаблон `licensing/guide.html` и пять файлов `licensing/guides/*.json` содержат версии uk/en для Android, Windows, телеметрии, тренера и анализа круга. Карту путей и общий рендеринг PHP и aiohttp задаёт `licensing/site_search.py`. Блок `#guides` на главной связывает все пять разделов.
+- Сборка через `python -B licensing/hosting/build.py`, затем `node licensing/test-guides.cjs` с Playwright и `python -m unittest discover -s licensing`. При изменении маршрутов синхронизировать правила .htaccess, sitemap.xml, llms.txt, публичный index.php и разрешённые пути в traffic.js. В локальном отчёте основные страницы объединены, в GA4 у каждой свой адрес.
 
 ## Поиск и описание пит-стопа на сайте
 
-- `licensing/site_search.py` формирует метаданные и карту шести языковых адресов для PHP и aiohttp. `licensing/hosting/build.py` включает также `robots.txt` и `llms.txt`. После публикации сверять итоговый robots.txt, хостинг дополняет его своими правилами.
+- `licensing/site_search.py` формирует метаданные и карту шестнадцати языковых адресов для PHP и aiohttp. `licensing/hosting/build.py` включает также `robots.txt` и `llms.txt`. После публикации сверять итоговый robots.txt, хостинг дополняет его своими правилами.
 - Раздел `#pit-stop` в `licensing/public.html`. Тексты в `licensing/strings.json` сверять с `pitstop.py`, `web/pace-radio.js`, `web/pit.js`, `web/apex6.js`. Контроль через `python -m unittest licensing.test_service` и `node test-pit.cjs`.
 
 ## Бета-тестирование
@@ -143,7 +148,7 @@ windows/Apex.cs и windows/desktop.py передают состояние уст
 
 ## Посещаемость сайта
 
-[Сбор событий](licensing/media/traffic.js) на главной и в инструкции Discord отправляет события на публичный POST /api/visit. SiteTraffic в licensing/service.py ведёт отдельную data/traffic.sqlite3. GET /api/analytics доступен в админке лицензий только с действующей сессией. Проверка — python -m unittest licensing.test_service.
+[Сбор событий](licensing/media/traffic.js) на главной и в руководствах, включая Discord отправляет события на публичный POST /api/visit. SiteTraffic в licensing/service.py ведёт отдельную data/traffic.sqlite3. GET /api/analytics доступен в админке лицензий только с действующей сессией. Проверка — python -m unittest licensing.test_service.
 
 ## 2.3.0 · Выдача и проверка лицензий
 

@@ -475,6 +475,13 @@ footer{padding:36px 0;gap:22px}
 #gaNotice div{display:flex;gap:10px;margin-top:12px}
 #gaNotice button{flex:1;min-height:44px;border:1px solid #607080;border-radius:10px;background:#202d39;color:white;cursor:pointer;font:bold 15px Arial}
 #gaNotice button:hover,#gaNotice button:focus-visible{border-color:#c2ff40;color:#c2ff40}
+#guides nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:24px 0 0}
+#guides a{display:flex;flex-direction:column;overflow:hidden;border:1px solid #344353;border-radius:16px;background:#171f29;color:white;font-size:17px;line-height:1.25}
+#guides a:hover,#guides a:focus-visible{border-color:#c2ff40;color:#c2ff40;text-decoration:none}
+#guides img{display:block;width:100%;height:clamp(96px,10vw,150px);object-fit:cover;border-radius:0}
+#guides span{display:block;padding:16px 12px;font-weight:bold}
+@media(max-width:900px){#guides nav{grid-template-columns:repeat(2,minmax(0,1fr))}#guides a:last-child{grid-column:1/-1}}
+@media(max-width:540px){#guides nav{display:grid;grid-template-columns:1fr;gap:10px}#guides a{flex-direction:row;align-items:center;font-size:16px}#guides img{width:84px;height:68px}}
 </style></head>
 <body><main>
 <header><img src="/icon-192.png" width="50" height="50" alt=""><strong>APEX <em>RADIO</em></strong>
@@ -685,6 +692,14 @@ footer{padding:36px 0;gap:22px}
 <details><summary>{{publicIphoneSafari}}</summary><p>{{publicOpenTheRemoteInSafari}}</p></details>
 <details><summary>{{publicHowToReplaceOrUnpair}}</summary><p>{{publicAfterTheSessionSelectUnpair}}</p></details>
 </section>
+<div class="block" id="guides"><div class="eyebrow">APEX RADIO &nbsp; / &nbsp; GT7</div><h2>{{guideIndex}}</h2>
+<nav aria-label="{{guideNav}}">
+<a href="/android?lang={{lang}}"><img loading="lazy" alt="" src="/media/platform-android.webp"><span>{{guideAndroid}} ↗</span></a>
+<a href="/windows?lang={{lang}}"><img loading="lazy" alt="" src="/media/platform-windows.webp"><span>{{guideWindows}} ↗</span></a>
+<a href="/telemetry?lang={{lang}}"><img loading="lazy" alt="" src="/media/seaside.jpg"><span>{{guideTelemetry}} ↗</span></a>
+<a href="/voice-coach?lang={{lang}}"><img loading="lazy" alt="" src="/media/pro.webp"><span>{{guideCoach}} ↗</span></a>
+<a href="/lap-analysis?lang={{lang}}"><img loading="lazy" alt="" src="/media/coach-line.webp"><span>{{guideAnalysis}} ↗</span></a>
+</nav></div>
 <div id="faq" class="block" role="region" aria-labelledby="faq-title"><div class="eyebrow">{{faqLabel}}</div><h2 id="faq-title">{{before}}</h2>
 <details open><summary>{{overviewQuestion}}</summary><p>{{overviewAnswer}}</p></details>
 <details><summary>{{setupQuestion}}</summary><p>{{setupAnswer}}</p><a href="#platforms">{{chooseServer}} ↑</a></details>
@@ -712,13 +727,13 @@ footer{padding:36px 0;gap:22px}
 <div id="graph"></div><div id="detail" aria-live="polite">{{loadingChart}}</div>
 <small id="since"></small></section>
 <p>{{explanation}}</p>
-</div><footer><a class="download" href="#platforms">{{chooseServer}} ↑</a>
+</div><footer><a href="#guides">{{guideNav}} ↑</a><a class="download" href="#platforms">{{chooseServer}} ↑</a>
 <a href="https://github.com/triooleg/gt7/blob/main/{{readme}}">{{help}}</a><a href="https://t.me/ApexRadioGT7" target="_blank" rel="noopener noreferrer">Telegram · @ApexRadioGT7</a><a href="/chat" target="_blank" rel="noopener noreferrer">{{publicChatAndFeedback}}</a><a href="https://github.com/triooleg/gt7/releases/latest">{{release}}</a><span id="updated">{{frequency}}</span></footer>
 <label class="trafficChoice"><input id="tracking" type="checkbox"> {{trafficConsent}}</label>
 <label class="trafficChoice"><input id="gaChoice" type="checkbox"> {{gaChoice}}</label>
 <aside hidden id="gaNotice" aria-label="Google Analytics">{{gaPrompt}}
 <div><button id="gaNo" type="button">{{gaNo}}</button><button id="gaYes" type="button">{{gaYes}}</button></div></aside>
-<script defer nonce="__NONCE__" src="/media/traffic.js?v=3"></script>
+<script defer nonce="__NONCE__" src="/media/traffic.js?v=4"></script>
 <small>{{credits}} · <a href="https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/libritts_r/medium">Piper LibriTTS-R</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
 </main>
 <script nonce="__NONCE__">
