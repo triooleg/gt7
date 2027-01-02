@@ -6,12 +6,12 @@ Use a 64-bit Windows PC with .NET Framework 4.8 and the Visual C++ x64 runtime. 
 
 ## Install
 
-1. Download [ApexRadioSetup-3.41.3-beta.exe](https://ap-radio.yoleotard.com/ApexRadioSetup-3.41.3-beta.exe). The installer is unsigned. Compare the result of the PowerShell command below with the [published SHA-256](https://ap-radio.yoleotard.com/ApexRadioSetup-3.41.3-beta.exe.sha256).
+1. Download [ApexRadioSetup-3.41.3.exe](https://ap-radio.yoleotard.com/ApexRadioSetup-3.41.3.exe). The installer is unsigned. Compare the result of the PowerShell command below with the [published SHA-256](https://ap-radio.yoleotard.com/ApexRadioSetup-3.41.3.exe.sha256).
 2. Run the installer, choose **English** and select **Install**. Starting automatically when you sign in is optional.
 3. Allow the first voice download and preparation to finish. The program checks the downloaded files against the shipped hashes. Keep internet access available for this step.
 
 ~~~powershell
-Get-FileHash "$HOME\Downloads\ApexRadioSetup-3.41.3-beta.exe" -Algorithm SHA256
+Get-FileHash "$HOME\Downloads\ApexRadioSetup-3.41.3.exe" -Algorithm SHA256
 ~~~
 
 ![Installer with English selected](../en/windows/setup.png)

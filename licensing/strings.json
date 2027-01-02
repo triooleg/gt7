@@ -504,8 +504,8 @@
     "en": "Install the server"
   },
   "getInstaller": {
-    "uk": "Завантажити ApexRadioSetup-3.41.3-beta.exe",
-    "en": "Download ApexRadioSetup-3.41.3-beta.exe"
+    "uk": "Завантажити ApexRadioSetup-3.41.3.exe",
+    "en": "Download ApexRadioSetup-3.41.3.exe"
   },
   "requirements": {
     "uk": "і запусти його на ПК. Docker і WSL не потрібні. Під час першого запуску автоматично завантажаться голоси, близько 330 МіБ.",
@@ -2012,12 +2012,12 @@
     "en": "For a home server. Run Apex Radio in Docker and open the remote on your phone over your home network."
   },
   "downloadAndroid": {
-    "uk": "Завантажити APK · 3.41.3 beta",
-    "en": "Download APK · 3.41.3 beta"
+    "uk": "Завантажити APK · 3.41.3",
+    "en": "Download APK · 3.41.3"
   },
   "downloadWindows": {
-    "uk": "Завантажити EXE · 3.41.3 beta",
-    "en": "Download EXE · 3.41.3 beta"
+    "uk": "Завантажити EXE · 3.41.3",
+    "en": "Download EXE · 3.41.3"
   },
   "androidSteps": {
     "uk": "Налаштування Android",
@@ -2476,8 +2476,8 @@
     "en": " · Extended until "
   },
   "betaBuild": {
-    "uk": "Тестова збірка 3.41.3 · для отримання серійного номера. Онови поверх попередньої версії після заїзду.",
-    "en": "Beta build 3.41.3 · for obtaining your serial number. Install over your previous version after your session."
+    "uk": "Стабільна версія 3.41.3 · для отримання серійного номера. Онови поверх попередньої версії після заїзду.",
+    "en": "Stable release 3.41.3 · for obtaining your serial number. Install over your previous version after your session."
   },
   "betaReport": {
     "uk": "Зведений звіт",
