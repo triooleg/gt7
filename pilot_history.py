@@ -28,15 +28,12 @@ def load(db, rows, limit=LIMIT):
         if not 10000 <= row['ms'] <= 1800000:
             continue
         try:
-            frames = [json.loads(data) for data, in samples(
-                db, "SELECT data FROM samples WHERE lid=? ORDER BY id LIMIT 108010", (row['lid'],))]
-            if not frames or abs(len(frames)-row['ms']*.06) > max(30, len(frames)*.015):
-                continue
-            item = pilot_metrics.analyze(frames)
+            frames = (json.loads(data) for data, in samples(
+                db, "SELECT data FROM samples WHERE lid=? ORDER BY id LIMIT 108010", (row['lid'],)))
+            item = pilot_metrics.analyze(frames, recorded=row)
         except (ValueError, TypeError, ArithmeticError, KeyError, IndexError):
             continue
-        if (item and item['car'] == row['car'] and frames[0].get('sid') == row['sid']
-                and frames[0].get('lid') == row['lid'] and frames[0].get('lap') == row['lap']):
+        if item:
             laps.append(dict(item, ms=row['ms'], lid=row['lid'], lap=row['lap']))
     return laps[::-1]
 

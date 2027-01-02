@@ -3,14 +3,17 @@ from math import atan2, dist, isfinite, radians
 from statistics import median
 
 
-def _valid(fs):
-    if not fs or not isinstance(fs[0], dict):
+def _valid(fs, collect=None):
+    # A history cursor can stop as soon as a frame disqualifies the lap.
+    if fs is None:
         return False
     key = ("sid", "lid", "lap", "car")
-    head = fs[0]
+    head = None
     missing = 0
     prev = None
-    for f in fs:
+    for count, f in enumerate(fs, 1):
+        if head is None:
+            head = f
         if (not isinstance(f, dict) or f.get("state") != "running"
                 or f.get("gear") == "R" or any(f.get(k) for k in
                     ("finished", "offTrack", "pitActive", "pitExit", "trafficConfirmed"))
@@ -26,11 +29,13 @@ def _valid(fs):
         if prev is not None:
             step = (f["seq"] - prev["seq"]) % 2**32
             missing += step-1
-            if (not 1 <= step <= 3 or missing > len(fs)*.01 or not 0 <= t-prev["t"] <= .6
+            if (not 1 <= step <= 3 or not 0 <= t-prev["t"] <= .6
                     or dist(prev["pos"], f["pos"]) > step*v/216 + 1):
                 return False
         prev = f
-    return (0 <= head["t"] < .1 and prev["t"] >= 10
+        if collect is not None:
+            collect.append(f)
+    return (head is not None and missing <= count*.01 and 0 <= head["t"] < .1 and prev["t"] >= 10
             and dist(head["pos"], prev["pos"]) <= 12)
 
 
@@ -46,9 +51,18 @@ def _release(values):
     return round(100 * peak/variation * (1-max(0, abrupt-.4)))
 
 
-def analyze(frames):
+def analyze(frames, *, recorded=None):
     """Call only with laps already accepted by the history quality filter."""
-    if not _valid(frames):
+    if recorded is not None:
+        saved = []
+        if not _valid(frames, saved):
+            return None
+        frames = saved
+        first = frames[0]
+        if (abs(len(frames)-recorded['ms']*.06) > max(30, len(frames)*.015)
+                or any(first.get(k) != recorded[k] for k in ('sid','lid','lap','car'))):
+            return None
+    elif not _valid(frames):
         return None
     coast = free = rebrakes = relifts = 0
     releases, braking = [], []

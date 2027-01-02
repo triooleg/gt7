@@ -130,7 +130,7 @@ def _learned(g, track, base):
 def faster_lap(db_path, profile, sid, lid, surface):
     """Only promote a completed, timed lap from this race. Keep prior reports immutable."""
     from contextlib import closing
-    from learn_track import make_guide
+    from learn_track import guide_frames, make_guide
     import history
     if profile["version"] != "learned1" or profile["reference"] == lid:
         return profile
@@ -148,8 +148,8 @@ def faster_lap(db_path, profile, sid, lid, surface):
                 or surface in ("dry", "damp", "wet", "heavy") and weather in ("dry", "damp", "wet", "heavy")
                 and surface != weather):
             return profile
-        rows = [json.loads(x[0]) for x in sample_rows(db,
-            "SELECT data FROM samples WHERE lid=? ORDER BY id", (lid,))]
+        rows = list(guide_frames(sample_rows(db,
+            "SELECT data FROM samples WHERE lid=? ORDER BY id", (lid,))))
     if not rows or rows[0].get("sid") != sid:
         return profile
     g = make_guide(rows, ms, lid)
@@ -168,7 +168,7 @@ def faster_lap(db_path, profile, sid, lid, surface):
 
 
 def choose(db_path, base, car, trace, rejoin=False, fastest=False, start_trace=None):
-    from learn_track import make_guide
+    from learn_track import guide_frames, make_guide
     from track_names import identify
     if type(car) is not int or car <= 0 or not trace:
         return None
@@ -206,9 +206,8 @@ def choose(db_path, base, car, trace, rejoin=False, fastest=False, start_trace=N
                                       "SELECT data FROM samples WHERE lid=? AND id%10=0 ORDER BY id",
                                       (lid,))):
                 continue
-            rows = [json.loads(x[0]) for x in sample_rows(db,
-                "SELECT data FROM samples WHERE lid=? ORDER BY id", (lid,))]
-            g = make_guide(rows, ms, lid)
+            frames = sample_rows(db, "SELECT data FROM samples WHERE lid=? ORDER BY id", (lid,))
+            g = make_guide(guide_frames(frames), ms, lid)
             if g and g["car"] == car and matches(g, trace):
                 # A common straight can fit two layouts. Wait until the trace
                 # separates them instead of selecting the shorter circuit.

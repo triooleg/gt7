@@ -126,10 +126,9 @@ def track_map(path, track):
         return dict(trackId=track, path=shape, **({"turns":turns} if turns else {}))
 
 
-def _fixed(db, shape, turns, item):
+def _fixed(db, length, turns, item):
     if not turns or item.get("reason") not in ("candidate", "partial", "surface"):
         return
-    length = _curve(shape)[-1]
     def measure(lid):
         samples = []
         try:
@@ -160,13 +159,6 @@ def _fixed(db, shape, turns, item):
         fixed.append(dict(n=n,actual=a,ref=b if loss is not None else {},
                           ms=ms,ref_ms=base if loss is not None else None,loss_ms=loss))
     item["fixed"] = fixed
-
-
-def _curve(path):
-    stations = [0.]
-    for a,b in zip(path,path[1:]):
-        stations.append(stations[-1]+dist(a,b))
-    return stations
 
 
 def _segment(path, stations, lo, hi):
@@ -278,7 +270,7 @@ def session(path, sid, profiles=(), before=None):
         rows = rows[:PAGE]
         anchor = next((r for r in rows if r["valid"] and history.compatible(r,r)),None)
         track,shape = _session_shape(db,sid)
-        stations = _curve(shape)
+        stations = turn_layout.stations(shape)
         cached, laps = {}, []
         for r in reversed(rows):
             item = dict(id=r["lid"],lap=r["lap"],ms=r["ms"],reason=r["reason"],rows=[],
@@ -312,7 +304,7 @@ def session(path, sid, profiles=(), before=None):
         if turns:
             extra["turns"] = turns
             if laps:
-                _fixed(db,shape,turns,laps[-1])
+                _fixed(db,stations[-1],turns,laps[-1])
         elif rows and not laps[-1]["rows"]:
             trace, zones = _session_outline(db, rows[:1])
             if zones:
@@ -333,7 +325,8 @@ def review_or_trace(path, sid, lid):
             turns = turn_layout.layout(shape)
             # Keep the reference of a valid stored report. Reconstruct only
             # when no comparable report was recorded during the session.
-            result = _report(db,dict(lap),shape,_curve(shape),[],{})
+            stations = turn_layout.stations(shape)
+            result = _report(db,dict(lap),shape,stations,[],{})
             if result.get("rows"):
                 result["id"] = lid
             else:
@@ -341,7 +334,7 @@ def review_or_trace(path, sid, lid):
             if turns:
                 item = result or dict(id=lid)
                 item["reason"] = lap["reason"]
-                _fixed(db, shape, turns, item)
+                _fixed(db, stations[-1], turns, item)
                 return item
             if result:
                 return result
@@ -382,7 +375,7 @@ def archived(path, sid, lid):
             return None
         ref = min(pool, key=lambda x: (x["ms"], x["lap"]))
         frames = sample_codec.samples(db, "SELECT data FROM samples WHERE lid=? ORDER BY id LIMIT 108010", (ref["lid"],))
-        guide = learn_track.make_guide((json.loads(row[0]) for row in frames), ref["ms"], ref["lid"])
+        guide = learn_track.make_guide(learn_track.guide_frames(frames), ref["ms"], ref["lid"])
         if not guide or guide["car"] != lap["car"]:
             return None
         guide["trackId"] = lap["config"]
@@ -391,5 +384,5 @@ def archived(path, sid, lid):
             return None
         report.update(sid=sid, car=lap["car"], trackId=lap["config"])
         shape = _outline(db, lap["config"], lap["direction"])
-        result = _report(db, lap, shape, _curve(shape), [guide], {}, report)
+        result = _report(db, lap, shape, turn_layout.stations(shape), [guide], {}, report)
         return dict(result, id=lid, retrospective=True) if result.get("rows") else None

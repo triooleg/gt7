@@ -5,6 +5,7 @@ driver's own lap. The estimated entry is a geometric landmark, not an optimum.
 """
 
 from bisect import bisect_left
+import json
 from math import atan2, degrees, dist, isfinite
 
 
@@ -170,7 +171,7 @@ def _zones(rows, times, stations):
     return zones
 
 
-def _packet_times(rows, lap_ms):
+def _packet_times(rows, lap_ms, *, validate_only=False):
     """Recover a batched 60 Hz lap without changing recorded samples."""
     if len(rows) < 480 or type(lap_ms) is not int or lap_ms <= 0:
         return None
@@ -181,7 +182,7 @@ def _packet_times(rows, lap_ms):
     if min(abs((span + 1) / hz - lap_ms / 1000) for hz in (60, 59.94)) > .1:
         return None
     period = lap_ms / 1000 / (span + 1)
-    previous = previous_t = None
+    previous = previous_t = before = None
     batched = False
     catchup = 0
     timed = []
@@ -202,7 +203,6 @@ def _packet_times(rows, lap_ms):
                 if offset != previous + 1:
                     # A mobile receiver may drop queued packets while it
                     # catches up. Only bridge a small steady-pedal interval.
-                    before = timed[-1]
                     if (catchup == 3 or offset - previous > 5 or
                             max(before.get("brake", 100), row.get("brake", 100)) > 2 or
                             min(before.get("gas", 0), row.get("gas", 0)) < 95):
@@ -215,9 +215,21 @@ def _packet_times(rows, lap_ms):
             batched |= dt == 0 or dt > .25
         if abs(t - offset * period) > .5:
             return None
-        timed.append(dict(row, t=offset * period))
+        if not validate_only:
+            timed.append(dict(row, t=offset * period))
+        before = row
         previous, previous_t = offset, t
-    return timed if batched and not catchup else None
+    if batched and not catchup:
+        return True if validate_only else timed
+    return None
+
+
+def guide_frames(rows):
+    """Retain only guide input and validation fields when reading stored telemetry."""
+    fields = ("car", "lap", "lid", "sid", "state", "finished", "seq", "t", "pos", "speed", "gas", "brake")
+    for (raw,) in rows:
+        frame = json.loads(raw)
+        yield {k: frame[k] for k in fields if k in frame}
 
 
 def make_guide(rows, lap_ms, lid):

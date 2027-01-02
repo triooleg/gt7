@@ -463,7 +463,9 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
    '</div>'+(laps.length?'<p class=hint>'+t('Нажми на круг для разбора по зонам|Торкнися кола для розбору за зонами|Tap a lap for a corner breakdown')+'</p>':'')+btn('history',t('История и записи|Історія та записи|History and recordings')+' ›','link'));
  }
  function paintData(){
-  const k=[version,tab,selected,locale,report?.item.id].join('/');
+  // A review owns a snapshot. Background updates to the lap list must
+  // not replace its buttons between pointerdown and pointerup.
+  const k=report||[version,tab,selected,locale].join('/');
   if(k===cacheKey)return;
   if(report)paintMap(report.item,true);
   else if(tab===0){viewLap=histogram().at(-1);paintMap(viewLap,false)}

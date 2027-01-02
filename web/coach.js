@@ -146,6 +146,7 @@ class Driver {
     this.turnReactions.set(key,[...rows.slice(-4),{lap,dt}]);
   }
   turnAdjustment(zone,pedal){
+    if(!this.turnReactions.size)return 0;
     const rows=this.turnReactions.get(zone+':'+pedal);
     if(!rows||rows.length<3)return 0;
     const times=rows.map(r=>r.dt).sort((a,b)=>a-b);
@@ -590,19 +591,27 @@ class TrackGuide {
   }
   locate(f){
     const [x,y,z]=f.pos,cx=Math.floor(x/direction.wide),cz=Math.floor(z/direction.wide);
+    // Most frames stay in the same cell. Keep just one neighbourhood.
+    // A segment crossing several cells must retain its first scan position.
+    if(cx!==this.cellX||cz!==this.cellZ){
+      const nearby=new Set();
+      for(let i=cx-1;i<=cx+1;i++)for(let j=cz-1;j<=cz+1;j++){
+        const cell=this.cells.get(i+','+j);
+        if(cell)for(const segment of cell)nearby.add(segment);
+      }
+      this.cellX=cx;this.cellZ=cz;this.nearby=[...nearby];
+    }
     const candidates=[];
     let best;
-    for(let i=cx-1;i<=cx+1;i++)for(let j=cz-1;j<=cz+1;j++){
-      for(const {i:index,a,b,size,unit} of this.cells.get(i+','+j)||[]){
-        const dx=x-a[0],dy=y-a[1],dz=z-a[2];
-        const m=clamp(dx*unit[0]+dy*unit[1]+dz*unit[2],0,size);
-        const d=Math.hypot(dx-m*unit[0],dy-m*unit[1],dz-m*unit[2]);
-        if(d>direction.wide+direction.tie)continue;
-        const u=m/size;
-        const p={d,unit,index:index-Number(u<.5),s:a[4]+(b[4]-a[4])*u,t:a[3]+(b[3]-a[3])*u};
-        candidates.push(p);
-        if(!best||d<best.d)best=p;
-      }
+    for(const {i:index,a,b,size,unit} of this.nearby){
+      const dx=x-a[0],dy=y-a[1],dz=z-a[2];
+      const m=clamp(dx*unit[0]+dy*unit[1]+dz*unit[2],0,size);
+      const d=Math.hypot(dx-m*unit[0],dy-m*unit[1],dz-m*unit[2]);
+      if(d>direction.wide+direction.tie||best&&d>best.d+direction.tie)continue;
+      const u=m/size;
+      const p={d,unit,index:index-Number(u<.5),s:a[4]+(b[4]-a[4])*u,t:a[3]+(b[3]-a[3])*u};
+      candidates.push(p);
+      if(!best||d<best.d)best=p;
     }
     if(!best||best.d>direction.wide||candidates.some(p=>
       p.d<=best.d+direction.tie&&Math.abs(this.deltaS(p.s-best.s))>direction.branch))return null;
@@ -778,6 +787,7 @@ class TrackGuide {
     const crossing=point=>prev.elapsed+(f.t-prev.elapsed)*(point-prev.time)/(t-prev.time);
     // Short reports must finish before the same quiet window as long ones.
     this.radioRoom=Infinity;
+    const previewLimit=5.4;
     let preview,warning,feedback;
     this.quiet=false;
     const predict=!this.wide&&!this.exiting&&!crossingLap&&this.driver?.canAdvance(f,lead);
@@ -811,19 +821,21 @@ class TrackGuide {
       const z=this.driver?.plan(original,wrap?{...f,lap:f.lap+1}:f,g.path[this.index][5],
         wrap?t-g.duration:t,duration,this.sent)||original;
       const [br,release,gas,full]=z.marks;
-      const fullLead=baseFull+(predict?this.driver.turnAdjustment(z.n,'full'):0);
       const brakeLead=brakeAdvance(br,z.n);
-      const releaseLead=lead.release??lead.brake;
       const lap=f.lap+Number(wrap),left=eta(br.t+(wrap?g.duration:0))-brakeLead;
       const liftOnly=!this.wide&&!this.exiting&&this.driver?.liftOnly(z,f,lap,g.path[this.index][5]);
       if(!wrap&&practice&&!liftOnly)this.nextPulse??=this.pulse(practice,f,z.n,left,age);
-      const intro='in'+z.n,id=lap+':'+intro;
-      const primary=g.version==='learned1'?(z.side==='Правый'?'r':'l')+original.v:intro;
-      const audio=z.audio===undefined||z.audio===intro?primary:z.audio;
       if(left>0)this.radioRoom=Math.min(this.radioRoom,left-7);
       const untilZone=eta(z.start-1+(wrap?g.duration:0));
       if(untilZone>0)this.radioRoom=Math.min(this.radioRoom,untilZone);
       if(left>0&&left<7 || (t>=z.start-1&&t<full.t+.6))this.quiet=true;
+      // Distant turns still reserve radio silence. Only build clip names
+      // and check speech conflicts within the preview or pedal window.
+      const outside=t<z.start-2.5 || t>z.end+2;
+      if(outside&&(left<=0||left>previewLimit))continue;
+      const intro='in'+z.n,id=lap+':'+intro;
+      const primary=g.version==='learned1'?(z.side==='Правый'?'r':'l')+original.v:intro;
+      const audio=z.audio===undefined||z.audio===intro?primary:z.audio;
       const previous=g.zones[z.n-2];
       // Work backwards from the spoken brake deadline, not the physical brake point.
       const previousLead=previous&&predict?baseFull+this.driver.turnAdjustment(previous.n,'full'):baseFull;
@@ -834,9 +846,9 @@ class TrackGuide {
       const reserve=tones?1.2:longBrake&&spoken>0?Math.min(2.8,spoken+1):0;
       // Freeze upward revisions at the original planning point, even if speech
       // waits for a free channel. The audio schedule must not move a pedal.
-      if(roomForIntro&&audio&&left<=5.4&&left>entry+.13&&f.brake<5&&f.speed>60)
+      if(roomForIntro&&audio&&left<=previewLimit&&left>entry+.13&&f.brake<5&&f.speed>60)
         this.sent.add(lap+':entryPlan'+z.n);
-      const introWindow=Math.min(5.4,Math.max(3,entry+(reserve?reserve+.55:1.15)));
+      const introWindow=Math.min(previewLimit,Math.max(3,entry+(reserve?reserve+.55:1.15)));
       if(introFree&&roomForIntro&&audio&&!this.wide&&!this.sent.has(id)&&
          left<=introWindow&&left>=entry+(tones?1.6:.45)&&f.brake<5&&f.speed>60){
         preview={id,audio,key:intro,zone:z.n,lap,target:br.t,lead:brakeLead,wait:0,priority:2};
@@ -861,7 +873,7 @@ class TrackGuide {
            !this.sent.has(lap+':'+z.n+':brake')&&length('lift')>0&&left<=1.95&&left>=length('lift')+.55)
           warning={id:lift,key:'lift',zone:z.n,lap,target:br.t,lead:brakeLead+left,wait:0,priority:2};
       }
-      if(t<z.start-2.5 || t>z.end+2)continue;
+      if(outside)continue;
       // Report the net result only at the last exit, so a deliberate
       // sacrifice in the first bend never triggers an isolated loss call.
       const chain=z.chain;
@@ -883,6 +895,8 @@ class TrackGuide {
           }
         }
       }
+      const fullLead=baseFull+(predict?this.driver.turnAdjustment(z.n,'full'):0);
+      const releaseLead=lead.release??lead.brake;
       // Reserve space for pedal commands. Avoid queuing instructions past their stations.
       const baseGas=lead.gas+(predict?this.driver.turnAdjustment(z.n,'gas'):0);
       const plannedGasLead=predict?this.driver.gasLead(z,f,prev,t,ratio,baseGas===lead.gas?lead:{...lead,gas:baseGas}):lead.gas;

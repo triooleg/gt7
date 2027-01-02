@@ -38,6 +38,16 @@ def lap(turn=1, brakes=(3, 10), straight=False):
 
 
 class LearnedGuideTests(unittest.TestCase):
+    def test_stored_guide_keeps_checks_and_pedal_marks(self):
+        import json
+        from learn_track import guide_frames
+        rows = lap()
+        for patch in ({"extra": [1,2,3]}, {"state": "pause"}, {"finished": True}, {"lid":"other"}):
+            frames = rows.copy()
+            frames[200] = dict(frames[200], **patch)
+            compact = guide_frames((json.dumps(f),) for f in frames)
+            self.assertEqual(make_guide(compact,16000,"trial"), make_guide(frames,16000,"trial"))
+
     def test_order_directions_and_units(self):
         for sign, side in ((1, "Правый"), (-1, "Левый")):
             rows = lap(sign)

@@ -1,5 +1,4 @@
 """Install bundled, signed resources into private Android storage."""
-import os
 import sys
 import hashlib
 import shutil

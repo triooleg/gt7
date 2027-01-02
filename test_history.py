@@ -30,6 +30,40 @@ class HistoryTests(unittest.TestCase):
             storage.write_meta(self.db, dict(data, **kw))
         return lid
 
+    def test_export_ranges_filter_other_sessions_and_gaps(self):
+        from server import _export_batch, _lap_json
+        from sample_codec import insert_frames
+        lid = self.lap(1, 20000)
+        with self.db as db:
+            db.execute("INSERT INTO sessions(id,car) VALUES('other',42)")
+            db.execute("INSERT INTO laps(id,sid,lap) VALUES('b','other',2)")
+            for n in range(0, 600, 100):
+                insert_frames(db, [dict(seq=i, lid=lid, text='коло, "A"') for i in range(n,n+100)])
+            db.execute("INSERT INTO samples(id,lid,seq,data) VALUES(601,'b',0,'{}')")
+            db.execute("INSERT INTO samples(id,lid,seq,data) VALUES(9000,?,600,?)",
+                       (lid, json.dumps(dict(seq=600))))
+        store = object.__new__(storage.Store)
+        store.path = self.path
+        for fields in (None, ['seq','text']):
+            start = 0
+            chunks = []
+            while part := _export_batch(store.rows, 'a', start, fields):
+                self.assertGreater(part[0], start)
+                start, chunk = part
+                chunks.append(chunk)
+            output = b''.join(chunks).decode()
+            if fields:
+                rows = list(csv.reader(io.StringIO(output)))
+                self.assertEqual(rows[0], ['0','коло, "A"'])
+                self.assertEqual(rows[-1], ['600',''])
+                self.assertEqual(len(rows), 601)
+            else:
+                frames = json.loads('['+output+']')
+                self.assertEqual([f['seq'] for f in frames], list(range(601)))
+                self.assertEqual(frames, json.loads(_lap_json(store.rows, lid)))
+        with self.assertRaises(ValueError):
+            _lap_json(lambda *args: [{'data':'{},{}'}], lid)
+
     def test_recent_sessions_match_profile(self):
         for i in range(1, 9):
             self.lap(i, 90000+i, direction="reverse" if i==8 else "forward",

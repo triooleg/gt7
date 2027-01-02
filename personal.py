@@ -2,7 +2,7 @@
 
 from pathlib import Path
 from sample_codec import samples as sample_rows
-import json, sqlite3, wave, io, math, array, os
+import json, sqlite3, wave, io, array, os
 from speech import Speech, installed, cue_name
 
 LID = "9f3f911bb9e24817ac3682a9caeb8916"

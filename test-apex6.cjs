@@ -22,10 +22,17 @@ async function zoneChecks(p,ui){
 }
 async function finishChecks(p,ui,btn){
  let finished=false,afterFinish=0;
+ let release;
+ const lastFlush=new Promise(resolve=>release=resolve);
  const laps=[155873,138814,142052,140503].map((ms,i)=>({
   id:'finish'+i,lap:i+1,ms,reason:['partial','candidate','gap','candidate'][i],rows:[]
  }));
- await p.route('**/sessions/mount/dashboard*',r=>{
+ await p.route('**/sessions/mount/dashboard*',async r=>{
+  if(finished&&afterFinish===2){
+   await lastFlush;
+   laps[2].ms=142053;
+   laps[3].rows=example.laps[0].rows;
+  }
   if(finished)afterFinish++;
   return r.fulfill({json:{sid:'mount',car:3256,best_ms:138814,path,
    laps:afterFinish<2?laps.slice(0,3):laps}});
@@ -68,7 +75,23 @@ async function finishChecks(p,ui,btn){
  await ui.getByText(/Сравнение после заезда/).waitFor();
  assert.match(await ui.locator('#zoneCard h2').textContent(),/Зона 4/);
  assert.doesNotMatch(await ui.locator('#zoneCard p').first().textContent(),/1971/);
- await btn('return').first().click();
+ // The final background refresh must not replace the control under a pressed finger.
+ const back=btn('return').first();
+ const response=p.waitForResponse(r=>r.url().includes('/sessions/mount/dashboard'));
+ await back.hover();
+ await p.mouse.down();
+ release();
+ await (await response).finished();
+ assert.equal(afterFinish,3);
+ await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+ await p.mouse.up();
+ await ui.getByText('2:22.053',{exact:true}).waitFor();
+ await btn('lap3').click();
+ await btn('prev').click();
+ await ui.locator('.head h2').filter({hasText:/Круг 3/i}).waitFor();
+ await btn('next').click();
+ await ui.locator('.head h2').filter({hasText:/Круг 4/i}).waitFor();
+ await back.click();
  await p.route('**/sessions/mount/pilot?review=finish0',r=>r.fulfill({json:{
   id:'finish0',trace:path,brakingZones:[{n:1,path:path.slice(4,18),braking:171,minimum:92}]
  }}));
@@ -207,6 +230,25 @@ async function check(engine,recording){
  for(const [lang,title] of [['uk','Темп'],['en','Pace'],['ru','Темп']]){
   await p.evaluate(l=>{const el=document.querySelector('#uiLanguage');el.value=l;el.dispatchEvent(new Event('change',{bubbles:true}))},lang);
   assert.equal((await btn('page2').textContent()).trim(),title);
+  if(!recording){
+   const checks=await p.evaluate(async()=>{
+    const grid=raceView.q('wheelGrid'),curve=raceView.q('curve');
+    const f={...sampleFrame,tyreWearPct:[21,11,15,9],wheelKmh:[180,181,182,183]};
+    tick(f);
+    await Promise.resolve();
+    const before=grid.textContent;
+    const observer=new MutationObserver(()=>{});
+    observer.observe(grid,{childList:true,subtree:true});
+    observer.observe(curve,{attributes:true});
+    tick(f);
+    const changes=observer.takeRecords().length;
+    observer.disconnect();
+    tick({...f,tyreWearPct:[48,11,15,9]});
+    await Promise.resolve();
+    return [changes,before.includes('21%'),grid.textContent.includes('48%')];
+   });
+   assert.deepEqual(checks,[0,true,true],lang+' keeps unchanged wheel labels and skips hidden SVG');
+  }
   for(const tab of [0,1,3,2]){
    await btn('page'+tab).click();
    if(tab===1&&!recording&&lang==='uk'){

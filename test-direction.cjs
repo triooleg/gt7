@@ -79,6 +79,27 @@ for(const [packets,meters,locked] of [[6,4,true],[2,4,false],[6,9,false]]){
   const {tick}=run(path);
   path.forEach((p,i)=>assert.equal(tick(p),i>=5));
 }
+{
+  // A later branch can win or tie inside the same spatial cell. Returning
+  // after a detour must not reuse a stale projection or a different cell.
+  const {guide}=run([...straight,[298,0,4],[0,0,4]]);
+  for(const x of [38,40,200,40]){
+    const project=z=>guide.locate({pos:[x,0,z]});
+    assert.equal(project(0).s,x);
+    assert.equal(project(1.75),null);
+    assert.equal(project(2.25),null);
+    assert(project(2.26).s>298);
+  }
+}
+{
+  // Even before an entry clip is eligible, reserve the radio quiet window.
+  const later={...zone,start:7,entry:10,end:12,
+    marks:zone.marks.map(m=>({...m,t:m.t+5,s:m.s+200}))};
+  const {tick,guide,calls}=run(Array.from({length:301},(_,i)=>[2*i,0,0]),[later]);
+  for(const p of straight.slice(0,41))tick(p);
+  assert(guide.quiet&&guide.radioRoom<0);
+  assert.deepEqual(calls,[]);
+}
 for(const height of [0,6]){
   const path=[...straight,...Array.from({length:81},(_,i)=>[40,height,2*i-80])];
   const {tick}=run(path);

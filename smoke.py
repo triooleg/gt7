@@ -1,10 +1,9 @@
 """Run in disposable process. No PS5 socket and no live DB."""
 
-import asyncio, tempfile, os, wave, io, time
+import asyncio, tempfile, wave, io, time
 from pathlib import Path
 from aiohttp import web, ClientSession, CookieJar
 import server
-from demo import sample
 
 
 async def smoke():

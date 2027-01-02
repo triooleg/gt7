@@ -1,4 +1,4 @@
-import base64, subprocess, sys, os, shutil, functools, re, io, wave
+import base64, subprocess, sys, os, functools, re, io, wave
 from pathlib import Path
 from threading import Lock
 

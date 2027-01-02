@@ -217,10 +217,14 @@ class Store:
     def rows(self, sql, args=()):
         # sqlite3's context manager ends the transaction but retains the handle.
         with closing(sqlite3.connect(self.path)) as db, db:
-            db.row_factory = sqlite3.Row
             read = reader(db)
+            cursor = db.execute(sql, args)
+            if cursor.description and tuple(c[0] for c in cursor.description) == ("id", "lid", "data"):
+                return [{"id": i, "lid": lid, "data": read(data, lid, i)}
+                        for i, lid, data in cursor]
+            cursor.row_factory = sqlite3.Row
             result = []
-            for row in db.execute(sql, args):
+            for row in cursor:
                 item = dict(row)
                 if isinstance(item.get("data"), bytes):
                     item["data"] = read(item["data"], item.get("lid"), item.get("id"))

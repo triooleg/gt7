@@ -11,6 +11,17 @@ def loop(n=1200):
 
 
 class Metrics(unittest.TestCase):
+    def test_stream_matches_list_and_rejects_wrong_identity(self):
+        frames = loop()
+        row = dict(sid="a", lid="b", car=1, lap=2, ms=20000)
+        self.assertEqual(pm.analyze(iter(frames), recorded=row), pm.analyze(frames))
+        for bad in (dict(lid="other"),dict(ms=30000),dict(car=2)):
+            self.assertIsNone(pm.analyze(iter(frames), recorded={**row, **bad}))
+        def invalid():
+            yield dict(frames[0], pitActive=True)
+            self.fail("read beyond rejected frame")
+        self.assertIsNone(pm.analyze(invalid(), recorded=row))
+
     def test_quality(self):
         for bad in ({"state":"pause"}, {"seq":99}, {"seq":102}, {"finished":True},
                     {"car":2}, {"lap":3}, {"sid":"new"}, {"pitActive":True},

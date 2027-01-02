@@ -30,6 +30,20 @@ class CornerTests(unittest.TestCase):
             self.insert(rows)
             self.assertEqual(review(self.path, f"lap{n}", self.guide)["reason"], "projection")
 
+    def test_burst_checked_to_end_before_using_projection(self):
+        for lap in (2, 3, 4):
+            rows = fixture.lap(lap, [360]*3)
+            for i, f in enumerate(rows):
+                f["t"] = (i//2)*2/60
+            if lap != 2:
+                rows[-1]["t"] -= 1
+            if lap == 4:
+                rows[500]["pitActive"] = True
+            self.insert(rows)
+        self.assertTrue(review(self.path, "lap2", self.guide)["rows"])
+        for lap in (3, 4):
+            self.assertEqual(review(self.path, f"lap{lap}", self.guide)["reason"], "projection")
+
     def test_phase_losses(self):
         import os
         from unittest.mock import patch

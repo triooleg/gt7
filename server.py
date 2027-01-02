@@ -2,7 +2,7 @@ import sqlite3
 from http.client import HTTPException
 import apex_license
 import adaptive, optimal, car_names, track_names
-import asyncio, collections, contextlib, csv, io, ipaddress, json, logging, os, secrets, socket, time
+import asyncio, collections, contextlib, csv, io, ipaddress, json, logging, os, secrets, time
 from hashlib import blake2s
 from pathlib import Path
 import re
@@ -174,6 +174,47 @@ def moving_lap_call(event):
 
 def spoken(voice, text):
     return voice.spoken(text) if hasattr(type(voice), "spoken") else voice.wav(text)
+
+
+_frame_json = json.JSONEncoder(separators=(",", ":")).encode
+
+
+def _lap_json(rows, key):
+    # Keep malformed legacy rows from injecting additional array elements.
+    # Validate one frame at a time without retaining a lap of decoded objects.
+    batch = rows("SELECT id,lid,data FROM samples WHERE lid=? ORDER BY id LIMIT 40000", (key,))
+    for row in batch:
+        value = json.loads(row["data"])
+        if not isinstance(row["data"], str):
+            row["data"] = _frame_json(value)
+    return "[" + ",".join(row["data"] for row in batch) + "]"
+
+
+def _export_batch(rows, key, start, fields):
+    # Seek each lap's next indexed ID, then scan at most 500 rowids.
+    # A session can have gaps or interleaved laps after an import.
+    batch = rows(
+        """WITH first(id) AS (
+               SELECT min((SELECT min(id) FROM samples WHERE lid=l.id AND id>?))
+               FROM laps l WHERE l.sid=?)
+           SELECT id,lid,data FROM samples NOT INDEXED
+           WHERE id BETWEEN (SELECT id FROM first) AND (SELECT id+499 FROM first)
+             AND lid IN (SELECT id FROM laps WHERE sid=?)
+           ORDER BY id""",
+        (start, key, key),
+    )
+    if not batch:
+        return None
+    if fields:
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        for row in batch:
+            frame = json.loads(row["data"])
+            writer.writerow([frame.get(field, "") for field in fields])
+        chunk = buf.getvalue()
+    else:
+        chunk = ("," if start else "") + ",".join(row["data"] for row in batch)
+    return batch[-1]["id"], chunk.encode()
 
 
 class Race(asyncio.DatagramProtocol):
@@ -824,7 +865,7 @@ class Race(asyncio.DatagramProtocol):
                 if self.last and self.last != getattr(ws, "last_timestamp", 0):
                     ws.last_timestamp = self.last
                     self.enqueued.append(round((clock() - self.last) * 1000, 3))
-                await asyncio.wait_for(ws.send_json(snapshot), 1)
+                await asyncio.wait_for(ws.send_json(snapshot, dumps=_frame_json), 1)
                 if not q.empty():
                     event, generation, expires = q.get_nowait()
                     if (
@@ -978,12 +1019,8 @@ class Race(asyncio.DatagramProtocol):
                     by_lap[service["lap"]].setdefault("stops", []).append(
                         dict(pitStop=service, litres=event.get("litres", False)))
         elif path.endswith("/samples"):
-            result = await asyncio.to_thread(
-                rows,
-                "SELECT id,lid,data FROM samples WHERE lid=? ORDER BY id LIMIT 40000",
-                (key,),
-            )
-            result = [json.loads(x["data"]) for x in result]
+            body = await asyncio.to_thread(_lap_json, rows, key)
+            return web.Response(text=body, content_type="application/json")
         else:
             return await self.export(r, key)
         return web.json_response(result)
@@ -1010,28 +1047,16 @@ class Race(asyncio.DatagramProtocol):
         )
         start = 0
         while True:
-            batch = await asyncio.to_thread(
-                self.db.rows,
-                "SELECT s.id,s.lid,s.data FROM samples s JOIN laps l ON s.lid=l.id WHERE l.sid=? AND s.id>? ORDER BY s.id LIMIT 500",
-                (key, start),
-            )
-            if not batch:
+            part = await asyncio.to_thread(_export_batch, self.db.rows, key, start, fields if is_csv else None)
+            if not part:
                 break
-            if is_csv:
-                buf = io.StringIO()
-                csv.DictWriter(buf, fieldnames=fields, extrasaction="ignore").writerows(
-                    json.loads(x["data"]) for x in batch
-                )
-                chunk = buf.getvalue()
-            else:
-                chunk = ("," if start else "") + ",".join(x["data"] for x in batch)
+            start, chunk = part
             try:
-                await out.write(chunk.encode())
+                await out.write(chunk)
             except ConnectionResetError:
                 # Android WebView hands a download to the native file saver,
                 # which opens its own request and closes the first stream.
                 return out
-            start = batch[-1]["id"]
         if not is_csv:
             await out.write(b"]}")
         return out

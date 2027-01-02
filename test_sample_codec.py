@@ -11,6 +11,29 @@ from storage import Store, migrate
 
 
 class BlockTests(unittest.TestCase):
+    def test_sequential_heads_need_no_lookup_and_never_cross_laps(self):
+        with closing(sqlite3.connect(":memory:")) as db:
+            migrate(db)
+            frames = [dict(lid="a", seq=i, text="коло"*40) for i in range(12)]
+            for start in range(0, 12, 4):
+                insert_frames(db, frames[start:start+4])
+            rows = db.execute("SELECT id,lid,data FROM samples ORDER BY id").fetchall()
+            self.assertTrue(rows[1][2].startswith(POINTER))
+            queries = []
+            db.set_trace_callback(queries.append)
+            read = reader(db)
+            self.assertEqual([read(data, lid, i) for i, lid, data in rows],
+                             [json.dumps(f, separators=(",", ":")) for f in frames])
+            self.assertEqual(queries, [])
+            with self.assertRaises(ValueError):
+                read(rows[-1][2], "b", 12)
+            self.assertEqual(len(queries), 1)
+            # Page begins inside a block, so the cursor must verify its head.
+            read = reader(db)
+            self.assertEqual(json.loads(read(rows[1][2], "a", 2)), frames[1])
+            self.assertEqual(json.loads(read(rows[2][2], "a", 3)), frames[2])
+            self.assertEqual(len(queries), 2)
+
     def test_paged_stride_delete_and_conversion(self):
         with tempfile.TemporaryDirectory() as folder:
             src = Path(folder)/"race.sqlite"

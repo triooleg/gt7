@@ -245,7 +245,12 @@ main header>.row#lapGroup{display:grid;grid-template-columns:auto auto;gap:2px 4
 <p id="fuelInfo"></p><p id="fuelPlan"></p>
 <p>Баланс на финише учитывает резерв. Минус показывает, сколько не хватает до финиша, плюс — остаток сверх резерва. Проценты считаются от полного бака.</p>
 </dialog>`;
- const ids=Object.fromEntries([...root.querySelectorAll('[id]')].map(el=>[el.id,el])),q=k=>ids[k],put=(k,v)=>{if(globalThis.HomecatLocale)HomecatLocale.write(q(k),v);else if(q(k).textContent!==String(v))q(k).textContent=v},num=Number.isFinite;
+ const ids=Object.fromEntries([...root.querySelectorAll('[id]')].map(el=>[el.id,el])),q=k=>ids[k],num=Number.isFinite;
+ function writeText(el,value){
+   if(globalThis.HomecatLocale)HomecatLocale.write(el,value);
+   else if(el.textContent!==String(value))el.textContent=value;
+ }
+ const put=(k,v)=>writeText(q(k),v);
  const fmt=n=>num(n)&&n>0?Math.floor(n/60000)+':'+(n%60000/1000).toFixed(3).padStart(6,'0'):'—';
  const heat=typeof createHeat==='function'&&!demo?createHeat():null;
  const defaults=[70,95],profiles=new Map();
@@ -357,7 +362,7 @@ main header>.row#lapGroup{display:grid;grid-template-columns:auto auto;gap:2px 4
    if(q('gripAction42').hidden!==!replace)q('gripAction42').hidden=!replace;
    return replace;
  }
- function paint(temps,fresh,m){
+ function paint(temps,fresh,m,classic){
    const replace=paintCondition(m,fresh);
    const g=m.grip;
    const grip=fresh&&m.source==='live'&&g&&g.state!=='stale'&&!(g.age_ms>180)&&
@@ -393,12 +398,14 @@ main header>.row#lapGroup{display:grid;grid-template-columns:auto auto;gap:2px 4
      const exact=num(t)?t.toFixed(1):'';
      const rounded=Number(exact);
      const shown=t<lo&&rounded>=lo?'<'+lo:t>hi&&rounded<=hi?'>'+hi:exact;
-     put('w'+i,num(t)?(boundary?shown:Math.round(t))+'°':'—');
-     q('w'+i).dataset.state=num(t)?label:'—';q('w'+i).style.color=color;
-     q('t'+i).setAttribute('fill',color);
+     if(classic){
+       put('w'+i,num(t)?(boundary?shown:Math.round(t))+'°':'—');
+       q('w'+i).dataset.state=num(t)?label:'—';q('w'+i).style.color=color;
+       q('t'+i).setAttribute('fill',color);
+     }
      const parts=cells[i].children;
      parts[1].style.color=parts[5].style.color=color;
-     const write=(j,text)=>{if(parts[j].textContent!==text)parts[j].textContent=text};
+     const write=(j,text)=>writeText(parts[j],text);
      write(1,num(t)?shown+' °C':'—');
      write(5,arrow+' '+label+(state==='hot'&&num(wheel.seconds)?' · '+Math.floor(wheel.seconds)+' с':''));
      write(6,'За 10 с · '+signed(wheel?.delta,'°'));
@@ -601,6 +608,9 @@ main header>.row#lapGroup{display:grid;grid-template-columns:auto auto;gap:2px 4
  }
  function render(m,coach,profile){
  const now=performance.now();
+ // Apex6 hides the classic main panel but still reads its values and opens
+ // its dialogs. Skip only classic decoration, never the live model.
+ const classic=!view.apex6?.enabled();
  const {age,ok,fresh,pt,f,change,z,mark,gap,stationTime}=model;
  if(history.length&&history.at(-1)[0]>f.t)history=[];
  put('pace',fresh&&m.estimatedLap?'≈ '+fmt(m.estimatedLap).slice(0,-2):change===null?'':'К эталону '+(change>0?'+':'')+change);
@@ -622,9 +632,10 @@ main header>.row#lapGroup{display:grid;grid-template-columns:auto auto;gap:2px 4
  if(q('finishLine').dataset.time!==timeFlag)q('finishLine').dataset.time=timeFlag;
  put('now',fmt(f.t*1000));put('last',fmt(f.last));put('refLabel',pt?'Эталон':'Лучший');put('ref',fmt(pt?profile.times?.[0]?.[1]:f.best));
  put('km',num(f.speed)&&f.speed<999.5?Math.round(f.speed):'—');put('gear',f.gear??'—');put('rev',f.rpm??'—');
- bars.forEach((el,i)=>el.style.background=i<28*f.rpm/max?'#bdff43':'#344048');
+ if(classic)bars.forEach((el,i)=>el.style.background=i<28*f.rpm/max?'#bdff43':'#344048');
  put('delta',num(f.delta)?(f.delta>0?'+':f.delta<0?'−':'')+(Math.abs(f.delta)/1000).toFixed(3):'—');
- put('result',fresh&&m.rivalGap?'🏁 '+m.rivalGap:!num(f.delta)?'':f.delta>0?'потеря':f.delta<0?'выигрыш':'ровно');plot(f);
+ put('result',fresh&&m.rivalGap?'🏁 '+m.rivalGap:!num(f.delta)?'':f.delta>0?'потеря':f.delta<0?'выигрыш':'ровно');
+ if(classic)plot(f);
  for(const [id,bar,n] of [['gas','go',f.gas],['brake','stop',f.brake]]){
  put(id,num(n)?Math.round(n)+'%':'—');q(bar).style.width=(num(n)?Math.min(100,Math.max(0,n)):0)+'%'}
  const temps=f.tyres||[],hot=Math.max(...temps),cold=Math.min(...temps);
@@ -639,13 +650,13 @@ main header>.row#lapGroup{display:grid;grid-template-columns:auto auto;gap:2px 4
  const row=el.children[4];
  const caption=hasWear?'Износ '+(num(wear[i])?Number(wear[i].toFixed(1))+'%':'—'):'';
  if(row.hidden===hasWear)row.hidden=!hasWear;
- if(row.textContent!==caption)row.textContent=caption;
+ writeText(row,caption);
  const v=f.wheelKmh?.[i],d=num(v)&&num(f.speed)?Math.round(v-f.speed):null;
  const vals=[num(v)?Math.round(v)+' км/ч':'—','Δ '+(d===null?'—':(d>0?'+':'')+d+' км/ч')];
- vals.forEach((val,j)=>{if(el.children[j+2].textContent!==val)el.children[j+2].textContent=val})});
+ vals.forEach((val,j)=>writeText(el.children[j+2],val))});
  put('rubber',ok&&m.compound?m.compound:'°C');
  put('temp',fresh&&num(m.checkIn)?'≈ '+m.checkIn+' кр.':temps.length===4&&temps.every(num)?'Δ '+Math.round(hot-cold)+'°':'');
- paint(temps,fresh,m);
+ paint(temps,fresh,m,classic);
  const plan=showFuel(context.stalePlan||!fresh?{...m,strategy:null,plan:null}:m,f,ok,age,status);
  if(!fresh||model.pit||(!pt&&(spoken?.action||spoken?.priority===4)))clear();
  const active=spoken&&now>=spoken.start&&now<spoken.end?spoken:null;
@@ -677,7 +688,7 @@ main header>.row#lapGroup{display:grid;grid-template-columns:auto auto;gap:2px 4
    try{dashboard.paint(m,model,context,{line,plan,title,coachOn,coachMessage,status,active})}
    catch{dashboard.fallback()}
  }
- if(view.apex6?.enabled()){
+ if(!classic){
    try{view.apex6.frame(m,model,profile,urgent)}
    catch(error){console.error('Apex Radio UI',error);view.apex6.fallback()}
  }

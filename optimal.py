@@ -43,13 +43,13 @@ def _trace(db, guide, lid, sid, lap, ms, *, details=False, partial=False):
     trace = []
     grip = Grip() if details else None
     index = 0
-    recovered = False
+    recovered = None
     missing = 0.
     rows = sample_rows(db, "SELECT seq,data FROM samples WHERE lid=? ORDER BY id", (lid,))
     for seq, raw in rows:
         f = json.loads(raw)
         pos, speed, t = f["pos"], f["speed"], f["t"]
-        if previous is not None and not recovered and (t == previous["t"] or t - previous["t"] > .3):
+        if previous is not None and recovered is None and (t == previous["t"] or t - previous["t"] > .3):
             # Projection already uses packet index. Only relax arrival-clock
             # checks after the whole lap passes the guide's burst validator.
             from learn_track import _packet_times
@@ -58,7 +58,7 @@ def _trace(db, guide, lid, sid, lap, ms, *, details=False, partial=False):
                 point = json.loads(value)
                 stamps.append(dict(seq=point["seq"], t=point["t"],
                                    gas=point.get("gas", 0), brake=point.get("brake", 100)))
-            recovered = bool(_packet_times(stamps, ms))
+            recovered = bool(_packet_times(stamps, ms, validate_only=True))
             del stamps
         if details:
             if f.get("trafficConfirmed") is True:

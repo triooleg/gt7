@@ -2,7 +2,6 @@
 import json
 import struct
 import zlib
-from functools import lru_cache
 
 # SQLite preserves BLOBs even in the legacy TEXT column. Frame IDs and seq
 # stay individually indexed for replay, stride reads, CSV pagination and cleanup.
@@ -11,15 +10,16 @@ POINTER = b"ARP1"
 REF = struct.Struct(">QB")
 MAX_BYTES = 1024 * 1024
 MAX_FRAMES = 200
+_encode = json.JSONEncoder(separators=(",", ":")).encode
 
 
 def insert_frames(db, frames):
     if not frames:
         return
     lid = frames[0]["lid"]
-    raw = [json.dumps(f, separators=(",", ":")) for f in frames]
     if len(frames) > MAX_FRAMES or any(f["lid"] != lid for f in frames):
         raise ValueError("Invalid telemetry group")
+    raw = list(map(_encode, frames))
     sql = "INSERT INTO samples(lid,seq,data) VALUES(?,?,?)"
     packed = pack(raw)
     if packed is None:
@@ -31,14 +31,17 @@ def insert_frames(db, frames):
 
 
 def pack(raw):
-    if not 2 <= len(raw) <= MAX_FRAMES or sum(map(len, raw)) + len(raw) > MAX_BYTES:
+    if not 2 <= len(raw) <= MAX_FRAMES:
+        return None
+    size = sum(map(len, raw))
+    if size + len(raw) > MAX_BYTES:
         return None
     if any(not s.isascii() or "\n" in s for s in raw):
         return None
     # JSON escapes line breaks. Keep the original numeric spelling, precision,
     # and even the order of optional fields when unpacking.
     payload = BLOCK + zlib.compress("\n".join(raw).encode("ascii"), 3)
-    return payload if len(payload) + (len(raw)-1)*13 < sum(map(len, raw)) else None
+    return payload if len(payload) + (len(raw)-1)*(len(POINTER)+REF.size) < size else None
 
 
 def unpack(blob):
@@ -59,27 +62,35 @@ def unpack(blob):
 
 def reader(db):
     """One cursor-local block cache. A read can begin halfway through a block."""
-    decode = lru_cache(maxsize=1)(unpack)
+    cached_head = cached_lid = blob = rows = None
 
-    @lru_cache(maxsize=1)
-    def fetch(head, lid):
-        row = db.execute("SELECT data FROM samples WHERE id=? AND (lid=? OR ? IS NULL)", (head, lid, lid)).fetchone()
-        if not row:
-            raise ValueError("Missing telemetry block")
-        return decode(row[0])
+    def remember(value, head, lid):
+        nonlocal cached_head, cached_lid, blob, rows
+        if blob is None or value != blob:
+            rows = unpack(value)
+            blob = value
+        cached_head, cached_lid = head, lid
 
     def read(value, lid=None, row_id=None):
         if not isinstance(value, bytes):
             return value
         if value.startswith(BLOCK):
-            return decode(value)[0]
+            # An indexed cursor already supplied the head. Other projections
+            # still verify its ID and lap with SQLite on the first pointer.
+            remember(value, row_id, lid)
+            return rows[0]
         if value.startswith(POINTER):
             if len(value) != len(POINTER) + REF.size:
                 raise ValueError("Invalid telemetry pointer")
             head, offset = REF.unpack_from(value, len(POINTER))
             if row_id is not None and head + offset != row_id:
                 raise ValueError("Telemetry pointer outside block")
-            rows = fetch(head, lid)
+            if head != cached_head or lid != cached_lid:
+                row = db.execute("SELECT data FROM samples WHERE id=? AND (lid=? OR ? IS NULL)",
+                                 (head, lid, lid)).fetchone()
+                if not row:
+                    raise ValueError("Missing telemetry block")
+                remember(row[0], head, lid)
             if not 0 < offset < len(rows):
                 raise ValueError("Invalid telemetry offset")
             return rows[offset]
@@ -90,5 +101,11 @@ def reader(db):
 def samples(db, sql, args):
     """For sample-only queries with the data column last."""
     read = reader(db)
-    for row in db.execute(sql, args):
-        yield (*row[:-1], read(row[-1], args[0] if len(args)==1 else None))
+    lid = args[0] if len(args) == 1 else None
+    cursor = db.execute(sql, args)
+    if len(cursor.description) == 1:
+        for (value,) in cursor:
+            yield (read(value, lid),)
+    else:
+        for row in cursor:
+            yield (*row[:-1], read(row[-1], lid))
