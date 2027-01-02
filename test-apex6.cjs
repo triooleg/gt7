@@ -60,9 +60,14 @@ async function finishChecks(p,ui,btn){
  assert.match(await btn('lap3').textContent(),/1[.,]689/);
  assert.equal(afterFinish,2);
  await p.route('**/sessions/mount/pilot?review=finish3',r=>r.fulfill({json:{
-  id:'finish3',retrospective:true,rows:example.laps[0].rows,ref_lap:2,ref_ms:138814}}));
+  id:'finish3',retrospective:true,rows:[
+   {...example.laps[0].rows[0],loss_ms:null},
+   {...example.laps[0].rows[0],n:4,loss_ms:111,actual:{gas_m:1971},ref:{gas_m:null}}
+  ],ref_lap:2,ref_ms:138814}}));
  await btn('lap3').click();
  await ui.getByText(/Сравнение после заезда/).waitFor();
+ assert.match(await ui.locator('#zoneCard h2').textContent(),/Зона 4/);
+ assert.doesNotMatch(await ui.locator('#zoneCard p').first().textContent(),/1971/);
  await btn('return').first().click();
  await p.route('**/sessions/mount/pilot?review=finish0',r=>r.fulfill({json:{
   id:'finish0',trace:path,brakingZones:[{n:1,path:path.slice(4,18),braking:171,minimum:92}]

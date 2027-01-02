@@ -136,6 +136,22 @@ class DashboardTest(unittest.TestCase):
         self.assertIsNotNone(result["fixed"][0]["loss_ms"])
         self.assertIsNone(result["fixed"][1]["loss_ms"])
 
+    def test_exit_gas_follows_braking_and_crossing_does_not_repeat_brake(self):
+        from turn_layout import _pedals
+        def markers(brake,gas):
+            rows = [(90,b,i/10,g,3) for i,(b,g) in enumerate(zip(brake,gas))]
+            axis = list(range(0,10*len(rows),10))
+            return _pedals(rows,0,len(rows)-1,axis,0,axis[-1])
+        # A feather of the throttle on the straight isn't corner exit.
+        r=markers([0,0,0,0,90,55,0,0,0],[95,0,90,90,0,0,0,80,95])
+        self.assertLess(r['brake_m'],r['gas_m'])
+        self.assertGreaterEqual(r['gas_m'],60)
+        self.assertIsNone(r['lift_m'])
+        r=markers([90,80,10,0,0],[0,0,0,90,95])
+        self.assertIsNone(r['brake_m'])
+        self.assertIsNotNone(r['gas_m'])
+        self.assertIsNone(markers([0,0,0,0,0],[90,0,70,0,0])['gas_m'])
+
     def test_first_closed_trace_needs_no_reference(self):
         self.db.execute("UPDATE laps SET reason='open' WHERE sid='race' AND lap>1")
         self.db.execute("UPDATE lap_meta SET config=NULL,direction=NULL WHERE lid='a'")

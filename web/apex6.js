@@ -335,6 +335,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   if(r.loss_ms<-29)return t('Повтори траекторию и проверь скорость на выходе.|Повтори траєкторію й перевір швидкість на виході.|Repeat this line and check your exit speed.');
   if(r.loss_ms<30)return t('В темпе эталона. Сохрани ориентиры.|У темпі еталона. Збережи орієнтири.|On reference pace. Keep your markers.');
   for(const k of ['brake_m','gas_m']){
+   if(!num(r.actual?.[k])||!num(r.ref?.[k]))continue;
    const d=Math.round(r.actual[k]-r.ref[k]);
    if(!num(d)||Math.abs(d)<4)continue;
    return (k==='brake_m'?t('Торможение|Гальмування|Braking'):t('Газ|Газ|Throttle'))+' · '+Math.abs(d)+' '+t('м|м|m')+' '+(d>0?t('позже|пізніше|later'):t('раньше|раніше|earlier'))+'. '+t('Сравни с эталоном на следующем круге.|Порівняй з еталоном на наступному колі.|Compare with the reference next lap.');
@@ -358,7 +359,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   const rows=turns.length?turns.map((z,i)=>({actual:{},ref:{},loss_ms:null,...z,...l?.fixed?.[i]})):l?.rows||[];
   const best=rows.reduce((a,b)=>(b.loss_ms??-Infinity)>(a?.loss_ms??-Infinity)?b:a,rows[0]);
   let r=rows.find(x=>x.n===selected)||best;
-  if(r)selected=r.n;
+  if(r&&num(r.loss_ms)&&!report?.loading)selected=r.n;
   let geometry=!turns.length&&l?.trace?.length?l.trace:data?.path?.length?data.path:full?[]:shape;
   const measured=!rows.length&&l?.brakingZones?.length?l.brakingZones:null;
   const neutral=!measured&&!full&&!rows.length&&guideMap?.rows.length?guideMap:null;
@@ -456,7 +457,7 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
  }
  function list(){
   const laps=histogram(),best=current?.best_ms??Math.min(...laps.filter(x=>x.reason==='candidate'&&x.ms>0).map(x=>x.ms));
-  putHTML('laps','<div class="card"><div class="line"><h2>'+t('Круги заезда|Кола заїзду|Session laps')+'</h2><small>'+t('К лучшему|До найкращого|Vs best')+'</small></div>'+
+  putHTML('laps','<div class="card"><div class="line"><h2>'+t('Круги заезда|Кола заїзду|Session laps')+'</h2><small>'+t('К лучшему для анализа|До найкращого для аналізу|Vs best eligible lap')+'</small></div>'+
    (current?.before?btn('older',t('Ранее|Раніше|Earlier'),'link'):'')+
    (laps.length?laps.map((x,i)=>btn('lap'+i,'<span>'+lap()+' '+x.lap+(lapNote(x)?'<small class="lapNote">'+lapNote(x)+'</small>':'')+'</span><b>'+time(x.ms)+'</b><b class="'+(x.reason==='candidate'&&x.ms===best?'lime':'muted')+'">'+(x.reason!=='candidate'||!num(best)?dash:x.ms===best?t('Лучший|Найкраще|Best'):diff(x.ms-best))+'</b><i>›</i>','row')).join(''):'<p>'+t('Нет завершённых кругов|Немає завершених кіл|No completed laps')+'</p>')+
    '</div>'+(laps.length?'<p class=hint>'+t('Нажми на круг для разбора по зонам|Торкнися кола для розбору за зонами|Tap a lap for a corner breakdown')+'</p>':'')+btn('history',t('История и записи|Історія та записи|History and recordings')+' ›','link'));
@@ -592,12 +593,20 @@ window.Apex6 = function({view, get, prefs, open, identity, history, discord}) {
   if(!item)return;
   pitReturn=null;
   tab=2;report={data,item};fromHistory=archive;selected=null;
-  if(data.sid&&['candidate','partial','surface'].includes(item.reason)&&(item.ms||item.reason==='partial')&&(!item.rows?.length||data.turns?.length&&!item.fixed)&&
-     (archive||previous)&&(!latest||latest.m.state!=='running'||latest.m.f?.finished)){
+  const postRace=(archive||previous)&&(!latest||latest.m.state!=='running'||latest.m.f?.finished);
+  const needsFixed=data.turns?.length&&!item.fixed&&Number.isInteger(item.lap);
+  if(data.sid&&['candidate','partial','surface'].includes(item.reason)&&(item.ms||item.reason==='partial')&&
+     (needsFixed||postRace&&!item.rows?.length)){
    const request=report;
    request.loading=true;
-   get('sessions/'+encodeURIComponent(data.sid)+'/pilot?review='+encodeURIComponent(item.id))
+   // During a race only request the compact page ending at the selected lap.
+   // Full trajectory reconstruction stays disabled until the car finishes.
+   get('sessions/'+encodeURIComponent(data.sid)+(postRace?'/pilot?review='+encodeURIComponent(item.id):'/dashboard?before='+(item.lap+1)))
     .then(result=>{
+     if(!postRace){
+      if(result?.sid!==data.sid||result.car!==data.car||result.trackId!==data.trackId)return;
+      result=result.laps.find(x=>x.id===item.id);
+     }
      if(result?.id===item.id&&result.retrospective&&result.rows?.length)Object.assign(item,result);
      else if(result?.id===item.id&&(result.brakingZones?.length||result.fixed?.length))Object.assign(item,result);
     }).catch(()=>{}).finally(()=>{

@@ -20,6 +20,13 @@ function run(guide,lap,transport=0,mode='lift'){
   const c=guide.process(f,{transport,brake:.48+transport,gas:.55+transport,full:.55+transport},
    duration,1,.04,null,true,true);
   if(c)keys.push(c.key);
+  if(mode==='jitter'&&(c?.key==='quick'||c?.key==='gas')){
+   const deadline=guide.gasEnd;
+   assert(deadline.at>f.mono);
+   guide.process({...f,pos:null},{transport},duration,1,.04);
+   assert(!guide.locked);
+   assert.equal(guide.gasEnd,deadline);
+  }
  }
  assert.equal(new Set(keys).size,keys.length);
  return {keys,skips};
@@ -30,6 +37,11 @@ function prepared(transport=0){
  return guide;
 }
 for(const transport of [0,.18,.30]){
+ const interrupted=new Guide(profile,true);
+ const resumed=run(interrupted,1,transport,'jitter').keys;
+ assert(resumed.some(k=>k==='quick'||k==='gas')&&resumed.includes('full'));
+ interrupted.reset();
+ assert.equal(interrupted.gasEnd,null);
  const guide=prepared(transport);
  const {keys,skips}=run(guide,3,transport);
  assert(!keys.some(k=>['tiplong','brake','release','short'].includes(k)));
@@ -60,6 +72,22 @@ for(const mode of ['same','otherTrack','otherSide','otherCar','distance']){
  const next=new Guide(g,true);
  next.adoptLap(old,{sid:'race',lid:'lap3',lap:3,car:g.car});
  assert.equal(next.driver.habits.coasts.has(1),mode==='same');
+ if(mode==='same'){
+  const {keys,skips}=run(next,3);
+  assert(!keys.some(k=>['brake','release','short','tiplong'].includes(k)));
+  assert.deepEqual(skips.filter(([,why])=>why==='lift'),[['brake','lift'],['release','lift']]);
+  assert(keys.includes('gas')&&keys.includes('full'));
+ }
+}
+for(const mode of ['cold','wet','worn','newSet','differentSession','stable']){
+ const old=prepared(),next=new Guide({...profile,reference:'new'},true);
+ if(mode==='cold')old.driver.coldUntil=130;
+ if(mode==='wet')old.driver.surface='wet';
+ if(mode==='worn')old.driver.gripLoss=7;
+ if(mode==='stable')next.driver.progress=false;
+ next.adoptLap(old,{sid:mode==='differentSession'?'other':'race',lid:'lap3',lap:3,car:42});
+ if(mode==='newSet')next.driver.tyreChange(2);
+ assert(run(next,3).keys.includes('brake'),mode);
 }
 {
  const trainer=prepared();

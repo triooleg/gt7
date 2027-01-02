@@ -60,6 +60,51 @@ def _cross(path, axis, point, tangent, expected):
     return None
 
 
+def _pedals(rows, a, b, axis, lo, hi):
+    """Measure transitions, not levels inherited from the preceding sector."""
+    def crossing(k, field, threshold):
+        v, w = rows[k-1][field], rows[k][field]
+        return k-1+(threshold-v)/(w-v)
+
+    def metres(x):
+        if x is None:
+            return None
+        def at(u):
+            k = min(int(u),len(axis)-2)
+            return axis[k]+(u-k)*(axis[k+1]-axis[k])
+        return round(lo+(hi-lo)*(at(x)-at(a))/(at(b)-at(a)))
+
+    brake = coast = gas = None
+    # A corner may begin with the brake already held. Its release still
+    # matters for the exit, but a new braking point must be a rising edge.
+    braking = rows[0][1] >= 15
+    slowed = braking or rows[0][3] < 35
+    for k in range(1,len(rows)):
+        prev, now = rows[k-1], rows[k]
+        if prev[1] < 15 <= now[1]:
+            x = crossing(k,1,15)
+            if x < b:
+                if not braking and brake is None and x >= a:
+                    brake = x
+                braking = slowed = True
+                gas = None
+        if now[1] < 8:
+            braking = False
+        if prev[3] >= 35 > now[3]:
+            x = crossing(k,3,35)
+            if x < b:
+                slowed = True
+                if coast is None and x >= a:
+                    coast = x
+        if slowed and not braking and prev[3] < 35 <= now[3]:
+            x = crossing(k,3,35)
+            if (a <= x < b and gas is None and (brake is None or x > brake)
+                    and k+1 < len(rows) and rows[k+1][3] >= 35 and rows[k+1][1] < 10):
+                gas = x
+    return dict(brake_m=metres(brake),gas_m=metres(gas),
+                lift_m=metres(coast) if brake is None and rows[0][1]<15 else None)
+
+
 def measure(zones, trace, readings, length):
     """Read only the selected car's samples. Missing or ambiguous gates stay grey."""
     if not trace or len(trace)!=len(readings) or not length:
@@ -84,15 +129,10 @@ def measure(zones, trace, readings, length):
                 or any(not 0 < v[2]-u[2] < 1.2 for u,v in zip(rows,rows[1:]))
                 or abs((axis[j]-axis[i])-(hi-lo)) > max(45,(hi-lo)*.3)):
             continue
-        def station(k):
-            return round(lo+(hi-lo)*(axis[i+k]-axis[i])/(axis[j]-axis[i]))
-        brake = next((k for k,r in enumerate(rows) if r[1]>=15),None)
-        coast = next((k for k,r in enumerate(rows) if r[3]<35),None)
-        gas = next((k for k,r in enumerate(rows) if coast is not None and k>coast and r[3]>=35 and r[1]<10),None)
+        if axis[j] <= axis[i]:
+            continue
         metrics = dict(entry_kmh=rows[0][0], min_kmh=min(r[0] for r in rows),
                        exit_kmh=rows[-1][0],entry_gear=rows[0][4],
-                       brake_m=station(brake) if brake is not None else None,
-                       gas_m=station(gas) if gas is not None else None,
-                       lift_m=station(coast) if coast is not None and brake is None else None)
+                       **_pedals(rows,a-i,b-i,axis[i:j+1],lo,hi))
         result[z["n"]] = (round((time_at(b)-time_at(a))*1000),metrics)
     return result

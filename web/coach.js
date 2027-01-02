@@ -502,6 +502,12 @@ class TrackGuide {
        (previous.lap===f.lap-1||previous.lid===f.lid&&previous.lap===f.lap)&&
        this.g.car===f.car&&previous.g.car===f.car&&this.g.trackId&&
        this.g.trackId!=='unknown'&&this.g.trackId===previous.g.trackId){
+      // A new guide has no session yet. Bind only the verified session so
+      // process() preserves transferred evidence but still locks the new lap
+      // from scratch. Keep absolute stint deadlines, not lap-local timers.
+      this.sid=f.sid;
+      for(const key of ['coldUntil','lastStop','tyreSet','surface','gripLoss','rearLoss'])
+        this.driver[key]=previous.driver[key];
       const near=(a,b)=>a.side&&a.side===b.side&&Math.abs(a.marks[0].s-b.marks[0].s)<=30;
       for(const z of this.g.zones){
         const hits=previous.g.zones.filter(old=>near(old,z));
@@ -509,7 +515,6 @@ class TrackGuide {
         const trial=previous.driver.habits.coasts.get(hits[0].n);
         if(trial)this.driver.habits.coasts.set(z.n,{...trial});
       }
-      this.driver.tyreSet=previous.driver.tyreSet;
     }
     if(previous.sid!==f.sid||previous.lid!==f.lid||previous.lap!==f.lap||
        previous.g.car!==f.car||this.g.car!==f.car||this.g.trackId!==previous.g.trackId)return;
@@ -533,9 +538,11 @@ class TrackGuide {
           this.sent.add(f.lap+':'+z.n+':'+z.marks[i].key);
     }
   }
-  reset(){
+  reset(keepGas=false){
     this.driver?.reset();
-    this.gasEnd=null;
+    // Losing position lock does not stop a playing gas clip. Its deadline
+    // is absolute and only applies to a matching lap.
+    if(!keepGas)this.gasEnd=null;
     this.releaseEnd=null;
     this.pulseRun=null;
     this.anchor=null;
@@ -560,7 +567,7 @@ class TrackGuide {
     const checkpoint=this.checkpoint;
     const slipUntil=this.driver?.slipUntil,spinUntil=this.driver?.spinUntil;
     for(const tag of this.held.keys())this.sent.add(tag);
-    this.reset();
+    this.reset(true);
     // Missing packets do not imply that grip is restored.
     if(this.driver){this.driver.slipUntil=slipUntil;this.driver.spinUntil=spinUntil}
     this.anchor=anchor;
@@ -698,7 +705,7 @@ class TrackGuide {
     const prev=this.before;
     if(prev&&prev.seq===f.seq)return;
     const point=this.locate(f);
-    if(!point){this.reset();return}
+    if(!point){this.reset(true);return}
     if(this.anchor&&(!this.follows(this.anchor,f,point)||prev&&!this.follows(prev,f,point)))this.anchor=null;
     const t=point.t;
     // At a flying start both clocks independently identify this short stretch.
@@ -712,7 +719,7 @@ class TrackGuide {
       const move=f.pos.map((x,i)=>x-prev.pos[i]),dist=Math.hypot(...move);
       const dot=move.reduce((n,x,i)=>n+x*prev.unit[i],0);
       const elapsed=t-prev.time+(this.loop&&t-prev.time < -this.g.duration/2?this.g.duration:0);
-      if(!(dt>0&&dt<=direction.gap)){this.reset();return}
+      if(!(dt>0&&dt<=direction.gap)){this.reset(true);return}
       // A burst of UDP frames compresses receive time. Check both measured
       // distances and headings against the console cadence before keeping lock.
       const cadenceOK=()=>{
@@ -723,7 +730,7 @@ class TrackGuide {
           f.mono>prev.mono&&Math.abs(f.mono-prev.mono-dt)<.01&&
           this.follows({...prev,elapsed:f.t-seconds,mono:f.mono-seconds},f,point);
       };
-      if(dist>dt*f.speed/2+3&&!cadenceOK()){this.reset();return}
+      if(dist>dt*f.speed/2+3&&!cadenceOK()){this.reset(true);return}
       if(!crossingLap&&this.locked&&dist<.001){this.suspend();return}
       // A single doubtful frame blocks cues. Only sustained backward travel
       // discards learning from this fragment and stops audio already playing.
@@ -990,7 +997,7 @@ class TrackGuide {
             advance=arrival-age;wait=0;arcTriggered=true;
           }
         }
-        if(m===full&&relay&&!free&&wait>=-grace&&wait<=.09){
+        if(m===full&&!free&&wait>=-grace&&wait<=.09){
           const pause=this.gasEnd.at+.05-f.mono-age;
           if(pause>.09)continue;
           wait=Math.max(wait,pause);
