@@ -586,6 +586,8 @@ Engineer.confirm_lap и report_lap в engineer.py подтверждают вр�
 
 ## Проверки и сопровождение
 
+Локальный навык [code-polish](.agents/skills/code-polish/SKILL.md) помогает проверять изменения и сравнивать парные замеры через [compare.py](.agents/skills/code-polish/scripts/compare.py). Границы применения описаны в [AGENTS.md](AGENTS.md#контроль-качества-с-code-polish).
+
 | Среда | Команда | Ожидаемый результат |
 |---|---|---|
 | Windows, корень проекта | `.venv\Scripts\python -m unittest test_homecat test_position` | проверки состояния гонки и стратегии |

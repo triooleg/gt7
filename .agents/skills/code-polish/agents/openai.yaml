@@ -1,0 +1,14 @@
+interface:
+  display_name: Оптимизация кода
+  short_description: Поиск дублей, упрощение кода и проверка ускорения
+  default_prompt: Примени $code-polish к проекту. Устрани подтверждённые дубли, упрости
+    код и проверь корректность, скорость и защитные механизмы.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
